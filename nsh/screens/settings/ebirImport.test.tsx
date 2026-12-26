@@ -48,6 +48,8 @@ for (const { name, size } of SIZES) {
     await app.waitFor("text:taxpayers=2", { timeout: 5000 });
     expect(app.shows("id:settings-ebir-review")).toBe(false);
 
+    // The result's note lies over the button on a phone until it goes by itself.
+    await app.waitFor("id:toast", { state: "gone", timeout: 15_000 });
     await app.press("id:settings-ebir-done");
     await app.waitFor("id:settings-ebir-result", { state: "gone" });
     expect(app.enabled("id:settings-ebir-choose")).toBe(true);

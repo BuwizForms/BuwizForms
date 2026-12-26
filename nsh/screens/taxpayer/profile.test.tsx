@@ -1,6 +1,7 @@
 // The Tax profile at desktop size (1440 x 900, macOS): header, tabs, the year's seven sections and their edits, archive
 // and delete. Against a scratch database with the demo taxpayer (TaxpayerDemo.tsx; variations through open's host params).
 import { expect, open, test } from "nsh/test";
+import { emptyCells } from "../../ui/emptyCells";
 
 const ENTRY = "../../TaxpayerDemo.tsx";
 const WIDE = { width: 1440, height: 900, platform: "macos" as const };
@@ -104,11 +105,11 @@ test("desktop: editing the taxpayer saves the name, shows a bad date once left, 
 
   // A short TIN is refused; nine digits move every branch, year, return and template.
   await app.press("id:tp-sec-taxpayer-edit");
-  await app.clear("id:tp-taxpayer-tin");
+  await emptyCells(app, "id:tp-taxpayer-tin");
   await app.type("id:tp-taxpayer-tin", "0001");
   await app.press("id:tp-taxpayer-save");
   await app.waitFor("text:TIN is 9 digits, like 123-456-789.");
-  await app.clear("id:tp-taxpayer-tin");
+  await emptyCells(app, "id:tp-taxpayer-tin");
   await app.type("id:tp-taxpayer-tin", "000123461");
   await app.press("id:tp-taxpayer-save");
   await app.waitFor("text:/^TIN changed to 000-123-461/");
@@ -155,7 +156,7 @@ test("desktop: a branch follows the head office until switched off, and its code
   await app.type("id:tp-branch-rdo_code-search", "cebu city");
   await app.waitFor("id:tp-branch-rdo_code-opt-081");
   await app.press("id:tp-branch-rdo_code-opt-081");
-  await app.clear("id:tp-branch-code");
+  await emptyCells(app, "id:tp-branch-code");
   await app.type("id:tp-branch-code", "00002");
   await app.press("id:tp-branch-save");
   await app.waitFor("text:Changes saved");

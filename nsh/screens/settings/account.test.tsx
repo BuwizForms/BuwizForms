@@ -2,6 +2,7 @@
 // showing the gate; the sign-in pages are the gate's only, screens/auth/gate.test.tsx), the profile on this device (who is signed
 // in, its pencils), Google, and Security (PIN, authenticator, recovery key) for the owner, a help desk's admin and a taxpayer. Against a scratch database with the demo taxpayer (SettingsDemo.tsx).
 import { type App, expect, test } from "nsh/test";
+import { emptyCells } from "../../ui/emptyCells";
 import { totpCode } from "../auth/testTotp";
 import { calls, expectTexts, openSettings, SIZES, state, WIDE } from "./testing";
 
@@ -322,7 +323,7 @@ for (const { name, size } of SIZES) {
     await app.waitFor("id:settings-totp-cells");
     expect(app.texts()).not.toContain("Authenticator added.");
     expect(app.shows("id:settings-totp-btn")).toBe(false);
-    await app.clear("id:settings-totp-cells");
+    await emptyCells(app, "id:settings-totp-cells");
     await app.type("id:settings-totp-cells", totpCode(second));
     await app.press("id:settings-totp-confirm");
     await app.waitFor("text:Authenticator added.");
