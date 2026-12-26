@@ -114,6 +114,7 @@ fn action(id: u32, label: &str) -> MenuAction {
         icon: None,
         symbol: None,
         destructive: false,
+        subtitle: None,
     }
 }
 
