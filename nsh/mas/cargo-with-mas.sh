@@ -4,7 +4,8 @@
 #
 # Same route as nsh/agent/cargo-with-agent.sh: nsh's CLI has no flag for a feature of the app crate, but it runs the program named
 # by $CARGO, and cargo takes `--features <dependency>/<feature>` for a dependency of the host it builds. Only a `cargo build` in
-# the generated workspace (nsh/.nsh/rust) is changed; every other command passes through. NSH_MAS_AGENT=1 adds the `agent`
+# a generated workspace (nsh package writes nsh/.nsh/rust-describe, nsh run and nsh test write nsh/.nsh/rust) is changed;
+# every other command passes through. NSH_MAS_AGENT=1 adds the `agent`
 # feature too (`just testflight-agent`). Used by `just _package-mac-appstore`; nothing else sets $CARGO to it.
 real="${NSH_REAL_CARGO:-cargo}"
 if [ "$1" = "build" ]; then
@@ -16,7 +17,7 @@ if [ "$1" = "build" ]; then
         # On Windows nsh names the manifest with either slash; compare and open it with forward slashes only.
         # shellcheck disable=SC1003
         case "$(printf '%s' "$arg" | tr '\\' '/')" in
-            */.nsh/rust/Cargo.toml)
+            */.nsh/rust/Cargo.toml | */.nsh/rust-describe/Cargo.toml)
                 # shellcheck disable=SC1003
                 manifest="$(printf '%s' "$arg" | tr '\\' '/')"
                 # Upstream 0.8 does not carry the app crate's [patch] tables into this generated workspace root.
