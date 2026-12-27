@@ -277,6 +277,7 @@ export function FormPage(props: FormPageProps) {
   // Where the part cards start in the scroll's content: the column's top, the parts box's top in it, each card's in that.
   const tops = { column: 0, parts: 0, cards: [] as number[], heights: [] as number[] };
   let scrollRef: ScrollRef | undefined;
+  let columnRef: ViewRef | undefined;
   let scrollY = 0;
   let viewH = untracked(() => windowSize().height);
   // The parts whose rows are drawn now ("0,1,2"): near the viewport, or holding the keyboard.
@@ -385,6 +386,11 @@ export function FormPage(props: FormPageProps) {
     stoppedReveal = null;
     if (r) untracked(() => void reveal(r.row, r.part, r.seq, r.focusKey, r.scheduleRow, r.fromPreview, 0));
   });
+  type Measured = NonNullable<Awaited<ReturnType<ViewRef["measure"]>>>;
+  // Where the page is scrolled at the moment of these measurements: the scroll events that keep scrollY come later, so a
+  // row measured right after the list moved is never added to the offset from before the move.
+  const scrolledTo = (area: Measured, col: Measured | null | undefined) =>
+    col ? area.pagePosition.y - col.pagePosition.y + tops.column : scrollY;
   async function reveal(
     row: string | null,
     part: number,
@@ -412,9 +418,9 @@ export function FormPage(props: FormPageProps) {
       if (partTop === undefined && !ref) {
         const cardRef = cards.get(part);
         if (cardRef) {
-          const [cm, area] = await Promise.all([cardRef.measure(), scrollRef.measure()]);
+          const [cm, area, col] = await Promise.all([cardRef.measure(), scrollRef.measure(), columnRef?.measure()]);
           if (s.reveal()?.seq !== seq) return;
-          if (cm && area) partTop = Math.max(0, scrollY + cm.pagePosition.y - area.pagePosition.y);
+          if (cm && area) partTop = Math.max(0, scrolledTo(area, col) + cm.pagePosition.y - area.pagePosition.y);
         }
       }
       const nowMs = Date.now();
@@ -447,10 +453,10 @@ export function FormPage(props: FormPageProps) {
         continue;
       }
       if (step.kind === "wait" || !ref) continue;
-      const [m, area] = await Promise.all([ref.measure(), scrollRef.measure()]);
+      const [m, area, col] = await Promise.all([ref.measure(), scrollRef.measure(), columnRef?.measure()]);
       if (s.reveal()?.seq !== seq) return;
       if (!m || !area) continue;
-      const to = () => Math.max(0, scrollY + m.pagePosition.y - area.pagePosition.y - (row ? 72 : 0));
+      const to = () => Math.max(0, scrolledTo(area, col) + m.pagePosition.y - area.pagePosition.y - (row ? 72 : 0));
       if (row) {
         const targetY = to();
         noteRevealScroll(targetY);
@@ -491,10 +497,10 @@ export function FormPage(props: FormPageProps) {
   async function clearOfPill(row: string, seq: number) {
     const ref = rowRefs.get(row);
     if (!ref || !scrollRef) return;
-    const [m, area] = await Promise.all([ref.measure(), scrollRef.measure()]);
+    const [m, area, col] = await Promise.all([ref.measure(), scrollRef.measure(), columnRef?.measure()]);
     if (!m || !area || s.focusedRow()?.seq !== seq) return;
     const covered = m.pagePosition.y + m.bounds.size.height - (area.pagePosition.y + area.bounds.size.height - PILL_CLEAR);
-    if (covered > 0) scrollRef.scrollTo({ y: scrollY + covered, animated: false });
+    if (covered > 0) scrollRef.scrollTo({ y: scrolledTo(area, col) + covered, animated: false });
   }
 
   const schema = s.schema;
@@ -523,7 +529,7 @@ export function FormPage(props: FormPageProps) {
           }}
           scrollEventThrottle={50}
         >
-          <View class="w-full" classList={{ "self-center": !wide() }} style={{ maxWidth: wide() ? formW() : column() }} onLayout={(e) => noteColumnTop(e.bounds.origin.y)}>
+          <View ref={(r: ViewRef) => (columnRef = r)} class="w-full" classList={{ "self-center": !wide() }} style={{ maxWidth: wide() ? formW() : column() }} onLayout={(e) => noteColumnTop(e.bounds.origin.y)}>
             <Header s={s} narrow={narrow} />
             <Notes s={s} />
             <If when={schema && !s.header().loading && !s.header().error}>

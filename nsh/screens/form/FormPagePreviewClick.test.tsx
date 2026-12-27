@@ -101,3 +101,10 @@ test("desktop: a range with date ends lights on a click", async () => {
   expect(app.count("id:fp-highlight-2:12")).toBe(0);
   expect(app.count("id:fp-fieldhighlight-txtTaxAgentNo")).toBe(0);
 });
+
+test("desktop: on a busy page a click still brings its box into view and lights it", async () => {
+  // The row's list moves the page, then the row is measured and brought to its place: that place must hold even when the
+  // page has not heard of the first move yet. The row is near the form's end, so a wrong place leaves it undrawn.
+  const app = await openClick({ formCode: "2551Q", year: 2023, period: 1, busyMs: 60, previewClick: { cell: "p1c108", key: "txtDateExpiry" } });
+  await app.waitFor("id:fp-fieldhighlight-txtDateIssue", { timeout: 15000 });
+});

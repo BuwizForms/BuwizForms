@@ -35,6 +35,9 @@ interface Params {
   /** A print-preview click to play once the page is ready and set up: the cell id and writer key, resolved and
    *  focused through the session exactly as a SheetCanvas press does it (screens/print tests cover the canvas side). */
   previewClick?: { cell: string; key: string };
+  /** From the preview click on, every timer turn is kept busy this long, as on a slow machine: the page's measurements
+   *  are answered while its scroll events still wait. */
+  busyMs?: number;
   /** Once the probe reads this, flush the page now without moving the keys (a quit/navigation flush). */
   flushWhenProbe?: string;
   /** Wait this long after the probe first matches before flushing (typing can finish first). */
@@ -287,6 +290,13 @@ function Fixture() {
               }
               for (const [k, v] of Object.entries(p.edits || {})) s.edit(k, v);
               if (p.stepRow) s.jumpTo(Number(p.stepRow.split(":")[0]), p.stepRow);
+              if (p.busyMs) {
+                const busy = setInterval(() => {
+                  const until = Date.now() + p.busyMs!;
+                  while (Date.now() < until);
+                }, 1);
+                setTimeout(() => clearInterval(busy), 3000);
+              }
               if (p.previewClick) {
                 const target = s.resolvePreviewCell(p.previewClick.cell, p.previewClick.key);
                 if (target) s.focusPreviewTarget(target);
