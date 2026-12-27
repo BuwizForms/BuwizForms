@@ -3,12 +3,13 @@
 // or a help desk) with its recovery key and the sign-out that follows. Against a scratch database with the demo taxpayer (SettingsDemo.tsx).
 import { keymap } from "nsh";
 import { expect, test } from "nsh/test";
+import { emptyCells } from "../../ui/emptyCells";
 import { totpCode } from "../auth/testTotp";
 import { calls, expectTexts, goneText, openSettings, SIZES as VIEWPORTS, state } from "./testing";
 
 const SIZES = VIEWPORTS.map(({ name, size }) => ({
   name: name === "phone" ? "narrow desktop" : name,
-  size: { ...size, platform: "macos" as const },
+  size: { width: 390, height: 844, ...size, platform: "macos" as const },
 }));
 
 const BOX = "id:settings-hotkey-recorder";
@@ -366,7 +367,7 @@ for (const { name, size } of SIZES) {
     await app.type("id:setup-change-code-cells", "12");
     await app.press("id:setup-change-confirm-btn");
     await app.waitFor("text:Type all 6 digits of the code.");
-    await app.clear("id:setup-change-code-cells");
+    await emptyCells(app, "id:setup-change-code-cells");
     await app.type("id:setup-change-code-cells", totpCode(SECRET));
     await app.press("id:setup-change-confirm-btn");
     await app.waitFor("id:setup-change-key", { timeout: 15000 });

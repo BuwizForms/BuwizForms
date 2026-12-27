@@ -154,6 +154,15 @@ runs:
           exit 1
         }
         $dir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+    # Cargo passes a command longer than Windows allows in an argument file, but only when starting the compiler itself
+    # is what fails. rustup's `rustc` starts and then fails to start the compiler, so cargo gets the compiler's own path.
+    - name: Use the toolchain's compiler directly
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $rustc = rustup which rustc
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        "RUSTC=$rustc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
     # The dependency builds are rustc's: a new compiler starts a new cache.
     - name: Check cargo and name the cache

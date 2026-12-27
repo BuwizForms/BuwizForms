@@ -199,6 +199,7 @@ fn accelerator(shortcut: &nsh_core::desktop::Shortcut) -> Option<String> {
         Key::PageUp => "Page_Up".into(),
         Key::PageDown => "Page_Down".into(),
         Key::F(n) => format!("F{n}"),
+        Key::PrintScreen => "Print".into(),
     };
     out.push_str(&key);
     Some(out)

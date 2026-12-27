@@ -1,7 +1,7 @@
 @echo off
 rem Windows counterpart of cargo-with-agent.sh: stands in for `cargo` while nsh builds the guarded e2e agent host,
 rem so it carries the app's `agent` feature and `test-support` feature (agent control and the recipes' test-only invokes).
-rem Only a `cargo build` in the generated workspace (nsh\.nsh\rust) is changed;
+rem Only a `cargo build` in a generated workspace (nsh\.nsh\rust or nsh\.nsh\rust-describe) is changed;
 rem every other command passes through. Used by `just nsh-run-agent` on Windows; nothing else sets %CARGO%.
 rem NSH_AGENT_PATCH_ONLY=1 only mirrors the generated workspace's NSH patch, for CI's cargo-tree proof.
 setlocal
@@ -17,6 +17,7 @@ if "%~1"=="" goto scanned
 set "a=%~1"
 set "a=!a:/=\!"
 if not "!a:.nsh\rust\Cargo.toml=!"=="!a!" set "hit=!a!"
+if not "!a:.nsh\rust-describe\Cargo.toml=!"=="!a!" set "hit=!a!"
 shift
 goto scan
 :scanned

@@ -184,6 +184,8 @@ test("1601c-item8: Part I item 8 withholding agent's name row", async () => {
     // shot is the row as the filer sees it.
     await app.press("id:fp-part-1-toggle");
     await app.waitFor("id:fp-profile-1", { timeout: 15_000 });
+    // The pill lies over the bottom of the page: the group is scrolled clear of it first.
+    await app.scroll("id:form-scroll", 200);
     await app.press("id:fp-profile-1");
     await app.waitFor("id:fp-frm1601c:txtTaxpayerName", { timeout: 15_000 });
     await app.wait(500);

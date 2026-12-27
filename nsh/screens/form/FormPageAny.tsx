@@ -281,7 +281,12 @@ function Fixture() {
             void s.ready().then(async () => {
               sessionFields.set(String(s.fieldCount()));
               const openAll = p.openParts === "all" ? s.schema!.parts.map((_x, i) => i) : p.openParts || [];
-              for (const pi of openAll) if (!s.part(pi)().open) s.togglePart(pi);
+              for (const pi of openAll) {
+                if (s.part(pi)().open) continue;
+                s.togglePart(pi);
+                // Each part is drawn in a JS call of its own: a headless run cuts one off at 2 s, and all of 1702MX is near that on a slow runner.
+                await new Promise<void>((done) => setTimeout(done, 0));
+              }
               for (const step of p.setup || []) {
                 if ("pick" in step) s.pickRadio(step.pick);
                 else if ("confirmRemoval" in step) s.confirmRemoval();

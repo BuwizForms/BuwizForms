@@ -9,7 +9,7 @@ mkdir -p "$target"
 json="$target/release-lockdebug-artifacts.jsonl"
 cd "$root"
 nsh build >/dev/null
-cargo build --manifest-path "$root/.nsh/rust/Cargo.toml" -p nsh-app-nsh-app-ebirforms-macos-app --message-format=json >"$json"
+cargo build --manifest-path "$root/.nsh/rust-describe/Cargo.toml" -p nsh-app-nsh-app-ebirforms-macos-app --message-format=json >"$json"
 debug_artifact="$(python3 - "$json" <<'PY'
 import json,sys
 found=[]
@@ -32,7 +32,7 @@ else
   exit 1
 fi
 nsh build --release >/dev/null
-cargo build --release --manifest-path "$root/.nsh/rust/Cargo.toml" -p nsh-app-nsh-app-ebirforms-macos-app --message-format=json >"$json"
+cargo build --release --manifest-path "$root/.nsh/rust-describe/Cargo.toml" -p nsh-app-nsh-app-ebirforms-macos-app --message-format=json >"$json"
 artifact="$(python3 - "$json" <<'PY'
 import json,sys
 found=[]
