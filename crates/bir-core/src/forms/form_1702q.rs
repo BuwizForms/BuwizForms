@@ -1775,7 +1775,7 @@ mod tests {
             d.recompute();
             assert_eq!(d.total_taxable_income, income);
             assert_eq!(d.regular_rate_display(), "0.5");
-            // docs/proof/814/mshta-sweep-after.md B1: real mshta files
+            // Measured in the official program: real mshta files
             // 1.00, 3.00 and 3.00 for x = 0.495, 2.495 and 2.5.
             assert_eq!(d.regular_tax_due, expected);
         }
