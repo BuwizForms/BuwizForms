@@ -342,7 +342,6 @@ pub(super) fn delete_profile_rows(tx: &rusqlite::Connection, tin: &str) -> Resul
         ("data_providers", "profile_tin"),
         ("per_year_forms", "tin"),
         ("year_facts", "tin"),
-        ("profile_calendar_events", "profile_tin"),
         ("form_templates", "tin"),
     ] {
         if table == "legacy_filed_returns" {
@@ -394,8 +393,6 @@ impl Database {
             ("data_providers", "profile_tin"),
             ("per_year_forms", "tin"),
             ("year_facts", "tin"),
-            ("profile_calendar_events", "profile_tin"),
-            ("profile_calendar_links", "profile_tin"),
             ("form_templates", "tin"),
         ] {
             if table == "legacy_filed_returns" {
@@ -417,16 +414,6 @@ impl Database {
     }
 
     pub fn save_profile(&self, profile: TaxpayerProfile) -> Result<TaxpayerProfile, DbError> {
-        self.save_profile_with_post_commit_status(profile)
-            .map(super::PostCommitWrite::into_committed)
-    }
-
-    /// Save a profile while keeping the post-commit calendar/deadline refresh
-    /// status distinct from transaction success.
-    pub fn save_profile_with_post_commit_status(
-        &self,
-        profile: TaxpayerProfile,
-    ) -> Result<super::PostCommitWrite<TaxpayerProfile>, DbError> {
         self.save_profile_inner(profile, ConfirmedBy::Review(None))
     }
 
@@ -439,7 +426,6 @@ impl Database {
         profile: TaxpayerProfile,
     ) -> Result<TaxpayerProfile, DbError> {
         self.save_profile_inner(profile, ConfirmedBy::Restore)
-            .map(super::PostCommitWrite::into_committed)
     }
 
     pub fn save_profile_with_confirmation_plan(
@@ -447,17 +433,6 @@ impl Database {
         profile: TaxpayerProfile,
         reviewed_plan: &TaxProfileVersionConfirmationPlan,
     ) -> Result<TaxpayerProfile, DbError> {
-        self.save_profile_with_confirmation_plan_and_post_commit_status(profile, reviewed_plan)
-            .map(super::PostCommitWrite::into_committed)
-    }
-
-    /// Save a reviewed profile-version confirmation while keeping a failed
-    /// post-commit refresh request from masquerading as a rolled-back save.
-    pub fn save_profile_with_confirmation_plan_and_post_commit_status(
-        &self,
-        profile: TaxpayerProfile,
-        reviewed_plan: &TaxProfileVersionConfirmationPlan,
-    ) -> Result<super::PostCommitWrite<TaxpayerProfile>, DbError> {
         self.save_profile_inner(profile, ConfirmedBy::Review(Some(reviewed_plan)))
     }
 
@@ -465,7 +440,7 @@ impl Database {
         &self,
         mut profile: TaxpayerProfile,
         confirmed_by: ConfirmedBy<'_>,
-    ) -> Result<super::PostCommitWrite<TaxpayerProfile>, DbError> {
+    ) -> Result<TaxpayerProfile, DbError> {
         let tin = profile.tin.full();
         let previous_tin = profile
             .id
@@ -570,7 +545,8 @@ impl Database {
         if let Some(tx) = tx {
             tx.commit()?;
         }
-        Ok(self.finish_post_commit_write(profile, "Taxpayer profile save"))
+        crate::background_cron::wake();
+        Ok(profile)
     }
 
     /// Get a profile by TIN.
@@ -781,12 +757,6 @@ impl Database {
 
     /// Delete a profile by TIN.
     pub fn delete_profile(&self, tin: &str) -> Result<(), DbError> {
-        if self.get_profile_calendar_link(tin)?.is_some() {
-            return Err(DbError::Other(
-                "Delete or unlink the profile's Google Calendar before deleting the profile"
-                    .to_string(),
-            ));
-        }
         let tx = self.conn.unchecked_transaction()?;
         let deleted = delete_profile_rows(&tx, tin)?;
         if deleted {
@@ -1286,7 +1256,7 @@ mod tests {
     }
 
     #[test]
-    fn tin_reference_migration_moves_calendar_and_forms_records() {
+    fn tin_reference_migration_moves_forms_records() {
         let file = NamedTempFile::new().unwrap();
         let db = Database::open(file.path()).unwrap();
         db.conn
@@ -1303,15 +1273,6 @@ mod tests {
                 ["123456789000"],
             )
             .unwrap();
-        db.save_profile_calendar_link(&ProfileCalendarLink {
-            profile_tin: "123456789000".into(),
-            google_calendar_id: "calendar@example.com".into(),
-            calendar_name: "Test Calendar".into(),
-            enabled: true,
-            last_synced_at: None,
-            last_error: None,
-        })
-        .unwrap();
 
         let tx = db.conn.unchecked_transaction().unwrap();
         tx.execute_batch("PRAGMA defer_foreign_keys = ON;").unwrap();
@@ -1323,11 +1284,6 @@ mod tests {
         Database::migrate_profile_tin_references(&tx, "123456789000", "987654321000").unwrap();
         tx.commit().unwrap();
 
-        assert!(
-            db.get_profile_calendar_link("987654321000")
-                .unwrap()
-                .is_some()
-        );
         assert!(db.has_per_year_forms("987654321000", 2026).unwrap());
     }
 }

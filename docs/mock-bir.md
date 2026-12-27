@@ -98,8 +98,8 @@ Before the first run, know what the copy holds:
 - **Queued returns in the copy are sent to the mock the moment the app
   starts.** That is the point, but only if the mock values are in place
   before launch. `just mock-bir-app` makes sure of that.
-- Confirmation-email tracking and Google Calendar in the copy use your real
-  accounts. The inbox poll only reads, but it is your real mailbox. Turn
+- Confirmation-email tracking in the copy uses your real
+  mailbox. The inbox poll only reads. Turn
   tracking off in the copy if you do not want that (it cannot confirm a mock
   filing anyway, see below).
 - Do not set `EBIR_TEST_ENV`: it forces a dry run (nothing reaches the mock).
@@ -190,7 +190,7 @@ Submitted to Confirmed:
 1. After a real (not dry-run) submission, the worker schedules a
    `bir_poll_email <inbox>` job, if the taxpayer's email tracking is on.
 2. The job connects with IMAP over TLS on port 993 to the profile's IMAP
-   host (app password) or Gmail (Google sign-in), selects `INBOX` and
+   host with its app password, selects `INBOX` and
    searches for messages from BIR's sender address in the last 30 days (the
    address is a literal in `crates/bir-core/src/email/fetcher.rs`).
 3. Each message's text goes through `receipt::parse_bir_receipt_email`,

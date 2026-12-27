@@ -9143,11 +9143,9 @@ mod tests {
     /// Distinctive values the host stores before each credential test, in
     /// `PROFILE_CREDENTIAL_KEYS` order, so a leak or an overwrite cannot
     /// pass unnoticed.
-    const STORED_CREDENTIALS: [&str; 8] = [
+    const STORED_CREDENTIALS: [&str; 6] = [
         "stored-totp-K7Q2",
         "stored-pass-W9X4",
-        "stored-access-M3R8",
-        "stored-refresh-T5V1",
         "stored-pin-hash-H6N3",
         "stored-credential-id-C1D2",
         "stored-verified-key-V1E2",
@@ -9155,11 +9153,9 @@ mod tests {
     ];
 
     /// What a page might forge, in the same order.
-    const FORGED_CREDENTIALS: [&str; 8] = [
+    const FORGED_CREDENTIALS: [&str; 6] = [
         "forged-totp",
         "forged-pass",
-        "forged-access",
-        "forged-refresh",
         "forged-pin-hash",
         "forged-credential-id",
         "forged-verified-key",
@@ -9172,21 +9168,16 @@ mod tests {
             let [
                 totp,
                 password,
-                access,
-                refresh,
                 pin_hash,
                 credential_id,
                 verified_key,
                 verified_at,
             ] = STORED_CREDENTIALS.map(|value| Some(value.to_string()));
-            profile.email_auth_method = bir_core::profile::EmailAuthMethod::AppPassword;
             profile.imap_app_password = password.clone();
             db.save_profile(profile).map_err(db_error)?;
             let mut profile = get_profile_by_tin(db, tin)?;
             profile.totp_secret = totp;
             profile.imap_app_password = password;
-            profile.oauth_access_token = access;
-            profile.oauth_refresh_token = refresh;
             profile.profile_pin_hash = pin_hash;
             profile.imap_app_password_credential_id = credential_id;
             profile.imap_app_password_verified_key = verified_key;
@@ -9198,14 +9189,12 @@ mod tests {
     }
 
     /// `tin`'s host-only credential fields, in `PROFILE_CREDENTIAL_KEYS` order.
-    fn stored_credentials(tin: &str) -> [Option<String>; 8] {
+    fn stored_credentials(tin: &str) -> [Option<String>; 6] {
         with_database(|db| {
             let mut profile = get_profile_by_tin(db, tin)?;
             Ok([
                 profile.totp_secret.take(),
                 profile.imap_app_password.take(),
-                profile.oauth_access_token.take(),
-                profile.oauth_refresh_token.take(),
                 profile.profile_pin_hash.take(),
                 profile.imap_app_password_credential_id.take(),
                 profile.imap_app_password_verified_key.take(),

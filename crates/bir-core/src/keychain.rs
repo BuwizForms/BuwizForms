@@ -1,5 +1,4 @@
-//! macOS keychain access for generic passwords: the SQLCipher master key and
-//! the Google Calendar OAuth credentials.
+//! macOS keychain access for generic passwords, such as the SQLCipher master key.
 //!
 //! Every operation goes to the Security framework in-process first and falls
 //! back to the `/usr/bin/security` CLI that earlier releases used exclusively.

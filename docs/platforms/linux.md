@@ -193,7 +193,7 @@ sudo apt-get install -y \
 ## Security
 
 - The PIN and authenticator-app locks are in Settings → Account → Security.
-- No screen offers calendar export (.ics), Google Calendar, unlock with
+- No screen offers calendar export (.ics), unlock with
   Touch ID/Windows Hello, or printing a receipt as PDF; that code exists
   in the core crates and `nsh/src/auth.rs` but has no control in
   `nsh/screens` or `nsh/shell`.

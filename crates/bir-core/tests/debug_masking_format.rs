@@ -548,39 +548,6 @@ fn core_data_debug_output_masks_invented_taxpayer_values() {
         },
     );
     assert_masked(
-        "GoogleCalendarCredential",
-        &bir_core::google_calendar::GoogleCalendarCredential {
-            email: EMAIL.to_string(),
-            access_token: ACCESS_TOKEN.to_string(),
-            refresh_token: REFRESH_TOKEN.to_string(),
-            expires_at_unix: 0,
-        },
-    );
-    {
-        let credential = bir_core::google_calendar::GoogleCalendarCredential {
-            email: EMAIL.to_string(),
-            access_token: ACCESS_TOKEN.to_string(),
-            refresh_token: REFRESH_TOKEN.to_string(),
-            expires_at_unix: 0,
-        };
-        let debug = format!("{credential:?}");
-        assert!(
-            !debug.contains(ACCESS_TOKEN),
-            "GoogleCalendarCredential debug leaks the access token: {debug}"
-        );
-        assert!(
-            !debug.contains(REFRESH_TOKEN),
-            "GoogleCalendarCredential debug leaks the refresh token: {debug}"
-        );
-    }
-    assert_masked(
-        "GoogleCalendarConnection",
-        &bir_core::google_calendar::GoogleCalendarConnection {
-            configured: true,
-            connected_email: Some(EMAIL.to_string()),
-        },
-    );
-    assert_masked(
         "OfficialSavefile",
         &bir_core::official_import::OfficialSavefile {
             tin: TIN.to_string(),
@@ -688,13 +655,6 @@ fn core_data_debug_output_masks_invented_taxpayer_values() {
             head_office_tin: TIN.to_string(),
             election_recorded: false,
             fallback_elections: vec![],
-        },
-    );
-    assert_masked(
-        "InboxOAuthPersistResult",
-        &bir_core::db::InboxOAuthPersistResult {
-            email: EMAIL.to_string(),
-            updated_tins: vec![TIN.to_string()],
         },
     );
     assert_masked(

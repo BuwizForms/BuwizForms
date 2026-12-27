@@ -1,14 +1,13 @@
 //! Shared IMAP fetch + parse pipeline.
 //!
-//! Both App Password and Google OAuth2 authenticate, then hand off to this
-//! module for the actual search → fetch → parse → confirm workflow.
+//! The app password signs in, then this module does the search → fetch →
+//! parse → confirm workflow.
 
 use crate::db::{Database, SubmissionReceipt};
 use crate::lock_timing;
-use crate::profile::{EmailAuthMethod, TaxpayerProfile, inbox_emails_match};
+use crate::profile::{TaxpayerProfile, inbox_emails_match};
 use crate::receipt::parse_bir_receipt_email;
 
-use super::auth_oauth::{GOOGLE_NOT_IN_THIS_VERSION, GoogleOAuthAuth, google_sign_in_available};
 use super::auth_password::AppPasswordAuth;
 use super::inbox::{plan_email_poll_for_address, resolve_inbox_fetch_profiles};
 
@@ -70,10 +69,7 @@ fn probe_error(kind: MailProbeFailureKind, detail: impl Into<String>) -> anyhow:
 }
 
 fn imap_port(profile: &TaxpayerProfile) -> u16 {
-    match profile.email_auth_method {
-        EmailAuthMethod::AppPassword => profile.imap_port.unwrap_or(993),
-        EmailAuthMethod::GoogleOAuth => 993,
-    }
+    profile.imap_port.unwrap_or(993)
 }
 
 /// The TCP connection to an IMAP server, with [`IMAP_IO_TIMEOUT`] on connect, reads and writes, before TLS.
@@ -124,28 +120,9 @@ fn imap_connect(
     Ok(client)
 }
 
-/// Trait that both auth backends implement.
-pub trait ImapAuthenticator {
-    fn authenticate(
-        &self,
-        client: imap::Client<native_tls::TlsStream<std::net::TcpStream>>,
-    ) -> Result<
-        (
-            imap::Session<native_tls::TlsStream<std::net::TcpStream>>,
-            Option<String>,
-        ),
-        anyhow::Error,
-    >;
-
-    /// The IMAP server hostname to connect to.
-    fn host(&self) -> &str;
-}
-
 /// Fetch and process BIR confirmation emails for the given profile.
 ///
-/// Automatically selects the correct auth strategy based on `email_auth_method`.
-/// When several profiles share the inbox, Google OAuth credentials come from
-/// the inbox-keyed grant (or a sibling with a refresh token), not list order.
+/// When several profiles share the inbox, every verified app password on it is tried in order.
 pub fn fetch_and_process_emails(
     profile: &TaxpayerProfile,
     db: std::sync::Arc<std::sync::Mutex<Database>>,
@@ -257,47 +234,31 @@ fn fetch_with_resolved_profile_inner(
     stop: &dyn Fn() -> bool,
     since: chrono::NaiveDate,
 ) -> Result<Vec<SubmissionReceipt>, anyhow::Error> {
-    let email = profile.inbox_email();
+    fetch_with_auth(&app_password_auth(profile)?, db, profile, stop, since)
+}
 
-    // Build the right authenticator
-    let (authenticator, host): (Box<dyn ImapAuthenticator>, String) =
-        match profile.email_auth_method {
-            EmailAuthMethod::AppPassword => {
-                let host = profile
-                    .imap_host
-                    .as_deref()
-                    .unwrap_or("imap.gmail.com")
-                    .to_string();
-                let auth =
-                    AppPasswordAuth::new(email, profile.imap_app_password.as_deref().unwrap_or(""))
-                        .map_err(|error| {
-                            probe_error(
-                                MailProbeFailureKind::LoginRefused,
-                                format!("type an app password ({error})"),
-                            )
-                        })?;
-                (Box::new(auth), host)
-            }
-            EmailAuthMethod::GoogleOAuth => {
-                let access = profile.oauth_access_token.as_deref().unwrap_or("");
-                let refresh = profile.oauth_refresh_token.as_deref().unwrap_or("");
-                let auth = GoogleOAuthAuth::new(email, access, refresh).map_err(|error| {
-                    probe_error(
-                        MailProbeFailureKind::LoginRefused,
-                        format!("reconnect the Google account ({error})"),
-                    )
-                })?;
-                let host = "imap.gmail.com".to_string();
-                (Box::new(auth), host)
-            }
-        };
+/// The IMAP server that holds `profile`'s inbox.
+fn imap_host(profile: &TaxpayerProfile) -> &str {
+    profile.imap_host.as_deref().unwrap_or("imap.gmail.com")
+}
 
-    fetch_with_auth(authenticator.as_ref(), &host, db, profile, stop, since)
+/// `profile`'s app password, ready to sign in with; a missing one says what to type.
+fn app_password_auth(profile: &TaxpayerProfile) -> Result<AppPasswordAuth, anyhow::Error> {
+    AppPasswordAuth::new(
+        profile.inbox_email(),
+        profile.imap_app_password.as_deref().unwrap_or(""),
+    )
+    .map_err(|error| {
+        probe_error(
+            MailProbeFailureKind::LoginRefused,
+            format!("type an app password ({error})"),
+        )
+    })
 }
 
 /// Test that a connection can be established and authenticated.
 /// Returns `Ok(())` on success or an error describing the failure.
-pub fn test_connection(profile: &TaxpayerProfile) -> Result<Option<String>, anyhow::Error> {
+pub fn test_connection(profile: &TaxpayerProfile) -> Result<(), anyhow::Error> {
     test_connection_inner(profile).map_err(masked_probe_error)
 }
 
@@ -311,7 +272,7 @@ fn masked_probe_error(error: anyhow::Error) -> anyhow::Error {
     super::masked_external_error(error)
 }
 
-fn test_connection_inner(profile: &TaxpayerProfile) -> Result<Option<String>, anyhow::Error> {
+fn test_connection_inner(profile: &TaxpayerProfile) -> Result<(), anyhow::Error> {
     let tls = native_tls::TlsConnector::builder().build()?;
     test_connection_with_connector(profile, &tls)
 }
@@ -319,40 +280,10 @@ fn test_connection_inner(profile: &TaxpayerProfile) -> Result<Option<String>, an
 fn test_connection_with_connector(
     profile: &TaxpayerProfile,
     tls: &native_tls::TlsConnector,
-) -> Result<Option<String>, anyhow::Error> {
-    let email = profile.inbox_email();
-    let (authenticator, host): (Box<dyn ImapAuthenticator>, String) =
-        match profile.email_auth_method {
-            EmailAuthMethod::AppPassword => {
-                let host = profile
-                    .imap_host
-                    .as_deref()
-                    .unwrap_or("imap.gmail.com")
-                    .to_string();
-                let auth =
-                    AppPasswordAuth::new(email, profile.imap_app_password.as_deref().unwrap_or(""))
-                        .map_err(|error| {
-                            probe_error(
-                                MailProbeFailureKind::LoginRefused,
-                                format!("type an app password ({error})"),
-                            )
-                        })?;
-                (Box::new(auth), host)
-            }
-            EmailAuthMethod::GoogleOAuth => {
-                let access = profile.oauth_access_token.as_deref().unwrap_or("");
-                let refresh = profile.oauth_refresh_token.as_deref().unwrap_or("");
-                let auth = GoogleOAuthAuth::new(email, access, refresh).map_err(|error| {
-                    probe_error(
-                        MailProbeFailureKind::LoginRefused,
-                        format!("reconnect the Google account ({error})"),
-                    )
-                })?;
-                (Box::new(auth), "imap.gmail.com".to_string())
-            }
-        };
-    let client = imap_connect(&host, imap_port(profile), tls)?;
-    let (mut session, new_access_token) = authenticator.authenticate(client).map_err(|error| {
+) -> Result<(), anyhow::Error> {
+    let authenticator = app_password_auth(profile)?;
+    let client = imap_connect(imap_host(profile), imap_port(profile), tls)?;
+    let mut session = authenticator.authenticate(client).map_err(|error| {
         if error
             .downcast_ref::<imap::Error>()
             .is_some_and(|imap_error| {
@@ -382,7 +313,7 @@ fn test_connection_with_connector(
             format!("the server did not finish the read-only check ({error})"),
         )
     })?;
-    Ok(new_access_token)
+    Ok(())
 }
 
 // ── Private ──────────────────────────────────────────────────────────────────
@@ -472,18 +403,17 @@ fn receipt_body_reread_due(
 }
 
 fn fetch_with_auth(
-    auth: &dyn ImapAuthenticator,
-    host: &str,
+    auth: &AppPasswordAuth,
     db: std::sync::Arc<std::sync::Mutex<Database>>,
     profile: &TaxpayerProfile,
     stop: &dyn Fn() -> bool,
     since: chrono::NaiveDate,
 ) -> Result<Vec<SubmissionReceipt>, anyhow::Error> {
     let tls = fetch_tls_connector()?;
-    let client = imap_connect(host, imap_port(profile), &tls)?;
-    let (mut session, new_access_token) = match auth.authenticate(client) {
+    let client = imap_connect(imap_host(profile), imap_port(profile), &tls)?;
+    let mut session = match auth.authenticate(client) {
         Ok(authenticated) => authenticated,
-        Err(error) if profile.email_auth_method == EmailAuthMethod::AppPassword => {
+        Err(error) => {
             if error
                 .downcast_ref::<imap::Error>()
                 .is_some_and(|imap_error| matches!(imap_error, imap::Error::No(_)))
@@ -495,16 +425,7 @@ fn fetch_with_auth(
             }
             return Err(error);
         }
-        Err(error) => return Err(error),
     };
-
-    // Save the new access token if it was refreshed. Fan-out so siblings and
-    // the inbox-keyed row do not keep a stale access token beside a live refresh.
-    if let Some(token) = new_access_token
-        && let Ok(db_guard) = lock_timing::lock(&db)
-    {
-        let _ = db_guard.update_inbox_oauth_access_token(profile.inbox_email(), &token);
-    }
 
     let mailbox = session.examine("INBOX")?;
     let uidvalidity = mailbox
@@ -889,7 +810,6 @@ fn poll_inbox(
             Ok(profiles) => profiles.into_iter().any(|profile| {
                 inbox_emails_match(profile.inbox_email(), email_address)
                     && profile.email_tracking_enabled
-                    && profile.email_auth_method == crate::profile::EmailAuthMethod::AppPassword
                     && profile
                         .imap_app_password
                         .as_deref()
@@ -917,12 +837,6 @@ fn poll_inbox(
     };
 
     if let Some(profile) = profile {
-        // A Google grant in a build that cannot renew it: said once (one alert, one banner), and the poll stops rather
-        // than failing the same way every interval. Only a grant that is really stored: after Disconnect the method
-        // may still read GoogleOAuth with no grant, and that is not a connection to warn about.
-        if google_grant_unusable(&profile, google_sign_in_available()) {
-            return google_unavailable_poll(&db, &profile);
-        }
         match fetch_and_process_emails_until(&profile, db.clone(), stop, since) {
             Ok(_) => {
                 let db_guard = match lock_timing::lock(&db) {
@@ -961,11 +875,6 @@ fn poll_inbox(
                         }
                     }
                 }
-                // The connection works, so clear any standing alert for every
-                // TIN that shares this inbox. Done here rather than only when
-                // the user clicks Reconnect, so a token that starts working
-                // again for any reason stops nagging.
-                let _ = db_guard.resolve_google_oauth_alerts_for_inbox(email_address);
                 (true, remaining_pending, None)
             }
             Err(e) => {
@@ -978,20 +887,6 @@ fn poll_inbox(
                     poll_failure_error_for_log(&err_msg)
                 );
 
-                // A missing refresh is "not connected", not a failed refresh.
-                // Reconnect nags belong to a grant Google actually rejected.
-                let recorded = if profile.has_usable_oauth_refresh() {
-                    lock_timing::lock(&db)
-                        .ok()
-                        .and_then(|db_guard| record_poll_failure(&db_guard, &profile, &err_msg))
-                } else {
-                    None
-                };
-                // After the guard above is dropped: the banner can spawn a
-                // process, and the UI thread waits on this lock.
-                if let Some(outcome) = recorded {
-                    crate::notification::notify_alert_if_newly_active(outcome);
-                }
                 (false, still_pending, Some(err_msg))
             }
         }
@@ -1015,66 +910,6 @@ fn poll_inbox(
 fn receipt_body_log_fingerprint(body: &str) -> (usize, String) {
     use sha2::{Digest, Sha256};
     (body.len(), hex::encode(Sha256::digest(body.as_bytes())))
-}
-
-const POLL_FAILURE_TITLE: &str = "Email confirmation checking has stopped";
-
-/// A stored Google grant this build cannot renew (`available`: whether Google's sign-in is in the build).
-fn google_grant_unusable(profile: &TaxpayerProfile, available: bool) -> bool {
-    profile.email_auth_method == EmailAuthMethod::GoogleOAuth
-        && profile.has_usable_oauth_refresh()
-        && !available
-}
-
-/// The poll of an inbox connected to Google in a build that cannot renew the grant: one alert (with nothing to click:
-/// Reconnect cannot work here), its banner only the first time, and nothing left pending, so the job ends instead of
-/// failing every interval. Returns what `fetch_and_process_emails_for_address_until` returns.
-fn google_unavailable_poll(
-    db: &std::sync::Arc<std::sync::Mutex<Database>>,
-    profile: &TaxpayerProfile,
-) -> (bool, bool, Option<String>) {
-    let recorded = lock_timing::lock(db)
-        .ok()
-        .and_then(|db_guard| record_google_unavailable(&db_guard, profile));
-    if let Some(outcome) = recorded {
-        crate::notification::notify_alert_if_newly_active(outcome);
-    }
-    (false, false, Some(GOOGLE_NOT_IN_THIS_VERSION.to_string()))
-}
-
-/// The alert [`google_unavailable_poll`] records: the same kind and title as a failed poll, in plain words.
-fn record_google_unavailable(
-    db: &Database,
-    profile: &TaxpayerProfile,
-) -> Option<crate::db::AlertRecordOutcome> {
-    db.record_alert(
-        Some(&profile.tin.full()),
-        crate::db::alert_kinds::GOOGLE_OAUTH_REFRESH_FAILED,
-        crate::db::AlertSeverity::Error,
-        POLL_FAILURE_TITLE,
-        GOOGLE_NOT_IN_THIS_VERSION,
-        crate::db::AlertAction::None,
-    )
-    .ok()
-}
-
-/// Record that polling `profile`'s confirmation inbox failed. Returns what
-/// the record did; the caller decides on the banner once it has let go of
-/// `db`'s lock, because posting one can spawn a process.
-fn record_poll_failure(
-    db: &Database,
-    profile: &TaxpayerProfile,
-    err_msg: &str,
-) -> Option<crate::db::AlertRecordOutcome> {
-    db.record_alert(
-        Some(&profile.tin.full()),
-        crate::db::alert_kinds::GOOGLE_OAUTH_REFRESH_FAILED,
-        crate::db::AlertSeverity::Error,
-        POLL_FAILURE_TITLE,
-        err_msg,
-        crate::db::AlertAction::ReconnectGoogleAccount,
-    )
-    .ok()
 }
 
 #[cfg(test)]
@@ -1236,28 +1071,6 @@ mod tests {
         .unwrap()
     }
 
-    /// T4: recording a failed poll posts nothing itself. It hands the
-    /// outcome back so the banner goes out after the guard is dropped, and
-    /// only the first report of a standing failure is news.
-    #[test]
-    fn a_failed_poll_is_recorded_and_its_banner_left_to_the_caller() {
-        let db = Database::open_ephemeral().unwrap();
-        let profile = juana();
-        assert_eq!(
-            record_poll_failure(&db, &profile, "invalid_grant"),
-            Some(AlertRecordOutcome::Created)
-        );
-        assert_eq!(
-            record_poll_failure(&db, &profile, "invalid_grant"),
-            Some(AlertRecordOutcome::StillActive)
-        );
-        let alerts = db.list_active_alerts(Some(&profile.tin.full())).unwrap();
-        assert_eq!(alerts.len(), 1);
-        assert_eq!(alerts[0].title, POLL_FAILURE_TITLE);
-        assert_eq!(alerts[0].detail, "invalid_grant");
-        assert_eq!(alerts[0].occurrences, 2);
-    }
-
     #[test]
     fn a_receipt_body_log_fingerprint_is_length_and_hash_only() {
         let body = "This confirms receipt of your submission for TIN 00012345300000, taxpayer Juana Santos";
@@ -1267,56 +1080,6 @@ mod tests {
         assert!(hash.chars().all(|c| c.is_ascii_hexdigit()), "{hash}");
         assert!(!hash.contains("00012345300000"));
         assert!(!hash.contains("Juana"));
-    }
-
-    /// #504 review: only a stored grant is "a Google grant this build cannot renew". After Disconnect the method can
-    /// still read GoogleOAuth with no grant; that profile gets no "disconnect" alert, and a build with Google gets none.
-    #[test]
-    fn only_a_stored_grant_is_unusable_without_google() {
-        let mut profile = juana();
-        profile.email_auth_method = EmailAuthMethod::GoogleOAuth;
-        assert!(
-            !google_grant_unusable(&profile, false),
-            "disconnected: no grant"
-        );
-        profile.oauth_refresh_token = Some("refresh".to_string());
-        assert!(google_grant_unusable(&profile, false));
-        assert!(
-            !google_grant_unusable(&profile, true),
-            "a build with Google renews it"
-        );
-        profile.email_auth_method = EmailAuthMethod::AppPassword;
-        assert!(
-            !google_grant_unusable(&profile, false),
-            "an app password is not a grant"
-        );
-    }
-
-    /// A Google grant in a build without Google: one alert in plain words with nothing to click, recorded again only as
-    /// a repeat (no second banner), and the poll reports nothing pending, so its job ends.
-    #[test]
-    fn a_google_grant_without_google_is_said_once_and_the_poll_ends() {
-        let db = Database::open_ephemeral().unwrap();
-        let profile = juana();
-        assert_eq!(
-            record_google_unavailable(&db, &profile),
-            Some(AlertRecordOutcome::Created)
-        );
-        assert_eq!(
-            record_google_unavailable(&db, &profile),
-            Some(AlertRecordOutcome::StillActive)
-        );
-        let alerts = db.list_active_alerts(Some(&profile.tin.full())).unwrap();
-        assert_eq!(alerts.len(), 1);
-        assert_eq!(alerts[0].detail, GOOGLE_NOT_IN_THIS_VERSION);
-        assert!(!alerts[0].detail.contains("GOOGLE_CLIENT_ID"));
-
-        let shared =
-            std::sync::Arc::new(std::sync::Mutex::new(Database::open_ephemeral().unwrap()));
-        let (ok, still_pending, message) = google_unavailable_poll(&shared, &profile);
-        assert!(!ok);
-        assert!(!still_pending);
-        assert_eq!(message.as_deref(), Some(GOOGLE_NOT_IN_THIS_VERSION));
     }
 
     /// The IMAP connection waits at most 30 seconds on a read or a write (a loopback listener stands in for the server;
@@ -1382,7 +1145,6 @@ mod tests {
 
     fn probe_profile(port: u16) -> TaxpayerProfile {
         let mut profile = juana();
-        profile.email_auth_method = EmailAuthMethod::AppPassword;
         profile.imap_email = Some("inbox@example.test".to_string());
         profile.imap_host = Some("localhost".to_string());
         profile.imap_port = Some(port);
@@ -1399,21 +1161,6 @@ mod tests {
         assert_eq!(probe_kind(&error), MailProbeFailureKind::LoginRefused);
         assert!(
             error.to_string().contains("type an app password"),
-            "{error}"
-        );
-    }
-
-    #[test]
-    fn missing_google_tokens_are_login_refused_without_raw_constructor_text() {
-        let mut profile = probe_profile(993);
-        profile.email_auth_method = EmailAuthMethod::GoogleOAuth;
-        profile.oauth_access_token = None;
-        profile.oauth_refresh_token = None;
-        let error = test_connection(&profile).unwrap_err();
-        assert_eq!(probe_kind(&error), MailProbeFailureKind::LoginRefused);
-        assert!(error.to_string().starts_with("login refused:"), "{error}");
-        assert!(
-            error.to_string().contains("reconnect the Google account"),
             "{error}"
         );
     }

@@ -1,10 +1,6 @@
-//! Shared-inbox Google OAuth: one mailbox, one credential set.
-//!
-//! The confirmation poller used to take the first `list_profiles()` hit whose
-//! email matched. Reconnecting Jane or Juan then left Alejandro's revoked
-//! refresh token in the poll path forever.
+//! One mailbox shared by several taxpayer profiles: which app passwords read it, and whether it is worth checking.
 
-use crate::db::{Database, InboxOAuthTokens};
+use crate::db::Database;
 use crate::profile::{TaxpayerProfile, inbox_emails_match};
 
 /// Which profile to authenticate as, and whether any sibling still has a
@@ -19,119 +15,27 @@ pub struct EmailPollPlan {
     pub matching_tins: Vec<String>,
 }
 
-/// Pick IMAP/OAuth credentials for a shared inbox.
-///
-/// Prefer a profile that actually has a refresh token. When several do, the
-/// later `profiles.id` wins (the one most recently created, and after reconnect
-/// fan-out they all hold the same grant anyway). Never take list order blindly.
-pub fn select_imap_auth_profile(
-    profiles: &[TaxpayerProfile],
-    inbox_email: &str,
-) -> Option<TaxpayerProfile> {
-    let matching: Vec<&TaxpayerProfile> = profiles
-        .iter()
-        .filter(|profile| inbox_emails_match(profile.inbox_email(), inbox_email))
-        .collect();
-    if matching.is_empty() {
-        return None;
-    }
-
-    let mut with_refresh: Vec<&TaxpayerProfile> = matching
-        .iter()
-        .copied()
-        .filter(|profile| profile.has_usable_oauth_refresh())
-        .collect();
-    if !with_refresh.is_empty() {
-        with_refresh.sort_by_key(|profile| std::cmp::Reverse(profile.id));
-        return Some(with_refresh[0].clone());
-    }
-
-    Some(matching[0].clone())
-}
-
-/// Overlay the inbox-keyed grant onto the best matching profile.
-///
-/// The table is the source of truth after reconnect. Profile copies exist so
-/// Email Settings still shows Connected on every sibling.
+/// The profile whose app password is tried first for `inbox_email`.
 pub fn resolve_inbox_fetch_profile(
     db: &Database,
     inbox_email: &str,
 ) -> Result<Option<TaxpayerProfile>, crate::db::DbError> {
-    let profiles = db.list_profiles()?;
-    resolve_inbox_fetch_profile_from(
-        db,
-        inbox_email,
-        &profiles,
-        super::auth_oauth::google_sign_in_available(),
-    )
-}
-
-/// The profile whose credentials read `inbox_email`. With Google's sign-in available (`google`), a usable Google
-/// grant wins, as the inbox-keyed table is the source of truth after reconnect. Without it a grant cannot be renewed,
-/// so an app password the person chose for this inbox wins over it, and the grant is never overlaid: verification
-/// and the poll then use the same credential.
-fn resolve_inbox_fetch_profile_from(
-    db: &Database,
-    inbox_email: &str,
-    profiles: &[TaxpayerProfile],
-    google: bool,
-) -> Result<Option<TaxpayerProfile>, crate::db::DbError> {
-    Ok(
-        resolve_inbox_fetch_profiles_from(db, inbox_email, profiles, google)?
-            .into_iter()
-            .next(),
-    )
+    Ok(resolve_inbox_fetch_profiles(db, inbox_email)?
+        .into_iter()
+        .next())
 }
 
 /// Every credential the check may try for `inbox_email`, in order. App passwords are per-profile:
-/// the most recently verified exact credential first, then the others. The Google grant remains one
-/// inbox-keyed credential set.
+/// the most recently verified exact credential first, then the others.
 pub(crate) fn resolve_inbox_fetch_profiles(
     db: &Database,
     inbox_email: &str,
 ) -> Result<Vec<TaxpayerProfile>, crate::db::DbError> {
     let profiles = db.list_profiles()?;
-    resolve_inbox_fetch_profiles_from(
-        db,
-        inbox_email,
-        &profiles,
-        super::auth_oauth::google_sign_in_available(),
-    )
-}
-
-fn resolve_inbox_fetch_profiles_from(
-    db: &Database,
-    inbox_email: &str,
-    profiles: &[TaxpayerProfile],
-    _google: bool,
-) -> Result<Vec<TaxpayerProfile>, crate::db::DbError> {
-    let app_passwords = ordered_app_password_profiles(profiles, inbox_email);
-    if !app_passwords.is_empty() {
-        return Ok(app_passwords
-            .into_iter()
-            .map(|(_, profile)| profile.clone())
-            .collect());
-    }
-    let selected = select_imap_auth_profile(profiles, inbox_email);
-    let table = db
-        .inbox_oauth_tokens(inbox_email)?
-        .filter(InboxOAuthTokens::has_usable_refresh);
-
-    let Some(mut profile) = selected else {
-        return Ok(Vec::new());
-    };
-
-    if let Some(tokens) = table {
-        overlay_inbox_oauth(&mut profile, &tokens);
-        return Ok(vec![profile]);
-    }
-    if profile.email_auth_method == crate::profile::EmailAuthMethod::GoogleOAuth
-        && profile.has_usable_oauth_refresh()
-    {
-        return Ok(vec![profile]);
-    }
-
-    Ok(Vec::new())
+    Ok(ordered_app_password_profiles(&profiles, inbox_email)
+        .into_iter()
+        .cloned()
+        .collect())
 }
 
 /// Every verified app-password profile on `inbox_email`, in the order the check tries them.
@@ -139,7 +43,7 @@ fn resolve_inbox_fetch_profiles_from(
 fn ordered_app_password_profiles<'a>(
     profiles: &'a [TaxpayerProfile],
     inbox_email: &str,
-) -> Vec<(usize, &'a TaxpayerProfile)> {
+) -> Vec<&'a TaxpayerProfile> {
     let host_port = |profile: &TaxpayerProfile| {
         (
             profile
@@ -156,9 +60,7 @@ fn ordered_app_password_profiles<'a>(
         .enumerate()
         .filter(|(_, profile)| inbox_emails_match(profile.inbox_email(), inbox_email))
         .filter(|(_, profile)| {
-            profile.email_tracking_enabled
-                && profile.email_auth_method == crate::profile::EmailAuthMethod::AppPassword
-                && profile.has_verified_imap_app_password()
+            profile.email_tracking_enabled && profile.has_verified_imap_app_password()
         })
         .collect();
     candidates.sort_by(|(left_index, left), (right_index, right)| {
@@ -172,21 +74,12 @@ fn ordered_app_password_profiles<'a>(
         let selected_host_port = host_port(first);
         candidates.retain(|(_, profile)| host_port(profile) == selected_host_port);
     }
-    candidates
-}
-
-fn overlay_inbox_oauth(profile: &mut TaxpayerProfile, tokens: &InboxOAuthTokens) {
-    profile.email_auth_method = crate::profile::EmailAuthMethod::GoogleOAuth;
-    profile.oauth_access_token = Some(tokens.access_token.clone());
-    profile.oauth_refresh_token = Some(tokens.refresh_token.clone());
-    if !tokens.imap_user.trim().is_empty() {
-        profile.imap_email = Some(tokens.imap_user.clone());
-    }
+    candidates.into_iter().map(|(_, profile)| profile).collect()
 }
 
 /// Decide whether the cron job should keep running, and which credentials
 /// to use. Confirmation matching itself is TIN/form/period from the receipt,
-/// so Jane is confirmed even when Juan owns the grant.
+/// so Jane is confirmed even when Juan's app password reads the inbox.
 pub fn plan_email_poll_for_address(
     db: &Database,
     email_address: &str,
@@ -197,7 +90,7 @@ pub fn plan_email_poll_for_address(
 
 /// The same plan with the listed TINs and waiting state limited to one TIN
 /// root. Credential choice still uses every profile sharing the inbox: one
-/// sibling's grant can read mail that confirms another sibling's return.
+/// sibling's app password can read mail that confirms another sibling's return.
 pub fn plan_email_poll_for_address_scoped(
     db: &Database,
     email_address: &str,
@@ -234,14 +127,9 @@ pub fn plan_email_poll_for_address_scoped(
         matching_profiles.push(profile);
     }
 
-    let auth_profile = resolve_inbox_fetch_profile_from(
-        db,
-        email_address,
-        &matching_profiles,
-        super::auth_oauth::google_sign_in_available(),
-    )
-    .ok()
-    .flatten();
+    let auth_profile = ordered_app_password_profiles(&matching_profiles, email_address)
+        .first()
+        .map(|profile| (*profile).clone());
 
     EmailPollPlan {
         auth_profile,
@@ -254,11 +142,11 @@ pub fn plan_email_poll_for_address_scoped(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::db::{Database, ReceiptConfirmationOutcome, alert_kinds};
+    use crate::db::{Database, ReceiptConfirmationOutcome};
     use crate::filing_queue::mandatory_lab_1601c_draft;
     use crate::forms::FilingStatus;
     use crate::forms::form_1601c::Form1601CDraft;
-    use crate::profile::{EmailAuthMethod, TaxpayerProfile};
+    use crate::profile::TaxpayerProfile;
     use crate::receipt::BirReceiptConfirmation;
 
     const SHARED_INBOX: &str = "filer@example.com";
@@ -279,7 +167,6 @@ mod tests {
             "business_start_date": "2020-01-01"
         }))
         .expect("shared-inbox fixture must deserialize");
-        profile.email_auth_method = EmailAuthMethod::GoogleOAuth;
         profile.email_tracking_enabled = true;
         profile.imap_email = Some(SHARED_INBOX.to_string());
         profile
@@ -307,9 +194,6 @@ mod tests {
         verified_at: Option<&str>,
     ) -> TaxpayerProfile {
         let mut profile = profile(seg1, name);
-        profile.email_auth_method = EmailAuthMethod::AppPassword;
-        profile.oauth_access_token = None;
-        profile.oauth_refresh_token = None;
         profile.imap_app_password = Some(password.to_string());
         profile.imap_host = Some(host.to_string());
         profile.imap_port = Some(993);
@@ -344,7 +228,7 @@ mod tests {
         let candidates = [replaced, replacement];
         let selected = ordered_app_password_profiles(&candidates, SHARED_INBOX)
             .first()
-            .map(|(_, profile)| *profile)
+            .copied()
             .expect("a verified app-password credential");
         assert_eq!(selected.full_name, "Jane");
     }
@@ -380,15 +264,12 @@ mod tests {
         );
         let candidates = [tracking_off, other_host, unverified, verified.clone()];
         let selected: Vec<&TaxpayerProfile> =
-            ordered_app_password_profiles(&candidates, SHARED_INBOX)
-                .into_iter()
-                .map(|(_, profile)| profile)
-                .collect();
+            ordered_app_password_profiles(&candidates, SHARED_INBOX);
         assert_eq!(selected.len(), 1);
         assert_eq!(selected[0].full_name, verified.full_name);
     }
 
-    /// With no verified app password and no usable Google grant, there is no credential to try:
+    /// With no verified app password, there is no credential to try:
     /// the stored-but-untested password is not fallback material.
     #[test]
     fn an_unverified_app_password_is_not_a_poll_credential() {
@@ -403,9 +284,8 @@ mod tests {
                 None,
             ),
         );
-        let profiles = db.list_profiles().unwrap();
         assert!(
-            resolve_inbox_fetch_profiles_from(&db, SHARED_INBOX, &profiles, false)
+            resolve_inbox_fetch_profiles(&db, SHARED_INBOX)
                 .unwrap()
                 .is_empty()
         );
@@ -442,10 +322,10 @@ mod tests {
         assert!(auth.has_verified_imap_app_password());
     }
 
-    /// #611: verification is for the exact mailbox/host/port/password. Changing any of them, or changing
-    /// the sign-in method, makes the stored verification inapplicable.
+    /// #611: verification is for the exact mailbox/host/port/password. Changing any of them
+    /// makes the stored verification inapplicable.
     #[test]
-    fn verification_is_bound_to_the_exact_host_port_password_and_method() {
+    fn verification_is_bound_to_the_exact_host_port_and_password() {
         let mut profile = app_password_profile(
             "111",
             "Alejandro",
@@ -454,7 +334,6 @@ mod tests {
             Some("2026-01-01T00:00:00Z"),
         );
         assert!(profile.has_verified_imap_app_password());
-        let original_host = profile.imap_host.clone();
         let original = profile.clone();
         profile.imap_host = Some("imap.two.test".to_string());
         profile.sync_imap_app_password_credential_identity(Some(&original));
@@ -467,246 +346,6 @@ mod tests {
         profile.imap_app_password = Some("other-fixture-password".to_string());
         profile.sync_imap_app_password_credential_identity(Some(&original));
         assert!(!profile.has_verified_imap_app_password());
-        profile = original.clone();
-        profile.imap_host = original_host;
-        profile.email_auth_method = EmailAuthMethod::GoogleOAuth;
-        profile.sync_imap_app_password_credential_identity(Some(&original));
-        assert!(!profile.has_verified_imap_app_password());
-    }
-
-    /// #504/#549 review: a mailbox connected to Google in an earlier build, switched to an app password without pressing
-    /// Disconnect. The app password the person chose reads the inbox (the same credential Verify used), whether or not
-    /// this build has Google's sign-in.
-    #[test]
-    fn a_chosen_app_password_wins_over_a_grant_this_build_cannot_renew() {
-        let db = Database::open_ephemeral().unwrap();
-        let mut juan = crate::filing_queue::mandatory_lab_1601c_profile();
-        juan.imap_email = Some(SHARED_INBOX.to_string());
-        let juan = save(&db, juan);
-        db.persist_google_oauth_for_inbox(SHARED_INBOX, "access-old", "refresh-old", None)
-            .unwrap();
-        let mut switched = db.get_profile(&juan.tin.full()).unwrap().unwrap();
-        switched.email_auth_method = EmailAuthMethod::AppPassword;
-        switched.imap_app_password = Some("abcdabcdabcdabcd".to_string());
-        switched.imap_host = Some("imap.chosen.test".to_string());
-        switched.imap_port = Some(993);
-        let key = switched.ensure_imap_app_password_credential_key().unwrap();
-        switched.mark_imap_app_password_verified(&key, chrono::Utc::now());
-        switched.email_tracking_enabled = true;
-        save(&db, switched);
-        let mut verified = db.get_profile(&juan.tin.full()).unwrap().unwrap();
-        let key = verified.ensure_imap_app_password_credential_key().unwrap();
-        verified.mark_imap_app_password_verified(&key, chrono::Utc::now());
-        verified.email_tracking_enabled = true;
-        save(&db, verified);
-        let profiles = db.list_profiles().unwrap();
-
-        let without = resolve_inbox_fetch_profile_from(&db, SHARED_INBOX, &profiles, false)
-            .unwrap()
-            .expect("a profile reads the inbox");
-        assert_eq!(without.email_auth_method, EmailAuthMethod::AppPassword);
-        assert_eq!(
-            without.imap_app_password.as_deref(),
-            Some("abcdabcdabcdabcd")
-        );
-
-        let with = resolve_inbox_fetch_profile_from(&db, SHARED_INBOX, &profiles, true)
-            .unwrap()
-            .expect("a profile reads the inbox");
-        assert_eq!(with.email_auth_method, EmailAuthMethod::AppPassword);
-        assert_eq!(with.imap_app_password.as_deref(), Some("abcdabcdabcdabcd"));
-        assert_eq!(with.imap_host.as_deref(), Some("imap.chosen.test"));
-        assert_eq!(with.imap_port, Some(993));
-    }
-
-    #[test]
-    fn poller_uses_second_profile_when_first_refresh_is_empty() {
-        let first = {
-            let mut profile = profile("111", "Alejandro");
-            profile.oauth_refresh_token = None;
-            profile.oauth_access_token = Some("access-dead".to_string());
-            profile
-        };
-        let second = {
-            let mut profile = profile("222", "Jane");
-            profile.oauth_access_token = Some("access-good".to_string());
-            profile.oauth_refresh_token = Some("refresh-good".to_string());
-            profile
-        };
-
-        let selected = select_imap_auth_profile(&[first, second], SHARED_INBOX)
-            .expect("a sibling with a refresh token must win");
-        assert_eq!(selected.full_name, "Jane");
-        assert_eq!(
-            selected.oauth_refresh_token.as_deref(),
-            Some("refresh-good")
-        );
-    }
-
-    #[test]
-    fn poller_prefers_later_profile_id_when_both_have_refresh_tokens() {
-        let mut first = profile("111", "Alejandro");
-        first.id = Some(1);
-        first.oauth_refresh_token = Some("refresh-stale".to_string());
-        let mut second = profile("222", "Jane");
-        second.id = Some(4);
-        second.oauth_refresh_token = Some("refresh-good".to_string());
-
-        let selected = select_imap_auth_profile(&[first, second], SHARED_INBOX)
-            .expect("later reconnect proxy is higher id");
-        assert_eq!(selected.full_name, "Jane");
-    }
-
-    #[test]
-    fn reconnect_overwrites_tokens_on_every_sibling_and_the_inbox_row() {
-        let db = Database::open_in_memory_for_tests().expect("in-memory db");
-        let alejandro = save(&db, {
-            let mut profile = profile("111", "Alejandro");
-            profile.oauth_refresh_token = Some("refresh-dead".to_string());
-            profile.oauth_access_token = Some("access-dead".to_string());
-            profile
-        });
-        let jane = save(&db, profile("222", "Jane"));
-        assert!(alejandro.id.unwrap() < jane.id.unwrap());
-
-        db.record_alert(
-            Some(&alejandro.tin.full()),
-            alert_kinds::GOOGLE_OAUTH_REFRESH_FAILED,
-            crate::db::AlertSeverity::Error,
-            "Email confirmation checking has stopped",
-            "invalid_grant",
-            crate::db::AlertAction::ReconnectGoogleAccount,
-        )
-        .unwrap();
-
-        db.persist_google_oauth_for_inbox(
-            SHARED_INBOX,
-            "access-new",
-            "refresh-new",
-            Some(&jane.tin.full()),
-        )
-        .expect("reconnect persists");
-
-        let table = db
-            .inbox_oauth_tokens(SHARED_INBOX)
-            .expect("table read")
-            .expect("inbox row exists");
-        assert_eq!(table.refresh_token, "refresh-new");
-        assert_eq!(table.imap_user, SHARED_INBOX);
-
-        for tin in [alejandro.tin.full(), jane.tin.full()] {
-            let stored = db.get_profile(&tin).unwrap().unwrap();
-            assert_eq!(
-                stored.oauth_refresh_token.as_deref(),
-                Some("refresh-new"),
-                "sibling {} must receive the new grant",
-                stored.full_name
-            );
-        }
-
-        let plan = plan_email_poll_for_address(&db, SHARED_INBOX, chrono::Utc::now());
-        let auth = plan.auth_profile.expect("poller has credentials");
-        assert_eq!(
-            auth.oauth_refresh_token.as_deref(),
-            Some("refresh-new"),
-            "poller must not keep Alejandro's dead refresh"
-        );
-        assert!(
-            db.list_active_alerts(Some(&alejandro.tin.full()))
-                .unwrap()
-                .iter()
-                .all(|alert| alert.kind != alert_kinds::GOOGLE_OAUTH_REFRESH_FAILED),
-            "reconnect must clear GOOGLE_OAUTH_REFRESH_FAILED for every TIN on this inbox"
-        );
-    }
-
-    #[test]
-    fn empty_refresh_is_rejected_and_does_not_leave_connected_dead_tokens() {
-        let db = Database::open_in_memory_for_tests().expect("in-memory db");
-        save(&db, {
-            let mut profile = profile("111", "Alejandro");
-            profile.oauth_refresh_token = Some("refresh-dead".to_string());
-            profile
-        });
-
-        let err = db
-            .persist_google_oauth_for_inbox(SHARED_INBOX, "access-new", "   ", None)
-            .expect_err("empty refresh must fail closed");
-        assert!(format!("{err}").contains("refresh token"), "{err}");
-
-        let stored = db.get_profile("11100000000000").unwrap().unwrap();
-        assert_eq!(
-            stored.oauth_refresh_token.as_deref(),
-            Some("refresh-dead"),
-            "a failed reconnect must not clear or replace the stored refresh"
-        );
-        assert!(db.inbox_oauth_tokens(SHARED_INBOX).unwrap().is_none());
-    }
-
-    #[test]
-    fn disconnect_clears_siblings_and_the_inbox_row() {
-        let db = Database::open_in_memory_for_tests().expect("in-memory db");
-        save(&db, {
-            let mut profile = profile("111", "Alejandro");
-            profile.oauth_refresh_token = Some("refresh-dead".to_string());
-            profile
-        });
-        save(&db, {
-            let mut profile = profile("222", "Jane");
-            profile.oauth_refresh_token = Some("refresh-jane".to_string());
-            profile
-        });
-        db.persist_google_oauth_for_inbox(SHARED_INBOX, "access-new", "refresh-new", None)
-            .unwrap();
-
-        db.record_alert(
-            Some("11100000000000"),
-            alert_kinds::GOOGLE_OAUTH_REFRESH_FAILED,
-            crate::db::AlertSeverity::Error,
-            "Email confirmation checking has stopped",
-            "invalid_grant",
-            crate::db::AlertAction::ReconnectGoogleAccount,
-        )
-        .unwrap();
-
-        db.disconnect_google_oauth_for_inbox(SHARED_INBOX)
-            .expect("disconnect");
-
-        assert!(db.inbox_oauth_tokens(SHARED_INBOX).unwrap().is_none());
-        for tin in ["11100000000000", "22200000000000"] {
-            let stored = db.get_profile(tin).unwrap().unwrap();
-            assert!(
-                !stored.has_usable_oauth_refresh(),
-                "{} still has a refresh token",
-                stored.full_name
-            );
-        }
-        assert!(
-            db.list_active_alerts(Some("11100000000000"))
-                .unwrap()
-                .iter()
-                .all(|alert| alert.kind != alert_kinds::GOOGLE_OAUTH_REFRESH_FAILED)
-        );
-    }
-
-    #[test]
-    fn table_tokens_win_over_first_profile_dead_refresh() {
-        let db = Database::open_in_memory_for_tests().expect("in-memory db");
-        save(&db, {
-            let mut profile = profile("111", "Alejandro");
-            profile.oauth_refresh_token = Some("refresh-dead".to_string());
-            profile.oauth_access_token = Some("access-dead".to_string());
-            profile
-        });
-        save(&db, profile("222", "Jane"));
-        db.persist_google_oauth_for_inbox("Filer@Example.com", "access-new", "refresh-new", None)
-            .unwrap();
-
-        let auth = resolve_inbox_fetch_profile(&db, SHARED_INBOX)
-            .unwrap()
-            .expect("inbox grant");
-        assert_eq!(auth.oauth_refresh_token.as_deref(), Some("refresh-new"));
-        assert!(inbox_emails_match(auth.inbox_email(), SHARED_INBOX));
     }
 
     /// A lab 1601C of `year`/`month` sent by the worker's own path (for real unless `dry_run`), then given the send
@@ -862,23 +501,18 @@ mod tests {
     }
 
     #[test]
-    fn receipt_confirms_jane_when_juan_owns_the_inbox_grant() {
+    fn receipt_confirms_jane_when_juan_reads_the_inbox() {
         let db = Database::open_in_memory_for_tests().expect("in-memory db");
         let mut juan = profile("000", "Juan");
-        juan.oauth_refresh_token = Some("refresh-juan".to_string());
-        juan.oauth_access_token = Some("access-juan".to_string());
         save(&db, juan);
-        db.persist_google_oauth_for_inbox(SHARED_INBOX, "access-juan", "refresh-juan", None)
-            .unwrap();
+        db.verify_mailbox_for_tests(SHARED_INBOX);
 
         let mut jane = crate::filing_queue::mandatory_lab_1601c_profile();
         jane.tin.branch = "00001".to_string();
         jane.full_name = "Jane".to_string();
         jane.email = SHARED_INBOX.to_string();
         jane.imap_email = Some(SHARED_INBOX.to_string());
-        jane.email_auth_method = EmailAuthMethod::GoogleOAuth;
         jane.email_tracking_enabled = true;
-        jane.oauth_refresh_token = None;
         save(&db, jane);
 
         let mut queued = mandatory_lab_1601c_draft();
@@ -887,9 +521,8 @@ mod tests {
         assert_eq!(submitted.status, FilingStatus::Submitted);
 
         let plan = plan_email_poll_for_address(&db, SHARED_INBOX, chrono::Utc::now());
-        let auth = plan.auth_profile.expect("Juan's grant");
+        let auth = plan.auth_profile.expect("Juan's app password");
         assert_eq!(auth.full_name, "Juan");
-        assert_eq!(auth.oauth_refresh_token.as_deref(), Some("refresh-juan"));
         assert!(
             plan.still_pending,
             "Jane's Submitted 1601-C must keep the inbox poller running"
@@ -927,16 +560,13 @@ mod tests {
     fn a_bir_email_never_confirms_a_dry_run_and_a_dry_run_waits_for_no_email() {
         let db = Database::open_in_memory_for_tests().expect("in-memory db");
         let mut juan = profile("000", "Juan");
-        juan.oauth_refresh_token = Some("refresh-juan".to_string());
         save(&db, juan);
-        db.persist_google_oauth_for_inbox(SHARED_INBOX, "access-juan", "refresh-juan", None)
-            .unwrap();
+        db.verify_mailbox_for_tests(SHARED_INBOX);
         let mut jane = crate::filing_queue::mandatory_lab_1601c_profile();
         jane.tin.branch = "00001".to_string();
         jane.full_name = "Jane".to_string();
         jane.email = SHARED_INBOX.to_string();
         jane.imap_email = Some(SHARED_INBOX.to_string());
-        jane.email_auth_method = EmailAuthMethod::GoogleOAuth;
         jane.email_tracking_enabled = true;
         save(&db, jane);
 
@@ -992,18 +622,5 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(dry_after.status, FilingStatus::Submitted);
-    }
-
-    #[test]
-    fn case_insensitive_inbox_match_still_selects_credentials() {
-        let mut alejandro = profile("111", "Alejandro");
-        alejandro.imap_email = Some("Filer@Example.com".to_string());
-        alejandro.oauth_refresh_token = None;
-        let mut jane = profile("222", "Jane");
-        jane.imap_email = Some(SHARED_INBOX.to_string());
-        jane.oauth_refresh_token = Some("refresh-good".to_string());
-
-        let selected = select_imap_auth_profile(&[alejandro, jane], "Filer@Example.com").unwrap();
-        assert_eq!(selected.full_name, "Jane");
     }
 }

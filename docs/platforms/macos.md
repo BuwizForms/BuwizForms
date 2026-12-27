@@ -86,7 +86,7 @@ there, but nobody has run it on that platform.
   a Print button. If the preview window cannot open, the app writes the
   HTML to a temporary file and opens it in the default browser.
 - Export dialogs are always the native macOS dialogs.
-- No screen offers calendar export (.ics), Google Calendar, unlock with
+- No screen offers calendar export (.ics), unlock with
   Touch ID, or printing a receipt as PDF; that code exists in the core
   crates and `nsh/src/auth.rs` but has no control in `nsh/screens` or
   `nsh/shell`.

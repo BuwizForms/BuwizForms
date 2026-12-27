@@ -140,7 +140,7 @@ there, but nobody has run it on that platform.
   uses backslashes, to avoid the Windows security prompt.
 - Export dialogs use the native Windows dialogs: Settings → Transfer →
   Export (profile) and the print preview's Save as PDF.
-- No screen offers calendar export (.ics), Google Calendar, unlock with
+- No screen offers calendar export (.ics), unlock with
   Windows Hello, or printing a receipt as PDF; that code exists in the
   core crates and `nsh/src/auth.rs` but has no control in `nsh/screens` or
   `nsh/shell`.
