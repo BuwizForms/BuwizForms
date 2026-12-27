@@ -23,21 +23,40 @@ Every UI task also returns:
 - screenshots of each state it changed, before and after where there is a before;
 - one screen recording of the flow from start to end, as a person would do it, under two minutes, `.mp4`. Phones: `--record`. Desktops: the machine's own recorder. A recorder is a camera, not a hand, so any recorder is fine.
 
-Never record the maintainer's own screen: a system recording captures whatever else is on it, and the file goes into a repository.
+Never record the maintainer's own screen: a system recording captures whatever else is on it, and the file is posted on a public pull request.
 
 ## Print proofs
 
 Render print proofs through the app's own print path (`staticize` in `crates/bir-app-api/src/static_html.rs`, then `print_sheet.rs`), never from the raw frozen HTML: the raw sheet is not what the filer prints. Use the demo taxpayer and invented values only.
 
-## The acceptance rule for a proof branch
+## The acceptance rule for a proof
 
-A proof is accepted only when its branch (a `try/` branch or the pull request's own) holds all of these:
+The branch holds the recipe files that drove the app, under `agent-recipes/`. Everything else is posted on the pull request (below). `main`, and every branch that is merged, hold no picture, recording or report. A machine without a pull request hands the files over with its report.
 
-1. The recipe files that drove the app, under `agent-recipes/`.
+A proof is accepted only when the pull request holds all of these:
+
+1. The recipes, by path and commit.
 2. The `report.json` and `report.md` that `just e2e` or `gpui-agent-cli` wrote.
-3. A README whose first line is `driver: gpui-agent-cli <version>`, which names the recipe, the app commit, and for phones the NSH commits and runtime hash; then one line per file saying what it shows and what it does not.
-4. The pictures and the recording, under `proof/` or `evidence/`.
+3. A proof comment whose first line is `driver: gpui-agent-cli <version>`, which names the recipe, the app commit, and for phones the NSH commits and runtime hash; then one line per file saying what it shows and what it does not.
+4. The pictures and the recording.
 
-A README that mentions real mouse, real keys, CGEvent, Simulator input, `adb shell input`, uiautomator, osascript, simctl taps, xdotool, UI Automation or any tool of the machine's own is not accepted, whatever it shows.
+A proof comment that mentions real mouse, real keys, CGEvent, Simulator input, `adb shell input`, uiautomator, osascript, simctl taps, xdotool, UI Automation or any tool of the machine's own is not accepted, whatever it shows.
+
+### How to post the files from the command line
+
+The files go on a throw-away branch named `evidence/<pull request number>`. It is never merged and never the head of a pull request, and it starts no workflow. Make it in a folder of its own that holds only the proof files, outside the checkout, so that it carries no code:
+
+```sh
+cd <folder with the proof files only>
+git init -b evidence/<number> . && git add . && git commit -m "Proof of #<number>"
+git push https://github.com/eBIRForms/eBIRForms.git evidence/<number>
+git rev-parse HEAD                              # the commit for the links
+gh pr comment <number> -R eBIRForms/eBIRForms --body-file <proof comment>
+```
+
+- The proof comment links every file by that commit, never by the branch, so a later push does not change what a link shows: `https://github.com/eBIRForms/eBIRForms/blob/<commit>/<file>`. A picture shows in the comment with `![what it shows](https://github.com/eBIRForms/eBIRForms/raw/<commit>/<file>)`.
+- A second round of proof is a new commit on the same branch and a new comment.
+- The repository is public: demo taxpayers and invented values only.
+- Whoever merges or closes the pull request deletes the branch 30 days later: `git push https://github.com/eBIRForms/eBIRForms.git --delete evidence/<number>`. The links may stop working then. What remains is the comment, with its one line per file.
 
 The role that ordered the proof looks at the pictures and the recording itself before it accepts the work. A text report alone is not proof for UI work.
