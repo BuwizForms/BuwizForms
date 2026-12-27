@@ -145,6 +145,21 @@ write_pdf / raster`), validated and stamped by `crates/bir-print::pdf_output`.
    inside its box on every page of all 44 forms.
 4. Official PDFs are used to compare by eye. They are not used to print.
 
+### Rules every sheet keeps
+
+- One drawing for all forms: preview, PDF and printer paint the same `PageOps`.
+  A form that needs something new gets it in `crates/bir-sheet`, for every
+  form; a form's own wording or rounding belongs in its fill, never in
+  `SheetCanvas.tsx`.
+- Everything is measured in points (1/72 inch). Only `SheetCanvas.tsx` turns
+  points into screen units (`SHEET_PT`).
+- The paper stays white and the print keeps its colours in both app themes.
+- The boxes of a comb are places for characters inside one field, not fields.
+- Rows come from the form and are checked there. The sheet prints the rows it
+  is given and never adds, drops or shortens one by itself.
+- A printed box takes part in the form guide only when its key leads to a row
+  of the form page. `focusBridge.ts` says how boxes light up together.
+
 Platform print details are in [macOS](platforms/macos.md),
 [Windows](platforms/windows.md) and [Linux](platforms/linux.md).
 
