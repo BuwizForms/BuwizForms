@@ -1,7 +1,7 @@
 //! Actionable application health events.
 //!
 //! These are conditions *this app* hit that a user can do something about — an
-//! expired Google token, a profile row this build cannot deserialize. They are
+//! mailbox that needs a new check, a profile row this build cannot deserialize. They are
 //! deliberately separate from `bir_notices`, which carries BIR's own external
 //! announcements and is not about the health of this installation.
 //!
@@ -47,8 +47,6 @@ impl AlertSeverity {
 /// with a button that goes nowhere.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AlertAction {
-    /// Open Profile → Email Settings to re-run the Google OAuth consent flow.
-    ReconnectGoogleAccount,
     /// Open the profile manager; a stored profile needs attention.
     OpenProfileManager,
     /// Nothing to click; the text is the whole message.
@@ -58,7 +56,6 @@ pub enum AlertAction {
 impl AlertAction {
     pub fn as_str(self) -> &'static str {
         match self {
-            AlertAction::ReconnectGoogleAccount => "reconnect_google_account",
             AlertAction::OpenProfileManager => "open_profile_manager",
             AlertAction::None => "none",
         }
@@ -66,7 +63,6 @@ impl AlertAction {
 
     fn from_str(s: &str) -> Self {
         match s {
-            "reconnect_google_account" => AlertAction::ReconnectGoogleAccount,
             "open_profile_manager" => AlertAction::OpenProfileManager,
             _ => AlertAction::None,
         }
@@ -75,7 +71,6 @@ impl AlertAction {
     /// The button label, or `None` when the alert is purely informational.
     pub fn label(self) -> Option<&'static str> {
         match self {
-            AlertAction::ReconnectGoogleAccount => Some("Reconnect Google Account"),
             AlertAction::OpenProfileManager => Some("Open Profile Manager"),
             AlertAction::None => None,
         }
@@ -127,8 +122,6 @@ impl_pii_format!(AppAlert, tin, title, detail);
 /// Stable `kind` keys. Centralised so recording and resolving cannot drift apart —
 /// a mismatch would leave an alert on screen forever after the cause was fixed.
 pub mod kinds {
-    /// Google rejected the OAuth refresh token; email polling is not working.
-    pub const GOOGLE_OAUTH_REFRESH_FAILED: &str = "google_oauth_refresh_failed";
     /// A profile row could not be deserialized and was skipped from the list.
     pub const PROFILE_ROW_UNREADABLE: &str = "profile_row_unreadable";
     /// The "test notification" heartbeat a profile can switch on. Recorded as
@@ -195,7 +188,7 @@ impl Database {
     /// Active alerts, optionally filtered to one profile.
     ///
     /// - `Some(tin)` — that profile's alerts plus application-wide ones.
-    ///   App-wide alerts are always included: a broken Google connection affects
+    ///   App-wide alerts are always included: a problem with the whole app affects
     ///   the user whichever profile is selected, and hiding it behind profile
     ///   switching is how it goes unnoticed for a week.
     /// - `None` — **everything**, unfiltered.
@@ -243,8 +236,8 @@ impl Database {
     /// Mark a condition resolved so it leaves the list.
     ///
     /// Takes the `kind` rather than a row id so the code that *fixes* a problem
-    /// can clear it without having to know which row it produced — the OAuth
-    /// success path calls this without ever having seen the alert.
+    /// can clear it without having to know which row it produced — a successful
+    /// check calls this without ever having seen the alert.
     pub fn resolve_alert(&self, tin: Option<&str>, kind: &str) -> Result<(), DbError> {
         self.conn.execute(
             "UPDATE app_alerts SET resolved_at = datetime('now')
@@ -275,31 +268,32 @@ mod tests {
 
     const TIN_A: &str = "111456789000";
     const TIN_B: &str = "222456789000";
+    const MAIL_CHECK_FAILED: &str = "mail_check_failed";
 
     fn db() -> Database {
         Database::open_in_memory_for_tests().expect("in-memory db")
     }
 
-    fn record_oauth_failure(db: &Database, tin: Option<&str>) {
+    fn record_mail_failure(db: &Database, tin: Option<&str>) {
         db.record_alert(
             tin,
-            kinds::GOOGLE_OAUTH_REFRESH_FAILED,
+            MAIL_CHECK_FAILED,
             AlertSeverity::Error,
-            "Gmail connection needs attention",
-            "invalid_grant: Token has been expired or revoked.",
-            AlertAction::ReconnectGoogleAccount,
+            "Email confirmation checking has stopped",
+            "The mailbox refused the app password.",
+            AlertAction::OpenProfileManager,
         )
         .expect("alert records");
     }
 
     /// The whole reason this table has a unique index. The email cron retries
-    /// every 60 seconds, so a broken token reports ~1,440 times a day. Without
+    /// every 60 seconds, so a broken mailbox reports ~1,440 times a day. Without
     /// upsert the page would be unusable within an hour.
     #[test]
     fn repeated_reports_collapse_into_one_row_with_a_count() {
         let db = db();
         for _ in 0..500 {
-            record_oauth_failure(&db, Some(TIN_A));
+            record_mail_failure(&db, Some(TIN_A));
         }
 
         let alerts = db.list_active_alerts(Some(TIN_A)).unwrap();
@@ -310,9 +304,9 @@ mod tests {
     #[test]
     fn first_seen_is_preserved_while_last_seen_advances() {
         let db = db();
-        record_oauth_failure(&db, Some(TIN_A));
+        record_mail_failure(&db, Some(TIN_A));
         let first = db.list_active_alerts(Some(TIN_A)).unwrap()[0].clone();
-        record_oauth_failure(&db, Some(TIN_A));
+        record_mail_failure(&db, Some(TIN_A));
         let again = db.list_active_alerts(Some(TIN_A)).unwrap()[0].clone();
 
         assert_eq!(
@@ -325,7 +319,7 @@ mod tests {
     #[test]
     fn alerts_are_scoped_to_their_profile() {
         let db = db();
-        record_oauth_failure(&db, Some(TIN_A));
+        record_mail_failure(&db, Some(TIN_A));
 
         assert_eq!(db.list_active_alerts(Some(TIN_A)).unwrap().len(), 1);
         assert!(
@@ -339,7 +333,7 @@ mod tests {
     #[test]
     fn application_wide_alerts_show_under_every_profile() {
         let db = db();
-        record_oauth_failure(&db, None);
+        record_mail_failure(&db, None);
 
         for tin in [Some(TIN_A), Some(TIN_B), None] {
             assert_eq!(
@@ -356,7 +350,7 @@ mod tests {
     fn app_wide_alerts_deduplicate_despite_null_tin() {
         let db = db();
         for _ in 0..10 {
-            record_oauth_failure(&db, None);
+            record_mail_failure(&db, None);
         }
 
         let alerts = db.list_active_alerts(None).unwrap();
@@ -369,13 +363,13 @@ mod tests {
     /// `active_session_tin` is only set when the hide_tax_profiles privacy
     /// setting is on, so the default configuration passes None forever. The
     /// first cut treated that as app-wide-only, so the Notifications page said
-    /// "Nothing needs your attention" while a profile-scoped OAuth failure was
+    /// "Nothing needs your attention" while a profile-scoped mail failure was
     /// firing every 60 seconds. Caught by running the app, not by these tests.
     #[test]
     fn no_filter_shows_profile_scoped_alerts_too() {
         let db = db();
-        record_oauth_failure(&db, Some(TIN_A));
-        record_oauth_failure(&db, Some(TIN_B));
+        record_mail_failure(&db, Some(TIN_A));
+        record_mail_failure(&db, Some(TIN_B));
         db.record_alert(
             None,
             kinds::PROFILE_ROW_UNREADABLE,
@@ -403,7 +397,7 @@ mod tests {
         assert_eq!(
             db.record_alert(
                 Some(TIN_A),
-                kinds::GOOGLE_OAUTH_REFRESH_FAILED,
+                MAIL_CHECK_FAILED,
                 AlertSeverity::Error,
                 "t",
                 "d",
@@ -418,7 +412,7 @@ mod tests {
             assert_eq!(
                 db.record_alert(
                     Some(TIN_A),
-                    kinds::GOOGLE_OAUTH_REFRESH_FAILED,
+                    MAIL_CHECK_FAILED,
                     AlertSeverity::Error,
                     "t",
                     "d",
@@ -431,12 +425,11 @@ mod tests {
         }
 
         // Dismissed, then it comes back: that IS news again.
-        db.resolve_alert(Some(TIN_A), kinds::GOOGLE_OAUTH_REFRESH_FAILED)
-            .unwrap();
+        db.resolve_alert(Some(TIN_A), MAIL_CHECK_FAILED).unwrap();
         assert_eq!(
             db.record_alert(
                 Some(TIN_A),
-                kinds::GOOGLE_OAUTH_REFRESH_FAILED,
+                MAIL_CHECK_FAILED,
                 AlertSeverity::Error,
                 "t",
                 "d",
@@ -460,7 +453,7 @@ mod tests {
     #[test]
     fn distinct_kinds_stay_separate() {
         let db = db();
-        record_oauth_failure(&db, Some(TIN_A));
+        record_mail_failure(&db, Some(TIN_A));
         db.record_alert(
             Some(TIN_A),
             kinds::PROFILE_ROW_UNREADABLE,
@@ -477,9 +470,8 @@ mod tests {
     #[test]
     fn resolving_removes_it_from_the_active_list() {
         let db = db();
-        record_oauth_failure(&db, Some(TIN_A));
-        db.resolve_alert(Some(TIN_A), kinds::GOOGLE_OAUTH_REFRESH_FAILED)
-            .unwrap();
+        record_mail_failure(&db, Some(TIN_A));
+        db.resolve_alert(Some(TIN_A), MAIL_CHECK_FAILED).unwrap();
 
         assert!(db.list_active_alerts(Some(TIN_A)).unwrap().is_empty());
     }
@@ -490,12 +482,11 @@ mod tests {
     #[test]
     fn a_recurrence_after_resolution_reappears() {
         let db = db();
-        record_oauth_failure(&db, Some(TIN_A));
-        db.resolve_alert(Some(TIN_A), kinds::GOOGLE_OAUTH_REFRESH_FAILED)
-            .unwrap();
+        record_mail_failure(&db, Some(TIN_A));
+        db.resolve_alert(Some(TIN_A), MAIL_CHECK_FAILED).unwrap();
         assert!(db.list_active_alerts(Some(TIN_A)).unwrap().is_empty());
 
-        record_oauth_failure(&db, Some(TIN_A));
+        record_mail_failure(&db, Some(TIN_A));
         let alerts = db.list_active_alerts(Some(TIN_A)).unwrap();
         assert_eq!(alerts.len(), 1, "a recurring condition must resurface");
         assert_eq!(alerts[0].occurrences, 2, "and keep its history");
@@ -504,7 +495,7 @@ mod tests {
     #[test]
     fn dismissing_by_id_hides_only_that_alert() {
         let db = db();
-        record_oauth_failure(&db, Some(TIN_A));
+        record_mail_failure(&db, Some(TIN_A));
         db.record_alert(
             Some(TIN_A),
             kinds::PROFILE_ROW_UNREADABLE,
@@ -536,7 +527,7 @@ mod tests {
             AlertAction::None,
         )
         .unwrap();
-        record_oauth_failure(&db, Some(TIN_A));
+        record_mail_failure(&db, Some(TIN_A));
 
         let alerts = db.list_active_alerts(Some(TIN_A)).unwrap();
         assert_eq!(alerts[0].severity, AlertSeverity::Error);
@@ -546,12 +537,12 @@ mod tests {
     #[test]
     fn severity_and_action_round_trip_through_the_database() {
         let db = db();
-        record_oauth_failure(&db, Some(TIN_A));
+        record_mail_failure(&db, Some(TIN_A));
 
         let a = &db.list_active_alerts(Some(TIN_A)).unwrap()[0];
         assert_eq!(a.severity, AlertSeverity::Error);
-        assert_eq!(a.action, AlertAction::ReconnectGoogleAccount);
-        assert_eq!(a.action.label(), Some("Reconnect Google Account"));
+        assert_eq!(a.action, AlertAction::OpenProfileManager);
+        assert_eq!(a.action.label(), Some("Open Profile Manager"));
     }
 }
 
@@ -560,7 +551,7 @@ mod tests {
 /// Real alerts only appear when something is actually broken, which makes the
 /// page awkward to check: the first attempt at verifying it produced an empty
 /// screen and it was not obvious whether that meant "working" or "broken".
-/// These give every severity and both action buttons something to draw.
+/// These give every severity and the action button something to draw.
 ///
 /// Guarded by `debug_assertions` so it cannot ship. It is additive and
 /// idempotent - `record_alert` upserts, so repeated calls bump occurrences
@@ -573,9 +564,8 @@ impl Database {
             "example_error",
             AlertSeverity::Error,
             "Email confirmation checking has stopped",
-            "Google rejected the token refresh - invalid_grant: Token has been expired or \
-             revoked. Reconnect your Google account in Profile > Email Settings.",
-            AlertAction::ReconnectGoogleAccount,
+            "The mailbox refused the app password. Save a new one in Profile > Confirmation inbox.",
+            AlertAction::OpenProfileManager,
         )?;
         self.record_alert(
             None,

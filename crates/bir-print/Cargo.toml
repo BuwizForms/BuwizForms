@@ -4,7 +4,7 @@ version = "1.0.3"
 edition = "2021"
 license.workspace = true
 description = "Buwiz Forms print and frozen-HTML rendering."
-repository = "https://github.com/eBIRForms/eBIRForms"
+repository = "https://github.com/BuwizForms/BuwizForms"
 
 [features]
 # Evidence-only frozen-HTML rendering and WebKit PDF normalization. Shipped binaries leave this off.

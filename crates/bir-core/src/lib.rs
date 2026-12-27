@@ -60,7 +60,6 @@ pub mod filing_queue;
 pub mod form;
 pub mod form_rules;
 pub mod forms;
-pub mod google_calendar;
 pub mod http_timeouts;
 pub mod import;
 pub mod install_id;
@@ -141,9 +140,7 @@ pub use bir_rules::{
 pub use bir_xml::{
     BirXmlParseError, generate_bir_xml, parse_bir_xml_checked, parse_bir_xml_with_codec_checked,
 };
-pub use email::{
-    ImapAuthenticator, fetch_and_process_emails, get_oauth_email, start_oauth_flow, test_connection,
-};
+pub use email::{fetch_and_process_emails, test_connection};
 pub use export::{
     export_database_zip, export_existing_database_zip, export_profile_backup_as_admin,
     export_profile_data,
@@ -176,9 +173,9 @@ pub use job_display::{
 pub use naming::{Tin, iaf_filename, savefile_name};
 pub use official_import::{OfficialSavefile, import_and_submit_savefile, parse_period_code};
 pub use profile::{
-    ComplianceSourceMode, CorDocumentRef, CorRegistrationFacts, EmailAuthMethod,
-    ManualObligationOverride, ManualObligationOverrideAction, ProfileDeadlineOverride,
-    RegisteredTaxType, ResolvedTaxProfileForYear, TaxClassification, TaxProfileResolutionIssue,
+    ComplianceSourceMode, CorDocumentRef, CorRegistrationFacts, ManualObligationOverride,
+    ManualObligationOverrideAction, ProfileDeadlineOverride, RegisteredTaxType,
+    ResolvedTaxProfileForYear, TaxClassification, TaxProfileResolutionIssue,
     TaxProfileResolutionIssueKind, TaxProfileVersion, TaxProfileVersionSource,
     TaxProfileVersionStatus, TaxpayerProfile, VatRegistrationTextClassification,
     classify_vat_registration_text,

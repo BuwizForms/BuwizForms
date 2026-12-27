@@ -666,12 +666,10 @@ export interface RdoOption { code: string; description: string; }
 export function list_rdos(): RdoOption[];
 export function list_zip_codes(): string[];
 
-export type InboxAuthMethod = "AppPassword" | "GoogleOAuth";
 export interface InboxState {
     tin: string;
     /** Mailbox the poller keys on: imap_email, else the branch email. */
     inbox_email: string;
-    auth_method: InboxAuthMethod;
     tracking_enabled: boolean;
     /** The stored IMAP login, "" when the mailbox falls back to the branch email. */
     imap_login: string;
@@ -680,12 +678,6 @@ export interface InboxState {
     imap_port: number;
     /** An app password is stored — the secret itself never crosses the bridge. */
     has_app_password: boolean;
-    /** A usable Google refresh token exists on the profile or the inbox row. */
-    oauth_connected: boolean;
-    /** This build can start Google's sign-in for mail (a client id and secret exist); false: offer the app password only. */
-    google_available: boolean;
-    oauth_inbox_email: string | null;
-    oauth_updated_at: string | null;
     /** Tracking is on but this device has no verified credential for the stored app password. */
     verification_needed: boolean;
     /** Empty unless verification is needed; person-facing, with no mailbox address. */
@@ -747,10 +739,6 @@ export function inbox_state(tin: string): InboxState;
 /** Stores App Password credentials on the profile in this device's local database; tracking stays off until Verify succeeds. */
 export function set_inbox_app_password(tin: string, input: InboxCredentialsInput): InboxState;
 export function set_inbox_tracking(tin: string, enabled: boolean): InboxState;
-/** Clears the Google grant for this inbox across every profile sharing it. */
-export function disconnect_inbox_oauth(tin: string): InboxState;
-/** Runs the browser OAuth flow, then persists the grant to the shared inbox row. */
-export function connect_inbox_oauth(tin: string): Promise<InboxState>;
 /** Real IMAP login probe: success turns tracking on, failure turns it off. */
 export function test_inbox_connection(tin: string): Promise<InboxVerifyResult>;
 /** Runs the cron-side fetch→confirm poll for this inbox once, updating its job row. */

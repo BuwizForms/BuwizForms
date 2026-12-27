@@ -41,7 +41,7 @@ def write_bundle(path: Path, manifest: bytes, abis=("arm64-v8a",), updater=True,
             zf.writestr(f"base/lib/{abi}/libnsh.so", library or RELEASE_LIBRARY + abi.encode(),
                         compress_type=zipfile.ZIP_STORED)
         if updater:
-            zf.writestr(android_bundle.UPDATER_ASSET, b'{"github":"eBIRForms/eBIRForms"}')
+            zf.writestr(android_bundle.UPDATER_ASSET, b'{"github":"BuwizForms/BuwizForms"}')
         if signed:
             zf.writestr("META-INF/MANIFEST.MF", b"Manifest-Version: 1.0\n")
             zf.writestr("META-INF/ANDROIDD.SF", b"Signature-Version: 1.0\n")
@@ -126,19 +126,6 @@ class BundleTests(unittest.TestCase):
         release = RELEASE_LIBRARY + b"useDatabase is for test environments (EBIR_TEST_ENV=1).\0"
         self.assertEqual(android_bundle.library_problems("arm64-v8a", 10, release), [])
         self.assertNotIn(b"attempt to add with overflow", android_bundle.DEBUG_MARKERS)
-
-    def test_a_google_client_is_compiled_in_exactly_when_gmail_is_on(self):
-        with_client = RELEASE_LIBRARY + b"1234-abc.apps.googleusercontent.com\0"
-        # Off (the store default): a client id in the library is a problem; none is right.
-        self.assertEqual(android_bundle.library_problems("arm64-v8a", 10, RELEASE_LIBRARY), [])
-        off = android_bundle.library_problems("arm64-v8a", 10, with_client)
-        self.assertEqual(len(off), 1, off)
-        self.assertIn("STORE_GMAIL=1", off[0])
-        # On: the same detector finds it (the positive control), and its absence is the problem.
-        self.assertEqual(android_bundle.library_problems("arm64-v8a", 10, with_client, gmail=True), [])
-        on = android_bundle.library_problems("arm64-v8a", 10, RELEASE_LIBRARY, gmail=True)
-        self.assertEqual(len(on), 1, on)
-        self.assertIn("no Google client id", on[0])
 
     def test_a_library_over_its_ceiling_is_a_problem(self):
         # Cargo's default release profile, over the ceiling: about 212 MB on arm64 and 182 MB on armeabi-v7a.

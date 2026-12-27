@@ -46,8 +46,7 @@ The quick checks are:
   It compiles the Linux arm only; the other platforms stay covered by the complete suite.
 - A file moved from code into `docs/` is not a docs-only change: the plan reads both its old and its new path.
   The files that instruct agents (`AGENTS.md`, `CLAUDE.md`, `nsh/AGENTS.md`) are documentation to the planner and
-  no test reads them: what guards them is review, never CI and never an automatic merge. A change under `crew/`
-  is planned as app code and runs the quick checks.
+  no test reads them: what guards them is review, never CI and never an automatic merge.
 - The validation-rules audits on Linux, only when their paths change (see the table below).
 - `changes` decides all of this. `ci-ok` sums it up.
 
@@ -71,7 +70,7 @@ checks are part of it, and `tests-ok` in both workflows for the suite proof. A r
 `tests-ok`; it is red when a planned suite job failed or was cancelled.
 
 No GitHub macOS job starts by itself. macOS runs only for `ci:suite-macos`, `ci:suite-all`, `test/macos/**`,
-`test/all/**`, a manual run that names macOS, and the nightly run. Proof for the Mac normally comes from the Devin Macs.
+`test/all/**`, a manual run that names macOS, and the nightly run. Proof for the Mac normally comes from a Mac outside GitHub.
 
 ## Drafts and closed pull requests
 
@@ -183,9 +182,9 @@ verify.
 Both workflows take the same inputs (Actions tab, Run workflow, or `gh`):
 
 ```sh
-gh workflow run nsh.yml --repo eBIRForms/eBIRForms --ref feat/x \
+gh workflow run nsh.yml --repo BuwizForms/BuwizForms --ref feat/x \
   -f systems=macos -f suites=screens -f screens='screens/form/**' -f shard=all
-gh workflow run ci.yml --repo eBIRForms/eBIRForms --ref feat/x -f systems=all -f suites=validation
+gh workflow run ci.yml --repo BuwizForms/BuwizForms --ref feat/x -f systems=all -f suites=validation
 ```
 
 - `systems`: `all`, or a comma list of `linux`, `windows`, `macos`. On a branch the default is
@@ -214,14 +213,13 @@ A pull request is ready to merge when both of these hold:
 
 1. The quick checks are green on GitHub (`ci-ok`).
 2. The test suites passed at that exact commit, either from a `ci:suite*` label run (`tests-ok` green in both
-   workflows), from a `test/...` push (its runs show on the pull request), or from a Devin machine at the pull
+   workflows), from a `test/...` push (its runs show on the pull request), or from a test machine at the pull
    request's head. Or the pull request is in a green batch, merged as the batch
    says (next section).
 
-Whoever GitHub lets merge does: the maintainers, or a crew conductor its maintainer has told to merge, running with
-that person's GitHub rights, once the pull request is ready as `crew/RULES.md` defines it (these two checks plus a
-reviewer's MERGE at that head). GitHub's permissions and branch protection are the gate; nobody merges with a red or
-unread check.
+Whoever GitHub lets merge does: the maintainers, or a session one of them has told to merge, running with
+that person's GitHub rights, once the pull request is ready (these two checks plus a reviewer's MERGE at that
+head). GitHub's permissions and branch protection are the gate; nobody merges with a red or unread check.
 
 ## Proving several pull requests together
 
@@ -231,7 +229,7 @@ complete run, on exactly the tree `main` will have once they are all merged, and
 
 ### What a pull request needs before a batch
 
-- Its `ci-ok` check is green at its exact head. `--allow-unchecked <pr>` skips this gate only when the conductor
+- Its `ci-ok` check is green at its exact head. `--allow-unchecked <pr>` skips this gate only when whoever merges
   means it.
 - For every pull request, ci.yml's tests-ok must be green at that exact head, from a pull_request suite run
   or a test-lane push. The proof is judged per needed system: the newest run covering that system across both proof
@@ -243,7 +241,7 @@ complete run, on exactly the tree `main` will have once they are all merged, and
   partial proof and does not count. When either part is missing or red, the refusal prints `just ci-suite <n>`.
   `just ci-test-pr <n> [system]` remains the branch-push form: it reads the pull request's head from GitHub, fetches
   exactly that object, pushes it to `test/<system>/pr-<n>` and prints the Actions page. `--allow-unsuited <pr>` is
-  the single override for this suite gate, only when the conductor means it, and its use is written in the batch's
+  the single override for this suite gate, only when whoever merges means it, and its use is written in the batch's
   record.
 
 Use it for a queue of pull requests that are each reviewed and ready: not drafts, based on `main`, with both gates
@@ -265,7 +263,7 @@ just ci-batch-verify test/linux-windows/batch-412-415-418   # after the merges
   written outside the repository. On a conflict it stops, names the pull request and the files, and pushes nothing.
   Otherwise it pushes the result to `test/<system>/batch-<pr>-<pr>...`, which starts the suites like any `test/**`
   push (to `$CI_TEST_REMOTE` or `origin`, as `just ci-test` does). The system is `linux-windows` unless given first
-  (`linux`, `windows`, `macos`, `all`); macOS proof normally comes from the Devin Macs. One batch on Linux and Windows
+  (`linux`, `windows`, `macos`, `all`); macOS proof normally comes from a Mac outside GitHub. One batch on Linux and Windows
   takes about as many runners as one `just ci-test`, against the account's 20 jobs at a time (5 macOS).
 - The branch tip is an empty commit on top of the squashes whose message is the record: `Batch-Main` (main's full
   sha), one `Batch-PR: <number> <full head sha>` per pull request in merge order, `Batch-Tree` (the final tree hash)
@@ -277,8 +275,8 @@ just ci-batch-verify test/linux-windows/batch-412-415-418   # after the merges
   `just ci-batch` commands that run each half of the list, side by side on their own branches. Repeat on the red half.
 - `just ci-batch-merge <branch>` refuses unless the batch is green. It reads `main`'s sha and each pull request again
   from GitHub, refuses if any of them moved (or is no longer open, ready and based on `main`), and then prints the
-  `gh pr merge <n> --repo eBIRForms/eBIRForms --squash --match-head-commit <recorded sha>` commands in order. It runs
-  none of them: whoever merges (the maintainer, or the crew's conductor) runs them in that order.
+  `gh pr merge <n> --repo BuwizForms/BuwizForms --squash --match-head-commit <recorded sha>` commands in order. It runs
+  none of them: whoever merges (a maintainer, or a session one of them told to) runs them in that order.
 - `just ci-batch-verify <branch>`, after the merges, compares `main`'s tree hash with the batch's `Batch-Tree`: equal
   or not equal. Not equal means the batch's proof does not cover `main`; prove `main` itself (`just ci-main`).
 
@@ -300,7 +298,7 @@ start on a pull request just because the range is unknown. A `test/**` push comp
 the pull request's whole change. A `ci:suite*` label event compares the same range and uses the same choosing code.
 
 Most of `docs/` is read by people only. The exceptions are inputs to Python scripts or their tests:
-`docs/platforms/devin-blueprint.yml`, `docs/CI.md`, `docs/platforms/devin-environment.md`, `docs/proof/E2E.md`,
+`docs/CI.md`, `docs/platforms/machine-setup.md`, `docs/proof/E2E.md`,
 and `docs/stores/apple/privacy-answers.md`.
 `scripts/ci_plan.py` holds the one list;
 `scripts/tests/test_ci_plan.py` scans the scripts and tests so another docs input cannot be added without joining it.
@@ -308,7 +306,7 @@ and `docs/stores/apple/privacy-answers.md`.
 | Changed files | Pull request | `test/**` push |
 | --- | --- | --- |
 | Docs, except the script inputs above: `docs/`, top-level `*.md`, `crates/<crate>/docs/`, `.github/*.md`, Markdown under `nsh/`, `assets/brand/`, `assets/badges/`, `assets/readme/` (the README's pictures) | `changes`, then `ci-ok` only | nothing |
-| Script-input docs: `docs/platforms/devin-blueprint.yml`, `docs/CI.md`, `docs/platforms/devin-environment.md`, `docs/proof/E2E.md`, `docs/stores/apple/privacy-answers.md` | Python script tests | nothing |
+| Script-input docs: `docs/CI.md`, `docs/platforms/machine-setup.md`, `docs/proof/E2E.md`, `docs/stores/apple/privacy-answers.md` | Python script tests | nothing |
 | Screen tests only: `nsh/**/*.test.ts`, `nsh/**/*.test.tsx` | Python script tests, NSH type check | screen tests |
 | Other `nsh/` files, except `nsh/src/` and `nsh/Cargo.*` | Python script tests (some read the screens' sources), NSH type check | app build, app Rust tests, screen tests |
 | `nsh/src/`, `nsh/Cargo.toml`, `nsh/Cargo.lock` | quick checks, NSH type check | workspace tests, app build, app Rust tests, screen tests |

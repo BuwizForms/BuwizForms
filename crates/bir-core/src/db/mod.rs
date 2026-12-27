@@ -27,8 +27,6 @@ pub use drafts::{
 mod form_rule_state;
 pub use form_rule_state::{FormFinalCopy, FormRuleIdentity, FormRuleState, FormRuleStateError};
 mod forms_set;
-mod google_calendar;
-mod inbox_oauth;
 mod jobs;
 mod legacy_amendment;
 mod legacy_filed_returns;
@@ -54,7 +52,6 @@ mod submissions;
 pub(crate) mod taxpayers;
 #[cfg(test)]
 mod year_facts_tests;
-pub use inbox_oauth::{InboxOAuthPersistResult, InboxOAuthTokens};
 pub use legacy_filed_returns::{LegacyFiledReturn, LegacyFiledReturnSummary};
 pub use submissions::SubmissionSummary;
 pub use taxpayers::{BulkCopyReport, MissingFormPolicy, TemplateConflictPolicy};
@@ -66,10 +63,6 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-
-pub use google_calendar::{
-    CalendarEventLink, PostCommitRefreshStatus, PostCommitWrite, ProfileCalendarLink,
-};
 
 // =========================================================================
 // Data types
@@ -1666,8 +1659,6 @@ impl Database {
              DELETE FROM announcements;
              DELETE FROM bir_notices;
              DELETE FROM penalties_cache;
-             DELETE FROM profile_calendar_events;
-             DELETE FROM profile_calendar_links;
              DELETE FROM profiles;
              DELETE FROM submissions;
              DELETE FROM legacy_filed_returns;
@@ -1890,7 +1881,8 @@ impl Database {
             entries.push(serde_json::to_string(entry).map_err(|e| DbError::Other(e.to_string()))?);
         }
         self.set_setting("deadline_overrides", &format!("[{}]", entries.join(",")))?;
-        self.request_google_calendar_sync()
+        crate::background_cron::wake();
+        Ok(())
     }
 
     /// [`Self::damaged_deadline_overrides`], failing when the stored value is
@@ -2022,7 +2014,7 @@ impl Database {
         }
         tx.commit()?;
         if !appended.is_empty() {
-            let _ = self.request_google_calendar_sync();
+            crate::background_cron::wake();
         }
         Ok(appended.len())
     }
@@ -2272,7 +2264,6 @@ mod tests {
             registered_address: "QC".into(),
             is_archived: false,
             email_tracking_enabled: false,
-            email_auth_method: crate::profile::EmailAuthMethod::AppPassword,
             imap_email: None,
             imap_port: None,
             imap_host: None,
@@ -2281,8 +2272,6 @@ mod tests {
             imap_app_password_credential_id: None,
             imap_app_password_verified_key: None,
             imap_app_password_verified_at: None,
-            oauth_access_token: None,
-            oauth_refresh_token: None,
             profile_versions: vec![],
             compliance_source_mode: Default::default(),
             per_year_forms: Default::default(),

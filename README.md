@@ -4,9 +4,9 @@
 
 # Buwiz Forms
 
-[![CI](https://github.com/eBIRForms/eBIRForms/actions/workflows/ci.yml/badge.svg)](https://github.com/eBIRForms/eBIRForms/actions/workflows/ci.yml)
-[![Release](https://github.com/eBIRForms/eBIRForms/actions/workflows/release.yml/badge.svg)](https://github.com/eBIRForms/eBIRForms/actions/workflows/release.yml)
-[![Release (macOS)](https://github.com/eBIRForms/eBIRForms/actions/workflows/release-macos.yml/badge.svg)](https://github.com/eBIRForms/eBIRForms/actions/workflows/release-macos.yml)
+[![CI](https://github.com/BuwizForms/BuwizForms/actions/workflows/ci.yml/badge.svg)](https://github.com/BuwizForms/BuwizForms/actions/workflows/ci.yml)
+[![Release](https://github.com/BuwizForms/BuwizForms/actions/workflows/release.yml/badge.svg)](https://github.com/BuwizForms/BuwizForms/actions/workflows/release.yml)
+[![Release (macOS)](https://github.com/BuwizForms/BuwizForms/actions/workflows/release-macos.yml/badge.svg)](https://github.com/BuwizForms/BuwizForms/actions/workflows/release-macos.yml)
 
 ![App version](assets/badges/version.svg)
 ![eBIRForms package version](assets/badges/ebirforms.svg)
@@ -55,7 +55,7 @@ runtime requirements, key storage, close and quit behaviour, and known limits.
 
 ## Install
 
-Download from the [Releases](https://github.com/eBIRForms/eBIRForms/releases)
+Download from the [Releases](https://github.com/BuwizForms/BuwizForms/releases)
 page:
 
 - **macOS:** open the `.dmg` and drag `Buwiz Forms.app` to Applications.

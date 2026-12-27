@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-REPOSITORY="eBIRForms/eBIRForms"
+REPOSITORY="BuwizForms/BuwizForms"
 RELEASE_API="https://api.github.com/repos/$REPOSITORY/releases/latest"
 RELEASES="https://github.com/$REPOSITORY/releases/download"
 APP_VERSION=""

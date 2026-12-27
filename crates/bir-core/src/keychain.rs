@@ -1,8 +1,7 @@
-//! macOS keychain access for generic passwords: the Google Calendar OAuth
-//! credentials, and the database key of version 0.1, read once to take its
-//! data over ([`crate::sqlcipher_import`]).
+//! macOS keychain access, read only: the database key of version 0.1, read
+//! once to take its data over ([`crate::sqlcipher_import`]).
 //!
-//! Every operation goes to the Security framework in-process first and falls
+//! A read goes to the Security framework in-process first and falls
 //! back to the `/usr/bin/security` CLI that earlier releases used exclusively.
 //! The native call is what works under the App Store sandbox (a sandboxed
 //! child `security` process may fail or prompt). The CLI fallback is what
@@ -26,11 +25,8 @@ const ERR_SEC_ITEM_NOT_FOUND: i32 = -25300;
 /// answer a keychain access prompt.
 const NATIVE_CALL_TIMEOUT: Duration = Duration::from_secs(60);
 
-/// Why a store refuses to work while `BUWIZ_NO_KEYCHAIN=1` is set.
-const KEYCHAIN_OFF: &str = "the OS keychain is switched off (BUWIZ_NO_KEYCHAIN=1)";
-
 /// `BUWIZ_NO_KEYCHAIN=1`: the two real stores answer without calling the OS.
-/// Reads find nothing, writes fail, deletes find nothing to delete.
+/// Reads find nothing.
 fn keychain_off() -> bool {
     crate::platform::keychain_disabled()
 }
@@ -50,21 +46,10 @@ pub(crate) enum Lookup {
     Unavailable(String),
 }
 
-/// Result of deleting an item.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum DeleteOutcome {
-    Deleted,
-    Missing,
-    Failed(String),
-}
-
 /// One way of reaching the user's keychain.
 pub(crate) trait KeychainStore {
     fn name(&self) -> &'static str;
     fn read(&self, service: &str, account: &str) -> Lookup;
-    /// Create or replace an item.
-    fn upsert(&self, service: &str, account: &str, value: &str) -> Result<(), String>;
-    fn delete(&self, service: &str, account: &str) -> DeleteOutcome;
 }
 
 /// Read an item: native first, then the legacy CLI.
@@ -108,51 +93,6 @@ fn describe(lookup: &Lookup) -> String {
         Lookup::Missing => "not found".to_string(),
         Lookup::Unreadable(error) => error.clone(),
         Lookup::Unavailable(error) => format!("unavailable ({error})"),
-    }
-}
-
-/// Create or replace an item: native first, CLI if the native write fails.
-pub(crate) fn upsert_with_fallback(
-    native: &dyn KeychainStore,
-    legacy: &dyn KeychainStore,
-    service: &str,
-    account: &str,
-    value: &str,
-) -> Result<(), String> {
-    let native_error = match native.upsert(service, account, value) {
-        Ok(()) => return Ok(()),
-        Err(error) => error,
-    };
-    legacy
-        .upsert(service, account, value)
-        .map_err(|legacy_error| {
-            format!(
-                "{}: {native_error}; {}: {legacy_error}",
-                native.name(),
-                legacy.name()
-            )
-        })
-}
-
-/// Delete an item: native first, CLI if the native delete fails. An item
-/// that is already absent counts as deleted.
-pub(crate) fn delete_with_fallback(
-    native: &dyn KeychainStore,
-    legacy: &dyn KeychainStore,
-    service: &str,
-    account: &str,
-) -> Result<(), String> {
-    let native_error = match native.delete(service, account) {
-        DeleteOutcome::Deleted | DeleteOutcome::Missing => return Ok(()),
-        DeleteOutcome::Failed(error) => error,
-    };
-    match legacy.delete(service, account) {
-        DeleteOutcome::Deleted | DeleteOutcome::Missing => Ok(()),
-        DeleteOutcome::Failed(legacy_error) => Err(format!(
-            "{}: {native_error}; {}: {legacy_error}",
-            native.name(),
-            legacy.name()
-        )),
     }
 }
 
@@ -206,37 +146,6 @@ impl KeychainStore for NativeKeychain {
         })
         .unwrap_or_else(|| Lookup::Unreadable(TIMED_OUT.to_string()))
     }
-
-    fn upsert(&self, service: &str, account: &str, value: &str) -> Result<(), String> {
-        if keychain_off() {
-            return Err(KEYCHAIN_OFF.to_string());
-        }
-        let (service, account, value) = (service.to_owned(), account.to_owned(), value.to_owned());
-        bounded(move || {
-            use security_framework::os::macos::keychain::SecKeychain;
-            SecKeychain::default()
-                .and_then(|keychain| {
-                    keychain.set_generic_password(&service, &account, value.as_bytes())
-                })
-                .map_err(status_text)
-        })
-        .unwrap_or_else(|| Err(TIMED_OUT.to_string()))
-    }
-
-    fn delete(&self, service: &str, account: &str) -> DeleteOutcome {
-        if keychain_off() {
-            return DeleteOutcome::Missing;
-        }
-        let (service, account) = (service.to_owned(), account.to_owned());
-        bounded(move || {
-            match security_framework::passwords::delete_generic_password(&service, &account) {
-                Ok(()) => DeleteOutcome::Deleted,
-                Err(error) if error.code() == ERR_SEC_ITEM_NOT_FOUND => DeleteOutcome::Missing,
-                Err(error) => DeleteOutcome::Failed(status_text(error)),
-            }
-        })
-        .unwrap_or_else(|| DeleteOutcome::Failed(TIMED_OUT.to_string()))
-    }
 }
 
 // =========================================================================
@@ -249,8 +158,7 @@ pub(crate) struct SecurityCli;
 impl SecurityCli {
     /// The CLI, bounded like the native calls — but with the child in hand, not lost on a helper
     /// thread: a `security` process that does not answer in time (a locked keychain waiting on a
-    /// prompt no one answers) is KILLED and reaped, so a write reported as failed cannot still
-    /// commit when its prompt is answered later, and retries never leave parked `security`
+    /// prompt no one answers) is KILLED and reaped, so retries never leave parked `security`
     /// processes behind. Both output pipes are drained on helper threads while the child is
     /// polled: output over the pipe buffer would otherwise block the child in a write until the
     /// timeout killed it, mistaking a talkative answer for a hang.
@@ -332,45 +240,6 @@ impl KeychainStore for SecurityCli {
             Self::stderr(&output)
         ))
     }
-
-    fn upsert(&self, service: &str, account: &str, value: &str) -> Result<(), String> {
-        if keychain_off() {
-            return Err(KEYCHAIN_OFF.to_string());
-        }
-        let output = Self::run(&[
-            "add-generic-password",
-            "-s",
-            service,
-            "-a",
-            account,
-            "-w",
-            value,
-            "-U",
-        ])
-        .map_err(|error| format!("could not run: {error}"))?;
-        if output.status.success() {
-            Ok(())
-        } else {
-            Err(Self::stderr(&output))
-        }
-    }
-
-    fn delete(&self, service: &str, account: &str) -> DeleteOutcome {
-        if keychain_off() {
-            return DeleteOutcome::Missing;
-        }
-        match Self::run(&["delete-generic-password", "-s", service, "-a", account]) {
-            Ok(output) if output.status.success() => DeleteOutcome::Deleted,
-            Ok(output)
-                if crate::db::keychain_miss_is_genuine(output.status.code())
-                    || Self::stderr(&output).contains("could not be found") =>
-            {
-                DeleteOutcome::Missing
-            }
-            Ok(output) => DeleteOutcome::Failed(Self::stderr(&output)),
-            Err(error) => DeleteOutcome::Failed(format!("could not run: {error}")),
-        }
-    }
 }
 
 #[cfg(test)]
@@ -387,8 +256,6 @@ mod tests {
     struct Fake {
         name: &'static str,
         read: Lookup,
-        upsert: Result<(), String>,
-        delete: DeleteOutcome,
         calls: RefCell<Vec<String>>,
     }
 
@@ -397,19 +264,11 @@ mod tests {
             Self {
                 name,
                 read,
-                upsert: Ok(()),
-                delete: DeleteOutcome::Deleted,
                 calls: RefCell::new(Vec::new()),
             }
         }
         fn calls(&self) -> Vec<String> {
             self.calls.borrow().clone()
-        }
-        fn wrote(&self) -> bool {
-            self.calls
-                .borrow()
-                .iter()
-                .any(|call| call.starts_with("upsert"))
         }
     }
 
@@ -420,14 +279,6 @@ mod tests {
         fn read(&self, _: &str, _: &str) -> Lookup {
             self.calls.borrow_mut().push("read".into());
             self.read.clone()
-        }
-        fn upsert(&self, _: &str, _: &str, value: &str) -> Result<(), String> {
-            self.calls.borrow_mut().push(format!("upsert {value}"));
-            self.upsert.clone()
-        }
-        fn delete(&self, _: &str, _: &str) -> DeleteOutcome {
-            self.calls.borrow_mut().push("delete".into());
-            self.delete.clone()
         }
     }
 
@@ -495,81 +346,17 @@ mod tests {
         }
     }
 
-    // ---- calendar credentials: upsert and delete ----
-
-    #[test]
-    fn upsert_uses_cli_only_when_native_fails() {
-        let native = Fake::new("native", Lookup::Missing);
-        let legacy = Fake::new("cli", Lookup::Missing);
-        assert_eq!(
-            upsert_with_fallback(&native, &legacy, SERVICE, ACCOUNT, "v"),
-            Ok(())
-        );
-        assert!(!legacy.wrote());
-
-        let mut native = Fake::new("native", Lookup::Missing);
-        native.upsert = Err("denied".into());
-        let legacy = Fake::new("cli", Lookup::Missing);
-        assert_eq!(
-            upsert_with_fallback(&native, &legacy, SERVICE, ACCOUNT, "v"),
-            Ok(())
-        );
-        assert!(legacy.wrote());
-
-        let mut native = Fake::new("native", Lookup::Missing);
-        native.upsert = Err("denied".into());
-        let mut legacy = Fake::new("cli", Lookup::Missing);
-        legacy.upsert = Err("sandboxed".into());
-        assert!(upsert_with_fallback(&native, &legacy, SERVICE, ACCOUNT, "v").is_err());
-    }
-
-    #[test]
-    fn delete_treats_absent_as_done_and_falls_back_on_failure() {
-        let mut native = Fake::new("native", Lookup::Missing);
-        native.delete = DeleteOutcome::Missing;
-        let legacy = Fake::new("cli", Lookup::Missing);
-        assert_eq!(
-            delete_with_fallback(&native, &legacy, SERVICE, ACCOUNT),
-            Ok(())
-        );
-        assert!(legacy.calls().is_empty());
-
-        let mut native = Fake::new("native", Lookup::Missing);
-        native.delete = DeleteOutcome::Failed("denied".into());
-        let legacy = Fake::new("cli", Lookup::Missing);
-        assert_eq!(
-            delete_with_fallback(&native, &legacy, SERVICE, ACCOUNT),
-            Ok(())
-        );
-        assert_eq!(legacy.calls(), vec!["delete".to_string()]);
-
-        let mut native = Fake::new("native", Lookup::Missing);
-        native.delete = DeleteOutcome::Failed("denied".into());
-        let mut legacy = Fake::new("cli", Lookup::Missing);
-        legacy.delete = DeleteOutcome::Failed("denied".into());
-        assert!(delete_with_fallback(&native, &legacy, SERVICE, ACCOUNT).is_err());
-    }
-
     /// `BUWIZ_NO_KEYCHAIN=1`: the two real stores answer without calling the
     /// OS. A name nobody uses, so even a broken switch would only ask for an
     /// item that does not exist.
     #[test]
-    fn with_the_keychain_off_the_real_stores_find_nothing_and_store_nothing() {
+    fn with_the_keychain_off_the_real_stores_find_nothing() {
         crate::test_env::with_var_scoped("BUWIZ_NO_KEYCHAIN", Some("1"), || {
             let (service, account) = ("dev.goldcoders.bir.test-keychain-off", "never-stored");
             let stores: [&dyn KeychainStore; 2] = [&NativeKeychain, &SecurityCli];
             for store in stores {
                 let name = store.name();
                 assert_eq!(store.read(service, account), Lookup::Missing, "{name} read");
-                assert!(
-                    store.upsert(service, account, "x").is_err(),
-                    "{name} upsert"
-                );
-                assert_eq!(
-                    store.delete(service, account),
-                    DeleteOutcome::Missing,
-                    "{name} delete"
-                );
             }
         });
     }

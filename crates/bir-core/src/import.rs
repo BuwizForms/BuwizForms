@@ -2340,7 +2340,6 @@ mod tests {
             birth_date: None,
             is_archived: false,
             email_tracking_enabled: false,
-            email_auth_method: crate::profile::EmailAuthMethod::AppPassword,
             imap_email: None,
             imap_port: None,
             imap_host: None,
@@ -2349,8 +2348,6 @@ mod tests {
             imap_app_password_credential_id: None,
             imap_app_password_verified_key: None,
             imap_app_password_verified_at: None,
-            oauth_access_token: None,
-            oauth_refresh_token: None,
             profile_versions: vec![],
             compliance_source_mode: Default::default(),
             per_year_forms: Default::default(),
@@ -2465,7 +2462,6 @@ mod tests {
             birth_date: None,
             is_archived: false,
             email_tracking_enabled: false,
-            email_auth_method: crate::profile::EmailAuthMethod::AppPassword,
             imap_email: None,
             imap_port: None,
             imap_host: None,
@@ -2474,8 +2470,6 @@ mod tests {
             imap_app_password_credential_id: None,
             imap_app_password_verified_key: None,
             imap_app_password_verified_at: None,
-            oauth_access_token: None,
-            oauth_refresh_token: None,
             profile_versions: vec![],
             compliance_source_mode: Default::default(),
             per_year_forms: Default::default(),
@@ -2573,7 +2567,6 @@ mod tests {
             birth_date: None,
             is_archived: false,
             email_tracking_enabled: false,
-            email_auth_method: crate::profile::EmailAuthMethod::AppPassword,
             imap_email: None,
             imap_port: None,
             imap_host: None,
@@ -2582,8 +2575,6 @@ mod tests {
             imap_app_password_credential_id: None,
             imap_app_password_verified_key: None,
             imap_app_password_verified_at: None,
-            oauth_access_token: None,
-            oauth_refresh_token: None,
             profile_versions: vec![],
             compliance_source_mode: Default::default(),
             per_year_forms: Default::default(),
@@ -2692,7 +2683,6 @@ mod tests {
             birth_date: None,
             is_archived: false,
             email_tracking_enabled: false,
-            email_auth_method: crate::profile::EmailAuthMethod::AppPassword,
             imap_email: None,
             imap_port: None,
             imap_host: None,
@@ -2701,8 +2691,6 @@ mod tests {
             imap_app_password_credential_id: None,
             imap_app_password_verified_key: None,
             imap_app_password_verified_at: None,
-            oauth_access_token: None,
-            oauth_refresh_token: None,
             profile_versions: vec![],
             compliance_source_mode: Default::default(),
             per_year_forms: Default::default(),
@@ -2779,11 +2767,9 @@ mod tests {
 
     /// Distinctive values this database stores, in `PROFILE_CREDENTIAL_KEYS`
     /// order, so a leak or an overwrite cannot pass unnoticed.
-    const STORED_CREDENTIALS: [&str; 8] = [
+    const STORED_CREDENTIALS: [&str; 6] = [
         "stored-totp-K7Q2",
         "stored-pass-W9X4",
-        "stored-access-M3R8",
-        "stored-refresh-T5V1",
         "stored-pin-hash-H6N3",
         "stored-credential-id-C8D2",
         "stored-verified-key-V4M7",
@@ -2791,11 +2777,9 @@ mod tests {
     ];
 
     /// What a crafted archive carries, in the same order.
-    const FORGED_CREDENTIALS: [&str; 8] = [
+    const FORGED_CREDENTIALS: [&str; 6] = [
         "forged-totp-J4P9",
         "forged-pass-C2L6",
-        "forged-access-Z8D1",
-        "forged-refresh-Y3F7",
         "forged-pin-hash-B5G2",
         "forged-credential-id-K6S3",
         "forged-verified-key-Q8W1",
@@ -2827,12 +2811,10 @@ mod tests {
         .expect("profile fixture")
     }
 
-    fn set_credentials(profile: &mut TaxpayerProfile, values: [&str; 8]) {
+    fn set_credentials(profile: &mut TaxpayerProfile, values: [&str; 6]) {
         let [
             totp,
             password,
-            access,
-            refresh,
             pin_hash,
             credential_id,
             verified_key,
@@ -2840,16 +2822,14 @@ mod tests {
         ] = values.map(|value| Some(value.to_string()));
         profile.totp_secret = totp;
         profile.imap_app_password = password;
-        profile.oauth_access_token = access;
-        profile.oauth_refresh_token = refresh;
         profile.profile_pin_hash = pin_hash;
         profile.imap_app_password_credential_id = credential_id;
         profile.imap_app_password_verified_key = verified_key;
         profile.imap_app_password_verified_at = verified_at;
     }
 
-    /// `tin`'s eight stored credentials, in `PROFILE_CREDENTIAL_KEYS` order.
-    fn stored_credentials(db: &Database, tin: &str) -> [Option<String>; 8] {
+    /// `tin`'s stored credentials, in `PROFILE_CREDENTIAL_KEYS` order.
+    fn stored_credentials(db: &Database, tin: &str) -> [Option<String>; 6] {
         let mut profile = db
             .get_profile_by_tin(tin)
             .unwrap()
@@ -2857,8 +2837,6 @@ mod tests {
         [
             profile.totp_secret.take(),
             profile.imap_app_password.take(),
-            profile.oauth_access_token.take(),
-            profile.oauth_refresh_token.take(),
             profile.profile_pin_hash.take(),
             profile.imap_app_password_credential_id.take(),
             profile.imap_app_password_verified_key.take(),
@@ -3150,7 +3128,7 @@ mod tests {
     #[test]
     fn a_round_trip_keeps_every_profile_field_but_the_id_and_credentials() {
         use crate::profile::{
-            ComplianceSourceMode, EmailAuthMethod, EoptTier, ExciseTaxCategory, IncomeTaxElection,
+            ComplianceSourceMode, EoptTier, ExciseTaxCategory, IncomeTaxElection,
             TaxClassification, TaxElectionHistory,
         };
         let date = |year, month, day| chrono::NaiveDate::from_ymd_opt(year, month, day).unwrap();
@@ -3179,7 +3157,6 @@ mod tests {
             source_form: "2551Q".into(),
         }];
         profile.email_tracking_enabled = true;
-        profile.email_auth_method = EmailAuthMethod::GoogleOAuth;
         profile.imap_email = Some("receipts@example.com".into());
         profile.imap_host = Some("imap.example.com".into());
         profile.test_notification_enabled = true;

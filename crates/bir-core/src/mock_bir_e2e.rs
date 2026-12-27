@@ -146,13 +146,7 @@ impl Harness {
                 Some(&authentication),
             )
             .unwrap();
-        db.persist_google_oauth_for_inbox(
-            "juana@example.com",
-            "access-fixture",
-            "refresh-fixture",
-            None,
-        )
-        .unwrap();
+        db.verify_mailbox_for_tests("juana@example.com");
         db.save_receipt_mail_message(
             saved.id.unwrap(),
             123,

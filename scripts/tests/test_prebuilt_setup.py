@@ -823,10 +823,7 @@ class PrebuiltSetupTextTests(unittest.TestCase):
         self.assertNotIn("if ($LASTEXITCODE -ne 0) { Exit-Native \"gpui-agent install failed\" }", setup)
         self.assertIn("Get-PrebuiltInstalledVersion", e2e)
 
-    def test_binstall_is_only_in_the_linux_blueprint_and_is_digest_checked(self):
-        for relative in (".devin/blueprint.yaml", "docs/platforms/devin-blueprint.yml"):
-            blueprint = (ROOT / relative).read_text()
-            self.assertIn("ensure_cargo_binstall", blueprint)
+    def test_binstall_is_linux_only_and_is_digest_checked(self):
         helper = PREBUILT_SH.read_text()
         self.assertIn("CARGO_BINSTALL_SHA256_", helper)
         self.assertNotIn("apple-darwin.zip", helper)
@@ -837,7 +834,7 @@ class PrebuiltSetupTextTests(unittest.TestCase):
         self.assertIn("installed_pinned_version gpui-agent-cli gpui-agent", e2e)
 
     def test_docs_describe_the_direct_download_route_and_its_limits(self):
-        docs = (ROOT / "docs/platforms/devin-environment.md").read_text()
+        docs = (ROOT / "docs/platforms/machine-setup.md").read_text()
         self.assertIn("## Prebuilt tools", docs)
         self.assertIn("gpui-agent-cli", docs)
         self.assertIn("impeccable", docs)

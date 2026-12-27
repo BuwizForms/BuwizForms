@@ -559,7 +559,6 @@ mod tests {
         let archive_path = directory.path().join("profile.zip");
         let db = Database::open_in_memory_for_tests().unwrap();
         let mut profile = crate::filing_queue::mandatory_lab_1601c_profile();
-        profile.email_auth_method = crate::profile::EmailAuthMethod::AppPassword;
         profile.imap_app_password = Some("fixture-password".to_string());
         let key = profile.ensure_imap_app_password_credential_key().unwrap();
         profile.mark_imap_app_password_verified(&key, chrono::Utc::now());
@@ -776,11 +775,9 @@ mod tests {
 
     /// Distinctive values stored on the profile, in `PROFILE_CREDENTIAL_KEYS`
     /// order.
-    const PROFILE_SECRETS: [&str; 5] = [
+    const PROFILE_SECRETS: [&str; 3] = [
         "export-totp-K7Q2",
         "export-pass-W9X4",
-        "export-access-M3R8",
-        "export-refresh-T5V1",
         "export-pin-hash-H6N3",
     ];
 
@@ -860,7 +857,7 @@ mod tests {
         assert_eq!(restored.full_name, "Export Sample Corp");
     }
 
-    /// Both profile exports write profile.json without the five credential
+    /// Both profile exports write profile.json without the credential
     /// keys and without `id`, data_providers.json with each provider's
     /// provider_id and name only, and no stored secret in any entry's name or
     /// bytes. A failure names the entry and the key, never a value.
@@ -869,12 +866,9 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let db = Database::open_ephemeral().unwrap();
         let mut profile = export_sample();
-        let [totp, password, access, refresh, _pin] =
-            PROFILE_SECRETS.map(|secret| Some(secret.to_string()));
+        let [totp, password, _pin] = PROFILE_SECRETS.map(|secret| Some(secret.to_string()));
         profile.totp_secret = totp;
         profile.imap_app_password = password;
-        profile.oauth_access_token = access;
-        profile.oauth_refresh_token = refresh;
         // A profile-row PIN gates this export, so what is stored is the hash
         // of the PIN the call below passes.
         let pin = "0817";
