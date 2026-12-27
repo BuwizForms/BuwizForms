@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "Shared Buwiz Forms models, database, and form XML."
-repository = "https://github.com/eBIRForms/eBIRForms"
+repository = "https://github.com/BuwizForms/BuwizForms"
 build = "build.rs"
 
 [lints.rust]
@@ -139,8 +139,7 @@ notify-rust = "4.16.0"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { workspace = true, features = ["apple-native"] }
-# Native keychain access for the SQLCipher master key and Google Calendar
-# credentials (see src/keychain.rs). Already in the graph via keyring.
+# Native keychain access for the SQLCipher master key (see src/keychain.rs). Already in the graph via keyring.
 security-framework = "3"
 # Native desktop notifications (UNUserNotificationCenter) for processes that
 # run from an app bundle; see src/notification.rs. All already in the graph

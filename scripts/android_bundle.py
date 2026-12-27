@@ -63,9 +63,6 @@ DEBUG_MARKERS = (
 # reach it.
 LIBRARY_CEILING = {"arm64-v8a": 190_000_000, "armeabi-v7a": 170_000_000}
 LIBRARY = "libnsh.so"
-# A Google OAuth client id (GOOGLE_CLIENT_ID, compiled in by option_env! for Gmail Connect) ends so; no source names it.
-# Store builds ship without Gmail Connect unless the owner turns it on (STORE_GMAIL=1, `check --gmail`).
-GOOGLE_CLIENT_MARKER = b".apps.googleusercontent.com"
 
 
 class BundleError(Exception):
@@ -170,7 +167,7 @@ def read_manifest(data: bytes) -> Element:
 # ---- the two commands
 
 
-def check(bundle: Path, package: str, version_code: int, target_sdk: int, gmail: bool = False) -> list[str]:
+def check(bundle: Path, package: str, version_code: int, target_sdk: int) -> list[str]:
     """What is wrong with `bundle` for a Google Play upload (empty: nothing)."""
     with zipfile.ZipFile(bundle) as zf:
         names = zf.namelist()
@@ -256,19 +253,13 @@ def check(bundle: Path, package: str, version_code: int, target_sdk: int, gmail:
             if name not in names:
                 problems.append(f"no {name}")
                 continue
-            problems += library_problems(abi, zf.getinfo(name).file_size, zf.read(name), gmail)
+            problems += library_problems(abi, zf.getinfo(name).file_size, zf.read(name))
     return problems
 
 
-def library_problems(abi: str, size: int, data: bytes, gmail: bool = False) -> list[str]:
-    """What the app's library for `abi` says it is not: a release build with the production addresses, and a Google
-    client compiled in exactly when `gmail` says so."""
+def library_problems(abi: str, size: int, data: bytes) -> list[str]:
+    """What the app's library for `abi` says it is not: a release build with the production addresses."""
     problems = []
-    if gmail and GOOGLE_CLIENT_MARKER not in data:
-        problems.append(f"{abi} {LIBRARY} has no Google client id: Gmail Connect was asked for (STORE_GMAIL=1)")
-    if not gmail and GOOGLE_CLIENT_MARKER in data:
-        problems.append(f"{abi} {LIBRARY} has a Google client id compiled in: store builds ship without Gmail Connect "
-                        "unless STORE_GMAIL=1")
     for marker in RELEASE_MARKERS:
         if marker not in data:
             problems.append(f"{abi} {LIBRARY} lacks {marker.decode()}: not a release build's addresses")
@@ -305,11 +296,9 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--package", required=True)
     c.add_argument("--version-code", type=int, required=True)
     c.add_argument("--target-sdk", type=int, required=True)
-    c.add_argument("--gmail", action="store_true", help="the bundle must carry the Google client (STORE_GMAIL=1)")
     lib = sub.add_parser("library", help="check one app library file (a positive control: a debug build's must fail)")
     lib.add_argument("abi")
     lib.add_argument("file", type=Path)
-    lib.add_argument("--gmail", action="store_true")
     p = sub.add_parser("prepare")
     p.add_argument("bundle", type=Path)
     p.add_argument("out", type=Path)
@@ -317,7 +306,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "library":
             data = args.file.read_bytes()
-            problems = library_problems(args.abi, len(data), data, args.gmail)
+            problems = library_problems(args.abi, len(data), data)
             for problem in problems:
                 print(f"android_bundle: {problem}", file=sys.stderr)
             if not problems:
@@ -327,7 +316,7 @@ def main(argv: list[str] | None = None) -> int:
             dropped = prepare(args.bundle, args.out)
             print(f"android_bundle: {args.out} (left out {dropped} entries: the signature and the updater's source)")
             return 0
-        problems = check(args.bundle, args.package, args.version_code, args.target_sdk, args.gmail)
+        problems = check(args.bundle, args.package, args.version_code, args.target_sdk)
     except (BundleError, zipfile.BadZipFile, OSError) as error:
         print(f"android_bundle: {error}", file=sys.stderr)
         return 1
@@ -336,7 +325,7 @@ def main(argv: list[str] | None = None) -> int:
     if problems:
         return 1
     print(f"android_bundle: {args.bundle} is {args.package}, versionCode {args.version_code}, target API {args.target_sdk}, "
-          f"backup off, release library, Gmail Connect {'on' if args.gmail else 'off'}")
+          f"backup off, release library")
     return 0
 
 

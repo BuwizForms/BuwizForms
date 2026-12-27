@@ -25,10 +25,6 @@
 //             (the scan throws), "importfail" (the import throws), "slow" (the scan answers after 1.5 s), "foundonce" (the first folder dialog finds the folder,
 //             every later one is dismissed). The taxpayer count shows as
 //             demo-taxpayers.
-//   google    true: a fake Gmail inbox for the demo taxpayer (connect, disconnect and tracking change it; the browser sign-in is not opened);
-//             "browser-fail": the same inbox, but connecting answers as a browser that could not open;
-//             "unavailable": the same inbox in a build with no Google client id; "unavailable-connected": that build with a
-//             Google connection made in an earlier build that had an id
 //   hotkey    "refuse": set_global_hotkey is refused, as the host does for a chord it cannot register; "note": it is listed in the calls
 //             readout (noise) and then done by the real host, so the box shows what was stored
 //   status    "refused" | "invalid": where the desktop host says the global hotkey stands (there is no desktop host in this fixture)
@@ -61,7 +57,6 @@ interface Params {
   clientpin?: "on" | "off";
   totpSecret?: string;
   signin?: boolean | "taxpayer";
-  google?: boolean | "unavailable" | "unavailable-connected" | "browser-fail";
   hotkey?: "refuse" | "note";
   readout?: boolean;
   jobs?: boolean;
@@ -278,33 +273,6 @@ function fakeUpdate(): void {
   });
 }
 
-function fakeGoogle(available: boolean, connected = false, browserFails = false): void {
-  let state: InboxState = {
-    tin: "00012345300000", inbox_email: "juana@example.com", auth_method: "AppPassword", tracking_enabled: false, verification_needed: false, verification_message: "", skipped_too_large: 0, skipped_size_unknown: 0, imap_login: "", imap_host: "imap.gmail.com", imap_port: 993,
-    has_app_password: false, oauth_connected: false, google_available: available, oauth_inbox_email: null, oauth_updated_at: null, still_pending: false, matching_tins: ["00012345300000"],
-    last_check_at: null, last_check_status: null, last_check_log: null, past_window: false, window_days: 30,
-    feed_pending: false, feed_last_check_at: null, feed_last_check_status: null, feed_last_check_log: null,
-  };
-  if (connected) state = { ...state, auth_method: "GoogleOAuth", oauth_connected: true, oauth_inbox_email: "juana.inbox@example.com", tracking_enabled: true };
-  swap("inbox_state", () => () => state);
-  swap("connect_inbox_oauth", () => async () => {
-    note("connect_inbox_oauth");
-    if (browserFails) throw new Error("The browser did not open for the Google sign-in");
-    state = { ...state, auth_method: "GoogleOAuth", oauth_connected: true, oauth_inbox_email: "juana.inbox@example.com", tracking_enabled: true };
-    return state;
-  });
-  swap("disconnect_inbox_oauth", () => () => {
-    note("disconnect_inbox_oauth");
-    state = { ...state, oauth_connected: false, oauth_inbox_email: null, tracking_enabled: false };
-    return state;
-  });
-  swap("set_inbox_tracking", () => (_tin, on) => {
-    note(`set_inbox_tracking ${on}`);
-    state = { ...state, tracking_enabled: Boolean(on) };
-    return state;
-  });
-}
-
 function fakeHotkeyRefusal(): void {
   swap("set_global_hotkey", () => (combo) => {
     note(`set_global_hotkey ${combo}`);
@@ -433,7 +401,6 @@ function Demo() {
   if (p.update) fakeUpdate();
   if (p.biometric) fakeBiometric();
   if (p.clientpin) fakeClientPin(p.clientpin === "on");
-  if (p.google) fakeGoogle(p.google === true || p.google === "browser-fail", p.google === "unavailable-connected", p.google === "browser-fail");
   if (p.hotkey === "refuse") fakeHotkeyRefusal();
   if (p.hotkey === "note") noteHotkey();
   if (p.status) setHotkeyStatus(p.status);

@@ -43,7 +43,7 @@ if SCRIPT_DIRECTORY not in sys.path:
 import ci_plan  # noqa: E402
 from commit_message_paths import first_offending_line  # noqa: E402
 
-REPO = "eBIRForms/eBIRForms"
+REPO = "BuwizForms/BuwizForms"
 SYSTEMS = ("linux-windows", "linux", "windows", "macos", "all")
 DEFAULT_SYSTEM = "linux-windows"
 CI_WORKFLOW = "CI"

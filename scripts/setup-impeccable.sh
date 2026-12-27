@@ -4,8 +4,8 @@
 # agent skill, at the versions scripts/impeccable.pin holds.
 #
 # setup-linux.sh and setup-macos.sh source this file for its functions (it
-# uses their log/warn/die). Run directly, it installs both and exits; the
-# Devin blueprint's maintenance does that when the pin moves:
+# uses their log/warn/die). Run directly, it installs both and exits,
+# for when the pin moves:
 #
 #   bash scripts/setup-impeccable.sh
 #

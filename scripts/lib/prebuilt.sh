@@ -395,8 +395,8 @@ install_pinned_prebuilt_tool() {
     return 1
 }
 
-# cargo-binstall is still needed by impeccable's host setup in the Linux Devin
-# blueprint. It is downloaded only for the two Linux musl targets and only when
+# cargo-binstall is still needed by impeccable's host setup on Linux
+# (docs/platforms/machine-setup.md). It is downloaded only for the two Linux musl targets and only when
 # the archive matches the digest pinned in scripts/impeccable.pin.
 prebuilt_binstall_asset() {
     case "$(uname -s):$(uname -m)" in
@@ -416,8 +416,8 @@ prebuilt_binstall_at_pin() {  # prebuilt_binstall_at_pin <version>
 }
 
 # ensure_cargo_binstall: true when the pinned cargo-binstall is usable. A
-# download or digest failure is deliberately non-fatal; the blueprint warns and
-# impeccable's host setup falls back as it did before.
+# download or digest failure is deliberately not fatal: the caller can go on,
+# and impeccable's host setup then falls back.
 ensure_cargo_binstall() {
     prebuilt_use_cargo_bin
     [ "${BUWIZ_SETUP_NO_PREBUILT:-0}" != "1" ] || return 1

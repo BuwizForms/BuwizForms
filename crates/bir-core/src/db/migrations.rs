@@ -5,7 +5,7 @@ use tracing::info;
 
 use crate::db::DbError;
 
-pub(crate) const CURRENT_MIGRATION_VERSION: i32 = 32;
+pub(crate) const CURRENT_MIGRATION_VERSION: i32 = 33;
 
 const NO_CONFIRMED_PROFILE_EVIDENCE_REASON: &str =
     "No confirmed effective profile evidence for this taxable year; review required";
@@ -181,7 +181,7 @@ pub(crate) fn migrate_database(conn: &Connection) -> Result<(), DbError> {
         -- Actionable application health events surfaced in the Notifications
         -- page. Distinct from `bir_notices`, which carries BIR's own external
         -- announcements; these are conditions THIS app hit and the user can act
-        -- on (an expired Google token, a profile row this build cannot read).
+        -- on (a mailbox to check again, a profile row this build cannot read).
         --
         -- `tin` scopes an alert to one taxpayer profile; NULL means it applies
         -- to the whole application.
@@ -448,6 +448,9 @@ pub(crate) fn migrate_database(conn: &Connection) -> Result<(), DbError> {
         ",
         // v32: Mail (Rust-side).
         "SELECT 1; -- v32 marker: account mail",
+        // v33: the Google sign-in for mail and the Google Calendar connection
+        // are gone: their stored access goes too (Rust-side, at every open).
+        "SELECT 1; -- v33 marker: stored Google access removed",
     ];
 
     while version < CURRENT_MIGRATION_VERSION {
@@ -500,10 +503,6 @@ pub(crate) fn migrate_database(conn: &Connection) -> Result<(), DbError> {
 
             if version == 17 {
                 migrate_v17_exact_form_rule_identity(conn)?;
-            }
-
-            if version == 18 {
-                ensure_inbox_oauth_tokens_table(conn)?;
             }
 
             if version == 19 {
@@ -579,11 +578,6 @@ pub(crate) fn migrate_database(conn: &Connection) -> Result<(), DbError> {
     // Heal a database whose v32 step was interrupted after the version bump. Idempotent.
     migrate_v32_account_mail(conn)?;
 
-    // Heal partially upgraded v18 databases. CREATE TABLE IF NOT EXISTS is
-    // idempotent; the poller must never keep using a sibling profile's dead
-    // refresh token after reconnect wrote a shared inbox row.
-    ensure_inbox_oauth_tokens_table(conn)?;
-
     // Heal partially upgraded v19 databases. Idempotent.
     ensure_amendment_snapshots_table(conn)?;
 
@@ -620,6 +614,9 @@ pub(crate) fn migrate_database(conn: &Connection) -> Result<(), DbError> {
     // reread state starts empty, which lets one bounded upgrade read happen.
     ensure_receipt_authentication_columns(conn)?;
     ensure_receipt_mail_recheck_columns(conn)?;
+
+    // v33, at every open.
+    remove_stored_google_access(conn)?;
 
     Ok(())
 }
@@ -1425,13 +1422,6 @@ fn migrate_v20_taxpayer_grouping(conn: &Connection) -> Result<(), DbError> {
     super::taxpayers::sync_taxpayer_rows(conn)
 }
 
-/// Shared Gmail / IMAP OAuth credentials keyed by inbox email.
-///
-/// Several taxpayer profiles can point at the same mailbox. The confirmation
-/// poller must read this row rather than the first matching `profiles` row,
-/// otherwise a reconnect on Jane leaves Alejandro's dead refresh token in use.
-/// One row per Submitted or Confirmed return reverted for amendment. Rows are
-/// never updated or deleted by the app.
 fn ensure_amendment_snapshots_table(conn: &Connection) -> Result<(), DbError> {
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS amendment_snapshots (
@@ -1456,16 +1446,100 @@ fn ensure_amendment_snapshots_table(conn: &Connection) -> Result<(), DbError> {
     Ok(())
 }
 
-fn ensure_inbox_oauth_tokens_table(conn: &Connection) -> Result<(), DbError> {
-    conn.execute_batch(
-        "CREATE TABLE IF NOT EXISTS inbox_oauth_tokens (
-            email TEXT PRIMARY KEY NOT NULL,
-            imap_user TEXT NOT NULL,
-            access_token TEXT,
-            refresh_token TEXT NOT NULL,
-            updated_at TEXT NOT NULL
-        );",
+/// v33: delete what the Google sign-in for mail and the Google Calendar connection stored.
+///
+/// The two access keys leave every profile, the shared-inbox and calendar tables and the
+/// calendar settings go. A profile whose mail was read through Google stops tracking, and
+/// says once what to do next when tracking was on; a profile that uses an app password keeps
+/// its own. It runs at every open, so a step cut short, a restored copy and a file an older
+/// build used in between end the same way. Deleted bytes are overwritten (`secure_delete`).
+fn remove_stored_google_access(conn: &Connection) -> Result<(), DbError> {
+    let secure_delete: i64 = conn.query_row("PRAGMA secure_delete", [], |row| row.get(0))?;
+    conn.query_row("PRAGMA secure_delete = ON", [], |_| Ok(()))?;
+    let removed = remove_stored_google_access_rows(conn);
+    conn.query_row(
+        if secure_delete == 0 {
+            "PRAGMA secure_delete = OFF"
+        } else {
+            "PRAGMA secure_delete = ON"
+        },
+        [],
+        |_| Ok(()),
     )?;
+    removed
+}
+
+fn remove_stored_google_access_rows(conn: &Connection) -> Result<(), DbError> {
+    let tx = conn.unchecked_transaction()?;
+    if table_exists(&tx, "profiles")? {
+        let rows = tx
+            .prepare(
+                "SELECT id, tin, data_json FROM profiles
+                 WHERE data_json LIKE '%\"oauth_access_token\"%'
+                    OR data_json LIKE '%\"oauth_refresh_token\"%'
+                    OR data_json LIKE '%\"email_auth_method\"%'",
+            )?
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        for (id, tin, json) in rows {
+            let Ok(mut value) = serde_json::from_str::<serde_json::Value>(&json) else {
+                continue;
+            };
+            let Some(object) = value.as_object_mut() else {
+                continue;
+            };
+            object.remove("oauth_access_token");
+            object.remove("oauth_refresh_token");
+            let read_through_google = object
+                .remove("email_auth_method")
+                .is_some_and(|method| method == "GoogleOAuth");
+            if read_through_google {
+                let tracked = object
+                    .insert("email_tracking_enabled".into(), false.into())
+                    .is_some_and(|tracked| tracked == true);
+                if tracked {
+                    tx.execute(
+                        "INSERT INTO app_alerts (tin, kind, severity, title, detail, action)
+                         VALUES (?1, 'google_sign_in_removed', 'Warning', 'Connect your mailbox again', 'This version no longer reads mail with Google sign-in, and that access was deleted from this device. To find the BIR''s confirmation emails again, open the taxpayer''s profile and save an app password under Confirmation inbox. You can also remove Buwiz from the apps in your Google Account.', 'open_profile_manager')
+                         ON CONFLICT (COALESCE(tin, ''), kind) DO NOTHING",
+                        rusqlite::params![tin],
+                    )?;
+                }
+            }
+            tx.execute(
+                "UPDATE profiles SET data_json = ?2 WHERE id = ?1",
+                rusqlite::params![id, serde_json::to_string(&value)?],
+            )?;
+        }
+    }
+    if table_exists(&tx, "app_alerts")? {
+        tx.execute(
+            "DELETE FROM app_alerts WHERE kind = 'google_oauth_refresh_failed'",
+            [],
+        )?;
+    }
+    if table_exists(&tx, "settings")? {
+        tx.execute(
+            "DELETE FROM settings WHERE substr(key, 1, 16) = 'google_calendar_'",
+            [],
+        )?;
+    }
+    for table in [
+        "inbox_oauth_tokens",
+        "profile_calendar_events",
+        "profile_calendar_links",
+    ] {
+        if table_exists(&tx, table)? {
+            tx.execute_batch(&format!("DELETE FROM {table}; DROP TABLE {table};"))?;
+        }
+    }
+    tx.commit()?;
     Ok(())
 }
 
@@ -2520,7 +2594,7 @@ mod tests {
     fn the_schema_of_a_current_database_reads_as_the_current_version() {
         let conn = test_conn();
         migrate_database(&conn).unwrap();
-        assert_eq!(version_by_shape(&conn).unwrap(), CURRENT_MIGRATION_VERSION);
+        assert_eq!(version_by_shape(&conn).unwrap(), SHAPE_MARKS[0].0);
         let versions: Vec<i32> = SHAPE_MARKS.iter().map(|mark| mark.0).collect();
         assert!(
             versions.windows(2).all(|pair| pair[0] > pair[1]),
@@ -2721,7 +2795,7 @@ mod tests {
             let version: i32 = conn
                 .pragma_query_value(None, "user_version", |row| row.get(0))
                 .unwrap();
-            assert_eq!(version, 32);
+            assert_eq!(version, CURRENT_MIGRATION_VERSION);
             let letter: (String, i64, i64, i64, Option<i64>, String, Vec<u8>) = conn
                 .query_row(
                     "SELECT access, test, is_new, read_unsent, amended, match_state, raw_mail
@@ -2872,11 +2946,8 @@ mod tests {
             "bir_notices",
             "data_providers",
             "per_year_forms",
-            "profile_calendar_links",
-            "profile_calendar_events",
             "form_finalizations",
             "form_rule_migrations",
-            "inbox_oauth_tokens",
             "taxpayers",
             "form_templates",
         ];
@@ -3081,38 +3152,129 @@ mod tests {
         );
     }
 
+    /// The stored Google access of a version 32 file is gone after the update, from the
+    /// tables, the settings and every profile. The profile that read its mail through Google
+    /// stops tracking and says so once; the one with an app password keeps its own.
     #[test]
-    fn test_v18_creates_inbox_oauth_tokens_table() {
-        let conn = test_conn();
-        conn.execute_batch("PRAGMA user_version = 17;").unwrap();
+    fn the_stored_google_access_is_deleted_and_app_passwords_stay() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("v32.db");
+        let conn = Connection::open(&path).unwrap();
+        migrate_database(&conn).unwrap();
+        let old_shape = |conn: &Connection| {
+            conn.execute_batch(
+                "CREATE TABLE inbox_oauth_tokens (
+                    email TEXT PRIMARY KEY NOT NULL, imap_user TEXT NOT NULL, access_token TEXT,
+                    refresh_token TEXT NOT NULL, updated_at TEXT NOT NULL);
+                 INSERT INTO inbox_oauth_tokens VALUES
+                    ('filer@example.com', 'filer@example.com', 'table-access-M3R8', 'table-refresh-T5V1', '2026-01-01');
+                 CREATE TABLE profile_calendar_links (profile_tin TEXT PRIMARY KEY, google_calendar_id TEXT NOT NULL);
+                 INSERT INTO profile_calendar_links VALUES ('00000000000000', 'calendar@example.com');
+                 CREATE TABLE profile_calendar_events (profile_tin TEXT, google_event_id TEXT);
+                 INSERT OR REPLACE INTO settings (key, value) VALUES
+                    ('google_calendar_connected_email', 'filer@example.com'),
+                    ('google_calendar_form_selection:00000000000000', '[]'),
+                    ('google', 'kept');
+                 INSERT INTO app_alerts (tin, kind, severity, title, detail)
+                 VALUES ('00000000000000', 'google_oauth_refresh_failed', 'Error', 't', 'd');",
+            )
+            .unwrap();
+        };
+        old_shape(&conn);
+        let google = serde_json::json!({
+            "email": "filer@example.com",
+            "email_auth_method": "GoogleOAuth",
+            "email_tracking_enabled": true,
+            "oauth_access_token": "profile-access-M3R8",
+            "oauth_refresh_token": "profile-refresh-T5V1"
+        });
+        let password = serde_json::json!({
+            "email": "filer@example.com",
+            "email_auth_method": "AppPassword",
+            "email_tracking_enabled": true,
+            "imap_app_password": "fixture-password",
+            "imap_app_password_verified_key": "k",
+            "oauth_access_token": null,
+            "oauth_refresh_token": "leftover-refresh-T5V1"
+        });
+        for (tin, profile) in [("00000000000000", &google), ("00000000000001", &password)] {
+            conn.execute(
+                "INSERT INTO profiles (tin, data_json) VALUES (?1, ?2)",
+                rusqlite::params![tin, profile.to_string()],
+            )
+            .unwrap();
+        }
+        conn.execute_batch("PRAGMA user_version = 32;").unwrap();
         migrate_database(&conn).unwrap();
 
-        let exists: bool = conn
-            .query_row(
-                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='inbox_oauth_tokens'",
-                [],
-                |_| Ok(true),
-            )
-            .unwrap_or(false);
-        assert!(exists, "v18 must create inbox_oauth_tokens");
-
-        let columns = {
-            let mut stmt = conn
-                .prepare("PRAGMA table_info(inbox_oauth_tokens)")
+        let profile = |tin: &str| -> serde_json::Value {
+            let json: String = conn
+                .query_row(
+                    "SELECT data_json FROM profiles WHERE tin = ?1",
+                    [tin],
+                    |row| row.get(0),
+                )
                 .unwrap();
-            stmt.query_map([], |row| row.get::<_, String>(1))
+            serde_json::from_str(&json).unwrap()
+        };
+        assert_eq!(
+            profile("00000000000000"),
+            serde_json::json!({"email": "filer@example.com", "email_tracking_enabled": false})
+        );
+        assert_eq!(
+            profile("00000000000001"),
+            serde_json::json!({
+                "email": "filer@example.com",
+                "email_tracking_enabled": true,
+                "imap_app_password": "fixture-password",
+                "imap_app_password_verified_key": "k"
+            })
+        );
+        let gone = |conn: &Connection| {
+            for table in [
+                "inbox_oauth_tokens",
+                "profile_calendar_links",
+                "profile_calendar_events",
+            ] {
+                assert!(
+                    !table_exists(conn, table).unwrap(),
+                    "{table} is still there"
+                );
+            }
+        };
+        gone(&conn);
+        let left = |sql: &str| -> Vec<String> {
+            conn.prepare(sql)
                 .unwrap()
-                .collect::<Result<std::collections::BTreeSet<_>, _>>()
+                .query_map([], |row| row.get(0))
+                .unwrap()
+                .collect::<Result<_, _>>()
                 .unwrap()
         };
-        for column in [
-            "email",
-            "imap_user",
-            "access_token",
-            "refresh_token",
-            "updated_at",
-        ] {
-            assert!(columns.contains(column), "missing v18 column {column}");
+        assert_eq!(
+            left("SELECT key FROM settings WHERE key LIKE 'google%'"),
+            ["google"]
+        );
+        assert_eq!(
+            left("SELECT tin || ' ' || kind FROM app_alerts"),
+            ["00000000000000 google_sign_in_removed"]
+        );
+
+        // An older build that opened the file in between leaves the same end.
+        old_shape(&conn);
+        migrate_database(&conn).unwrap();
+        gone(&conn);
+        assert_eq!(left("SELECT kind FROM app_alerts").len(), 1);
+
+        drop(conn);
+        let bytes = std::fs::read(&path).unwrap();
+        for secret in ["-access-M3R8", "-refresh-T5V1"] {
+            assert!(
+                !bytes
+                    .windows(secret.len())
+                    .any(|window| window == secret.as_bytes()),
+                "the file still holds a deleted token"
+            );
         }
     }
 
@@ -5151,7 +5313,7 @@ mod tests {
     /// older build would ignore, so the database itself must be newer than every pre-hold build.
     #[test]
     fn test_v27_marks_the_restore_hold_schema_boundary() {
-        assert_eq!(CURRENT_MIGRATION_VERSION, 32);
+        assert_eq!(CURRENT_MIGRATION_VERSION, 33);
         let conn = test_conn();
         migrate_database(&conn).unwrap();
         conn.execute_batch("PRAGMA user_version = 25;").unwrap();
@@ -5519,7 +5681,6 @@ mod tests {
         for key in [
             "deadline_overrides",
             "official_holidays_seeded",
-            "google_calendar_sync_requested",
             "admin_tin_root",
             "access_mode",
             "admin_recovery_key_hash",

@@ -276,11 +276,6 @@ const REVIEWED_KEYCHAIN_CALLS: &[(&str, usize, &str)] = &[
         "keyring_load, keyring_save and keyring_delete return first on platform::keychain_disabled()",
     ),
     (
-        "crates/bir-core/src/google_calendar.rs",
-        3,
-        "keychain_set, keychain_get and keychain_delete: their callers return first on platform::keychain_disabled()",
-    ),
-    (
         "crates/bir-core/src/keychain.rs",
         8,
         "NativeKeychain (Security framework) and SecurityCli (/usr/bin/security): every read, add, upsert and delete \

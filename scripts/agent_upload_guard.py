@@ -12,8 +12,8 @@ It reads the artifact itself, not only files beside it, and refuses (exit 1) whe
   - its executable holds the agent's marker string, AGENT_MARKER: gpui-agent's hello feature list, which only the
     `agent` feature links (no app code has it), so a build made before the Info.plist mark existed, or one made with a
     CARGO wrapper that adds the feature, is still found;
-  - on the Mac, its signed entitlements carry com.apple.security.network.server while STORE_GMAIL is not 1 (after the
-    STORE_GMAIL switch that entitlement exists only for Gmail Connect or an agent build);
+  - on the Mac, its signed entitlements carry com.apple.security.network.server (only an agent build listens:
+    scripts/store_bundle.py);
   - the provenance file says agent=1.
 `--allow-agent` (the Mac only: iOS has no agent build) lets an agent build up for internal TestFlight; it is a recipe
 argument that only `just testflight-agent` passes. ALLOW_AGENT_UPLOAD in the environment is ignored on purpose: one line
@@ -22,7 +22,6 @@ in .env or a shell profile must not switch the guard off for every upload.
 
 from __future__ import annotations
 
-import os
 import plistlib
 import shutil
 import subprocess
@@ -35,7 +34,7 @@ AGENT_MARKER = b"snapshot_compact"
 NETWORK_SERVER = "com.apple.security.network.server"
 
 
-def verdict(kind: str, info: dict, executable: bytes, entitlements: dict | None, provenance: str | None, env,
+def verdict(kind: str, info: dict, executable: bytes, entitlements: dict | None, provenance: str | None,
             allow_agent: bool) -> tuple[bool, list[str]]:
     """(may upload, what shows an agent build)."""
     signs = []
@@ -46,8 +45,8 @@ def verdict(kind: str, info: dict, executable: bytes, entitlements: dict | None,
     if kind == "mac":
         if entitlements is None:
             signs.append("its signed entitlements could not be read")
-        elif entitlements.get(NETWORK_SERVER) and env.get("STORE_GMAIL", "") != "1":
-            signs.append(f"its entitlements carry {NETWORK_SERVER} without STORE_GMAIL=1")
+        elif entitlements.get(NETWORK_SERVER):
+            signs.append(f"its entitlements carry {NETWORK_SERVER}")
     if provenance and "agent=1" in provenance:
         signs.append("its provenance says agent=1")
     if not signs:
@@ -90,14 +89,14 @@ def read_artifact(kind: str, artifact: Path) -> tuple[dict, bytes, dict | None]:
         return _read_app(_app_in(Path(tmp) / "Payload"), kind)
 
 
-def check(kind: str, artifact: Path, provenance: Path | None, allow_agent: bool, env) -> tuple[bool, str]:
+def check(kind: str, artifact: Path, provenance: Path | None, allow_agent: bool) -> tuple[bool, str]:
     try:
         info, executable, entitlements = read_artifact(kind, artifact)
     except (OSError, subprocess.CalledProcessError, zipfile.BadZipFile, plistlib.InvalidFileException, KeyError,
             ValueError) as error:
         return False, f"{artifact} could not be read ({type(error).__name__}: {error}), so it is not uploaded"
     text = provenance.read_text(encoding="utf-8") if provenance and provenance.exists() else None
-    ok, signs = verdict(kind, info, executable, entitlements, text, env, allow_agent)
+    ok, signs = verdict(kind, info, executable, entitlements, text, allow_agent)
     if not signs:
         return True, f"{artifact.name}: not an agent build."
     why = "; ".join(signs)
@@ -122,8 +121,7 @@ def main(argv: list[str]) -> int:
     if len(args) != 3 or args[0] != "check" or args[1] not in ("mac", "ios") or (allow and args[1] != "mac"):
         print(__doc__, file=sys.stderr)
         return 2
-    env = {k: v for k, v in os.environ.items() if k != "ALLOW_AGENT_UPLOAD"}
-    ok, message = check(args[1], Path(args[2]), provenance, allow, env)
+    ok, message = check(args[1], Path(args[2]), provenance, allow)
     print(("OK " if ok else "FAIL ") + message, file=sys.stderr)
     return 0 if ok else 1
 
