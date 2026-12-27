@@ -391,14 +391,6 @@ windows-native-print-gate out="target/windows-native-print-gate" filled_inputs="
 macos-native-print-gate out="target/macos-native-print-gate" filled_inputs="crates/bir-app-api/tests/v2-print-input":
     {{PYTHON}} scripts/macos_gate/run_macos_gate.py {{quote(out)}} {{quote(filled_inputs)}}
 
-# Run the Linux print-fidelity gate against the pinned Apple blank and filled-v2
-# oracle checkout. `oracle_root` may be either the proof-media checkout or its
-# media/1281 directory. This recipe is Linux-only; the Windows fidelity gate
-# runs through its own harness. Missing positioned values are fatal.
-[unix]
-print-fidelity-gate out="target/print-fidelity-gate" oracle_root="proof-media-1281":
-    {{PYTHON}} scripts/fidelity_gate/run_fidelity_gate.py {{quote(out)}} {{quote(oracle_root)}}
-
 # Install a built package (auto-detects available artifacts)
 # Usage: just install [format]
 # Formats: exe, msix (Windows) | app, pkg, dmg (macOS) | deb, tar (Linux)

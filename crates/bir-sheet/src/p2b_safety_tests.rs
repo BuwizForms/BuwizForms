@@ -292,7 +292,10 @@ fn every_form_repeatable_schedule_prints_all_overflow_rows_in_flow_strips() {
     if let Some((line, (printed, listed))) =
         (list.lines().zip(expected.lines()).enumerate()).find(|(_, (a, b))| a != b)
     {
-        panic!("extra-pages.tsv line {}: prints {printed:?}, lists {listed:?}", line + 1);
+        panic!(
+            "extra-pages.tsv line {}: prints {printed:?}, lists {listed:?}",
+            line + 1
+        );
     }
     assert_eq!(list.len(), expected.len(), "extra-pages.tsv lines");
 }

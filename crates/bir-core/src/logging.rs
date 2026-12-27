@@ -2210,10 +2210,6 @@ mod tests {
             // under sheets/, never taxpayer records; its panics are compile
             // errors naming the sheet file and the validation problem.
             || path.ends_with("crates/bir-sheet/build.rs")
-            // The fidelity harness reads only the synthetic proof-media
-            // corpus, never taxpayer records; its stderr is CI command output
-            // naming the sample file and the comparison problem.
-            || path.ends_with("crates/bir-pdf-compare/src/bin/fidelity_pixel_batch.rs")
             // The macOS print gate is a debug-only CI tool. It reads only the
             // committed blank sheets and the synthetic print-input samples,
             // never taxpayer records; its stderr is CI command output naming
@@ -2241,7 +2237,6 @@ mod tests {
             || inside.ends_with("/tests.rs")
             || inside.ends_with("/testkit.rs")
             || inside.ends_with("/screen_form_audit.rs")
-            || inside.ends_with("/print_bounds_proof.rs")
     }
 
     #[test]
@@ -2253,7 +2248,7 @@ mod tests {
         ));
         assert!(crates_test_path(
             root,
-            Path::new(r"C:\repo\crates\bir-print\src\print_bounds_proof.rs")
+            Path::new(r"C:\repo\crates\bir-core\src\testkit.rs")
         ));
     }
 

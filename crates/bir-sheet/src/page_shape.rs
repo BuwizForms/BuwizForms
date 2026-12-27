@@ -22,10 +22,6 @@ const NEAR: f64 = 2.2;
 /// How far the pieces of one line may lie apart, or two sides end unevenly.
 const PIECES: f64 = 0.6;
 
-/// The least gap a closing line leaves to the next frame's line.
-#[cfg(feature = "convert")]
-const FRAME_GAP: f64 = 1.0;
-
 /// How much thinner than its sides a closing line may be.
 const SAME_WEIGHT: f64 = 0.35;
 
@@ -193,57 +189,6 @@ pub(crate) fn thin_closings(rules: &[RuleData]) -> Vec<ThinClosing> {
         }
     }
     found
-}
-
-/// Closes every frame of a page with a line as thick as its sides. A thinner
-/// closing line grows away from the frame's cells, and the sides with it, as
-/// far as the next frame's line leaves room; the rest it takes inside.
-#[cfg(feature = "convert")]
-pub(crate) fn close_frames(rules: &mut [RuleData]) {
-    for frame in thin_closings(rules) {
-        let weight = frame.left.width().min(frame.right.width());
-        let mut end = frame.left.bottom.max(frame.right.bottom);
-        let bars: Vec<Bar> = rules.iter().filter_map(Bar::of).collect();
-        for index in &frame.line {
-            let Some(bar) = Bar::of(&rules[*index]) else {
-                continue;
-            };
-            let next = bars
-                .iter()
-                .filter(|other| {
-                    other.top >= bar.bottom && other.left < bar.right && other.right > bar.left
-                })
-                .map(|other| other.top)
-                .fold(f64::INFINITY, f64::min);
-            let room = (next - FRAME_GAP - bar.bottom).max(0.0);
-            let bottom = bar.bottom + (weight - bar.height()).min(room);
-            end = end.max(bottom);
-            set_edges(&mut rules[*index], bottom - weight, bottom);
-        }
-        for side in [frame.left, frame.right] {
-            for rule in rules.iter_mut() {
-                let ends_here = Bar::of(rule).is_some_and(|bar| {
-                    bar.is_side()
-                        && (bar.left - side.left).abs() < PIECES
-                        && (bar.right - side.right).abs() < PIECES
-                        && (bar.bottom - side.bottom).abs() < PIECES
-                });
-                if ends_here && let Some(bar) = Bar::of(rule) {
-                    set_edges(rule, bar.top, end);
-                }
-            }
-        }
-    }
-}
-
-/// Moves a rectangle's top and bottom edges to `top` and `bottom` on its page.
-#[cfg(feature = "convert")]
-fn set_edges(rule: &mut RuleData, top: f64, bottom: f64) {
-    let thousandths = |value: f64| (value * 1000.0).round() / 1000.0;
-    if let RuleData::Rect(rect) = rule {
-        rect.y = thousandths((top - rect.matrix[5]) / rect.matrix[3]);
-        rect.h = thousandths((bottom - rect.matrix[5]) / rect.matrix[3] - rect.y);
-    }
 }
 
 /// Whether a page carries nothing under its header: no box, line or text

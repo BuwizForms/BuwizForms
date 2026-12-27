@@ -23,7 +23,7 @@ Study these before editing:
 - `nsh/screens/print/focusBridge.ts` — form-guide contract (in #784, not on main).
 - `nsh/theme/sheet-fonts.ts` — Arimo/Tinos registration (in #718, not on main).
 - `crates/bir-app-api/src/print_sheet.rs` and `crates/bir-app-api/src/static_html.rs` — static HTML preparation.
-- `crates/bir-print/src/frozen_html.rs` — frozen sheet generation, writer maps and print semantics.
+- `crates/bir-sheet` and `sheets/<form>.json` — the sheet, its writer keys and what fills it.
 - `html-frozen/<print-slug>/index.html`, `form.css`, `writer-cells.json` — the form's actual reference layout.
 
 The 2551Q implementation (pull request #1160) is the model. Its proof material is in git history: `docs/proof/716/` at commit `884dfcb0a`.

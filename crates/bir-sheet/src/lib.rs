@@ -1,7 +1,7 @@
 //! Committed sheet data and the single print-geometry path.
 //!
-//! The crate contains no renderer and no markup parser: static sheets are
-//! generated data, filling produces `FilledSheet`, and `layout` is the only
+//! The crate contains no renderer and no markup parser: the sheets are
+//! committed data, filling produces `FilledSheet`, and `layout` is the only
 //! geometry source consumed by canvas, PDF and raster painters.
 //!
 //! All contract coordinates are PostScript points in a y-down coordinate
@@ -13,7 +13,7 @@
 pub mod added_rows;
 pub mod band_continuation;
 pub mod bands;
-#[cfg(any(feature = "convert", test))]
+#[cfg(test)]
 mod comb_marks;
 pub mod continuation;
 pub mod derived;
@@ -25,7 +25,7 @@ mod json_validate;
 mod metrics;
 mod model;
 mod ops;
-#[cfg(any(feature = "convert", test))]
+#[cfg(test)]
 mod page_shape;
 pub mod pdf;
 mod print_keys;
@@ -45,9 +45,6 @@ mod line_words_tests;
 mod long_text_tests;
 #[cfg(test)]
 mod p2b_safety_tests;
-
-#[cfg(feature = "convert")]
-pub mod convert;
 
 pub use band_continuation::*;
 pub use continuation::*;

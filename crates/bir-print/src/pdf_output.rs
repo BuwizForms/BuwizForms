@@ -1,9 +1,9 @@
-//! Validation and evidence stamping for native and oracle PDF output.
+//! Validation and evidence stamping for native PDF output.
 //!
 //! Owns the shared PDF geometry/evidence types and validators
-//! ([`PdfExpectation`], [`PdfValidationReport`], [`HtmlOutputError`],
+//! ([`PdfExpectation`], [`PdfValidationReport`], [`PdfOutputError`],
 //! [`validate_pdf_bytes`], [`validate_pdf_file`]) and [`finalize_native_pdf`]
-//! for PDFs the native painter writes, without any WebKit normalization.
+//! for the PDFs the native painter writes.
 
 use lopdf::{Dictionary, Document, Object, ObjectId};
 use serde::{Deserialize, Serialize};
@@ -11,12 +11,9 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::path::Path;
 
-pub(crate) const GEOMETRY_TOLERANCE_POINTS: f64 = 0.25;
+const GEOMETRY_TOLERANCE_POINTS: f64 = 0.25;
 const FORM_CODE_INFO_KEY: &[u8] = b"BirFormCode";
 const REVISION_INFO_KEY: &[u8] = b"BirFormRevision";
-#[cfg(test)]
-pub(crate) const ENVELOPE_HASH_INFO_KEY: &[u8] = b"BirEnvelopeSha256";
-#[cfg(not(test))]
 const ENVELOPE_HASH_INFO_KEY: &[u8] = b"BirEnvelopeSha256";
 const RENDER_BINDING_HASH_INFO_KEY: &[u8] = b"BirRenderBindingSha256";
 const RENDER_BINDING_HASH_DOMAIN: &[u8] = b"ebirforms-envelope-render-binding-v1\0";
@@ -32,14 +29,14 @@ pub struct PdfExpectation {
 }
 
 impl PdfExpectation {
-    pub fn validate(&self) -> Result<(), HtmlOutputError> {
+    pub fn validate(&self) -> Result<(), PdfOutputError> {
         if self.form_code.trim().is_empty() {
-            return Err(HtmlOutputError::InvalidExpectation(
+            return Err(PdfOutputError::InvalidExpectation(
                 "form code must not be empty".to_string(),
             ));
         }
         if self.revision.trim().is_empty() {
-            return Err(HtmlOutputError::InvalidExpectation(
+            return Err(PdfOutputError::InvalidExpectation(
                 "revision must not be empty".to_string(),
             ));
         }
@@ -49,12 +46,12 @@ impl PdfExpectation {
                 .bytes()
                 .all(|byte| byte.is_ascii_hexdigit())
         {
-            return Err(HtmlOutputError::InvalidExpectation(
+            return Err(PdfOutputError::InvalidExpectation(
                 "envelope hash must be a 64-character SHA-256 hex digest".to_string(),
             ));
         }
         if self.expected_page_count == 0 {
-            return Err(HtmlOutputError::InvalidExpectation(
+            return Err(PdfOutputError::InvalidExpectation(
                 "expected page count must be greater than zero".to_string(),
             ));
         }
@@ -63,7 +60,7 @@ impl PdfExpectation {
             || self.width_points <= 0.0
             || self.height_points <= 0.0
         {
-            return Err(HtmlOutputError::InvalidExpectation(
+            return Err(PdfOutputError::InvalidExpectation(
                 "paper geometry must be finite and positive".to_string(),
             ));
         }
@@ -79,7 +76,7 @@ pub struct PdfValidationReport {
 }
 
 #[derive(Debug, thiserror::Error)]
-pub enum HtmlOutputError {
+pub enum PdfOutputError {
     #[error("invalid PDF expectation: {0}")]
     InvalidExpectation(String),
     #[error("invalid PDF bytes: {0}")]
@@ -123,20 +120,20 @@ pub enum HtmlOutputError {
 pub fn validate_pdf_file(
     path: &Path,
     expectation: &PdfExpectation,
-) -> Result<PdfValidationReport, HtmlOutputError> {
+) -> Result<PdfValidationReport, PdfOutputError> {
     expectation.validate()?;
     let document =
-        Document::load(path).map_err(|error| HtmlOutputError::InvalidPdf(error.to_string()))?;
+        Document::load(path).map_err(|error| PdfOutputError::InvalidPdf(error.to_string()))?;
     validate_pdf_document(&document, expectation)
 }
 
 pub fn validate_pdf_bytes(
     bytes: &[u8],
     expectation: &PdfExpectation,
-) -> Result<PdfValidationReport, HtmlOutputError> {
+) -> Result<PdfValidationReport, PdfOutputError> {
     expectation.validate()?;
-    let document = Document::load_mem(bytes)
-        .map_err(|error| HtmlOutputError::InvalidPdf(error.to_string()))?;
+    let document =
+        Document::load_mem(bytes).map_err(|error| PdfOutputError::InvalidPdf(error.to_string()))?;
     validate_pdf_document(&document, expectation)
 }
 
@@ -149,10 +146,10 @@ pub fn validate_pdf_bytes(
 pub fn finalize_native_pdf(
     bytes: &[u8],
     expectation: &PdfExpectation,
-) -> Result<(Vec<u8>, PdfValidationReport), HtmlOutputError> {
+) -> Result<(Vec<u8>, PdfValidationReport), PdfOutputError> {
     expectation.validate()?;
-    let mut document = Document::load_mem(bytes)
-        .map_err(|error| HtmlOutputError::InvalidPdf(error.to_string()))?;
+    let mut document =
+        Document::load_mem(bytes).map_err(|error| PdfOutputError::InvalidPdf(error.to_string()))?;
     ensure_reserved_evidence_absent(&document)?;
     let report = validate_pdf_structure(&document, expectation)?;
     let hash = render_binding_hash(&document, expectation)?;
@@ -160,7 +157,7 @@ pub fn finalize_native_pdf(
     let mut stamped = Vec::new();
     document
         .save_to(&mut stamped)
-        .map_err(|error| HtmlOutputError::Io(std::io::Error::other(error.to_string())))?;
+        .map_err(|error| PdfOutputError::Io(std::io::Error::other(error.to_string())))?;
     // Revalidate the exact stamped bytes: structure again, and the evidence
     // keys bind the reloaded graph.
     validate_pdf_bytes(&stamped, expectation)?;
@@ -170,19 +167,19 @@ pub fn finalize_native_pdf(
 fn validate_pdf_document(
     document: &Document,
     expectation: &PdfExpectation,
-) -> Result<PdfValidationReport, HtmlOutputError> {
+) -> Result<PdfValidationReport, PdfOutputError> {
     let report = validate_pdf_structure(document, expectation)?;
     validate_pdf_evidence(document, expectation)?;
     Ok(report)
 }
 
-pub(crate) fn validate_pdf_structure(
+fn validate_pdf_structure(
     document: &Document,
     expectation: &PdfExpectation,
-) -> Result<PdfValidationReport, HtmlOutputError> {
+) -> Result<PdfValidationReport, PdfOutputError> {
     let pages = document.get_pages();
     if pages.len() != expectation.expected_page_count {
-        return Err(HtmlOutputError::PageCount {
+        return Err(PdfOutputError::PageCount {
             expected: expectation.expected_page_count,
             actual: pages.len(),
         });
@@ -214,9 +211,9 @@ pub(crate) fn validate_pdf_structure(
 
         let content = document
             .get_page_content(page_id)
-            .map_err(|error| HtmlOutputError::InvalidPdf(error.to_string()))?;
+            .map_err(|error| PdfOutputError::InvalidPdf(error.to_string()))?;
         if content.iter().all(u8::is_ascii_whitespace) {
-            return Err(HtmlOutputError::EmptyPage { page: page_number });
+            return Err(PdfOutputError::EmptyPage { page: page_number });
         }
     }
 
@@ -230,7 +227,7 @@ pub(crate) fn validate_pdf_structure(
 fn validate_pdf_evidence(
     document: &Document,
     expectation: &PdfExpectation,
-) -> Result<(), HtmlOutputError> {
+) -> Result<(), PdfOutputError> {
     let info = document_info_dictionary(document);
     for (key, field, expected) in [
         (
@@ -252,7 +249,7 @@ fn validate_pdf_evidence(
             .and_then(|value| value.as_string().ok())
             .map(|value| value.into_owned());
         if actual.as_deref() != Some(expected) {
-            return Err(HtmlOutputError::EvidenceMismatch {
+            return Err(PdfOutputError::EvidenceMismatch {
                 field,
                 expected: expected.to_string(),
                 actual,
@@ -267,7 +264,7 @@ fn validate_pdf_evidence(
         .and_then(|value| value.as_string().ok())
         .map(|value| value.into_owned());
     if actual_render_binding_hash.as_deref() != Some(expected_render_binding_hash.as_str()) {
-        return Err(HtmlOutputError::EvidenceMismatch {
+        return Err(PdfOutputError::EvidenceMismatch {
             field: "render binding hash",
             expected: expected_render_binding_hash,
             actual: actual_render_binding_hash,
@@ -276,7 +273,7 @@ fn validate_pdf_evidence(
     Ok(())
 }
 
-pub(crate) fn apply_pdf_evidence(
+fn apply_pdf_evidence(
     document: &mut Document,
     expectation: &PdfExpectation,
     render_binding_hash: &str,
@@ -302,7 +299,7 @@ pub(crate) fn apply_pdf_evidence(
     document.trailer.set("Info", info_id);
 }
 
-pub(crate) fn ensure_reserved_evidence_absent(document: &Document) -> Result<(), HtmlOutputError> {
+fn ensure_reserved_evidence_absent(document: &Document) -> Result<(), PdfOutputError> {
     let Some(info) = document_info_dictionary(document) else {
         return Ok(());
     };
@@ -313,16 +310,16 @@ pub(crate) fn ensure_reserved_evidence_absent(document: &Document) -> Result<(),
         (RENDER_BINDING_HASH_INFO_KEY, "render binding hash"),
     ] {
         if info.has(key) {
-            return Err(HtmlOutputError::PreexistingEvidence { field });
+            return Err(PdfOutputError::PreexistingEvidence { field });
         }
     }
     Ok(())
 }
 
-pub(crate) fn render_binding_hash(
+fn render_binding_hash(
     document: &Document,
     expectation: &PdfExpectation,
-) -> Result<String, HtmlOutputError> {
+) -> Result<String, PdfOutputError> {
     let pages = document.get_pages();
     let mut hasher = Sha256::new();
     hasher.update(RENDER_BINDING_HASH_DOMAIN);
@@ -340,7 +337,7 @@ pub(crate) fn render_binding_hash(
         hasher.update(page_number.to_be_bytes());
         let page = document
             .get_dictionary(page_id)
-            .map_err(|error| HtmlOutputError::InvalidPdf(error.to_string()))?;
+            .map_err(|error| PdfOutputError::InvalidPdf(error.to_string()))?;
         hash_dictionary(document, page, &mut hasher, &mut visited, &[b"Parent"])?;
     }
     Ok(format!("{:x}", hasher.finalize()))
@@ -351,7 +348,7 @@ fn hash_object(
     object: &Object,
     hasher: &mut Sha256,
     visited: &mut BTreeSet<ObjectId>,
-) -> Result<(), HtmlOutputError> {
+) -> Result<(), PdfOutputError> {
     match object {
         Object::Null => hasher.update(b"null\0"),
         Object::Boolean(value) => {
@@ -401,7 +398,7 @@ fn hash_object(
             if visited.insert(*object_id) {
                 let resolved = document
                     .get_object(*object_id)
-                    .map_err(|error| HtmlOutputError::InvalidPdf(error.to_string()))?;
+                    .map_err(|error| PdfOutputError::InvalidPdf(error.to_string()))?;
                 hash_object(document, resolved, hasher, visited)?;
             } else {
                 hasher.update(b"visited\0");
@@ -417,7 +414,7 @@ fn hash_dictionary(
     hasher: &mut Sha256,
     visited: &mut BTreeSet<ObjectId>,
     ignored_keys: &[&[u8]],
-) -> Result<(), HtmlOutputError> {
+) -> Result<(), PdfOutputError> {
     let mut entries = dictionary
         .iter()
         .filter(|(key, _)| !ignored_keys.contains(&key.as_slice()))
@@ -445,14 +442,14 @@ fn document_info_dictionary(document: &Document) -> Option<Dictionary> {
     resolved_object(document, info)?.as_dict().ok().cloned()
 }
 
-pub(crate) fn inherited_page_box(
+fn inherited_page_box(
     document: &Document,
     page_id: ObjectId,
     key: &[u8],
     page_number: u32,
-) -> Result<[f64; 4], HtmlOutputError> {
+) -> Result<[f64; 4], PdfOutputError> {
     let value = inherited_page_value(document, page_id, key).ok_or_else(|| {
-        HtmlOutputError::InvalidPageBox {
+        PdfOutputError::InvalidPageBox {
             page: page_number,
             box_name: "MediaBox",
             reason: "missing inherited page box".to_string(),
@@ -461,7 +458,7 @@ pub(crate) fn inherited_page_box(
     parse_page_box(document, value, page_number, "MediaBox")
 }
 
-pub(crate) fn inherited_page_value<'a>(
+fn inherited_page_value<'a>(
     document: &'a Document,
     mut object_id: ObjectId,
     key: &[u8],
@@ -476,27 +473,26 @@ pub(crate) fn inherited_page_value<'a>(
     None
 }
 
-pub(crate) fn parse_page_box(
+fn parse_page_box(
     document: &Document,
     value: &Object,
     page_number: u32,
     box_name: &'static str,
-) -> Result<[f64; 4], HtmlOutputError> {
-    let value =
-        resolved_object(document, value).ok_or_else(|| HtmlOutputError::InvalidPageBox {
-            page: page_number,
-            box_name,
-            reason: "indirect page box could not be resolved".to_string(),
-        })?;
+) -> Result<[f64; 4], PdfOutputError> {
+    let value = resolved_object(document, value).ok_or_else(|| PdfOutputError::InvalidPageBox {
+        page: page_number,
+        box_name,
+        reason: "indirect page box could not be resolved".to_string(),
+    })?;
     let values = value
         .as_array()
-        .map_err(|_| HtmlOutputError::InvalidPageBox {
+        .map_err(|_| PdfOutputError::InvalidPageBox {
             page: page_number,
             box_name,
             reason: "page box must be an array".to_string(),
         })?;
     if values.len() != 4 {
-        return Err(HtmlOutputError::InvalidPageBox {
+        return Err(PdfOutputError::InvalidPageBox {
             page: page_number,
             box_name,
             reason: format!(
@@ -508,14 +504,14 @@ pub(crate) fn parse_page_box(
     let mut parsed = [0.0; 4];
     for (index, coordinate) in values.iter().enumerate() {
         parsed[index] =
-            object_number(document, coordinate).ok_or_else(|| HtmlOutputError::InvalidPageBox {
+            object_number(document, coordinate).ok_or_else(|| PdfOutputError::InvalidPageBox {
                 page: page_number,
                 box_name,
                 reason: format!("coordinate {index} is not a finite number"),
             })?;
     }
     if parsed[2] <= parsed[0] || parsed[3] <= parsed[1] {
-        return Err(HtmlOutputError::InvalidPageBox {
+        return Err(PdfOutputError::InvalidPageBox {
             page: page_number,
             box_name,
             reason: "upper-right coordinates must exceed lower-left coordinates".to_string(),
@@ -524,20 +520,20 @@ pub(crate) fn parse_page_box(
     Ok(parsed)
 }
 
-pub(crate) fn validate_page_geometry(
+fn validate_page_geometry(
     page: u32,
     box_name: &'static str,
     actual: [f64; 4],
     expected_width: f64,
     expected_height: f64,
-) -> Result<(), HtmlOutputError> {
+) -> Result<(), PdfOutputError> {
     let expected = [0.0, 0.0, expected_width, expected_height];
     if actual
         .iter()
         .zip(expected)
         .any(|(actual, expected)| (actual - expected).abs() > GEOMETRY_TOLERANCE_POINTS)
     {
-        return Err(HtmlOutputError::PageGeometry {
+        return Err(PdfOutputError::PageGeometry {
             page,
             box_name,
             expected_width,
@@ -548,22 +544,22 @@ pub(crate) fn validate_page_geometry(
     Ok(())
 }
 
-pub(crate) fn validate_zero_rotation(
+fn validate_zero_rotation(
     document: &Document,
     page_id: ObjectId,
     page_number: u32,
-) -> Result<(), HtmlOutputError> {
+) -> Result<(), PdfOutputError> {
     let Some(rotation) = inherited_page_value(document, page_id, b"Rotate") else {
         return Ok(());
     };
     let rotation =
-        object_number(document, rotation).ok_or_else(|| HtmlOutputError::InvalidPageBox {
+        object_number(document, rotation).ok_or_else(|| PdfOutputError::InvalidPageBox {
             page: page_number,
             box_name: "Rotate",
             reason: "rotation must be a finite number".to_string(),
         })?;
     if rotation.abs() > f64::EPSILON {
-        return Err(HtmlOutputError::UnexpectedRotation {
+        return Err(PdfOutputError::UnexpectedRotation {
             page: page_number,
             rotation,
         });
@@ -675,7 +671,7 @@ mod tests {
     fn rejects_off_a4_geometry() {
         let raw = native_pdf(1, PAPER_WIDTH_PT, PAPER_HEIGHT_PT + 1.0);
         let error = finalize_native_pdf(&raw, &expectation(1)).expect_err("off-A4 page");
-        assert!(matches!(error, HtmlOutputError::PageGeometry { .. }));
+        assert!(matches!(error, PdfOutputError::PageGeometry { .. }));
     }
 
     #[test]
@@ -684,7 +680,7 @@ mod tests {
         let error = finalize_native_pdf(&raw, &expectation(1)).expect_err("two pages");
         assert!(matches!(
             error,
-            HtmlOutputError::PageCount {
+            PdfOutputError::PageCount {
                 expected: 1,
                 actual: 2
             }
@@ -700,7 +696,7 @@ mod tests {
         let error = validate_pdf_bytes(&stamped, &other).expect_err("another envelope");
         assert!(matches!(
             error,
-            HtmlOutputError::EvidenceMismatch {
+            PdfOutputError::EvidenceMismatch {
                 field: "envelope hash",
                 ..
             }
@@ -716,7 +712,7 @@ mod tests {
         let error = validate_pdf_bytes(&changed, &other).expect_err("the old binding");
         assert!(matches!(
             error,
-            HtmlOutputError::EvidenceMismatch {
+            PdfOutputError::EvidenceMismatch {
                 field: "render binding hash",
                 ..
             }
@@ -728,7 +724,7 @@ mod tests {
         let raw = native_pdf(1, PAPER_WIDTH_PT, PAPER_HEIGHT_PT);
         let (stamped, _) = finalize_native_pdf(&raw, &expectation(1)).expect("good PDF");
         let error = finalize_native_pdf(&stamped, &expectation(1)).expect_err("a second stamp");
-        assert!(matches!(error, HtmlOutputError::PreexistingEvidence { .. }));
+        assert!(matches!(error, PdfOutputError::PreexistingEvidence { .. }));
     }
 
     #[test]
@@ -754,7 +750,7 @@ mod tests {
             .expect_err("changed content no longer matches the stamped render hash");
         assert!(matches!(
             error,
-            HtmlOutputError::EvidenceMismatch {
+            PdfOutputError::EvidenceMismatch {
                 field: "render binding hash",
                 ..
             }

@@ -129,25 +129,30 @@ commit `fe86f57d`).
   lists 10 forms and was last changed on 19 July 2026. Do not read them as the
   current list.
 
-## Native sheet printing and the reference sheets
+## Native sheet printing
 
-Shipped builds render print preview, PDF export, and system printing natively
-through `crates/bir-sheet/` (`PrintState -> filled_for -> layout -> PageOps /
+Print preview, PDF export and system printing are drawn natively by
+`crates/bir-sheet/` (`PrintState -> filled_for -> layout -> PageOps /
 write_pdf / raster`), validated and stamped by `crates/bir-print::pdf_output`.
-Shipped binaries do not embed `html-frozen/`.
 
-The committed reference sheets in `html-frozen/` (one folder per form, listed in
-`html-frozen/inventory.json`) remain in the repository for tests:
+### Correcting a form's layout
 
-- Under `test` or `feature = "print-oracle"`, `bir-print` fills catalog-stamped
-  TIN/branch `name=` inputs and `writer-cells.json` cells from
-  `to_bir_field_map()` (upper-casing letter combs on the fill path only;
-  profile and database values stay as stored).
-- CI runs `freeze_html.py --verify` and `stamp_frozen_names.py --check-all`
-  against `hexuria/buwiz-forms-html` to keep the oracle inputs valid.
-- Official PDFs are calibration evidence only. They are not used to print.
-- Platform print details are in [macOS](platforms/macos.md),
-  [Windows](platforms/windows.md) and [Linux](platforms/linux.md).
+1. Change `sheets/<form>.json`. It holds each page's lines, captions and boxes
+   in points, and which key prints in which box. The crate's build and
+   `validate_sheet` refuse a sheet that does not hold together.
+2. Run `BIR_SHEET_DIGEST_UPDATE=1 cargo test -p bir-sheet --test
+   sheet_inventory`: it writes the sheet's new digest, and names a box, key or
+   band that was lost.
+3. Run `cargo test -p bir-sheet`. `golden_fill.rs` compares what 325 sample
+   returns print with `tests/golden/` and names each box that differs;
+   `ops.rs` and its tests hold line weights, comb marks, corners and text
+   inside its box on every page of all 44 forms.
+4. Official PDFs are used to compare by eye. They are not used to print.
+
+Platform print details are in [macOS](platforms/macos.md),
+[Windows](platforms/windows.md) and [Linux](platforms/linux.md). The HTML pages
+in `html-frozen/` are what the sheets were first made from; printing and the
+print tests do not read them.
 
 ## Unverified
 

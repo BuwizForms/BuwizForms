@@ -199,10 +199,7 @@ fn write_print_input_fixtures() {
     let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     for (dir, blank) in [
         (manifest.join("tests/v2-print-input"), false),
-        (
-            manifest.join("../../scripts/fidelity_gate/blank-print-input"),
-            true,
-        ),
+        (manifest.join("tests/blank-print-input"), true),
     ] {
         let mut paths: Vec<_> = std::fs::read_dir(&dir)
             .unwrap_or_else(|error| panic!("read {}: {error}", dir.display()))
