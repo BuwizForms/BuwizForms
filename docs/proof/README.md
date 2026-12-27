@@ -7,7 +7,6 @@ scripts:
 |---|---|
 | `524/v0.2.0-release-produced.db` | the migration tests of `bir-core`, `scripts/e2e/runner.py` |
 | `814/` | the rounding tests of `bir-core` and `tools/official-xml` |
-| `print-oracle/` | `nsh/tests/print_oracle.rs`, `scripts/ci_plan.py` |
 | `print-uniform-amount-sections/GROUPS.md` | a test of `bir-print` |
 | `oracle/` | the queue of captures of the BIR's own program, and their input steps |
 
