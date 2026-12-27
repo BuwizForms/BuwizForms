@@ -22981,7 +22981,8 @@ mod tests {
                     .and_then(|text| text.strip_suffix("..."));
                 assert!(
                     printed.contains(&squeezed(&text))
-                        || shortened.is_some_and(|start| start.len() > 40 && text.starts_with(start)),
+                        || shortened
+                            .is_some_and(|start| start.len() > 40 && text.starts_with(start)),
                     "{code} {key}: the whole {length} characters print"
                 );
                 let cut = cut_on_the_sheet(slug, &fields, &paper);
