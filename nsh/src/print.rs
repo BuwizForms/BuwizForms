@@ -1363,6 +1363,14 @@ fn native_windows_pdf(input: &PrintState, form: &str) -> Result<Vec<u8>, String>
     Ok(bytes)
 }
 
+fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::Digest;
+    sha2::Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
 /// The PDF expectation of already laid-out committed-sheet pages, with their input envelope as
 /// its evidence identity.
 fn native_pdf_expectation(
