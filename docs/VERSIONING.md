@@ -77,7 +77,7 @@ Windows upload would then have to skip a number, and the downloads' updater woul
    Every platform's release job checks its packages against that switch with
    `scripts/audit_google_client.py`: `--self-test` first (the detector finds planted ones), then `--absent` on the
    Windows updater ZIP and `.msix`, the macOS archives and the Linux `.tar.gz` (`--present` when the switch is on).
-   Gmail sign-in returns in 1.0.x through native Google clients that hold no secret. The `.msix` is not on the public GitHub release: it is
+   The `.msix` is not on the public GitHub release: it is
    unsigned and cannot be sideloaded. It stays in the run's `windows-store` artifact. For 1.0.0 the release waits for
    the Store job, so a Store failure holds the direct downloads too. After 1.0.0 that may be loosened so a Store-only
    failure no longer holds them.

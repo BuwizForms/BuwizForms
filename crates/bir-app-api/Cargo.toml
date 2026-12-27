@@ -28,14 +28,6 @@ name = "print_font_probe"
 path = "src/bin/print_font_probe.rs"
 required-features = ["print-oracle"]
 
-[[test]]
-name = "page_bounds_proof"
-required-features = ["print-oracle"]
-
-[[test]]
-name = "proof_renders"
-required-features = ["print-oracle"]
-
 [dependencies]
 # The UI-free stand-in, under the name the moved code was written against.
 gpui_shell = { package = "bir-host-shim", path = "../bir-host-shim" }

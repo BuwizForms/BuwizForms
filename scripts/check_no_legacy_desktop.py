@@ -14,7 +14,6 @@ SELF_REFERENCING_FILES = {
     "scripts/check_no_legacy_desktop.py",
     "scripts/tests/test_check_no_legacy_desktop.py",
 }
-NEWS_FETCHER_DATA_DIR = "crates/bir-core/src/news_fetcher.rs"
 
 
 def find_references(paths: Iterable[Path], root: Path) -> list[tuple[str, int, str]]:
@@ -28,10 +27,7 @@ def find_references(paths: Iterable[Path], root: Path) -> list[tuple[str, int, s
         except (UnicodeDecodeError, OSError):
             continue
         for line_number, line in enumerate(lines, 1):
-            if REFERENCE.search(line) and not (
-                relative == NEWS_FETCHER_DATA_DIR
-                and 'ProjectDirs::from("com", "Goldcoders", "bir-desktop")' in line
-            ):
+            if REFERENCE.search(line):
                 findings.append((relative, line_number, line.strip()))
     return findings
 

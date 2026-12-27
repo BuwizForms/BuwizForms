@@ -8,6 +8,9 @@ python scripts/e2e/compare_shots.py BEFORE AFTER [--out DIR] [--mask-top N] [--m
 [--allow-diff] [--proof PAIR...]`, the same way the icons recipe fetches it). Exits 1 when anything differs
 (--allow-diff keeps the old exit-0-always behaviour); --out is refused inside either input folder.
 
+BEFORE and AFTER are run folders the caller names. The repository holds no earlier run: make the "before" side by
+running the same suite at the base commit (docs/proof/E2E.md), or use the files posted on a pull request.
+
 Noise: the status bar strip at the top carries the clock, the bottom strip carries toasts:
 `--mask-top N` / `--mask-bottom N` ignore those rows in the comparison (never in the pictures).
 Toasts and the text caret still differ run to run: read small counts in their area as noise,
@@ -16,10 +19,9 @@ the run: visual differences are allowed, but a before capture pixel-identical to
 files are named; a declared pair missing from either run, unreadable, or differing in pixel size also fails. A runner
 capture warning on a declared capture fails too. For a pathless missing-capture warning, only a declared recipe folder
 matches (a declared pair file does not, because the warning has no file of its own). A missing or unreadable
-`report.json` fails proof mode; only allowlisted legacy proof folders may keep that report one level up, and then
-only when the parent report's target matches the folder's platform. The exact legacy exemptions committed in
-`grandfathered-proofs.json` print `grandfathered: <reason>` instead of failing; every other
-capture or report problem is strict. Pictures outside the declaration, including pictures present in only one run,
+`report.json` fails proof mode. A run named in `grandfathered-proofs.json` prints `grandfathered: <reason>` instead of
+failing, and may keep its report one level up when that report's target matches the folder's platform; the list is
+empty, so every capture or report problem is strict. Pictures outside the declaration, including pictures present in only one run,
 do not fail proof mode.
 """
 
@@ -419,8 +421,9 @@ def compare_runs(before_root, after_root, out_dir=None, mask_top=0, mask_bottom=
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Compare two e2e tour run folders picture by picture.")
-    parser.add_argument("before")
-    parser.add_argument("after")
+    parser.add_argument("before", help="the earlier run's folder: a run you made at the base commit, or downloaded "
+                        "from a pull request (the repository holds none)")
+    parser.add_argument("after", help="the later run's folder")
     parser.add_argument("--out")
     parser.add_argument("--mask-top", type=int, default=0)
     parser.add_argument("--mask-bottom", type=int, default=0)

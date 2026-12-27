@@ -1,14 +1,26 @@
 # Proof
 
-- [`E2E.md`](E2E.md) is the manual of the runner that drives the real app.
-- The other files here are inputs of tests and scripts, and records of earlier proof runs.
+[`E2E.md`](E2E.md) is the manual of the runner that drives the real app. The other files here are inputs of tests and
+scripts:
+
+| File | Read by |
+|---|---|
+| `524/v0.2.0-release-produced.db` | the migration tests of `bir-core`, `scripts/e2e/runner.py` |
+| `814/` | the rounding tests of `bir-core` and `tools/official-xml` |
+| `print-oracle/` | `nsh/tests/print_oracle.rs`, `scripts/ci_plan.py` |
+| `print-uniform-amount-sections/GROUPS.md` | a test of `bir-print` |
+| `oracle/` | the queue of captures of the BIR's own program, and their input steps |
 
 Pictures, recordings and reports of a proof are posted on its pull request, from a throw-away branch that is
 never merged (`crew/playbooks/ui-proof.md`).
 
-The proof media of pull requests 1157 to 1236, `form-review/` and `evidence/sign-in/` are in git history. The last commit
-that holds them is `40824ba346b62c3fffe44300f727f7a10eddd6b5`:
+## Earlier proof media, in git history
+
+| What | Last commit that holds it |
+|---|---|
+| `docs/proof/1157` to `docs/proof/1236`, `form-review/`, `evidence/sign-in/` | `40824ba34` |
+| every other folder of `docs/proof/`, `proof/`, `evidence/accounts-and-lock/` | `884dfcb0a` |
 
 ```sh
-git show 40824ba34:docs/proof/<folder>/<file> > <file>
+git show 884dfcb0a:docs/proof/<folder>/<file> > <file>
 ```

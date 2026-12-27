@@ -383,38 +383,6 @@ ci-main:
     gh workflow run nsh.yml --repo eBIRForms/eBIRForms --ref main -f systems=all -f suites=all
     @echo "https://github.com/eBIRForms/eBIRForms/actions?query=branch%3Amain+event%3Aworkflow_dispatch"
 
-# Automated tab-walk over the generated form corpus (tools/formgen/tab_check.py).
-# Omit the slug to walk every form in forms/. Artifacts (tab.json, page-<N>.png
-# per page, and a review index.html) land in forms/review/ -- see that
-# module's own docstring for what green/red mean and, just as importantly,
-# what this walk cannot see.
-tab-check slug="":
-    {{PYTHON}} tools/formgen/tab_check.py {{slug}}
-
-# Clear tab_check's review artifacts. forms/review is tracked-tree-adjacent
-# but not gitignored, and the migration audit gate requires a clean tree, so
-# these have to be cleared (or committed) before a gate run.
-[unix]
-review-clean:
-    rm -rf forms/review
-    @echo "forms/review cleared -- the gate needs a clean tree, so commit or clear this before running it."
-
-[windows]
-review-clean:
-    #!pwsh -NoProfile
-    if (Test-Path forms/review) { Remove-Item forms/review -Recurse -Force }
-    Write-Host "forms/review cleared -- the gate needs a clean tree, so commit or clear this before running it."
-
-# Serve forms/ (not forms/review/) so both a generated form's index.html AND
-# tab_check's forms/review/<slug>/tab.json sit under ONE server root: the
-# ?debug=tab overlay in forms/<slug>/index.html fetches
-# ../review/<slug>/tab.json relative to itself, which only resolves if both
-# trees share a root. This also still serves tab_check's page-<N>.png
-# artifacts and forms/review/index.html without tabbing anything and without
-# a file:// path -- from a phone on the same network if need be.
-review-serve:
-    cd forms && {{PYTHON}} -m http.server 4190 --bind 127.0.0.1
-
 # Run the Windows native print gate: exact banded 600-dpi rasters versus pdfium
 # renderings of the same native PDFs, normalized to 150 dpi. `filled_inputs` is the
 # directory holding the filled-v2 `*.print-input.json` samples; PDFIUM_DLL must name
@@ -438,21 +406,6 @@ macos-native-print-gate out="target/macos-native-print-gate" filled_inputs="crat
 [unix]
 print-fidelity-gate out="target/print-fidelity-gate" oracle_root="proof-media-1281":
     {{PYTHON}} scripts/fidelity_gate/run_fidelity_gate.py {{quote(out)}} {{quote(oracle_root)}}
-
-# React native-evidence recipes were removed with the form-renderer.
-# Frozen HTML preview is the print path. These names stay so operators
-# do not follow a silent just recipe into a deleted driver.
-[macos]
-native-evidence-macos:
-    @echo "Frozen HTML is the print path. The React native-evidence driver was removed."
-    @echo "This recipe stays non-promotional and cannot write form-release-evidence.json."
-    @exit 1
-
-[macos]
-native-evidence-macos-external:
-    @echo "Frozen HTML is the print path. The React native-evidence driver was removed."
-    @echo "This recipe stays non-promotional and cannot write form-release-evidence.json."
-    @exit 1
 
 # Install a built package (auto-detects available artifacts)
 # Usage: just install [format]

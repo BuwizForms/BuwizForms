@@ -1,6 +1,6 @@
 // Package B's narrow seam for package A's real lock page. A owns navigation and the PIN flow; these are the only
 // biometric decisions B needs it to call: the prompt was offered, the prompt succeeded, and a PIN was just set.
-import { bir, type OwnerBiometricAnswer, type OwnerBiometricState } from "../../bir";
+import { bir, type OwnerBiometricAnswer } from "../../bir";
 import { withSystemProof } from "../../lib/systemProof";
 
 export { systemProofPending, withSystemProof } from "../../lib/systemProof";
@@ -14,11 +14,6 @@ export interface BiometricLockEvents {
   clientEnded?(): void;
   /** Set PIN finished; package A renders BiometricOffer and calls `answerBiometricOffer` for Yes. */
   pinIsSet(): void;
-}
-
-/** Current offer for the lock page/Settings; kind none and enabled false fail closed. */
-export function biometricLockState(): Promise<OwnerBiometricState> {
-  return bir.owner_biometric_state();
 }
 
 /** The action a LockInterface returns as `biometric`: re-entrancy guarded, with no fallback other than the visible PIN. */

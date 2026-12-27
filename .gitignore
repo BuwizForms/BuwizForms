@@ -93,7 +93,6 @@ test_windows.rs
 # Node JS
 node_modules/
 /assets/form-renderer/
-/assets/form-renderer-build-identity.json
 /test-results/form-renderer/
 
 # Stow directory (managed separately)
@@ -158,7 +157,6 @@ node_modules/
 /forms-corrected/
 /forms-corrected.manifest.json
 .ci-html/
-/assets/form-renderer-build-identity.json
 
 # NSH app (nsh/): its own cargo workspace keeps its lockfile; generated files stay out.
 !/nsh/Cargo.lock

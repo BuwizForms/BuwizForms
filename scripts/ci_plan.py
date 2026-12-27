@@ -94,7 +94,7 @@ LINUX_PKG = re.compile(r"^packaging/linux/")
 # Files only the Python script tests read (and workflows nothing here runs).
 SCRIPTS_ONLY = re.compile(
     r"^(scripts/tests/|scripts/setup-(linux|linux-nsh|macos|impeccable)\.sh$|scripts/setup-windows\.ps1$"
-    r"|scripts/impeccable\.pin$|\.github/workflows/(release[^/]*|bir|html-candidate-certification)\.yml$)"
+    r"|scripts/impeccable\.pin$|\.github/workflows/(release[^/]*|bir)\.yml$)"
 )
 SCRIPTS_WINDOWS_INPUTS = re.compile(r"^(scripts/|\.githooks/|\.github/workflows/|justfile$)")
 # The NSH (TSX) app is a workspace of its own; nothing the workspace tests read is under nsh/. nsh/src/ and the
