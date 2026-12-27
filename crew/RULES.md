@@ -69,7 +69,7 @@ A pull request is **ready** when all three hold at its exact head:
 3. An OS-level tool only where the app's own tree ends: an OS file picker, a system permission sheet, a store's web page.
 
 - A fault seen only under injected input at machine speed, and contradicted by real use, is dropped.
-- UI work also carries screenshots of each changed state and one screen recording (`.mp4`, under two minutes), posted on the pull request, never committed (`crew/playbooks/ui-proof.md`). A recording is a camera, not a hand, so any recorder is fine. Never record the maintainer's own screen.
+- UI work also carries screenshots of each changed state and one screen recording (`.mp4`, under two minutes), posted on the pull request from a throw-away branch `evidence/<number>` that is never merged (how: `crew/playbooks/ui-proof.md`). `main` and every merged branch hold no picture, recording or report. A recording is a camera, not a hand, so any recorder is fine. Never record the maintainer's own screen.
 - Print proofs are rendered through the app's own print path (`staticize` in `crates/bir-app-api/src/static_html.rs`, then `print_sheet.rs`), never from the raw frozen HTML: the raw sheet is not what a filer prints.
 - Every emulator or Simulator report names the app commit, the NSH commit of the `nsh` tool, the sibling NSH checkout's commit, and for Android the SHA-256 of the runtime the package used. All must be one NSH commit.
 - A build reported as evidence uses one build folder per checkout and the pinned toolchain's own cargo, with compiler caches off (`RUSTC_WRAPPER=` empty). A shared build folder can link another branch's crates with no error.

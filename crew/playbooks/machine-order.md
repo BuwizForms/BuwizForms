@@ -32,7 +32,7 @@ pushed: <branch> <sha>    files: <each proof file by path>
 not done: <what, and why>
 ```
 
-UI work adds the e2e report, the pictures and the recording, posted on the pull request and never committed (`crew/playbooks/ui-proof.md`). Emulator work adds the runtime's SHA-256.
+UI work adds the e2e report, the pictures and the recording, posted on the pull request from a throw-away branch `evidence/<number>` that is never merged (how: `crew/playbooks/ui-proof.md`). Emulator work adds the runtime's SHA-256.
 
 ## After the report
 
