@@ -26,7 +26,7 @@ there, but nobody has run it on that platform.
 | In-app notifications drawer and toasts | ✓ | ✓ | ✓ |
 | Mail: the BIR's letters for a verified TIN as plain text (shown only while the account server has it on) | untested | untested | untested |
 | Background refresh when the database changes | ✓ | ✓ | ✓ |
-| Gmail Connect is not included in 1.0.0; receipt tracking uses a mail-provider app password. | n/a | n/a | n/a |
+| Receipt tracking reads the mailbox with a mail-provider app password. | n/a | n/a | n/a |
 | Keyboard shortcuts | ✓ | ✓ | ✓ |
 | Store builds never self-update (Mac App Store, Microsoft Store) | ✓ | ✓ | n/a |
 | Packaging | ✓ | untested | ✓ |

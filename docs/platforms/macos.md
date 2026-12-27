@@ -24,7 +24,6 @@ there, but nobody has run it on that platform.
 | PIN or authenticator app lock | ✓ |  |
 | In-app notifications drawer and toasts | ✓ | The bell in the top bar (⌘⇧N); in-app toasts. |
 | Background refresh when the database changes | ✓ | The paced watch in `nsh/shell/app.ts` re-reads. |
-| Gmail Connect in 1.0.0 | ✗ | Gmail Connect is not included in 1.0.0; receipt tracking uses a mail-provider app password. |
 | Keyboard shortcuts | ✓ | Cmd based; also Cmd+H, Cmd+M, Cmd+Ctrl+F. |
 | Packaging | ✓ | Signed and notarized `.app` and `.dmg`; Mac App Store package. |
 | Agent control (gpui-agent) | ✓ | Opt-in build feature. |
@@ -116,24 +115,14 @@ there, but nobody has run it on that platform.
   It adds the app's `mas_build` feature (no global hotkey or self-updater)
   to the generated host's build, embeds
   `assets/macos/embedded.provisionprofile`, signs with the store
-  entitlements that `scripts/store_gmail.py entitlements` writes from
+  entitlements that `scripts/store_bundle.py entitlements` writes from
   `entitlements.plist` (sandbox), adds the privacy
   manifest under `Contents/Resources` and wraps the app with
   `productbuild`. A store build never offers self-updates
   (`store_managed()` in `nsh/src/desktop.rs`).
-- **Gmail Connect is out of the store builds unless `STORE_GMAIL=1`**
-  (`just app` and `just ios-appstore`; scripts/store_gmail.py). Connect
-  asks Google for the restricted `https://mail.google.com/` scope, which a
-  public app may use only after Google verifies the consent screen. Without
-  the switch the recipes drop `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
-  from the build, a check after packaging fails the build if the app holds
-  either (with the switch on it fails if the app lacks either), and the Mac
-  App Store package has no `com.apple.security.network.server` (kept only
-  for Connect's one-shot 127.0.0.1 OAuth listener or an `--agent` build).
-  The app then offers no Connect and says to use an app password. The
-  direct downloads follow the same rule: no release build on any platform
-  gets the client unless the repository variable `STORE_GMAIL` is `1`
-  (`release-macos.yml`, `release.yml`; scripts/tests/test_store_gmail.py).
+- The Mac App Store package has `com.apple.security.network.server` only in
+  an `--agent` build, and a check after packaging fails the build if its
+  `Info.plist` names a developer setting (`scripts/store_bundle.py`).
 - Entitlement files are in `assets/macos/` and at the repository root.
 
 ## Agent control
