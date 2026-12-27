@@ -99,7 +99,7 @@ const LISTEN_TIMEOUT: Duration = Duration::from_millis(400);
 
 /// On guarded launches, set `BIR_SFTP_DRY_RUN=1`, remove `BIR_SFTP_LIVE`, then check that the transport really is a dry run and
 /// that the Dev Mode panel does not point at the test server. Mock mode is the only exception: a listening
-/// loopback `BIR_SFTP_HOST` leaves the environment as the `mock-bir-app` recipe made it. An explicit
+/// loopback `BIR_SFTP_HOST` leaves the environment as the mock run set it. An explicit
 /// `BIR_RELAY_URL` must instead pass the loopback/health guard and never falls back to SFTP.
 ///
 /// Android enforces these switches through in-process configuration; desktop registration
