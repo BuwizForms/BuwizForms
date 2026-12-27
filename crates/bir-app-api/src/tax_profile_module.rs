@@ -3204,6 +3204,43 @@ const ACCOUNT_PROFILE_SYNC_ERROR: &str = "Your Buwiz profiles could not be saved
 /// account read retries while this is set; an answer without it never calls a failed pull successful.
 const ACCOUNT_PROFILE_SYNC_FAILED_SETTING: &str = "account_profile_sync_failed";
 
+type AccountRoom = std::sync::Arc<std::sync::Mutex<Database>>;
+
+/// The account rows last written to each open room. The list's memory is shared with readers that
+/// write no taxpayers (Mail's sync, the check before a send), so a cached list says nothing about
+/// what this device holds; only this does. A closed room's rows go with it.
+struct WrittenRows {
+    room: std::sync::Weak<std::sync::Mutex<Database>>,
+    rows: Vec<bir_core::bir_submit::tins::AccountTin>,
+}
+
+static WRITTEN_ROWS: std::sync::Mutex<Vec<WrittenRows>> = std::sync::Mutex::new(Vec::new());
+
+fn written_rows() -> std::sync::MutexGuard<'static, Vec<WrittenRows>> {
+    let mut written = WRITTEN_ROWS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    written.retain(|entry| entry.room.strong_count() > 0);
+    written
+}
+
+fn rows_are_written(room: &AccountRoom, rows: &[bir_core::bir_submit::tins::AccountTin]) -> bool {
+    let room = std::sync::Arc::downgrade(room);
+    written_rows()
+        .iter()
+        .any(|entry| entry.room.ptr_eq(&room) && entry.rows == rows)
+}
+
+fn remember_written_rows(room: &AccountRoom, rows: &[bir_core::bir_submit::tins::AccountTin]) {
+    let room = std::sync::Arc::downgrade(room);
+    let mut written = written_rows();
+    written.retain(|entry| !entry.room.ptr_eq(&room));
+    written.push(WrittenRows {
+        room,
+        rows: rows.to_vec(),
+    });
+}
+
 /// `account_tins(max_age)`. Needs the filing data open, as every verb that
 /// reads tax profiles does ([`with_reader`]: signed in to Buwiz); the room
 /// lock adds its owner check here.
@@ -3242,7 +3279,10 @@ fn account_tins(
                                 true
                             }
                         };
-                        if !list.from_cache || last_sync_failed {
+                        if !list.from_cache
+                            || last_sync_failed
+                            || !rows_are_written(&sync_room, &list.rows)
+                        {
                             #[cfg(test)]
                             let before_sync_write = BEFORE_SYNC_WRITE
                                 .lock()
@@ -3263,6 +3303,7 @@ fn account_tins(
                                 &room, &list.rows,
                             ) {
                                 Ok(report) => {
+                                    remember_written_rows(&sync_room, &list.rows);
                                     sync_changed = report.branches_created
                                         + report.branches_renamed
                                         + report.branches_type_confirmed
@@ -7334,9 +7375,45 @@ mod tests {
         });
     }
 
-    /// The list memory answers a chip's cached read; only the server read that
-    /// made the list applies account-profile sync. Otherwise every chip's read
-    /// would rewrite server-owned facts over a local edit made since the pull.
+    /// Mail's sync asks the same client for the account's list and writes no
+    /// taxpayers. The next read on screen, answered from that list's memory,
+    /// brings them to this device, once.
+    #[test]
+    fn a_list_another_reader_asked_for_still_brings_its_taxpayers() {
+        let _turn = crate::session::test_turn();
+        use bir_core::mock_account::TinState;
+        setup();
+        against_the_account(|mock| {
+            mock.add_tin(
+                "filer@example.test",
+                "000-222-333-00000",
+                TinState::Approved,
+            );
+            let submitter = TEST_ACCOUNT_SUBMITTER
+                .with(|slot| slot.borrow().clone())
+                .unwrap();
+            let theirs = tokio::runtime::Runtime::new()
+                .unwrap()
+                .block_on(submitter.account_tins(60))
+                .unwrap();
+            assert!(theirs.rows.iter().any(|row| row.key.root() == "000222333"));
+            let here = || {
+                with_database(|db| Ok(db.get_profile("00022233300000").unwrap().is_some())).unwrap()
+            };
+            assert!(!here(), "control: the other reader wrote no taxpayer");
+
+            let first = call_verb("account_tins", vec![json!(60)]).unwrap();
+            assert_eq!(first["sync_changed"], true);
+            assert!(here());
+
+            let second = call_verb("account_tins", vec![json!(60)]).unwrap();
+            assert_eq!(second["sync_changed"], false);
+        });
+    }
+
+    /// The list memory answers a chip's cached read; a list already written to
+    /// this device is not written again. Otherwise every chip's read would
+    /// rewrite server-owned facts over a local edit made since the pull.
     #[test]
     fn account_tins_answered_from_cache_does_not_sync_again() {
         let _turn = crate::session::test_turn();
