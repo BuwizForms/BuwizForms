@@ -23,8 +23,8 @@ use bir_core::profile::{
 };
 use bir_core::tax_profile::{
     BranchFacts, BranchField, BranchUpdate, FieldSetting, FormTemplate, NewBranch, NewTaxpayer,
-    ResolvedBranch, TaxProfileError, TaxpayerUpdate, TaxpayerWithBranches, format_tin_root,
-    tax_year_bounds,
+    PersonDetails, ResolvedBranch, TaxProfileError, TaxpayerUpdate, TaxpayerWithBranches,
+    format_tin_root, tax_year_bounds,
 };
 use gpui_shell::{HostArguments, HostError, HostModule, HostObject, HostResult, HostValue};
 use serde_json::Value;
@@ -61,6 +61,16 @@ export interface Branch {
     facts: BranchFacts;
     inherited: BranchFieldName[];
 }
+/** The person behind an individual's profile, beside the registered name every form files. Null: not answered yet. */
+export interface PersonDetails {
+    first_name: string | null;
+    /** Never beside `no_middle_name`. */
+    middle_name: string | null;
+    no_middle_name: boolean;
+    last_name: string | null;
+    name_suffix: "none" | "jr" | "sr" | "i" | "ii" | "iii" | null;
+    gender: "male" | "female" | null;
+}
 export interface Taxpayer {
     tin_root: string;
     tin_display: string;
@@ -69,6 +79,8 @@ export interface Taxpayer {
     /** False for an account-synced profile whose type the server did not say. The stored `taxpayer_type` is then a placeholder until the person chooses one; forms and Activate stay closed. */
     taxpayer_type_confirmed: boolean;
     birth_date: string | null;
+    /** An individual's; every detail null for any other type. */
+    person: PersonDetails;
     needs_grouping_review: boolean;
     /** Every branch is archived (set_taxpayer_archived). Archived taxpayers stay listed. */
     archived: boolean;
@@ -79,6 +91,7 @@ export interface NewTaxpayerInput {
     name: string;
     taxpayer_type: Taxpayer["taxpayer_type"];
     birth_date?: string | null;
+    person?: Partial<PersonDetails>;
     head_office: Partial<BranchFacts>;
 }
 export interface TaxpayerUpdateInput {
@@ -86,6 +99,8 @@ export interface TaxpayerUpdateInput {
     taxpayer_type?: Taxpayer["taxpayer_type"];
     /** "YYYY-MM-DD", or null to clear. Omitted: unchanged. */
     birth_date?: string | null;
+    /** Replaces the person's details whole; a detail left out is cleared. Omitted: unchanged. A type other than Individual drops them. */
+    person?: Partial<PersonDetails>;
 }
 export interface NewBranchInput {
     branch_code: string;
@@ -799,6 +814,7 @@ fn taxpayer_record(entry: &TaxpayerWithBranches) -> HostValue {
                 .birth_date
                 .map_or(HostValue::Null, |date| HostValue::Str(date.to_string())),
         )
+        .field("person", person_record(&taxpayer.person))
         .field(
             "needs_grouping_review",
             taxpayer
@@ -812,6 +828,37 @@ fn taxpayer_record(entry: &TaxpayerWithBranches) -> HostValue {
             HostValue::Array(entry.branches.iter().map(branch_record).collect()),
         )
         .into()
+}
+
+fn person_record(person: &PersonDetails) -> HostValue {
+    let text = |value: &Option<String>| value.clone().map_or(HostValue::Null, HostValue::Str);
+    HostObject::new()
+        .field("first_name", text(&person.first_name))
+        .field("middle_name", text(&person.middle_name))
+        .field("no_middle_name", person.no_middle_name)
+        .field("last_name", text(&person.last_name))
+        .field("name_suffix", text(&person.name_suffix))
+        .field("gender", text(&person.gender))
+        .into()
+}
+
+fn person_input(input: &Value) -> Result<Option<PersonDetails>, HostError> {
+    let person = match input.get("person") {
+        None | Some(Value::Null) => return Ok(None),
+        Some(person @ Value::Object(_)) => person,
+        Some(_) => return Err(HostError::new("`person` must be an object")),
+    };
+    PersonDetails {
+        first_name: optional_string(person, "first_name")?,
+        middle_name: optional_string(person, "middle_name")?,
+        no_middle_name: person.get("no_middle_name") == Some(&Value::Bool(true)),
+        last_name: optional_string(person, "last_name")?,
+        name_suffix: optional_string(person, "name_suffix")?,
+        gender: optional_string(person, "gender")?,
+    }
+    .checked()
+    .map(Some)
+    .map_err(HostError::new)
 }
 
 fn field_string(value: Option<Value>) -> String {
@@ -961,6 +1008,7 @@ fn create_taxpayer(arguments: &HostArguments) -> HostResult {
         .transpose()?;
     let tin_root = optional_string(&input, "tin_root")?.unwrap_or_default();
     reject_wrong_check_digit(&tin_root)?;
+    let person = person_input(&input)?;
     let new = NewTaxpayer {
         tin_root,
         name: optional_string(&input, "name")?.unwrap_or_default(),
@@ -975,7 +1023,16 @@ fn create_taxpayer(arguments: &HostArguments) -> HostResult {
         },
     };
     let result = with_database(|db| {
-        let created = db.create_taxpayer(new).map_err(host_error)?;
+        let mut created = db.create_taxpayer(new).map_err(host_error)?;
+        if person.is_some() {
+            let update = TaxpayerUpdate {
+                person,
+                ..Default::default()
+            };
+            created.taxpayer = db
+                .update_taxpayer(&created.taxpayer.tin_root, update)
+                .map_err(host_error)?;
+        }
         let queued =
             bir_core::account_details_sync::enqueue_root_after_save(db, &created.taxpayer.tin_root)
                 .unwrap_or(0)
@@ -1006,6 +1063,7 @@ fn update_taxpayer(arguments: &HostArguments) -> HostResult {
         name: optional_string(&input, "name")?,
         taxpayer_type: taxpayer_type(&input, "taxpayer_type")?,
         birth_date,
+        person: person_input(&input)?,
     };
     let result = with_database(|db| {
         let updated = db.update_taxpayer(tin_root, update).map_err(host_error)?;
@@ -1625,7 +1683,7 @@ fn drain_step_read(
                 refusals.push(carried);
             }
         }
-        let mut payload = ad::values_to_json(&payload_values);
+        let mut payload = ad::put_details_json(&payload_values, &memory.base);
         let (base_name, row_state) =
             bir_core::account_details_sync::memory_companions(db.connection(), &tin)
                 .map_err(|error| HostError::new(error.to_string()))?;
@@ -1719,14 +1777,14 @@ fn drain_answer_written(
     Ok(())
 }
 
-/// What the root last agreed with the account for the type and the birth
-/// date: the head-office memory first, else the lowest branch's — the same
+/// What the root last agreed with the account for the type, the birth date
+/// and the person's details: the head-office memory first, else the lowest branch's — the same
 /// order merge_rows_for_root reads the server's rows in. A branch row's own
 /// memory never speaks for the taxpayer's type.
-fn root_memory_type_birth(
+fn root_memory_facts(
     conn: &rusqlite::Connection,
     tin: &str,
-) -> Option<(Option<String>, Option<String>)> {
+) -> Option<bir_core::account_details::DetailsValues> {
     let root = tin.get(..9).unwrap_or(tin);
     let rows: Vec<(String, String)> = conn
         .prepare(
@@ -1755,7 +1813,7 @@ fn root_memory_type_birth(
         };
         let base = bir_core::account_details::values_from_json(&value);
         if base.taxpayer_type.is_some() || base.birth_date.is_some() {
-            return Some((base.taxpayer_type, base.birth_date));
+            return Some(base);
         }
     }
     None
@@ -1834,7 +1892,7 @@ async fn drain_details_outbox(
                 // authoritative for fields this device did not change: substituting
                 // the root memory here would send the old type or birth back over
                 // another device's newer write.
-                let root_agreed = root_memory_type_birth(room.connection(), &step.tin);
+                let root_agreed = root_memory_facts(room.connection(), &step.tin);
                 match bir_core::account_details_sync::merge_one_row_with_type_base(
                     room.connection(),
                     &step.tin,
@@ -1843,7 +1901,7 @@ async fn drain_details_outbox(
                     &server,
                     step.registered_name.as_deref(),
                     step.row_state.as_deref(),
-                    root_agreed,
+                    root_agreed.as_ref(),
                 ) {
                     Ok(true) => {}
                     Ok(false) => {
@@ -1941,6 +1999,12 @@ async fn drain_details_outbox(
                     swap!(email);
                     swap!(line_of_business);
                     swap!(birth_date);
+                    swap!(first_name);
+                    swap!(middle_name);
+                    swap!(no_middle_name);
+                    swap!(last_name);
+                    swap!(name_suffix);
+                    swap!(gender);
                     // A refusal that swaps nothing must never re-queue the
                     // payload just refused: the same write would come back
                     // the same way until the retries run out, every drain.
@@ -3640,6 +3704,8 @@ fn verification_handoff_json(handoff: &TaxProfileHandoff) -> Value {
 struct VerificationSetup {
     key: TinKey,
     registered_name: String,
+    /// The person of a personal TIN, once every detail is on the profile.
+    person: Option<Value>,
     kind: TinKind,
     profile_id: Option<String>,
     papers: Vec<TaxProfilePaper>,
@@ -3698,6 +3764,10 @@ fn verification_setup(
     } else {
         TinKind::Individual
     };
+    let person = taxpayer
+        .as_ref()
+        .filter(|_| kind == TinKind::Individual)
+        .and_then(|taxpayer| taxpayer.person.claim_json(taxpayer.birth_date));
     let profile_id = optional_string(&input, "profile_id")?
         .map(|id| id.trim().to_owned())
         .filter(|id| !id.is_empty());
@@ -3760,6 +3830,7 @@ fn verification_setup(
         }
     }
     Ok(VerificationSetup {
+        person,
         key,
         registered_name,
         kind,
@@ -3868,6 +3939,7 @@ fn create_verify_tin(
     let (snap, _) = account_room_snapshot()?;
     let submitter = account_submitter()?;
     let registered_name = setup.registered_name.clone();
+    let person = setup.person.clone();
     on_account_thread(
         "buwiz-account-create-verify-tin",
         snap,
@@ -3877,7 +3949,12 @@ fn create_verify_tin(
                 Err(error) => return Err(error),
             };
             submitter
-                .send_account_tax_profile_papers(&profile_id, &registered_name, &setup.papers)
+                .send_account_tax_profile_papers(
+                    &profile_id,
+                    &registered_name,
+                    person.as_ref(),
+                    &setup.papers,
+                )
                 .await
         },
         |sent| match sent {
@@ -5069,6 +5146,14 @@ mod tests {
             let email = "filer@example.test";
             mock.add_tin(email, "000-123-453-00000", TinState::Unverified);
             mock.fail_tax_profile_reads(1);
+            ok(
+                update_taxpayer,
+                vec![
+                    json!("000123453"),
+                    json!({"birth_date": "1990-01-15", "person": {"first_name": "Juana",
+                        "no_middle_name": true, "last_name": "Santos", "name_suffix": "none", "gender": "female"}}),
+                ],
+            );
             let png = data_encoding::BASE64.encode(b"\x89PNG\r\n\x1a\n");
             let paper = |kind: &str| json!({"kind": kind, "filename": format!("{kind}.png"), "content_type": "image/png", "data_base64": png});
             let row = call_verb(
@@ -5090,6 +5175,14 @@ mod tests {
                 .find(|(_, tin, _, _)| tin == "000-123-453-00000")
                 .expect("the already-added row");
             assert_eq!(right.3, TinState::Pending);
+            assert_eq!(
+                mock.claim_person("00012345300000"),
+                Some(
+                    json!({"first_name": "Juana", "middle_name": null, "no_middle_name": true,
+                    "last_name": "Santos", "name_suffix": "none", "gender": "female", "birth_date": "1990-01-15"})
+                ),
+                "the reviewer gets the person's details with the papers"
+            );
         });
     }
 
@@ -7920,6 +8013,132 @@ mod tests {
         });
     }
 
+    fn person_parts(first: &str) -> Value {
+        json!({"first_name": first, "middle_name": "Reyes", "last_name": "Santos",
+            "name_suffix": "jr", "gender": "male"})
+    }
+
+    /// The person's details of an individual's profile: typed, trimmed,
+    /// refused when wrong, replaced whole, and gone with the type.
+    #[test]
+    fn a_person_s_details_are_an_individual_s_only() {
+        let _turn = crate::session::test_turn();
+        use_ephemeral_database();
+        let made = ok(
+            create_taxpayer,
+            vec![
+                json!({"tin_root": "123456788", "name": "SANTOS, JUAN REYES",
+                "taxpayer_type": "Individual", "birth_date": "1990-01-15", "person": person_parts(" Juan ")}),
+            ],
+        );
+        assert_eq!(made["person"]["first_name"], "Juan");
+        assert_eq!(made["person"]["no_middle_name"], false);
+        assert_eq!(made["name"], "SANTOS, JUAN REYES", "the name is as typed");
+        let update = |input: Value| ok(update_taxpayer, vec![json!("123456788"), input]);
+        assert_eq!(
+            update(json!({"birth_date": "1991-01-15"}))["person"]["first_name"],
+            "Juan"
+        );
+        let none = update(json!({"person": {"first_name": "Juan", "no_middle_name": true}}));
+        assert_eq!(none["person"]["middle_name"], Value::Null);
+        assert_eq!(none["person"]["no_middle_name"], true);
+        assert_eq!(none["person"]["gender"], Value::Null);
+        assert!(
+            call_verb(
+                "update_taxpayer",
+                vec![json!("123456788"), json!({"person": {"gender": "x"}})]
+            )
+            .is_err()
+        );
+        let company = update(json!({"taxpayer_type": "Corporation"}));
+        assert_eq!(company["person"]["first_name"], Value::Null);
+        let person = update(json!({"taxpayer_type": "Individual"}));
+        assert_eq!(
+            person["person"]["first_name"],
+            Value::Null,
+            "dropped, not hidden"
+        );
+    }
+
+    /// Both ways with the account: what is typed here goes up, a detail
+    /// cleared here is cleared there, and what another device typed comes in.
+    #[test]
+    fn a_person_s_details_sync_both_ways() {
+        let _turn = crate::session::test_turn();
+        use bir_core::mock_account::TinState;
+        setup();
+        against_the_account(|mock| {
+            let tin = "12345678800000";
+            mock.add_tin(
+                "filer@example.test",
+                "123-456-788-00000",
+                TinState::Approved,
+            );
+            mock.seed_details(
+                tin,
+                &[
+                    ("taxpayer_type", "individual"),
+                    ("first_name", "Juan"),
+                    ("gender", "male"),
+                ],
+            );
+            let sync = || call_verb("account_tins", vec![json!(0)]).unwrap();
+            let person = || {
+                to_json(&list_taxpayers().unwrap())
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|taxpayer| taxpayer["tin_root"] == "123456788")
+                    .unwrap()["person"]
+                    .clone()
+            };
+            let account = |wanted: &dyn Fn(&Value) -> bool| {
+                for _ in 0..100 {
+                    let details = mock.read_details(tin);
+                    if wanted(&details) {
+                        return details;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(100));
+                }
+                panic!("the account never got it: {}", mock.read_details(tin));
+            };
+            sync();
+            assert_eq!(person()["first_name"], "Juan", "a new device brings them");
+            ok(
+                update_taxpayer,
+                vec![
+                    json!("123456788"),
+                    json!({"person": person_parts("Juan Carlos")}),
+                ],
+            );
+            let sent = account(&|details| details["first_name"] == "Juan Carlos");
+            assert_eq!(sent["middle_name"], "Reyes");
+            assert_eq!(sent["name_suffix"], "jr");
+
+            mock.seed_details(tin, &[("last_name", "Santos Cruz")]);
+            sync();
+            assert_eq!(person()["last_name"], "Santos Cruz");
+
+            ok(
+                update_taxpayer,
+                vec![
+                    json!("123456788"),
+                    json!({"person": {"first_name": "Juan Carlos", "no_middle_name": true, "last_name": "Santos Cruz"}}),
+                ],
+            );
+            let cleared = account(&|details| details["no_middle_name"] == true);
+            for field in ["middle_name", "name_suffix", "gender"] {
+                assert_eq!(cleared[field], Value::Null, "{field}");
+            }
+            ok(
+                update_taxpayer,
+                vec![json!("123456788"), json!({"taxpayer_type": "Corporation"})],
+            );
+            let company = account(&|details| details["taxpayer_type"] == "corporation");
+            assert_eq!(company["first_name"], Value::Null);
+        });
+    }
+
     /// A details edit round-trips end to end: the save enqueues, the drain's
     /// PUT reaches the account, the outbox empties and the profile reads as
     /// saved. The drain runs its token work inside the send's context exactly
@@ -8737,10 +8956,12 @@ mod tests {
             ..Default::default()
         };
         ad::memory_write(conn, "12345678800001", Some("row-branch"), 2, &branch).unwrap();
-        let (agreed_type, agreed_birth) =
-            root_memory_type_birth(conn, "12345678800001").expect("the root remembers a type");
-        assert_eq!(agreed_type.as_deref(), Some("corporation"));
-        assert_eq!(agreed_birth, None, "a corporation carries no birth date");
+        let agreed = root_memory_facts(conn, "12345678800001").expect("the root remembers a type");
+        assert_eq!(agreed.taxpayer_type.as_deref(), Some("corporation"));
+        assert_eq!(
+            agreed.birth_date, None,
+            "a corporation carries no birth date"
+        );
     }
 
     /// Corrupt local state with a short details key is skipped, never a panic
@@ -8754,8 +8975,8 @@ mod tests {
                 [],
             )
             .unwrap();
-        assert_eq!(root_memory_type_birth(db.connection(), "short"), None);
-        assert_eq!(root_memory_type_birth(db.connection(), "éééééx"), None);
+        assert_eq!(root_memory_facts(db.connection(), "short"), None);
+        assert_eq!(root_memory_facts(db.connection(), "éééééx"), None);
     }
 
     /// The backoff: a row that never failed is ready at once; after a failed

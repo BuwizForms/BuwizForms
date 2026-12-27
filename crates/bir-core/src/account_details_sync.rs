@@ -10,8 +10,8 @@ use rusqlite::{OptionalExtension, params};
 use serde_json::Value;
 
 use crate::account_details::{
-    DetailsValues, get, memory_read, memory_write, merge_three_way, normalize_text, outbox_upsert,
-    values_from_json,
+    DetailsValues, PERSON_FIELDS, get, get_mut, memory_read, memory_write, merge_three_way,
+    normalize_text, outbox_upsert, values_from_json,
 };
 use crate::db::{Database, DbError};
 
@@ -121,7 +121,7 @@ pub fn local_details_values(
         taxpayer_type = None;
     }
     let line_of_business = local_line_of_business(conn, tin, &data)?;
-    Ok(Some(DetailsValues {
+    let mut values = DetailsValues {
         taxpayer_type: taxpayer_type.as_ref().map(type_to_server),
         registered_address: fact("registered_address", &facts.registered_address),
         zip_code: fact("zip_code", &facts.zip_code),
@@ -130,7 +130,13 @@ pub fn local_details_values(
         email: fact("email", &facts.email),
         line_of_business,
         birth_date: birth_date.map(|date| date.to_string()),
-    }))
+        ..Default::default()
+    };
+    values.set_person(conv(crate::db::taxpayers::person_on(
+        conn,
+        root_of_tin(tin),
+    ))?);
+    Ok(Some(values))
 }
 
 fn head_office_tin(tin: &str) -> bool {
@@ -382,6 +388,20 @@ pub fn apply_details_values_skipping(
         ))?;
         changed = true;
     }
+    let mut kept = merged.clone();
+    for field in PERSON_FIELDS {
+        if skip.contains(&field) {
+            *get_mut(&mut kept, field) = get(&local, field).clone();
+        }
+    }
+    if kept.person() != local.person() {
+        conv(crate::db::taxpayers::write_person_on(
+            conn,
+            root_of_tin(tin),
+            kept.person(),
+        ))?;
+        changed = true;
+    }
     Ok(changed)
 }
 
@@ -399,7 +419,9 @@ fn type_birth_source<'a>(rows: &[&'a bir_submit::AccountTin]) -> Vec<&'a bir_sub
     ordered
 }
 
-fn server_type_birth(rows: &[&bir_submit::AccountTin]) -> (Option<String>, Option<String>) {
+/// The taxpayer's facts as the account's rows carry them. The person's
+/// details are one answer: they come whole from the first row that has any.
+fn server_root_facts(rows: &[&bir_submit::AccountTin]) -> DetailsValues {
     let ordered = type_birth_source(rows);
     let find = |pick: fn(&DetailsValues) -> &Option<String>| {
         ordered.iter().find_map(|row| {
@@ -410,10 +432,20 @@ fn server_type_birth(rows: &[&bir_submit::AccountTin]) -> (Option<String>, Optio
                 .flatten()
         })
     };
-    (
-        find(|values| &values.taxpayer_type),
-        find(|values| &values.birth_date),
-    )
+    let mut facts = DetailsValues {
+        taxpayer_type: find(|values| &values.taxpayer_type),
+        birth_date: find(|values| &values.birth_date),
+        ..Default::default()
+    };
+    if let Some(person) = ordered
+        .iter()
+        .filter_map(|row| row.details.as_ref())
+        .map(|details| values_from_json(details).person())
+        .find(|person| !person.is_empty())
+    {
+        facts.set_person(person);
+    }
+    facts
 }
 
 /// Merge one account row's details into the device, write the memory and
@@ -463,8 +495,8 @@ fn type_unconfirmed(conn: &rusqlite::Connection, tin: &str) -> bool {
     !confirmed
 }
 
-/// [`merge_one_row`] with the root's agreed type and birth as the base for
-/// those two fields: they are the taxpayer's, so a branch row that is new to
+/// [`merge_one_row`] with the root's agreed facts as the base for the type,
+/// the birth date and the person's details: they are the taxpayer's, so a branch row that is new to
 /// this device still measures change against what the root last agreed.
 /// Returns `(write_needed, device_changed)`.
 #[allow(clippy::too_many_arguments)]
@@ -476,16 +508,15 @@ fn merge_one_row_effect(
     server: &DetailsValues,
     registered_name: Option<&str>,
     state: Option<&str>,
-    type_birth_base: Option<(Option<String>, Option<String>)>,
+    root_base: Option<&DetailsValues>,
 ) -> Result<(bool, bool), DbError> {
     let memory_row = memory_read(conn, tin)?;
     let memory_existed = memory_row.is_some();
     let memory = memory_row.unwrap_or_default();
     let (base_name_before_merge, _) = memory_companions(conn, tin)?;
     let mut base = memory.base;
-    if let Some((base_type, base_birth)) = type_birth_base {
-        base.taxpayer_type = base_type;
-        base.birth_date = base_birth;
+    if let Some(root_base) = root_base {
+        base.take_root_facts(root_base);
     }
     let Some(mut local) = local_details_values(conn, tin)? else {
         return Ok((false, false));
@@ -595,8 +626,8 @@ fn merge_one_row_effect(
     Ok((write_needed || rename_pending, device_changed))
 }
 
-/// [`merge_one_row`] with the root's agreed type and birth as the base for
-/// those two fields. The bool is whether a write is queued.
+/// [`merge_one_row`] with the root's agreed facts as the base for the type,
+/// the birth date and the person's details. The bool is whether a write is queued.
 #[allow(clippy::too_many_arguments)]
 pub fn merge_one_row_with_type_base(
     conn: &rusqlite::Connection,
@@ -606,7 +637,7 @@ pub fn merge_one_row_with_type_base(
     server: &DetailsValues,
     registered_name: Option<&str>,
     state: Option<&str>,
-    type_birth_base: Option<(Option<String>, Option<String>)>,
+    root_base: Option<&DetailsValues>,
 ) -> Result<bool, DbError> {
     Ok(merge_one_row_effect(
         conn,
@@ -616,7 +647,7 @@ pub fn merge_one_row_with_type_base(
         server,
         registered_name,
         state,
-        type_birth_base,
+        root_base,
     )?
     .0)
 }
@@ -760,12 +791,12 @@ pub fn merge_rows_for_root(
     conn: &rusqlite::Connection,
     rows: &[&bir_submit::AccountTin],
 ) -> Result<usize, DbError> {
-    let (server_type, server_birth) = server_type_birth(rows);
+    let server_root = server_root_facts(rows);
     let mut device_changed = 0;
     // The base for the type and the birth date is the root's, read from the
     // first row of the root that remembers one: a branch new to this device
     // must not treat the root's chosen type as a both-changed conflict.
-    let mut type_birth_base = None;
+    let mut root_base: Option<DetailsValues> = None;
     for row in type_birth_source(rows) {
         let branch = match crate::tax_profile::normalize_branch_code(row.key.branch()) {
             Ok(code) => code,
@@ -773,10 +804,7 @@ pub fn merge_rows_for_root(
         };
         let tin = format!("{}{}", row.key.root(), branch);
         if let Some(memory) = memory_read(conn, &tin)? {
-            type_birth_base = Some((
-                memory.base.taxpayer_type.clone(),
-                memory.base.birth_date.clone(),
-            ));
+            root_base = Some(memory.base);
             break;
         }
     }
@@ -820,8 +848,7 @@ pub fn merge_rows_for_root(
             continue;
         };
         let mut server = values_from_json(details);
-        server.taxpayer_type = server_type.clone();
-        server.birth_date = server_birth.clone();
+        server.take_root_facts(&server_root);
         let version = row.details_version.unwrap_or(0);
         let state = format!("{:?}", row.status).to_lowercase();
         let (_, changed) = merge_one_row_effect(
@@ -832,7 +859,7 @@ pub fn merge_rows_for_root(
             &server,
             Some(row.registered_name.trim()),
             Some(&state),
-            type_birth_base.clone(),
+            root_base.as_ref(),
         )?;
         if changed {
             device_changed += 1;
@@ -965,6 +992,22 @@ pub fn apply_dropped_value(
                 root_of_tin(tin),
                 taxpayer_type.as_ref(),
                 Some(date),
+            ))?;
+        }
+        field if PERSON_FIELDS.contains(&field) => {
+            let root = root_of_tin(tin);
+            let mut values = DetailsValues::default();
+            values.set_person(conv(crate::db::taxpayers::person_on(conn, root))?);
+            *get_mut(&mut values, field) = normalize_text(text);
+            if field == "middle_name" {
+                values.no_middle_name = None;
+            } else if field == "no_middle_name" {
+                values.middle_name = None;
+            }
+            conv(crate::db::taxpayers::write_person_on(
+                conn,
+                root,
+                values.person(),
             ))?;
         }
         _ => return Ok(false),
@@ -1602,6 +1645,7 @@ mod tests {
                 name: Some("Acme".into()),
                 taxpayer_type: Some(crate::profile::TaxpayerType::Corporation),
                 birth_date: None,
+                ..Default::default()
             },
         )
         .unwrap();

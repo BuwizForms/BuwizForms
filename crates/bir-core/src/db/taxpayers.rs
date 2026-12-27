@@ -25,8 +25,8 @@ use crate::tax_profile::templates::{
 use crate::tax_profile::{AddedTaxYear, check_tax_year, format_tin_root};
 use crate::tax_profile::{
     BranchFacts, BranchField, BranchName, BranchSettings, BranchUpdate, FieldSetting, FormTemplate,
-    GroupingReview, NewBranch, NewTaxpayer, ResolvedBranch, TaxProfileError, Taxpayer,
-    TaxpayerData, TaxpayerUpdate, TaxpayerWithBranches, TemplateField, TemplateSource,
+    GroupingReview, NewBranch, NewTaxpayer, PersonDetails, ResolvedBranch, TaxProfileError,
+    Taxpayer, TaxpayerData, TaxpayerUpdate, TaxpayerWithBranches, TemplateField, TemplateSource,
     default_branch_name, is_head_office_code, normalize_branch_code, parse_tin_root, resolve_facts,
     validate_template_fields,
 };
@@ -269,6 +269,7 @@ pub(crate) fn sync_taxpayer_rows(conn: &Connection) -> std::result::Result<(), D
                 .get("birth_date")
                 .and_then(|value| serde_json::from_value(value.clone()).ok())
                 .flatten(),
+            person: PersonDetails::default(),
             grouping_review: review.needs_review().then_some(review),
             taxpayer_type_confirmed: source
                 .data
@@ -495,6 +496,7 @@ fn load_taxpayer(conn: &Connection, root: &str) -> Result<Option<Taxpayer>> {
                 taxpayer_type: parse_taxpayer_type(&taxpayer_type),
                 taxpayer_type_confirmed: data.taxpayer_type_confirmed,
                 birth_date: data.birth_date,
+                person: data.person,
                 grouping_review: data.grouping_review,
                 created_at,
                 updated_at,
@@ -730,6 +732,9 @@ pub(crate) fn write_type_birth_on(
     taxpayer.birth_date = birth_date;
     let mut data = load_taxpayer_data(conn, root)?;
     data.birth_date = taxpayer.birth_date;
+    if taxpayer.taxpayer_type != TaxpayerType::Individual {
+        data.person = PersonDetails::default();
+    }
     data.taxpayer_type_confirmed = taxpayer.taxpayer_type_confirmed;
     conn.execute(
         "UPDATE taxpayers
@@ -755,6 +760,33 @@ pub(crate) fn write_type_birth_on(
     for row in load_branch_rows(conn, root)? {
         write_profile_keys(conn, &row.tin, &updates)?;
     }
+    Ok(())
+}
+
+/// The person's details on the taxpayer row; empty for any type but an
+/// individual, and for a TIN this device does not hold.
+pub(crate) fn person_on(conn: &Connection, root: &str) -> Result<PersonDetails> {
+    Ok(load_taxpayer(conn, root)?
+        .filter(|taxpayer| taxpayer.taxpayer_type == TaxpayerType::Individual)
+        .map(|taxpayer| taxpayer.person)
+        .unwrap_or_default())
+}
+
+/// Write merged person's details onto an individual's taxpayer row. No form
+/// reads them, so the branch profiles keep no copy.
+pub(crate) fn write_person_on(conn: &Connection, root: &str, person: PersonDetails) -> Result<()> {
+    let Some(taxpayer) = load_taxpayer(conn, root)? else {
+        return Ok(());
+    };
+    if taxpayer.taxpayer_type != TaxpayerType::Individual {
+        return Ok(());
+    }
+    let mut data = load_taxpayer_data(conn, root)?;
+    data.person = person;
+    conn.execute(
+        "UPDATE taxpayers SET data_json = ?2, updated_at = datetime('now') WHERE tin_root = ?1",
+        params![root, serde_json::to_string(&data)?],
+    )?;
     Ok(())
 }
 
@@ -2256,6 +2288,7 @@ impl Database {
         }
         let data = TaxpayerData {
             birth_date: new.birth_date,
+            person: PersonDetails::default(),
             grouping_review: None,
             taxpayer_type_confirmed: true,
         };
@@ -2305,8 +2338,15 @@ impl Database {
         if let Some(birth_date) = update.birth_date {
             taxpayer.birth_date = birth_date;
         }
+        if let Some(person) = update.person {
+            taxpayer.person = person.checked().map_err(TaxProfileError::Invalid)?;
+        }
+        if taxpayer.taxpayer_type != TaxpayerType::Individual {
+            taxpayer.person = PersonDetails::default();
+        }
         let mut data = load_taxpayer_data(&tx, &root)?;
         data.birth_date = taxpayer.birth_date;
+        data.person = taxpayer.person;
         data.taxpayer_type_confirmed = taxpayer.taxpayer_type_confirmed;
         tx.execute(
             "UPDATE taxpayers

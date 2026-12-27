@@ -490,6 +490,16 @@ export interface Branch {
     facts: BranchFacts;
     inherited: BranchFieldName[];
 }
+/** The person behind an individual's profile, beside the registered name every form files. Null: not answered yet. */
+export interface PersonDetails {
+    first_name: string | null;
+    /** Never beside `no_middle_name`. */
+    middle_name: string | null;
+    no_middle_name: boolean;
+    last_name: string | null;
+    name_suffix: "none" | "jr" | "sr" | "i" | "ii" | "iii" | null;
+    gender: "male" | "female" | null;
+}
 export interface Taxpayer {
     tin_root: string;
     tin_display: string;
@@ -498,6 +508,8 @@ export interface Taxpayer {
     /** False for an account-synced profile whose type the server did not say. The stored `taxpayer_type` is then a placeholder until the person chooses one; forms and Activate stay closed. */
     taxpayer_type_confirmed: boolean;
     birth_date: string | null;
+    /** An individual's; every detail null for any other type. */
+    person: PersonDetails;
     needs_grouping_review: boolean;
     /** Every branch is archived (set_taxpayer_archived). Archived taxpayers stay listed. */
     archived: boolean;
@@ -508,6 +520,7 @@ export interface NewTaxpayerInput {
     name: string;
     taxpayer_type: Taxpayer["taxpayer_type"];
     birth_date?: string | null;
+    person?: Partial<PersonDetails>;
     head_office: Partial<BranchFacts>;
 }
 export interface TaxpayerUpdateInput {
@@ -515,6 +528,8 @@ export interface TaxpayerUpdateInput {
     taxpayer_type?: Taxpayer["taxpayer_type"];
     /** "YYYY-MM-DD", or null to clear. Omitted: unchanged. */
     birth_date?: string | null;
+    /** Replaces the person's details whole; a detail left out is cleared. Omitted: unchanged. A type other than Individual drops them. */
+    person?: Partial<PersonDetails>;
 }
 export interface NewBranchInput {
     branch_code: string;

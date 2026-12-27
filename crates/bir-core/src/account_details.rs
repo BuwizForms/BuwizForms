@@ -12,6 +12,8 @@ use rusqlite::{OptionalExtension, params};
 use serde_json::{Value, json};
 
 use crate::db::DbError;
+use crate::tax_profile::PersonDetails;
+use crate::tax_profile::person::{GENDERS, MAX_NAME_PART_BYTES, NAME_SUFFIXES};
 
 /// The details fields, non-name. `None` is absent. For the branch facts an
 /// empty string is different: it is the branch's deliberate blank override,
@@ -27,6 +29,43 @@ pub struct DetailsValues {
     pub email: Option<String>,
     pub line_of_business: Option<String>,
     pub birth_date: Option<String>,
+    pub first_name: Option<String>,
+    pub middle_name: Option<String>,
+    /// `"true"` or absent; a JSON `true` on the wire.
+    pub no_middle_name: Option<String>,
+    pub last_name: Option<String>,
+    pub name_suffix: Option<String>,
+    pub gender: Option<String>,
+}
+
+impl DetailsValues {
+    pub fn person(&self) -> PersonDetails {
+        PersonDetails {
+            first_name: self.first_name.clone(),
+            middle_name: self.middle_name.clone(),
+            no_middle_name: self.no_middle_name.is_some(),
+            last_name: self.last_name.clone(),
+            name_suffix: self.name_suffix.clone(),
+            gender: self.gender.clone(),
+        }
+    }
+
+    pub fn set_person(&mut self, person: PersonDetails) {
+        self.first_name = person.first_name;
+        self.middle_name = person.middle_name;
+        self.no_middle_name = person.no_middle_name.then(|| "true".to_owned());
+        self.last_name = person.last_name;
+        self.name_suffix = person.name_suffix;
+        self.gender = person.gender;
+    }
+
+    /// Take the facts that belong to the taxpayer, not to one branch row:
+    /// the type, the birth date and the person's details.
+    pub fn take_root_facts(&mut self, from: &DetailsValues) {
+        self.taxpayer_type = from.taxpayer_type.clone();
+        self.birth_date = from.birth_date.clone();
+        self.set_person(from.person());
+    }
 }
 
 impl std::fmt::Debug for DetailsValues {
@@ -35,7 +74,18 @@ impl std::fmt::Debug for DetailsValues {
     }
 }
 
-pub const DETAILS_VALUE_FIELDS: [&str; 8] = [
+/// The person behind an individual's profile. The account keeps one that a
+/// write leaves out (an app from before them never names one); `null` clears.
+pub const PERSON_FIELDS: [&str; 6] = [
+    "first_name",
+    "middle_name",
+    "no_middle_name",
+    "last_name",
+    "name_suffix",
+    "gender",
+];
+
+pub const DETAILS_VALUE_FIELDS: [&str; 14] = [
     "taxpayer_type",
     "registered_address",
     "zip_code",
@@ -44,6 +94,12 @@ pub const DETAILS_VALUE_FIELDS: [&str; 8] = [
     "email",
     "line_of_business",
     "birth_date",
+    "first_name",
+    "middle_name",
+    "no_middle_name",
+    "last_name",
+    "name_suffix",
+    "gender",
 ];
 
 /// Trimming exactly as the server does: surrounding whitespace goes, an
@@ -76,6 +132,12 @@ pub fn values_from_json(details: &Value) -> DetailsValues {
         email: normalized_branch_fact(&details["email"]),
         line_of_business: normalized(&details["line_of_business"]),
         birth_date: normalized(&details["birth_date"]),
+        first_name: normalized(&details["first_name"]),
+        middle_name: normalized(&details["middle_name"]),
+        no_middle_name: (details["no_middle_name"] == json!(true)).then(|| "true".to_owned()),
+        last_name: normalized(&details["last_name"]),
+        name_suffix: normalized(&details["name_suffix"]),
+        gender: normalized(&details["gender"]),
     }
 }
 
@@ -97,7 +159,27 @@ pub fn values_to_json(values: &DetailsValues) -> Value {
     put("email", &values.email);
     put("line_of_business", &values.line_of_business);
     put("birth_date", &values.birth_date);
+    put("first_name", &values.first_name);
+    put("middle_name", &values.middle_name);
+    put("last_name", &values.last_name);
+    put("name_suffix", &values.name_suffix);
+    put("gender", &values.gender);
+    if values.no_middle_name.is_some() {
+        object.insert("no_middle_name".to_owned(), json!(true));
+    }
     Value::Object(object)
+}
+
+/// The details of one PUT: the values, and a `null` for each of the person's
+/// details that the account held and the device cleared.
+pub fn put_details_json(values: &DetailsValues, base: &DetailsValues) -> Value {
+    let mut details = values_to_json(values);
+    for field in PERSON_FIELDS {
+        if get(values, field).is_none() && get(base, field).is_some() {
+            details[field] = Value::Null;
+        }
+    }
+    details
 }
 
 pub(crate) fn get<'a>(values: &'a DetailsValues, field: &str) -> &'a Option<String> {
@@ -110,11 +192,17 @@ pub(crate) fn get<'a>(values: &'a DetailsValues, field: &str) -> &'a Option<Stri
         "email" => &values.email,
         "line_of_business" => &values.line_of_business,
         "birth_date" => &values.birth_date,
+        "first_name" => &values.first_name,
+        "middle_name" => &values.middle_name,
+        "no_middle_name" => &values.no_middle_name,
+        "last_name" => &values.last_name,
+        "name_suffix" => &values.name_suffix,
+        "gender" => &values.gender,
         _ => unreachable!("not a details field: {field}"),
     }
 }
 
-fn get_mut<'a>(values: &'a mut DetailsValues, field: &str) -> &'a mut Option<String> {
+pub(crate) fn get_mut<'a>(values: &'a mut DetailsValues, field: &str) -> &'a mut Option<String> {
     match field {
         "taxpayer_type" => &mut values.taxpayer_type,
         "registered_address" => &mut values.registered_address,
@@ -124,6 +212,12 @@ fn get_mut<'a>(values: &'a mut DetailsValues, field: &str) -> &'a mut Option<Str
         "email" => &mut values.email,
         "line_of_business" => &mut values.line_of_business,
         "birth_date" => &mut values.birth_date,
+        "first_name" => &mut values.first_name,
+        "middle_name" => &mut values.middle_name,
+        "no_middle_name" => &mut values.no_middle_name,
+        "last_name" => &mut values.last_name,
+        "name_suffix" => &mut values.name_suffix,
+        "gender" => &mut values.gender,
         _ => unreachable!("not a details field: {field}"),
     }
 }
@@ -207,6 +301,29 @@ pub fn merge_three_way(
             s.clone()
         };
         *get_mut(&mut values, field) = merged;
+    }
+    if values.middle_name.is_some() && values.no_middle_name.is_some() {
+        // One side typed a middle name, the other said there is none: one
+        // answer in two fields, so the account's is kept whole.
+        if values.middle_name != server.middle_name {
+            outcome.losses.push(MergeLoss {
+                field: "middle_name".to_owned(),
+                dropped: values.middle_name.clone(),
+                kept: server.middle_name.clone(),
+            });
+        }
+        values.middle_name = server.middle_name.clone();
+        values.no_middle_name = server.no_middle_name.clone();
+    }
+    if values
+        .taxpayer_type
+        .as_deref()
+        .is_some_and(|kind| kind != "individual")
+    {
+        values.set_person(PersonDetails::default());
+        outcome
+            .losses
+            .retain(|loss| !PERSON_FIELDS.contains(&loss.field.as_str()));
     }
     outcome.write_needed = values != *server;
     outcome.values = values;
@@ -355,6 +472,19 @@ pub fn validate_value(
             }
             Ok(Some(text))
         }
+        "first_name" | "middle_name" | "last_name" => {
+            if text.len() > MAX_NAME_PART_BYTES {
+                return Err(format!(
+                    "A name can be {MAX_NAME_PART_BYTES} bytes at most."
+                ));
+            }
+            Ok(Some(text))
+        }
+        "no_middle_name" if text == "true" => Ok(Some(text)),
+        "name_suffix" if NAME_SUFFIXES.contains(&text.as_str()) => Ok(Some(text)),
+        "gender" if GENDERS.contains(&text.as_str()) => Ok(Some(text)),
+        "name_suffix" => Err("The suffix is not one the account knows.".to_owned()),
+        "gender" => Err("The gender is not one the account knows.".to_owned()),
         _ => Err(format!("`{field}` is not a details field.")),
     }
 }
@@ -372,7 +502,9 @@ pub fn refusal_fallback(
     base: &DetailsValues,
 ) -> Option<String> {
     let fallback = get(base, field).clone()?;
-    if field == "birth_date" && merged.taxpayer_type.as_deref() != Some("individual") {
+    if (field == "birth_date" || PERSON_FIELDS.contains(&field))
+        && merged.taxpayer_type.as_deref() != Some("individual")
+    {
         return None;
     }
     Some(fallback)
@@ -388,6 +520,9 @@ pub fn split_refusals(
 ) -> (DetailsValues, Vec<(String, String)>) {
     let mut payload = merged.clone();
     let mut refusals = Vec::new();
+    if merged.taxpayer_type.as_deref() != Some("individual") {
+        payload.set_person(PersonDetails::default());
+    }
     for field in DETAILS_VALUE_FIELDS {
         let value = get(merged, field).clone().unwrap_or_default();
         if value.is_empty() {
@@ -1097,5 +1232,63 @@ mod tests {
             "a new valid edit replaces the quarantined bytes"
         );
         assert_eq!(listed[0].1.zip_code.as_deref(), Some("1100"));
+    }
+
+    /// One person's details as a merge sees them.
+    fn person(middle: Option<&str>, none: bool, kind: &str) -> DetailsValues {
+        let mut values = DetailsValues {
+            taxpayer_type: Some(kind.to_owned()),
+            ..Default::default()
+        };
+        values.set_person(PersonDetails {
+            first_name: Some("Ana".into()),
+            middle_name: middle.map(str::to_owned),
+            no_middle_name: none,
+            ..Default::default()
+        });
+        values
+    }
+
+    #[test]
+    fn a_middle_name_and_none_never_merge_into_both() {
+        let base = person(Some("Reyes"), false, "individual");
+        let none = person(None, true, "individual");
+        let typed = person(Some("Cruz"), false, "individual");
+        for (local, server, dropped) in [(&none, &typed, None), (&typed, &none, Some("Cruz"))] {
+            let merged = merge_three_way(&base, local, server);
+            assert_eq!(merged.values, *server, "the account's answer, whole");
+            assert!(!merged.write_needed);
+            assert_eq!(merged.losses.len(), 1);
+            assert_eq!(merged.losses[0].field, "middle_name");
+            assert_eq!(merged.losses[0].dropped.as_deref(), dropped);
+        }
+        // Only this device changed: its answer goes up, the old one cleared.
+        let up = merge_three_way(&base, &none, &base);
+        assert_eq!(up.values, none);
+        let put = put_details_json(&up.values, &base);
+        assert_eq!(put["middle_name"], Value::Null);
+        assert!(put.as_object().unwrap().contains_key("middle_name"));
+        assert_eq!(put["no_middle_name"], json!(true));
+        assert!(!put.as_object().unwrap().contains_key("gender"));
+    }
+
+    #[test]
+    fn a_company_has_no_person() {
+        let base = person(Some("Reyes"), false, "individual");
+        let mut company = person(Some("Reyes"), false, "corporation");
+        let merged = merge_three_way(&base, &company, &base);
+        assert!(merged.values.person().is_empty());
+        assert!(merged.losses.is_empty());
+        company.first_name = Some("Typed".into());
+        let (payload, refusals) = split_refusals(&company, &base);
+        assert!(payload.person().is_empty() && refusals.is_empty());
+    }
+
+    #[test]
+    fn a_person_s_details_survive_the_stored_object() {
+        let mut values = person(None, true, "individual");
+        values.name_suffix = Some("iii".into());
+        values.gender = Some("female".into());
+        assert_eq!(values_from_json(&values_to_json(&values)), values);
     }
 }

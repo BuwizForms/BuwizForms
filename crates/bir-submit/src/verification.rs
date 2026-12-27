@@ -442,12 +442,14 @@ impl Submitter {
 
     /// Send the row for review. A `409 claim_already_pending` is success:
     /// the row is already in review, as the account design says. A `trade_name`
-    /// left out is unchanged; when sent, empty means none.
+    /// left out is unchanged; when sent, empty means none. `person` is the
+    /// person behind a personal TIN, whole or left out.
     pub async fn send_account_tax_profile_for_review(
         &self,
         id: &str,
         registered_name: Option<&str>,
         trade_name: Option<&str>,
+        person: Option<&Value>,
     ) -> Result<AccountTaxProfile, PaperError> {
         if self.login().is_none() {
             return Err(PaperError::SignedOut);
@@ -459,6 +461,9 @@ impl Submitter {
         if let Some(trade_name) = trade_name {
             // A missing field is unchanged; null or "" is explicitly none.
             body["trade_name"] = Value::from(trade_name.trim());
+        }
+        if let Some(person) = person {
+            body["person"] = person.clone();
         }
         let path = format!("{PROFILE_PATH}/{id}/send-for-review");
         let sent = self
@@ -552,12 +557,13 @@ impl Submitter {
         &self,
         id: &str,
         registered_name: &str,
+        person: Option<&Value>,
         papers: &[TaxProfilePaper],
     ) -> Result<AccountTaxProfile, PaperError> {
         for paper in papers {
             self.put_account_tax_profile_document(id, paper).await?;
         }
-        self.send_account_tax_profile_for_review(id, Some(registered_name), None)
+        self.send_account_tax_profile_for_review(id, Some(registered_name), None, person)
             .await
     }
 }
@@ -631,7 +637,12 @@ mod tests {
         });
         let app = submitter(&url, true, Vec::new());
         let profile = app
-            .send_account_tax_profile_for_review("row-1", Some("SANTOS, ANA MARIE"), None)
+            .send_account_tax_profile_for_review(
+                "row-1",
+                Some("SANTOS, ANA MARIE"),
+                None,
+                Some(&json!({"first_name": "Ana Marie"})),
+            )
             .await
             .unwrap();
         assert_eq!(profile.row.status, TinStatus::Pending);
@@ -640,6 +651,11 @@ mod tests {
         assert_eq!(seen.len(), 2);
         assert_eq!(seen[0].method, "POST");
         assert_eq!(seen[0].path, "/api/tax-profiles/row-1/send-for-review");
+        assert!(
+            seen[0]
+                .body
+                .contains("\"person\":{\"first_name\":\"Ana Marie\"}")
+        );
         assert_eq!(seen[1].method, "GET");
         assert_eq!(seen[1].path, "/api/tax-profiles/row-1");
     }

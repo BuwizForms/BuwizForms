@@ -12,7 +12,7 @@ import { app, go, store, toast } from "../../shell";
 import { errorText } from "../../lib/errors";
 import { revealAndFocus } from "../../ui/focus";
 import {
-  AppButton, Card, Chip, Code, DateField, DateTouchField, DigitCells, Disclosure, DisclosureGroup, Dropdown, Field, FieldCell, FieldGrid,
+  AppButton, Card, Chip, Code, DigitCells, Disclosure, DisclosureGroup, Dropdown, Field, FieldCell, FieldGrid,
   FormActions, Line, phoneLayout, PinCells, SectionTitle, Segmented, SettingRow, Sheet, Switch, Text, TextField,
 } from "../../ui";
 import { SearchPick } from "../form/controls";
@@ -26,10 +26,12 @@ import { openAction } from "./TinChip";
 import { FactsBody, factsSummary } from "./Facts";
 import { InboxBody } from "./Inbox";
 import {
-  ADDRESS_FIELDS, addressMeta, agentMeta, futureDateNote, inboxMeta, plural, profileDateProblem, profileDateShown, profileDateStored, realDate,
-  TAXPAYER_TYPES, todayText, type EditableSection, type SectionId,
+  ADDRESS_FIELDS, addressMeta, agentMeta, inboxMeta, plural, TAXPAYER_TYPES, type EditableSection, type SectionId,
 } from "./logic";
 import type { PageState } from "./page";
+import { PastDate } from "./PastDate";
+import { PERSON_LABELS, personIsEmpty, personIsWhole, registeredNameNote, shownPersonValue } from "./person";
+import { PersonFields } from "./PersonFields";
 
 const TITLES: Record<EditableSection, string> = { taxpayer: "Taxpayer", branch: "Registered activity", address: "Address and contact" };
 
@@ -100,6 +102,7 @@ const DETAILS_FIELD_LABELS: Record<string, string> = {
   email: "Email",
   line_of_business: "Line of business",
   birth_date: "Birth date",
+  ...PERSON_LABELS,
 };
 
 /**
@@ -160,8 +163,8 @@ function AccountSyncLine() {
               <View class="w-full flex-row flex-wrap items-center gap-2">
                 <Text testID={`tp-account-merge-${field}`} variant="meta" tone="fg2" class="min-w-0 flex-1">
                   {entry.kept
-                    ? `Your account kept ${label(field)} as ${entry.kept}.${entry.dropped ? ` You typed ${entry.dropped}.` : ""}`
-                    : `Your account cleared ${label(field)}.${entry.dropped ? ` You typed ${entry.dropped}.` : ""}`}
+                    ? `Your account kept ${label(field)} as ${shownPersonValue(field, entry.kept)}.${entry.dropped ? ` You typed ${shownPersonValue(field, entry.dropped)}.` : ""}`
+                    : `Your account cleared ${label(field)}.${entry.dropped ? ` You typed ${shownPersonValue(field, entry.dropped)}.` : ""}`}
                 </Text>
                 <If when={entry.dropped}>
                   <AppButton size="sm" testID={`tp-account-merge-use-mine-${field}`} label="Use what you typed" onPress={() => putBack(field)} />
@@ -193,6 +196,7 @@ function AccountSyncLine() {
 function TaxpayerRead(props: { s: PageState }) {
   const flag = useFlag(props.s);
   const t = () => app.taxpayer();
+  const person = () => (t()?.taxpayer_type === "Individual" && t()?.taxpayer_type_confirmed ? t()!.person : null);
   return (
     <View class="w-full gap-2">
       <FieldGrid>
@@ -202,7 +206,23 @@ function TaxpayerRead(props: { s: PageState }) {
         <If when={t()?.taxpayer_type === "Individual"}>
           <ReadCell label="Birth date" value={t()?.birth_date ? shownDate(t()?.birth_date) : null} flag={flag("birth_date")} />
         </If>
+        <If when={person() && !personIsEmpty(person()!)}>
+          <ReadCell label={PERSON_LABELS.first_name} value={person()?.first_name} testID="tp-read-first_name" />
+          <ReadCell label={PERSON_LABELS.middle_name} value={person()?.no_middle_name ? "None" : person()?.middle_name} testID="tp-read-middle_name" />
+          <ReadCell label={PERSON_LABELS.last_name} value={person()?.last_name} testID="tp-read-last_name" />
+          <ReadCell label={PERSON_LABELS.name_suffix} value={shownPersonValue("name_suffix", person()?.name_suffix ?? "")} testID="tp-read-name_suffix" />
+          <ReadCell label={PERSON_LABELS.gender} value={shownPersonValue("gender", person()?.gender ?? "")} testID="tp-read-gender" />
+        </If>
       </FieldGrid>
+      <If when={person() && registeredNameNote(t()?.name ?? "", person()?.last_name ?? null)}>
+        <Text variant="meta" tone="warning" testID="tp-name-note">{registeredNameNote(t()?.name ?? "", person()?.last_name ?? null)}</Text>
+      </If>
+      <If when={person() && !personIsWhole(person()!)}>
+        <View testID="tp-person-ask" class="w-full flex-row flex-wrap items-center gap-2">
+          <Text variant="meta" tone="fg2" class="min-w-0 flex-1">The BIR checks a person&apos;s TIN by first, middle and last name, suffix, gender and birth date.</Text>
+          <AppButton size="sm" testID="tp-person-add" label="Add the details" onPress={() => props.s.startEdit("taxpayer", { focusField: "first_name" })} />
+        </View>
+      </If>
       <AccountSyncLine />
     </View>
   );
@@ -328,76 +348,24 @@ function EditText(props: { s: PageState; field: string; label: string; full?: bo
   );
 }
 
-/**
- * A date of the section being edited, in the form page's date controls: the kit's DateField (typed MM/DD/YYYY or 08171990, a
- * calendar, "May 17, 1990" once left) in a wide window, the kit's DateTouchField (a row and its date sheet) in the phone layout,
- * as periodField.tsx does. The section keeps ISO (YYYY-MM-DD); profileDateShown and profileDateStored (logic.ts) convert here.
- * A day after today is not taken: the box goes back to the date it held and says so under it.
- */
+/** A date of the section being edited. */
 function EditDate(props: { s: PageState; field: "birth_date" | "business_start_date"; label: string; noun: string }) {
   const e = () => props.s.edit();
-  const stored = () => e()?.values[props.field] ?? "";
-  const testID = () => `tp-${e()?.sec}-${props.field}`;
   const note = signal("");
-  const past = (v: string) => realDate(v) && v <= todayText();
-  // The date the box goes back to: the last past day it held.
-  let kept = untracked(() => (past(stored()) ? stored() : ""));
-  const take = (typed: string) => {
-    const v = profileDateStored(typed);
-    note.set("");
-    if (past(v)) kept = v;
-    props.s.setValue(props.field, v);
-  };
-  const settle = () => {
-    const v = stored();
-    if (realDate(v) && !past(v)) {
-      props.s.setValue(props.field, kept);
-      note.set(futureDateNote(props.noun, kept));
-    } else if (past(v)) kept = v;
-    props.s.touch(props.field);
-  };
-  const error = () => Boolean(note()) || Boolean(props.s.errors()[props.field]);
   return (
     <EditCell s={props.s} field={props.field} label={props.label} note={note()}>
-      <If
-        when={phoneLayout()}
-        else={
-          // The kit's DateField prints its own "Type the date as ..." under its box; the cell prints the same sentence, so the box is
-          // clipped to its height and the sentence shows once (as FieldControl's DateBox does).
-          <View class="h-8 min-w-0 overflow-hidden">
-            <DateField
-              testID={testID()}
-              accessibilityLabel={props.label}
-              value={profileDateShown(stored())}
-              max={todayText()}
-              calendarStart={past(stored()) ? stored() : undefined}
-              error={error()}
-              inputRef={(r) => {
-                if (e()?.focusField === props.field) revealAndFocus(r);
-              }}
-              onChange={take}
-              onBlur={settle}
-            />
-          </View>
-        }
-      >
-        <DateTouchField
-          testID={testID()}
-          label={props.label}
-          value={profileDateShown(stored())}
-          start={past(stored()) ? stored() : todayText()}
-          max={todayText()}
-          error={error()}
-          validate={(text) => profileDateProblem(text, props.noun)}
-          // A form's link to this date (TaxpayerPage: focusField) opens its sheet once, as the wide box takes the keys.
-          autoOpen={e()?.focusField === props.field}
-          onAutoOpened={() => props.s.focusTaken(props.field)}
-          onChange={(text) => {
-            take(text);
-            settle();
-          }}
-        />
-      </If>
+      <PastDate
+        testID={`tp-${e()?.sec}-${props.field}`}
+        label={props.label}
+        noun={props.noun}
+        value={e()?.values[props.field] ?? ""}
+        error={Boolean(note()) || Boolean(props.s.errors()[props.field])}
+        focus={e()?.focusField === props.field}
+        onAutoOpened={() => props.s.focusTaken(props.field)}
+        onChange={(v) => props.s.setValue(props.field, v)}
+        onNote={(text) => note.set(text)}
+        onLeft={() => props.s.touch(props.field)}
+      />
     </EditCell>
   );
 }
@@ -434,6 +402,11 @@ function SectionEditor(props: { s: PageState }) {
       <If when={sec() === "taxpayer"}>
         <FieldGrid>
           <EditText s={s} field="name" label="Registered name" full />
+          <If when={e()?.type === "Individual" && registeredNameNote(e()?.values.name ?? "", e()?.values.last_name ?? null)}>
+            <FieldCell full>
+              <Text variant="meta" tone="warning" testID="tp-taxpayer-name-note">{registeredNameNote(e()?.values.name ?? "", e()?.values.last_name ?? null)}</Text>
+            </FieldCell>
+          </If>
           <EditCell s={s} field="tin" label="TIN">
             <DigitCells
               testID="tp-taxpayer-tin"
@@ -460,6 +433,9 @@ function SectionEditor(props: { s: PageState }) {
           </EditCell>
           <If when={e()?.values.birth_date !== undefined}>
             <EditDate s={s} field="birth_date" label="Birth date" noun="A birth date" />
+          </If>
+          <If when={e()?.type === "Individual"}>
+            <PersonFields testID="tp-taxpayer" boxes={e()?.values ?? {}} focusField={e()?.focusField} onChange={(key, v) => s.setValue(key, v)} />
           </If>
         </FieldGrid>
         <Text variant="meta" tone="fg3" class="mt-4">Changing the TIN moves every branch, tax year, return and template to the new number.</Text>

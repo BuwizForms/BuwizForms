@@ -3,8 +3,8 @@
 //! layer). Persistence lives on [`crate::db::Database`]; this module holds the
 //! domain types and the rules that do not need a connection.
 //!
-//! - A **taxpayer** is one 9-digit TIN root (`taxpayers` table). Name, type
-//!   and birth date live here. Email, Security, Export and Calendar settings
+//! - A **taxpayer** is one 9-digit TIN root (`taxpayers` table). Name, type,
+//!   birth date and the person's details live here. Email, Security, Export and Calendar settings
 //!   stay on the head-office profile row (D12); see
 //!   [`crate::db::Database::taxpayer_settings_tin`].
 //! - A **branch** is one `profiles` row, identified by its full TIN. Every
@@ -12,6 +12,7 @@
 //!   ZIP, phone and email from the head office (`00000`) unless the field is
 //!   overridden (D2). Inheritance resolves on read.
 
+pub mod person;
 pub mod setups;
 pub mod tax_types;
 pub mod templates;
@@ -25,6 +26,7 @@ use serde::{Deserialize, Serialize};
 use crate::db::DbError;
 use crate::profile::TaxpayerType;
 
+pub use person::PersonDetails;
 pub use setups::{FactsPlan, Setup, SetupBody, built_in_setups, plan_facts};
 pub use tax_types::{TaxTypeChip, facts_used_by, tax_type_of, tax_types_for_year};
 pub use templates::{
@@ -155,6 +157,9 @@ impl_pii_format!(BranchName, tin, name);
 pub(crate) struct TaxpayerData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub birth_date: Option<NaiveDate>,
+    /// An individual's only.
+    #[serde(default, skip_serializing_if = "PersonDetails::is_empty")]
+    pub person: PersonDetails,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grouping_review: Option<GroupingReview>,
     /// Existing rooms predate the marker; their type was chosen by the user,
@@ -168,6 +173,7 @@ impl Default for TaxpayerData {
     fn default() -> Self {
         Self {
             birth_date: None,
+            person: PersonDetails::default(),
             grouping_review: None,
             taxpayer_type_confirmed: true,
         }
@@ -188,6 +194,7 @@ pub struct Taxpayer {
     /// placeholder and must not offer forms or Activate.
     pub taxpayer_type_confirmed: bool,
     pub birth_date: Option<NaiveDate>,
+    pub person: PersonDetails,
     pub grouping_review: Option<GroupingReview>,
     pub created_at: String,
     pub updated_at: String,
@@ -219,6 +226,8 @@ pub struct TaxpayerUpdate {
     pub taxpayer_type: Option<TaxpayerType>,
     /// `Some(None)` clears the birth date.
     pub birth_date: Option<Option<NaiveDate>>,
+    /// Replaces the person's details whole; an individual's only.
+    pub person: Option<PersonDetails>,
 }
 
 /// Facts a branch may inherit from the head office (D2).

@@ -9454,6 +9454,7 @@ fn screen_form_save_to_profile(arguments: &HostArguments) -> HostResult {
                             name: None,
                             taxpayer_type: None,
                             birth_date: Some(Some(date)),
+                            ..Default::default()
                         },
                     )
                     .map_err(|error| host_error(error.to_string()))?;
@@ -9501,6 +9502,7 @@ fn screen_form_save_to_profile(arguments: &HostArguments) -> HostResult {
                             name: Some(value),
                             taxpayer_type: None,
                             birth_date: None,
+                            ..Default::default()
                         },
                     )
                     .map_err(|error| host_error(error.to_string()))?;

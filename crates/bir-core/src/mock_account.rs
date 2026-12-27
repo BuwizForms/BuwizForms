@@ -17,6 +17,9 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use uuid::Uuid;
 
+use crate::account_details::PERSON_FIELDS;
+use crate::tax_profile::person::{GENDERS, NAME_SUFFIXES};
+
 const TTL: Duration = Duration::from_secs(900);
 const DEFAULT_EMAIL: &str = "dev@buwiz.local";
 /// The first email sign-in's code unless the options say otherwise; each later code (a new request or a Resend) counts
@@ -293,6 +296,8 @@ struct Claim {
     /// A paper or name changed since staff sent the row back for a fix.
     #[serde(default)]
     fix_changed: bool,
+    /// The person sent with the claim of a personal TIN.
+    person: Option<Value>,
 }
 
 /// One claim's details row (section 9/D25): the whole object replaced per
@@ -725,6 +730,7 @@ fn upsert_claim(
         activated_at: active.then(unix_now),
         documents: Vec::new(),
         fix_changed: false,
+        person: None,
     });
     id
 }
@@ -960,6 +966,16 @@ impl MockAccount {
         let version = stored.version;
         state.details.insert(row_id, stored);
         version
+    }
+    /// The person the TIN's claim came with, by TIN in any dashed shape.
+    pub fn claim_person(&self, tin: &str) -> Option<Value> {
+        let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let wanted: String = tin.chars().filter(|c| c.is_ascii_digit()).collect();
+        state
+            .claims
+            .iter()
+            .find(|claim| format!("{}{}", claim.root, claim.branch) == wanted)
+            .and_then(|claim| claim.person.clone())
     }
     /// The details fields the server row holds, as the test's evidence of
     /// what the writes carried.
@@ -1295,6 +1311,7 @@ fn user(state: &mut State, email: &str) -> User {
             activated_at: Some(unix_now()),
             documents: Vec::new(),
             fix_changed: false,
+            person: None,
         });
     }
     made
@@ -2996,7 +3013,7 @@ fn details_carrier(claim: &Claim, details: Option<&DetailsRow>) -> Value {
 }
 
 /// The explicit list of details fields (section 9); anything else is refused.
-const DETAILS_FIELDS: [&str; 10] = [
+const DETAILS_FIELDS: [&str; 16] = [
     "taxpayer_type",
     "registered_name",
     "trade_name",
@@ -3007,6 +3024,12 @@ const DETAILS_FIELDS: [&str; 10] = [
     "email",
     "line_of_business",
     "birth_date",
+    "first_name",
+    "middle_name",
+    "no_middle_name",
+    "last_name",
+    "name_suffix",
+    "gender",
 ];
 
 fn bad_field(field: &str, message: &str) -> Response {
@@ -3371,7 +3394,9 @@ fn tax_profile_details_put(r: &Request, state: &mut State, id: &str) -> Response
     let mut fields: serde_json::Map<String, Value> = serde_json::Map::new();
     let mut effective_type: Option<String> = None;
     for field in DETAILS_FIELDS {
-        if matches!(field, "registered_name" | "trade_name" | "birth_date") {
+        if matches!(field, "registered_name" | "trade_name" | "birth_date")
+            || PERSON_FIELDS.contains(&field)
+        {
             continue;
         }
         let Some(raw) = incoming.get(field) else {
@@ -3408,6 +3433,14 @@ fn tax_profile_details_put(r: &Request, state: &mut State, id: &str) -> Response
             Err(refused) => return refused,
         }
     }
+    if let Err(refused) = put_person_fields(
+        &mut fields,
+        &incoming,
+        &stored.fields,
+        effective_type.as_deref() == Some("individual"),
+    ) {
+        return refused;
+    }
     // Store: the write replaces everything but the names, which live on the row.
     let written = DetailsRow {
         version: stored.version + 1,
@@ -3427,6 +3460,59 @@ fn tax_profile_details_put(r: &Request, state: &mut State, id: &str) -> Response
             "details": details_carrier(claim, Some(&written)),
         }),
     )
+}
+
+/// The person's details of an individual: one left out keeps its value,
+/// `null` or an empty text clears it, and any other type has none.
+fn put_person_fields(
+    fields: &mut serde_json::Map<String, Value>,
+    incoming: &serde_json::Map<String, Value>,
+    stored: &serde_json::Map<String, Value>,
+    individual: bool,
+) -> Result<(), Response> {
+    for field in PERSON_FIELDS {
+        let Some(raw) = incoming.get(field).filter(|raw| !raw.is_null()) else {
+            continue;
+        };
+        let value = match (field, raw) {
+            ("no_middle_name", Value::Bool(false)) => continue,
+            ("no_middle_name", Value::Bool(true)) => raw.clone(),
+            ("no_middle_name", _) => return Err(bad_field(field, "true, false or null.")),
+            (_, Value::String(text)) if text.trim().is_empty() => continue,
+            (_, Value::String(text)) => json!(text.trim()),
+            _ => return Err(bad_field(field, "This detail must be text.")),
+        };
+        let text = value.as_str().unwrap_or_default();
+        let known = match field {
+            "name_suffix" => NAME_SUFFIXES.contains(&text),
+            "gender" => GENDERS.contains(&text),
+            _ => text.len() <= MAX_NAME_BYTES,
+        };
+        if !known || !individual {
+            return Err(bad_field(field, "The account does not take this detail."));
+        }
+        fields.insert(field.to_owned(), value);
+    }
+    if fields.contains_key("middle_name") && fields.contains_key("no_middle_name") {
+        return Err(bad_field("no_middle_name", "Not beside a middle name."));
+    }
+    if !individual {
+        return Ok(());
+    }
+    for field in PERSON_FIELDS {
+        let ended = match field {
+            "middle_name" => fields.contains_key("no_middle_name"),
+            "no_middle_name" => fields.contains_key("middle_name"),
+            _ => false,
+        };
+        if let Some(value) = stored.get(field)
+            && !ended
+            && !incoming.contains_key(field)
+        {
+            fields.insert(field.to_owned(), value.clone());
+        }
+    }
+    Ok(())
 }
 
 /// The reading account's email from its user id.
@@ -3790,6 +3876,7 @@ fn add_tax_profile(r: &Request, state: &mut State) -> Response {
         activated_at: approved.then(unix_now),
         documents: Vec::new(),
         fix_changed: false,
+        person: None,
     };
     let origin = account_origin(r, state);
     let profile = listed_row(
@@ -4247,6 +4334,7 @@ fn ensure_unverified_claim(
         activated_at: None,
         documents: Vec::new(),
         fix_changed: false,
+        person: None,
     });
     (account, id)
 }
@@ -4442,6 +4530,7 @@ fn verification_json(claim: &Claim) -> Value {
     };
     json!({
         "required": required,
+        "person": claim.person,
         "required_if_company": if claim.kind == "business" { json!(["authority"]) } else { json!([]) },
         "documents": documents,
         "fix": fix,
@@ -4784,6 +4873,9 @@ fn send_profile_for_review(r: &Request, state: &mut State, id: &str) -> Response
     let claim = &mut state.claims[index];
     if let Some(name) = changed_name {
         claim.registered_name = name;
+    }
+    if let Some(person) = body.get("person").filter(|person| person.is_object()) {
+        claim.person = Some(person.clone());
     }
     claim.state = TinState::Pending;
     claim.fix_changed = false;
@@ -6595,6 +6687,7 @@ mod tests {
                 activated_at: None,
                 documents: Vec::new(),
                 fix_changed: false,
+                person: None,
             };
             let sharing = SharingRow {
                 access_request: None,

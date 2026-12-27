@@ -267,3 +267,42 @@ test("desktop: Export this profile asks for the PIN first, then calls the host's
   // Headless has no save panel: the host answers cancelled (quiet) or says why; the button is free again either way.
   await plain.waitUntil(() => plain.enabled("id:tp-export-btn"));
 });
+
+test("desktop: a person's name parts propose the registered name until it is typed, and are saved; a company has none", async () => {
+  const app = await desk();
+  await app.waitFor("id:new-tp-card");
+  await app.type("id:new-tp-tin", "000111240");
+  await app.type("id:new-tp-first_name", "ANA MARIE");
+  await app.type("id:new-tp-middle_name", "REYES");
+  await app.type("id:new-tp-last_name", "SANTOS");
+  expect(app.value("id:new-tp-name")).toBe("SANTOS, ANA MARIE REYES");
+  await app.press("id:new-tp-no_middle_name");
+  expect(app.value("id:new-tp-name")).toBe("SANTOS, ANA MARIE");
+  expect(app.enabled("id:new-tp-middle_name")).toBe(false);
+  // A company has no such boxes, and no name made from them.
+  await app.press("id:new-tp-type-trigger");
+  await app.press("text:Corporation");
+  await app.waitFor("id:new-tp-first_name", { state: "gone" });
+  expect(app.value("id:new-tp-name")).toBe("");
+  await app.press("id:new-tp-type-trigger");
+  await app.press("text:Individual");
+  await app.waitFor("id:new-tp-first_name");
+  expect(app.value("id:new-tp-name")).toBe("SANTOS, ANA MARIE");
+  // A typed name is the person's own: the parts leave it alone, and one without the comma gets the note.
+  await app.clear("id:new-tp-name");
+  await app.type("id:new-tp-name", "ANA MARIE SANTOS");
+  await app.waitFor("id:new-tp-name-note");
+  await app.press("id:new-tp-name_suffix-trigger");
+  await app.press("text:Jr.");
+  await app.press("id:new-tp-gender-trigger");
+  await app.press("text:Female");
+  expect(app.value("id:new-tp-name")).toBe("ANA MARIE SANTOS");
+  await app.type("id:new-tp-birth_date", "01/15/1990");
+  await app.press("id:new-tp-save");
+  await app.waitFor("text:ANA MARIE SANTOS added. Add a tax year to choose its forms.");
+  await app.press("label:Profile");
+  await app.waitFor("id:tp-read-first_name");
+  for (const value of ["ANA MARIE", "None", "SANTOS", "Jr.", "Female"]) expect(app.texts()).toContain(value);
+  expect(app.shows("id:tp-name-note")).toBe(true);
+  expect(app.shows("id:tp-person-ask")).toBe(false);
+});

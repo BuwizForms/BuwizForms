@@ -1651,6 +1651,8 @@ export interface FieldProps {
   inherited?: boolean;
   /** Edit mode: a Switch "Same as head office" in place of the chip. */
   inheritSwitch?: JSX.Element;
+  /** What the switch says; "Same as head office" when left out. */
+  switchLabel?: string;
   /** Read mode: the test id the value text carries, so a recipe reads the value itself and not its row. */
   valueTestID?: string;
   width?: number;
@@ -1665,7 +1667,7 @@ export function Field(props: FieldProps) {
         <Text variant="meta" tone="fg2" class="flex-1">{props.label}</Text>
         <If when={props.inheritSwitch}>
           <View class="flex-row items-center gap-1.5">
-            <Text variant="cap" tone="fg3">Same as head office</Text>
+            <Text variant="cap" tone="fg3">{props.switchLabel ?? "Same as head office"}</Text>
             {props.inheritSwitch}
           </View>
         </If>

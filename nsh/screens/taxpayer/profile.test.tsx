@@ -306,3 +306,21 @@ test("desktop: with no tax year the sections say so and Add year opens the band 
   await app.waitFor(`text:${YEAR} added. Choose the forms it files.`);
   await app.waitFor("id:tp-forms-empty");
 });
+
+test("desktop: a profile without the name parts asks for them, all boxes empty, and keeps the registered name", async () => {
+  const app = await desk();
+  await app.waitFor("id:tp-person-ask");
+  expect(app.shows("id:tp-read-first_name")).toBe(false);
+  await app.press("id:tp-person-add");
+  await app.waitFor("id:tp-taxpayer-first_name");
+  for (const field of ["first_name", "middle_name", "last_name"]) expect(app.value(`id:tp-taxpayer-${field}`)).toBe("");
+  await app.type("id:tp-taxpayer-first_name", "Juana");
+  await app.type("id:tp-taxpayer-last_name", "Santos");
+  expect(app.value("id:tp-taxpayer-name")).toBe("Juana Santos");
+  await app.press("id:tp-taxpayer-save");
+  await app.waitFor("id:tp-read-first_name");
+  expect(app.texts()).toContain("Juana");
+  expect(app.texts()).toContain("Juana Santos");
+  // Not every detail is there yet: the page still asks.
+  expect(app.shows("id:tp-person-ask")).toBe(true);
+});

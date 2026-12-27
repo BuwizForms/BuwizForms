@@ -1,6 +1,7 @@
 // The taxpayer screens' pure rules (the old shell's taxpayer.js): what a typed value is worth, what each sentence says.
 // No UI and no host calls; the clock comes in as a parameter where a rule needs today.
 import type { BranchFieldName, FormTemplateSummary, InboxState, SendGrant, SetupApplied, Taxpayer } from "../../bir";
+import type { PersonBoxes } from "./person";
 import { DATE_ERROR, formatIso, formatMDY, isTwoDigitDate, parseTypedDate } from "../../lib/dates";
 import { FACT_LABELS, joinNames, type FactName } from "../../lib/facts";
 import { isOpenDeadline } from "../../lib/statusWord";
@@ -128,7 +129,13 @@ export function shownErrors(problems: Record<string, string>, touched: readonly 
 export interface NewTaxpayerDraft {
   tin: string;
   name: string;
+  /** The name was typed; until then it follows the person's name parts. */
+  nameTyped: boolean;
   type: Taxpayer["taxpayer_type"];
+  /** An individual's name parts, suffix and gender, as their boxes hold them. */
+  person: PersonBoxes;
+  /** An individual's birth date: ISO, or as typed while it is no date. */
+  birth_date: string;
   registered_address: string;
   zip_code: string;
   rdo_code: string;
@@ -147,7 +154,7 @@ export interface NewTaxpayerDraft {
 
 export function emptyNewTaxpayer(): NewTaxpayerDraft {
   return {
-    tin: "", name: "", type: "Individual", registered_address: "", zip_code: "", rdo_code: "", phone: "", email: "",
+    tin: "", name: "", nameTyped: false, type: "Individual", person: {}, birth_date: "", registered_address: "", zip_code: "", rdo_code: "", phone: "", email: "",
     start: "none", from: null, touched: [], submitted: false, hostErrors: {}, error: null,
   };
 }
@@ -161,6 +168,8 @@ export function newTaxpayerProblems(n: NewTaxpayerDraft, taxpayers: readonly Tax
     if (taken) e.tin = `TIN ${formatRoot(n.tin)} is already ${taken.name}.`;
   }
   if (!n.name.trim()) e.name = "Type the registered name.";
+  const born = n.type === "Individual" ? pastDateError(n.birth_date.trim()) : null;
+  if (born) e.birth_date = born;
   if (n.start === "copy" && !n.from) e.from = "Choose the taxpayer and branch to copy.";
   for (const f of ["zip_code", "rdo_code", "email"] as const) {
     const error = factError(f, n[f], knownRdo);

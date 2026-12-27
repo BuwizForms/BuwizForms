@@ -12,6 +12,9 @@ import { SearchPick } from "../form/controls";
 import { startFromChoice } from "./actions";
 import { emptyNewTaxpayer, newTaxpayerErrors, newTaxpayerProblems, startHint, startYear, TAXPAYER_TYPES, type NewTaxpayerDraft } from "./logic";
 import { knownRdo } from "./page";
+import { PastDate } from "./PastDate";
+import { personFrom, personIsEmpty, personIsWhole, proposedName, registeredNameNote, type PersonKey } from "./person";
+import { PersonFields } from "./PersonFields";
 import { pickOptions } from "./ProfileTab";
 import { refreshTins } from "./tins";
 import { createVerifyDraft, setFailedVerification, type TaxpayerKind } from "./verification";
@@ -58,6 +61,14 @@ export function NewTaxpayerPage() {
     const cur = n();
     if (!cur.touched.includes(key)) n.set({ ...cur, touched: [...cur.touched, key] });
   };
+  const person = () => personFrom(n().person);
+  const birthNote = signal("");
+  /** One of the person's boxes: a registered name nobody typed follows them. */
+  const setPerson = (key: PersonKey, value: string) => {
+    const boxes = { ...n().person, [key]: value };
+    set({ person: boxes, ...(n().nameTyped ? {} : { name: proposedName(personFrom(boxes)) }) });
+  };
+  const nameNote = () => (n().type === "Individual" ? registeredNameNote(n().name, person().last_name) : null);
   const problems = () => newTaxpayerProblems(n(), store.taxpayers(), knownRdo);
   const errors = () => newTaxpayerErrors(n(), problems());
   const setups = () => store.setups(n().type);
@@ -88,7 +99,7 @@ export function NewTaxpayerPage() {
   };
 
   function applyType(type: Taxpayer["taxpayer_type"]): void {
-    set({ type, start: "none", from: null });
+    set({ type, start: "none", from: null, ...(n().nameTyped ? {} : { name: type === "Individual" ? proposedName(person()) : "" }) });
     verifyBusiness.set(type !== "Individual");
     verifyDraft.clear();
   }
@@ -160,6 +171,9 @@ export function NewTaxpayerPage() {
           tin_root: cur.tin,
           name,
           taxpayer_type: cur.type,
+          ...(cur.type === "Individual"
+            ? { birth_date: cur.birth_date.trim() || null, ...(personIsEmpty(personFrom(cur.person)) ? {} : { person: personFrom(cur.person) }) }
+            : {}),
           head_office: {
             registered_address: cur.registered_address.trim(),
             zip_code: cur.zip_code.trim(),
@@ -236,7 +250,7 @@ export function NewTaxpayerPage() {
           accessibilityLabel={label}
           placeholder={placeholder}
           value={n()[key]}
-          onChange={(v) => set({ [key]: v } as Partial<NewTaxpayerDraft>, key)}
+          onChange={(v) => set({ [key]: v, ...(key === "name" ? { nameTyped: v !== "" } : {}) } as Partial<NewTaxpayerDraft>, key)}
           onBlur={() => touch(key)}
           error={Boolean(errors()[key])}
         />
@@ -314,7 +328,29 @@ export function NewTaxpayerPage() {
               </View>
             </Field>
           </FieldCell>
+          <If when={n().type === "Individual"}>
+            <PersonFields testID="new-tp" boxes={n().person} onChange={setPerson} />
+            <FieldCell>
+              <Field label="Birth date" error={birthNote() || errors().birth_date}>
+                <PastDate
+                  testID="new-tp-birth_date"
+                  label="Birth date"
+                  noun="A birth date"
+                  value={n().birth_date}
+                  error={Boolean(birthNote() || errors().birth_date)}
+                  onChange={(v) => set({ birth_date: v }, "birth_date")}
+                  onNote={(note) => birthNote.set(note)}
+                  onLeft={() => touch("birth_date")}
+                />
+              </Field>
+            </FieldCell>
+          </If>
           {text("name", "Registered name", true, "As registered with BIR")}
+          <If when={nameNote()}>
+            <FieldCell full>
+              <Text variant="meta" tone="warning" testID="new-tp-name-note">{nameNote()}</Text>
+            </FieldCell>
+          </If>
           <FieldCell full>
             <Field label="Start from">
               <View class="w-full flex-row">
@@ -353,6 +389,11 @@ export function NewTaxpayerPage() {
           registeredName={n().name}
           onBusiness={askBusiness}
         />
+        <If when={verifyState() !== "none" && !verifyingKind() && !(personIsWhole(person()) && n().birth_date)}>
+          <Text variant="meta" tone="fg2" class="mt-3" testID="new-tp-person-hint">
+            Fill in the name parts, suffix, gender and birth date above, so this TIN can be checked with the BIR.
+          </Text>
+        </If>
       </FormCard>
       <Dialog open={switchAsk() !== null} onOpenChange={(open) => !open && switchAsk.set(null)} testID="verify-switch-dialog" width={390}>
         <View class="gap-4 p-4">

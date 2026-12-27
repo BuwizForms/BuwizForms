@@ -626,6 +626,7 @@ export type {
   BranchFacts,
   TinCopyState,
   Branch,
+  PersonDetails,
   Taxpayer,
   NewTaxpayerInput,
   TaxpayerUpdateInput,

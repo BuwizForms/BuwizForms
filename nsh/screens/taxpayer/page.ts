@@ -2,7 +2,7 @@
 // being edited, Save as a setup, the delete arm, the inbox credentials, the staged forms and the Add year band. Made when
 // the page is made (a move), so leaving the page drops every edit, as the old leaveView did. Data, never signals in rows.
 import { batch, signal } from "nsh";
-import type { BranchFieldName, InboxAuthMethod, Taxpayer } from "../../bir";
+import type { BranchFieldName, InboxAuthMethod, PersonDetails, Taxpayer } from "../../bir";
 import { errorText } from "../../lib/errors";
 import { FACT_LABELS, type FactName } from "../../lib/facts";
 import { app, back, store, toast } from "../../shell";
@@ -11,6 +11,7 @@ import { mailProvider, mailProviderFor } from "./mailProviders";
 import {
   ADDRESS_FIELDS, BRANCH_CODE_ERROR, EMAIL_RE, factError, parseAtcCodes, pastDateError, shownErrors, TIN_ERROR, type EditableSection,
 } from "./logic";
+import { personBoxes, personFrom, samePerson } from "./person";
 
 /** The section being edited: every value as typed, which fields follow the head office, touched fields, errors. */
 export interface SectionEdit {
@@ -95,6 +96,7 @@ export function createPageState() {
       values.name = t.name;
       values.tin = t.tin_root;
       if (t.taxpayer_type === "Individual" || !t.taxpayer_type_confirmed) values.birth_date = t.birth_date || "";
+      Object.assign(values, personBoxes(t.person));
     } else if (sec === "branch") {
       if (!b.is_head_office) values.code = b.code;
       values.name = b.name;
@@ -215,7 +217,7 @@ export function createPageState() {
         let text = "Changes saved";
         // Name and type first, under the TIN they were opened with: the move is the step a TIN in use refuses, and a
         // refusal must not leave a moved TIN with the rest unsaved.
-        const update: { name: string; taxpayer_type: Taxpayer["taxpayer_type"]; birth_date?: string | null } = {
+        const update: { name: string; taxpayer_type: Taxpayer["taxpayer_type"]; birth_date?: string | null; person?: PersonDetails } = {
           name: v.name.trim() || t.name,
           taxpayer_type: chosenType,
         };
@@ -223,6 +225,8 @@ export function createPageState() {
           const born = v.birth_date.trim() || null;
           if (born !== (t.birth_date || null)) update.birth_date = born;
         }
+        const person = personFrom(v);
+        if (chosenType === "Individual" && !samePerson(person, t.person)) update.person = person;
         store.write("update_taxpayer", t.tin_root, update);
         if (digits !== t.tin_root) {
           // One transaction in bir-core: branches, tax years, returns and templates move together.
