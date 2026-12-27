@@ -18,7 +18,7 @@
 // It sits at the nsh root because a real-window run serves assets (fonts, icons) from the entry's folder down.
 import { batch, effect, host, mount, untracked, View } from "nsh";
 import "./theme/fonts";
-import { bir, type AccountConfirmationRow, type LegacyFiledReturn, type ReturnRow, type SendState } from "./bir";
+import { bir, type AccountConfirmationRow, type AccountFiling, type LegacyFiledReturn, type ReturnRow, type SendState } from "./bir";
 import { createDemoTaxpayer, DEMO } from "./bir/testing";
 import { CEBU, IDS, SECOND, seedFilings } from "./screens/filings/seed";
 import { go, store } from "./shell";
@@ -31,6 +31,7 @@ interface Params {
   go?: Record<string, unknown>;
   generated?: boolean;
   legacy?: "rows" | "second";
+  elsewhere?: "rows";
   send?: boolean;
   dry?: boolean;
   confirmation?: boolean;
@@ -105,6 +106,22 @@ function answerLegacy(only: "rows" | "second"): void {
   table.list_legacy_filed_returns = (tin) => (only === "second" && tin !== SECOND.tin ? [] : (LEGACY[tin] ?? []));
 }
 
+/** What Buwiz has on record of the demo taxpayer from other devices (made up). "It did not arrive" takes the first one off it. */
+const ELSEWHERE: AccountFiling[] = [
+  { id: "f-1", form: "1601C", form_name: "", period: "102026", amended: false, state: "maybe_filed", by: "you", filed_at: null },
+  { id: "f-2", form: "1701Q", form_name: "", period: "2026Q2", amended: true, state: "confirmed", by: "owner", filed_at: 1786521600 },
+  { id: "f-3", form: "1601C", form_name: "", period: "072026", amended: false, state: "filed", by: "another_account", filed_at: 1786521600 },
+];
+
+function answerElsewhere(): void {
+  let rows = ELSEWHERE;
+  const table = bir as unknown as Record<string, unknown>;
+  table.list_account_filings = (tin: string) => (tin === DEMO.tin ? rows : []);
+  table.filing_not_arrived = async (id: string) => {
+    rows = rows.filter((row) => row.id !== id);
+  };
+}
+
 /** A generated queued return (not in the database): what a window shows for the moment the worker has not taken one. */
 const QUEUED: ReturnRow = {
   id: 9001, tin: DEMO.tin, tin_root: "000123453", branch_code: "00000", branch_name: "Head office", taxpayer_name: "Juana Santos", branch_count: 2,
@@ -114,6 +131,7 @@ const QUEUED: ReturnRow = {
 function Demo() {
   const p = host.params as Params;
   if (p.legacy) answerLegacy(p.legacy);
+  if (p.elsewhere) answerElsewhere();
   if (p.send) answerSends();
   if (p.dry) answerDryRun();
   if (p.confirmation) answerConfirmation();

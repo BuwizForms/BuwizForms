@@ -173,6 +173,9 @@ export const export_profile = (...args: Parameters<typeof Host.export_profile>):
 export const fetch_account_confirmation = (...args: Parameters<typeof Host.fetch_account_confirmation>): ReturnType<typeof Host.fetch_account_confirmation> =>
   Door.callAsync("fetch_account_confirmation", args) as unknown as ReturnType<typeof Host.fetch_account_confirmation>;
 
+export const filing_not_arrived = (...args: Parameters<typeof Host.filing_not_arrived>): ReturnType<typeof Host.filing_not_arrived> =>
+  Door.callAsync("filing_not_arrived", args) as unknown as ReturnType<typeof Host.filing_not_arrived>;
+
 export const forms_catalog = (...args: Parameters<typeof Host.forms_catalog>): ReturnType<typeof Host.forms_catalog> =>
   Door.call("forms_catalog", args) as ReturnType<typeof Host.forms_catalog>;
 
@@ -238,6 +241,9 @@ export const legacy_unlock_try = (...args: Parameters<typeof Host.legacy_unlock_
 
 export const list_account_confirmations = (...args: Parameters<typeof Host.list_account_confirmations>): ReturnType<typeof Host.list_account_confirmations> =>
   Door.call("list_account_confirmations", args) as ReturnType<typeof Host.list_account_confirmations>;
+
+export const list_account_filings = (...args: Parameters<typeof Host.list_account_filings>): ReturnType<typeof Host.list_account_filings> =>
+  Door.call("list_account_filings", args) as ReturnType<typeof Host.list_account_filings>;
 
 export const list_background_jobs = (...args: Parameters<typeof Host.list_background_jobs>): ReturnType<typeof Host.list_background_jobs> =>
   Door.call("list_background_jobs", args) as ReturnType<typeof Host.list_background_jobs>;
@@ -340,6 +346,9 @@ export const pull_device_filings = (...args: Parameters<typeof Host.pull_device_
 
 export const purge_archived_jobs = (...args: Parameters<typeof Host.purge_archived_jobs>): ReturnType<typeof Host.purge_archived_jobs> =>
   Door.call("purge_archived_jobs", args) as ReturnType<typeof Host.purge_archived_jobs>;
+
+export const queue_although_on_record = (...args: Parameters<typeof Host.queue_although_on_record>): ReturnType<typeof Host.queue_although_on_record> =>
+  Door.call("queue_although_on_record", args) as ReturnType<typeof Host.queue_although_on_record>;
 
 export const queue_form_draft = (...args: Parameters<typeof Host.queue_form_draft>): ReturnType<typeof Host.queue_form_draft> =>
   Door.call("queue_form_draft", args) as ReturnType<typeof Host.queue_form_draft>;
@@ -698,6 +707,7 @@ export type {
   LegacyStandardFolder,
   LegacyImportReport,
   LegacyFiledReturn,
+  AccountFiling,
   OwnerLockState,
   BiometricKind,
   OwnerProof,
@@ -765,6 +775,7 @@ export const bir = {
   dismiss_update,
   export_profile,
   fetch_account_confirmation,
+  filing_not_arrived,
   forms_catalog,
   generate_totp_secret,
   get_form_draft,
@@ -787,6 +798,7 @@ export const bir = {
   legacy_unlock_state,
   legacy_unlock_try,
   list_account_confirmations,
+  list_account_filings,
   list_background_jobs,
   list_form_templates,
   list_legacy_filed_returns,
@@ -821,6 +833,7 @@ export const bir = {
   prove_device_owner,
   pull_device_filings,
   purge_archived_jobs,
+  queue_although_on_record,
   queue_form_draft,
   record_income_tax_election,
   record_screen_log,
@@ -964,6 +977,7 @@ export const WRAPPED: readonly { name: string; kind: "sync" | "async" }[] = [
   { name: "dismiss_update", kind: "sync" },
   { name: "export_profile", kind: "async" },
   { name: "fetch_account_confirmation", kind: "async" },
+  { name: "filing_not_arrived", kind: "async" },
   { name: "forms_catalog", kind: "sync" },
   { name: "generate_totp_secret", kind: "sync" },
   { name: "get_form_draft", kind: "sync" },
@@ -986,6 +1000,7 @@ export const WRAPPED: readonly { name: string; kind: "sync" | "async" }[] = [
   { name: "legacy_unlock_state", kind: "sync" },
   { name: "legacy_unlock_try", kind: "async" },
   { name: "list_account_confirmations", kind: "sync" },
+  { name: "list_account_filings", kind: "sync" },
   { name: "list_background_jobs", kind: "sync" },
   { name: "list_form_templates", kind: "sync" },
   { name: "list_legacy_filed_returns", kind: "sync" },
@@ -1020,6 +1035,7 @@ export const WRAPPED: readonly { name: string; kind: "sync" | "async" }[] = [
   { name: "prove_device_owner", kind: "async" },
   { name: "pull_device_filings", kind: "sync" },
   { name: "purge_archived_jobs", kind: "sync" },
+  { name: "queue_although_on_record", kind: "sync" },
   { name: "queue_form_draft", kind: "sync" },
   { name: "record_income_tax_election", kind: "sync" },
   { name: "record_screen_log", kind: "sync" },

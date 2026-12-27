@@ -6,6 +6,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
+mod filings;
 mod mail;
 pub(crate) use mail::mail_check_due;
 pub use mail::want_mail_check;
@@ -88,6 +89,14 @@ pub(crate) trait ConfirmationFeedReader: Send + Sync {
     fn mark_mail_read<'a>(&'a self, _ids: &'a [String]) -> MailFuture<'a, ()> {
         Box::pin(async { Ok(()) })
     }
+
+    /// `None`: the server keeps no filing record.
+    fn filings_page<'a>(
+        &'a self,
+        _since: Option<&'a str>,
+    ) -> MailFuture<'a, Option<bir_submit::FilingPage>> {
+        Box::pin(async { Ok(None) })
+    }
 }
 
 impl ConfirmationFeedReader for bir_submit::Submitter {
@@ -109,6 +118,13 @@ impl ConfirmationFeedReader for bir_submit::Submitter {
 
     fn mark_mail_read<'a>(&'a self, ids: &'a [String]) -> MailFuture<'a, ()> {
         Box::pin(self.mark_mail_read(ids))
+    }
+
+    fn filings_page<'a>(
+        &'a self,
+        since: Option<&'a str>,
+    ) -> MailFuture<'a, Option<bir_submit::FilingPage>> {
+        Box::pin(self.filings(since))
     }
 }
 
@@ -289,7 +305,9 @@ pub(crate) async fn sync_account_confirmations_with(
     };
     match cause {
         AccountConfirmationSyncCause::Open | AccountConfirmationSyncCause::Mail => {
-            check.run(cause).await
+            let outcome = check.run(cause).await;
+            check.read_filings().await;
+            outcome
         }
         AccountConfirmationSyncCause::Scheduled | AccountConfirmationSyncCause::Manual => {
             read_feed(

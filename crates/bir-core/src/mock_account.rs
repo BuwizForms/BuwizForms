@@ -486,6 +486,8 @@ struct State {
     confirmations: Vec<BirConfirmation>,
     /// Feed, item and raw reads per sign-in (grant session), for the protocol's shared limit.
     confirmation_reads: HashMap<String, Vec<Instant>>,
+    /// The filing record by account, as `GET /api/filings` writes each entry; `None`: a server from before it (404).
+    filings: Option<Vec<(String, Value)>>,
 }
 
 /// The slice of the state a restart keeps, as `state.json` in
@@ -1014,6 +1016,15 @@ impl MockAccount {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .profile_posts
+    }
+    /// Keep a filing record from now on, with these entries of the account signed in as `email`, the oldest change first.
+    pub fn set_filings(&self, email: &str, filings: Vec<Value>) {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let account = state.users.get(email).map(|user| user.id.clone());
+        let account = account.expect("the account signed in before");
+        let kept = state.filings.get_or_insert_default();
+        kept.retain(|(owner, _)| *owner != account);
+        kept.extend(filings.into_iter().map(|filing| (account.clone(), filing)));
     }
     /// How many ticket requests came in, including the practice account's refused one.
     pub fn ticket_posts(&self) -> usize {
@@ -1625,6 +1636,8 @@ fn dispatch(r: &Request, state: &mut State) -> Response {
         ("POST", "/api/pin-reset/verify") => pin_reset_verify(r, state, &value),
         ("POST", "/api/devices") => register_device(r, state, &value),
         ("GET", "/api/bir-confirmations") => bir_confirmations(r, state, &query),
+        ("GET", "/api/filings") => filings(r, state, &query),
+        ("POST", _) if path.starts_with("/api/filings/") => filing_not_arrived(r, state, path),
         ("POST", "/lab/bir-confirmations") => lab_insert_confirmation(r, state, &value),
         // Mock-only test support (loopback): flip `TIN_MAIL` and the copy seed
         // mid-run. Production reads its settings where they are used; the mock
@@ -2576,6 +2589,68 @@ fn confirmation_read_limit(
         return Err(refused);
     }
     Ok((session, account, email.to_owned()))
+}
+
+/// `GET /api/filings?since=`: the entries after the cursor, which is the number of those read, two a page.
+fn filings(r: &Request, state: &mut State, query: &HashMap<String, String>) -> Response {
+    let (_, account, _) = match confirmation_account(r, state) {
+        Ok(signed_in) => signed_in,
+        Err(refused) => return refused,
+    };
+    let Some(kept) = &state.filings else {
+        return api_error(404, "not_found", "Not found.");
+    };
+    let own: Vec<&Value> = (kept.iter())
+        .filter(|(owner, _)| *owner == account)
+        .map(|(_, filing)| filing)
+        .collect();
+    let Ok(from) = query
+        .get("since")
+        .map_or(Ok(0), |since| since.parse::<usize>())
+    else {
+        return api_error(
+            400,
+            "bad_request",
+            "This page marker is not one Buwiz gave.",
+        );
+    };
+    let page: Vec<&&Value> = own.iter().skip(from).take(2).collect();
+    let next = from + page.len();
+    json_response(
+        200,
+        json!({"filings": page, "next": next.to_string(), "more": next < own.len()}),
+    )
+}
+
+/// `POST /api/filings/{id}/not-arrived`: only a send that broke off; the change goes to the end of the record.
+fn filing_not_arrived(r: &Request, state: &mut State, path: &str) -> Response {
+    let (_, account, _) = match confirmation_account(r, state) {
+        Ok(signed_in) => signed_in,
+        Err(refused) => return refused,
+    };
+    let id =
+        (path.strip_prefix("/api/filings/")).and_then(|rest| rest.strip_suffix("/not-arrived"));
+    let kept = state.filings.as_mut();
+    let found = kept.and_then(|kept| {
+        let at = (kept.iter())
+            .position(|(owner, filing)| *owner == account && filing["id"].as_str() == id)?;
+        Some((kept, at))
+    });
+    let Some((kept, at)) = found else {
+        return api_error(404, "not_found", "Not found.");
+    };
+    if kept[at].1["state"] != "maybe_filed" {
+        return api_error(
+            409,
+            "not_maybe_filed",
+            "only a send that broke off can be marked as not arrived",
+        );
+    }
+    let mut filing = kept[at].1.clone();
+    filing["state"] = json!("not_filed");
+    filing["changed_at"] = json!(filing["changed_at"].as_i64().unwrap_or(0) + 1);
+    kept.push((account, filing.clone()));
+    json_response(200, json!({"filing": filing}))
 }
 
 /// `GET /api/bir-confirmations`: 50 a page, newest `(stored_at, id)` first. A cursor names the last
@@ -8052,6 +8127,44 @@ mod tests {
             assert_eq!(status, 429, "{answer}");
             assert_eq!(answer["error"]["code"], "rate_limited");
             assert!(retry_after.unwrap().parse::<u64>().unwrap() <= 600);
+        }
+
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn the_filing_record_is_read_page_by_page_and_a_broken_off_send_can_be_taken_off() {
+            let server = server(MockOptions::default()).await;
+            let app = client(&server.url(), &server.app_token(EMAIL));
+            assert_eq!(
+                app.filings(None).await.unwrap(),
+                None,
+                "no record is kept yet"
+            );
+            assert!(app.filing_not_arrived("f-1").await.is_err());
+
+            let entry = |id: &str, state: &str| {
+                json!({"id": id, "tax_profile_id": "row-1", "form": "1701Q", "period": "2026Q1",
+                       "amended": false, "state": state, "by": "you", "changed_at": 100})
+            };
+            server.set_filings(
+                EMAIL,
+                vec![
+                    entry("f-1", "maybe_filed"),
+                    entry("f-2", "filed"),
+                    entry("f-3", "filed"),
+                ],
+            );
+            let first = app.filings(None).await.unwrap().unwrap();
+            assert_eq!((first.filings.len(), first.more), (2, true));
+            let second = app.filings(first.next.as_deref()).await.unwrap().unwrap();
+            assert_eq!((second.filings.len(), second.more), (1, false));
+
+            app.filing_not_arrived("f-1").await.unwrap();
+            assert!(
+                app.filing_not_arrived("f-2").await.is_err(),
+                "that one was filed"
+            );
+            let news = app.filings(second.next.as_deref()).await.unwrap().unwrap();
+            assert_eq!(news.filings[0].state, bir_submit::FilingState::NotFiled);
+            assert!(app.filings(Some("not-a-marker")).await.is_err());
         }
 
         /// Past 10 adds a sign-in is refused `429 rate_limited` with `Retry-After`, whatever came of the tries.

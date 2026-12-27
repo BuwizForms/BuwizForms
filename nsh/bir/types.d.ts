@@ -1252,7 +1252,7 @@ export function screen_form_print_sample(form_code: string, draft: object, edits
 /** Live sync: re-fill the open print preview for this form from the draft plus staged edits (in memory). No-op when no preview is open. */
 export function screen_form_preview_sync(form_code: string, draft: object, edits: Record<string, string | number | boolean | null>, unlocked?: string[]): boolean;
 /** What Queue does with the tax facts this return reads that are not set: `blocks` stop it (validation messages on the row of the fact's card), `warns` are said once in the Queue confirmation. Queue itself refuses while anything blocks. */
-export function screen_form_queue_check(form_code: string, draft: object): { blocks: ScreenFormError[]; warns: string[] };
+export function screen_form_queue_check(form_code: string, draft: object): { blocks: ScreenFormError[]; warns: string[]; on_record: boolean };
 /** "Save to profile too": the boxes `keys` (`ScreenFormOpened.profile_save`) of a saved Draft go to the tax profile through the function owning each field; the profile boxes equal the profile again and the return is saved. A fact box's answer goes as the profile takes it; one with no profile meaning is refused ("That answer cannot be saved to the tax profile."), an empty box too ("Email is empty on this return, so the tax profile keeps what it has."), and nothing is written. `saved`: the fields' labels; `notes`: a branch that followed the head office now has its own value. */
 export function screen_form_save_to_profile(form_code: string, year: number, period: number, draft: object, keys: string[]): { draft: object; values: Record<string, string>; pools: Record<string, string>; saved: string[]; notes: string[] };
 /** Remember the "Save to profile?" answer for a taxpayer, tax year and profile field (`ProfileField::id()`, e.g. "line_of_business", "birth_date", "rdo_code"): `profile_ask:<tin>:<year>:<field>` in the host settings, so the page asks a field that was kept on the return only once (Q1·a). `answer` is "save" or "only"; the return itself is not changed and a later tax year asks again. */
@@ -1430,6 +1430,29 @@ export interface LegacyFiledReturn {
 }
 /** The returns imported from the old program for one branch's TIN (12 to 14 digits, dashes allowed), oldest import first; none for a TIN the import never named. */
 export function list_legacy_filed_returns(tin: string): LegacyFiledReturn[];
+
+/** One return of a TIN that Buwiz has on record and that this device did not send. */
+export interface AccountFiling {
+    id: string;
+    /** The form without its version: "1701Q". */
+    form: string;
+    form_name: string;
+    /** As a file name writes it: "2026Q1", "062026", "2025", "03152026". */
+    period: string;
+    /** null when Buwiz does not know. */
+    amended: boolean | null;
+    /** "unknown": a state this app does not know. */
+    state: "being_filed" | "maybe_filed" | "filed" | "confirmed" | "unknown";
+    by: "you" | "owner" | "another_account";
+    /** Unix seconds. */
+    filed_at: number | null;
+}
+/** What was filed for one branch's TIN from another device or account, the newest change first; empty while Buwiz keeps no such record. */
+export function list_account_filings(tin: string): AccountFiling[];
+/** The person was told that the saved return is on record and queues it all the same. Said once, right before Queue. */
+export function queue_although_on_record(form_code: string, draft: object): void;
+/** The person says that a send that broke off ("maybe_filed") never reached the BIR. */
+export function filing_not_arrived(id: string): Promise<void>;
 
 export interface OwnerLockState {
     /** An account's room is open on this device. */

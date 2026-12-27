@@ -22,7 +22,7 @@ async function refusing(message: string) {
   const queue = fake.queue_form_draft;
   const check = fake.screen_form_queue_check;
   fake.queue_form_draft = () => { throw new Error(message); };
-  fake.screen_form_queue_check = () => ({ blocks: [], warns: [] });
+  fake.screen_form_queue_check = () => ({ blocks: [], warns: [], on_record: false });
   return { s, said, profiles, restore: () => { fake.queue_form_draft = queue; fake.screen_form_queue_check = check; s.dispose(); } };
 }
 

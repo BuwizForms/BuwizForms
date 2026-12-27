@@ -1601,6 +1601,35 @@ test("[B8] Continue on Queue's question with an amount box focused again leaves 
   }
 });
 
+test("a return that is on record is queued with the person's answer, and any other without one", async () => {
+  const door = bir as unknown as Record<string, unknown>;
+  const real = { check: door.screen_form_queue_check, answer: door.queue_although_on_record, period: door.queue_form_draft, plain: door.screen_form_queue };
+  let calls: string[] = [];
+  let s: FormSession | undefined;
+  try {
+    s = await opened(at("2551Q", 2022, 1));
+    door.queue_although_on_record = () => void calls.push("answer");
+    door.queue_form_draft = () => void calls.push("queue");
+    door.screen_form_queue = () => void calls.push("queue");
+    for (const [on_record, expected] of [[true, ["answer", "queue"]], [false, ["queue"]]] as const) {
+      calls = [];
+      door.screen_form_queue_check = () => ({ blocks: [], warns: ["A question to confirm."], on_record });
+      s.queue();
+      await s.idle();
+      expect(calls).toEqual([]);
+      s.confirmQueue();
+      await s.idle();
+      expect(calls).toEqual([...expected]);
+    }
+  } finally {
+    door.screen_form_queue_check = real.check;
+    door.queue_although_on_record = real.answer;
+    door.queue_form_draft = real.period;
+    door.screen_form_queue = real.plain;
+    s?.dispose();
+  }
+});
+
 test("[U1] a removal's Undo with an amount box still focused leaves it first: the amount stays on its own row, and Undo says it is no longer available", async () => {
   const K = (n: string) => "frm1601EQ:" + n;
   const h = hooks();

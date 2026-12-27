@@ -366,7 +366,7 @@ export function screen_form_print_sample(form_code: string, draft: object, edits
 /** Live sync: re-fill the open print preview for this form from the draft plus staged edits (in memory). No-op when no preview is open. */
 export function screen_form_preview_sync(form_code: string, draft: object, edits: Record<string, string | number | boolean | null>, unlocked?: string[]): boolean;
 /** What Queue does with the tax facts this return reads that are not set: `blocks` stop it (validation messages on the row of the fact's card), `warns` are said once in the Queue confirmation. Queue itself refuses while anything blocks. */
-export function screen_form_queue_check(form_code: string, draft: object): { blocks: ScreenFormError[]; warns: string[] };
+export function screen_form_queue_check(form_code: string, draft: object): { blocks: ScreenFormError[]; warns: string[]; on_record: boolean };
 /** "Save to profile too": the boxes `keys` (`ScreenFormOpened.profile_save`) of a saved Draft go to the tax profile through the function owning each field; the profile boxes equal the profile again and the return is saved. A fact box's answer goes as the profile takes it; one with no profile meaning is refused ("That answer cannot be saved to the tax profile."), an empty box too ("Email is empty on this return, so the tax profile keeps what it has."), and nothing is written. `saved`: the fields' labels; `notes`: a branch that followed the head office now has its own value. */
 export function screen_form_save_to_profile(form_code: string, year: number, period: number, draft: object, keys: string[]): { draft: object; values: Record<string, string>; pools: Record<string, string>; saved: string[]; notes: string[] };
 /** Remember the "Save to profile?" answer for a taxpayer, tax year and profile field (`ProfileField::id()`, e.g. "line_of_business", "birth_date", "rdo_code"): `profile_ask:<tin>:<year>:<field>` in the host settings, so the page asks a field that was kept on the return only once (Q1·a). `answer` is "save" or "only"; the return itself is not changed and a later tax year asks again. */
@@ -9280,16 +9280,19 @@ fn screen_form_queue_check(arguments: &HostArguments) -> HostResult {
     let kind = kind_of(arguments.string(0)?)?;
     let mut draft = draft_argument(arguments, 1)?;
     if take_sample_mark(&mut draft).is_some() {
-        return Ok(json(json!({ "blocks": [], "warns": [] })));
+        return Ok(json(
+            json!({ "blocks": [], "warns": [], "on_record": false }),
+        ));
     }
     take_amendment_mark(&mut draft);
-    let (checks, same_sale) = with_database(|db| {
+    let (checks, same_sale, on_record) = with_database(|db| {
         settle_trigger_flag(db, kind, &mut draft).map_err(host_error)?;
         reapply_penalty_context(db, kind, &mut draft).map_err(host_error)?;
         let checks = fact_queue_checks(db, kind, &draft).map_err(host_error)?;
         Ok((
             checks,
             agent::same_sale(kind, db, &draft).map_err(host_error)?,
+            crate::filing_record_module::question(db, kind, &draft),
         ))
     })?;
     // A sale that may be another return's is the filer's to answer; a certain
@@ -9300,10 +9303,12 @@ fn screen_form_queue_check(arguments: &HostArguments) -> HostResult {
         .filter(|check| !check.blocks)
         .map(|check| check.message.as_str())
         .chain(asked.map(|same| same.message.as_str()))
+        .chain(on_record.as_deref())
         .collect();
     Ok(json(json!({
         "blocks": fact_asks::block_errors(&checks),
         "warns": warns,
+        "on_record": on_record.is_some(),
     })))
 }
 

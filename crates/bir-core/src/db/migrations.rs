@@ -5,7 +5,7 @@ use tracing::info;
 
 use crate::db::DbError;
 
-pub(crate) const CURRENT_MIGRATION_VERSION: i32 = 32;
+pub(crate) const CURRENT_MIGRATION_VERSION: i32 = 33;
 
 const NO_CONFIRMED_PROFILE_EVIDENCE_REASON: &str =
     "No confirmed effective profile evidence for this taxable year; review required";
@@ -448,6 +448,8 @@ pub(crate) fn migrate_database(conn: &Connection) -> Result<(), DbError> {
         ",
         // v32: Mail (Rust-side).
         "SELECT 1; -- v32 marker: account mail",
+        // v33: the account's filing record (Rust-side).
+        "SELECT 1; -- v33 marker: account filings",
     ];
 
     while version < CURRENT_MIGRATION_VERSION {
@@ -546,6 +548,10 @@ pub(crate) fn migrate_database(conn: &Connection) -> Result<(), DbError> {
             if version == 32 {
                 migrate_v32_account_mail(conn)?;
             }
+
+            if version == 33 {
+                migrate_v33_account_filings(conn)?;
+            }
         } else {
             break;
         }
@@ -578,6 +584,9 @@ pub(crate) fn migrate_database(conn: &Connection) -> Result<(), DbError> {
 
     // Heal a database whose v32 step was interrupted after the version bump. Idempotent.
     migrate_v32_account_mail(conn)?;
+
+    // The same for v33.
+    migrate_v33_account_filings(conn)?;
 
     // Heal partially upgraded v18 databases. CREATE TABLE IF NOT EXISTS is
     // idempotent; the poller must never keep using a sibling profile's dead
@@ -736,6 +745,46 @@ fn migrate_v32_account_mail(conn: &Connection) -> Result<(), DbError> {
             failed_at INTEGER,
             retry_after_unix INTEGER,
             PRIMARY KEY (server_url, account_key)
+        );",
+    )?;
+    Ok(())
+}
+
+/// v33: the account's filing record. `account_filings` is made last: its
+/// presence says that the others are there too ([`SHAPE_MARKS`]).
+fn migrate_v33_account_filings(conn: &Connection) -> Result<(), DbError> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS filing_stops (
+            tin TEXT NOT NULL,
+            form TEXT NOT NULL,
+            period TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            known INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (tin, form, period)
+        );
+        CREATE TABLE IF NOT EXISTS account_filing_feed (
+            server_url TEXT NOT NULL,
+            account_key TEXT NOT NULL,
+            next TEXT,
+            rows_json TEXT NOT NULL DEFAULT '[]',
+            retry_after_unix INTEGER,
+            PRIMARY KEY (server_url, account_key)
+        );
+        CREATE TABLE IF NOT EXISTS account_filings (
+            server_url TEXT NOT NULL,
+            account_key TEXT NOT NULL,
+            tin TEXT NOT NULL,
+            id TEXT NOT NULL,
+            profile_id TEXT NOT NULL,
+            form TEXT NOT NULL,
+            period TEXT NOT NULL,
+            amended INTEGER,
+            state TEXT NOT NULL,
+            filed_by TEXT NOT NULL,
+            until_unix INTEGER,
+            filed_at INTEGER,
+            changed_at INTEGER NOT NULL,
+            PRIMARY KEY (server_url, account_key, id)
         );",
     )?;
     Ok(())
@@ -1046,6 +1095,7 @@ fn migrate_v25_receipt_mail_and_inbox_verification(conn: &Connection) -> Result<
 /// none, so a copy that lost its version there reads as the mark below and
 /// those steps run again, as they all did before.
 const SHAPE_MARKS: &[(i32, &str, Option<&str>)] = &[
+    (33, "account_filings", None),
     (32, "account_mail", None),
     (31, "details_sync", None),
     (30, "account_confirmations", None),
@@ -2721,7 +2771,7 @@ mod tests {
             let version: i32 = conn
                 .pragma_query_value(None, "user_version", |row| row.get(0))
                 .unwrap();
-            assert_eq!(version, 32);
+            assert_eq!(version, CURRENT_MIGRATION_VERSION);
             let letter: (String, i64, i64, i64, Option<i64>, String, Vec<u8>) = conn
                 .query_row(
                     "SELECT access, test, is_new, read_unsent, amended, match_state, raw_mail
@@ -5151,7 +5201,7 @@ mod tests {
     /// older build would ignore, so the database itself must be newer than every pre-hold build.
     #[test]
     fn test_v27_marks_the_restore_hold_schema_boundary() {
-        assert_eq!(CURRENT_MIGRATION_VERSION, 32);
+        assert_eq!(CURRENT_MIGRATION_VERSION, 33);
         let conn = test_conn();
         migrate_database(&conn).unwrap();
         conn.execute_batch("PRAGMA user_version = 25;").unwrap();

@@ -55,6 +55,7 @@ pub mod dev_mode;
 pub mod email;
 pub mod export;
 pub mod filing_queue;
+pub mod filings;
 pub mod form;
 pub mod form_rules;
 pub mod forms;

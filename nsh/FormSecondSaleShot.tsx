@@ -30,7 +30,7 @@ host.screen_form_validate = (async (...args: Parameters<typeof validate>) => {
   };
   return { ...checked, errors: asks ? [] : [refusal] };
 }) as typeof validate;
-host.screen_form_queue_check = () => ({ blocks: [], warns: asks ? [QUESTION] : [] });
+host.screen_form_queue_check = () => ({ blocks: [], warns: asks ? [QUESTION] : [], on_record: false });
 host.screen_form_queue = () => {
   throw new Error("The fixture queues nothing.");
 };

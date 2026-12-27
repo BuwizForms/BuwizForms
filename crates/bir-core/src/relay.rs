@@ -737,9 +737,11 @@ impl RelaySession {
         self,
         filename: &str,
         xml: &[u8],
+        mark: bir_submit::ReturnMark,
         note: bir_submit::Note<'_>,
     ) -> Result<StoreReport, TransportError> {
-        self.store_with_practice(filename, xml, note, crate::transport::practice_account())
+        let practice = crate::transport::practice_account();
+        self.store_with_practice(filename, xml, mark, note, practice)
             .await
     }
 
@@ -747,6 +749,7 @@ impl RelaySession {
         self,
         filename: &str,
         xml: &[u8],
+        mark: bir_submit::ReturnMark,
         note: bir_submit::Note<'_>,
         practice: bool,
     ) -> Result<StoreReport, TransportError> {
@@ -771,7 +774,8 @@ impl RelaySession {
             }
             note(pending)
         };
-        match tokio::time::timeout(SEND_LIMIT, self.submitter.send_noting(name, xml, &noting)).await {
+        let sending = self.submitter.send_marked(name, xml, mark, &noting);
+        match tokio::time::timeout(SEND_LIMIT, sending).await {
             Ok(sent) => send_outcome(sent).map(|mut report| {
                 let (owner_only, owner_unknown) = share_standing
                     .lock()
@@ -1067,6 +1071,7 @@ mod tests {
             .store_with_practice(
                 "11111111400000-2551Q-052026#e2e@example.com#.xml",
                 br#"<?xml version="1.0"?><return/>"#,
+                bir_submit::ReturnMark::default(),
                 &|_| Ok(()),
                 true,
             )

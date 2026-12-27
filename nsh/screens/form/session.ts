@@ -4875,7 +4875,7 @@ export class FormSession {
       return this.toast(attentionText(n), "triangle-alert");
     }
     if (!this.ensureSaved()) return this.publish();
-    let check: { blocks: ScreenFormError[]; warns: string[] } | null = null;
+    let check: { blocks: ScreenFormError[]; warns: string[]; on_record?: boolean } | null = null;
     try {
       check = bir.screen_form_queue_check(s.target.formCode, s.draft!);
     } catch (_) {
@@ -4889,6 +4889,7 @@ export class FormSession {
       return this.refuse(check.blocks[0].message, this.refusalAction(check.blocks));
     }
     const warns = check?.warns ?? [];
+    this.onRecord = check?.on_record === true;
     if (!this.looksFirst()) return this.askQueue(warns, accepted, pressSeq);
     if (this.lookingAt === this.token) return;
     this.lookingAt = this.token;
@@ -4906,6 +4907,9 @@ export class FormSession {
       this.askQueue(warns, accepted, pressSeq);
     });
   }
+
+  /** The question a Queue asked last was (also) that Buwiz has the return on record: going on is the person's answer to it. */
+  private onRecord = false;
 
   /** The list a Queue was last told of instead of being asked ("" when none): the same list again goes to the host. */
   private toldRefusal = "";
@@ -5070,6 +5074,8 @@ export class FormSession {
 
   private queueNowHost(s: St) {
     try {
+      if (this.onRecord) bir.queue_although_on_record(s.target.formCode, s.draft!);
+      this.onRecord = false;
       if (this.usesPeriodPath()) bir.queue_form_draft(s.target.tin, s.target.formCode, s.target.year, s.target.period || null);
       else bir.screen_form_queue(s.target.formCode, s.draft!);
       this.wrote(this.usesPeriodPath() ? "queue_form_draft" : "screen_form_queue");

@@ -1258,6 +1258,10 @@ impl QueueableForm for Form2200SDraft {
         &mut self.lifecycle
     }
 
+    fn amended_on_record(&self) -> Option<bool> {
+        Some(self.is_amended)
+    }
+
     /// Item "Amended Return?" = Yes, as the editor sets it.
     fn mark_amended(&mut self) -> bool {
         self.is_amended = true;
