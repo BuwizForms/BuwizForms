@@ -633,10 +633,6 @@ export async function saveNowDetailed(): Promise<FlushNowResult> {
 export async function flushNow(): Promise<boolean> {
   return (await flushNowDetailed()).ok;
 }
-/** Leaves the focused amount of every live form in this turn (the app lock/sign-out does it before the session state is put away). */
-export function leaveFocusedAmountsNow(): void {
-  for (const s of live) s.leaveFocusedNow(true);
-}
 
 const ticked = (v: unknown) => v === "true" || v === "1" || v === "Y";
 

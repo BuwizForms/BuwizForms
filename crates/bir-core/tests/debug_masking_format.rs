@@ -648,19 +648,6 @@ fn core_data_debug_output_masks_invented_taxpayer_values() {
         );
     }
     assert_masked(
-        "PenaltyCache",
-        &bir_core::db::PenaltyCache {
-            id: None,
-            tin: TIN.to_string(),
-            form_type: "2551Q".to_string(),
-            period: "2024Q1".to_string(),
-            penalty_amount: 0.0,
-            reason: NAME.to_string(),
-            is_high_risk: false,
-            calculated_at: String::new(),
-        },
-    );
-    assert_masked(
         "SendGrant",
         &bir_core::db::SendGrant {
             tin: TIN.to_string(),
