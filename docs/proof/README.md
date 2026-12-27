@@ -12,7 +12,7 @@ scripts:
 | `oracle/` | the queue of captures of the BIR's own program, and their input steps |
 
 Pictures, recordings and reports of a proof are posted on its pull request, from a throw-away branch that is
-never merged (`crew/playbooks/ui-proof.md`).
+never merged ([`UI-PROOF.md`](UI-PROOF.md)).
 
 ## Earlier proof media, in git history
 

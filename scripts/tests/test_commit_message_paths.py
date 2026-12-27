@@ -1310,10 +1310,6 @@ class RepositoryPolicyTests(unittest.TestCase):
         self.assertIn('Write-Warning "git hook install failed; continuing without repository commit-message hooks"', windows)
         self.assertNotIn('Exit-Native "git hook install failed"', windows)
 
-    def test_crew_rules_forbid_absolute_local_paths_in_public_text(self):
-        rules = (ROOT / "crew/RULES.md").read_text(encoding="utf-8")
-        self.assertIn("no absolute local paths in commit messages, pull request text or issues", rules)
-
 
 if __name__ == "__main__":
     unittest.main()

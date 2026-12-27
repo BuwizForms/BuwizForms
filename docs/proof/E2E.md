@@ -1,6 +1,6 @@
 # End-to-end runs: `just e2e`
 
-One shared way for a test machine (a Devin VM, a CI runner) to drive the real app as a person does, on every
+One shared way for a test machine (a virtual machine, a CI runner) to drive the real app as a person does, on every
 platform, so that no machine writes a driver of its own. A run starts the app, runs a suite of
 [gpui-agent recipes](https://github.com/hexuria/gpui-agent/blob/main/docs/RECIPES.md), and writes one report.
 
@@ -273,8 +273,8 @@ refused before launch when the suite's own `accounts` excludes the mode, or when
 | Linux + Android emulator | `scripts/e2e/machines/android.sh` | `scripts/setup-linux-nsh.sh` (the Android runtime at the NSH pin), exactly one online emulator, `ANDROID_HOME` | emulator PNGs; `--record`: `adb shell screenrecord`, one file per recipe (180 s at most each) |
 
 gpui-agent records no video by design ([RECORDING.md](https://github.com/hexuria/gpui-agent/blob/main/docs/RECORDING.md)).
-The only recordings are the platforms' own plain recorders above. The pictures-and-a-recording rule in
-`orchestrator/ops/DEVIN.md` still applies to UI work.
+The only recordings are the platforms' own plain recorders above. UI work also needs the pictures and
+the recording that [`UI-PROOF.md`](UI-PROOF.md) asks for.
 
 ## Suites
 
