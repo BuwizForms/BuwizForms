@@ -49,14 +49,14 @@ The files go on a throw-away branch named `evidence/<pull request number>`. It i
 ```sh
 cd <folder with the proof files only>
 git init -b evidence/<number> . && git add . && git commit -m "Proof of #<number>"
-git push https://github.com/eBIRForms/eBIRForms.git evidence/<number>
+git push https://github.com/BuwizForms/BuwizForms.git evidence/<number>
 git rev-parse HEAD                              # the commit for the links
-gh pr comment <number> -R eBIRForms/eBIRForms --body-file <proof comment>
+gh pr comment <number> -R BuwizForms/BuwizForms --body-file <proof comment>
 ```
 
-- The proof comment links every file by that commit, never by the branch, so a later push does not change what a link shows: `https://github.com/eBIRForms/eBIRForms/blob/<commit>/<file>`. A picture shows in the comment with `![what it shows](https://github.com/eBIRForms/eBIRForms/raw/<commit>/<file>)`.
+- The proof comment links every file by that commit, never by the branch, so a later push does not change what a link shows: `https://github.com/BuwizForms/BuwizForms/blob/<commit>/<file>`. A picture shows in the comment with `![what it shows](https://github.com/BuwizForms/BuwizForms/raw/<commit>/<file>)`.
 - A second round of proof is a new commit on the same branch and a new comment.
 - The repository is public: demo taxpayers and invented values only.
-- Whoever merges or closes the pull request deletes the branch 30 days later: `git push https://github.com/eBIRForms/eBIRForms.git --delete evidence/<number>`. The links may stop working then. What remains is the comment, with its one line per file.
+- Whoever merges or closes the pull request deletes the branch 30 days later: `git push https://github.com/BuwizForms/BuwizForms.git --delete evidence/<number>`. The links may stop working then. What remains is the comment, with its one line per file.
 
 Whoever ordered the proof looks at the pictures and the recording itself before it accepts the work. A text report alone is not proof for UI work.
