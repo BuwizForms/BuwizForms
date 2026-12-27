@@ -156,7 +156,7 @@ foreach ($k in $vars.Keys) {
     [Environment]::SetEnvironmentVariable($k, $vars[$k], 'Machine')
     [Environment]::SetEnvironmentVariable($k, $vars[$k], 'Process')
 }
-# Devin blueprint builds pass variables between steps through $ENVRC.
+# A machine image build can pass variables between steps through the file $ENVRC names.
 if ($env:ENVRC) {
     $envrcPath = $env:ENVRC
     if ($envrcPath -match '^/([a-zA-Z])/') {

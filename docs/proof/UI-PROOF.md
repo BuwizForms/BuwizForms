@@ -1,6 +1,6 @@
-# Playbook: proof of anything on a screen
+# Proof of anything on a screen
 
-A claim about a screen (a page, a dialog, a print, a layout, a flow on a phone, tablet or desktop) is proven by driving the real app through gpui-agent. `docs/proof/E2E.md` is the full description of the runner.
+A claim about a screen (a page, a dialog, a print, a layout, a flow on a phone, tablet or desktop) is proven by driving the real app through gpui-agent. [`E2E.md`](E2E.md) is the full description of the runner.
 
 ## The proof ladder
 
@@ -10,7 +10,7 @@ A claim about a screen (a page, a dialog, a print, a layout, a flow on a phone, 
    just e2e <target> <suite> [--record]          # target: macos, linux, windows, ios, android
    ```
    The runner launches a debug build in the dry-run test environment on a scratch database, finds each element in the app's own tree, and proves with a hit test that nothing covers it. Typing goes one key at a time (`type` with `key_delay_ms`). A new flow is a new recipe in `agent-recipes/e2e/`.
-2. **gpui-agent cannot do a step.** Do not fall back to OS-level input: no real mouse, CGEvent, `adb shell input`, uiautomator, osascript, simctl taps, xdotool, UI Automation or a script of your own. Mark the step `known_gap` in the suite with the issue number, add your evidence to that issue, and send it to the `driver` role. The driver is patched, and the proof runs again.
+2. **gpui-agent cannot do a step.** Do not fall back to OS-level input: no real mouse, CGEvent, `adb shell input`, uiautomator, osascript, simctl taps, xdotool, UI Automation or a script of your own. Mark the step `known_gap` in the suite with the issue number, and add your evidence to that issue. The driver is patched, and the proof runs again.
 3. **The app's own tree ends.** An OS file picker, a system permission sheet, a store's web page: only there may an OS-level tool act.
 
 A fault seen only under injected input at machine speed, or only from a driver of your own, and contradicted by real use, is not a finding. Re-run it through `just e2e` before reporting it.
@@ -27,7 +27,7 @@ Never record the maintainer's own screen: a system recording captures whatever e
 
 ## Print proofs
 
-Render print proofs through the app's own print path (`staticize` in `crates/bir-app-api/src/static_html.rs`, then `print_sheet.rs`), never from the raw frozen HTML: the raw sheet is not what the filer prints. Use the demo taxpayer and invented values only.
+Render print proofs through the app's own print path (`crates/bir-app-api/src/native_print.rs`), never from the reference sheets in `html-frozen/`: they are not what the filer prints. Use the demo taxpayer and invented values only.
 
 ## The acceptance rule for a proof
 
@@ -59,4 +59,4 @@ gh pr comment <number> -R eBIRForms/eBIRForms --body-file <proof comment>
 - The repository is public: demo taxpayers and invented values only.
 - Whoever merges or closes the pull request deletes the branch 30 days later: `git push https://github.com/eBIRForms/eBIRForms.git --delete evidence/<number>`. The links may stop working then. What remains is the comment, with its one line per file.
 
-The role that ordered the proof looks at the pictures and the recording itself before it accepts the work. A text report alone is not proof for UI work.
+Whoever ordered the proof looks at the pictures and the recording itself before it accepts the work. A text report alone is not proof for UI work.
