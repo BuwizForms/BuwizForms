@@ -15,7 +15,8 @@ export const SHEET_PT = 4 / 3;
  * theme/sheet-fonts registers with the app. On Windows the kit's canvas takes its fonts from the system's own
  * collection alone: a registered face is not found there, and the text falls to Segoe UI. So on Windows the canvas
  * is given the installed faces those two are metric-compatible with, Arial and Times New Roman: every run keeps
- * its width and its place (docs/nsh-html-forms.md, Known gaps).
+ * its width and its place, in the letter shapes of the installed face. The mapping can go once the kit's canvas
+ * reads registered fonts.
  */
 export function canvasFamily(family: string, os: string): string {
   if (os !== "windows") return family;

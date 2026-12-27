@@ -58,9 +58,7 @@ there, but nobody has run it on that platform.
 - The table was re-derived from `main`: the retired JS desktop shell and
   its crate were deleted; the app is the NSH app in `nsh/`.
 - Features whose code exists but which no screen offers were removed from
-  this table: adding deadlines to a calendar (the .ics builder,
-  `crates/bir-core/src/calendar_ics.rs`, is not called from `nsh/screens`
-  or `nsh/shell`), Google Calendar credentials storage, and printing an
+  this table: Google Calendar credentials storage, and printing an
   email receipt as PDF (the receipt code in `crates/bir-core/src/email/` is
   not reached from a screen). Unlocking with the OS owner proof is offered
   where the platform and enrollment support it, with PIN fallback.

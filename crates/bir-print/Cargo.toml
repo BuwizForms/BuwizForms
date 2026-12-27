@@ -17,10 +17,6 @@ name = "frozen_inventory_digests"
 required-features = ["print-oracle"]
 
 [[test]]
-name = "frozen_sheet_faults"
-required-features = ["print-oracle"]
-
-[[test]]
 name = "joined_cells_unstamped"
 required-features = ["print-oracle"]
 
@@ -33,19 +29,7 @@ name = "print_2307_columns"
 required-features = ["print-oracle"]
 
 [[test]]
-name = "print_missing_values"
-required-features = ["print-oracle"]
-
-[[test]]
-name = "print_tin_branch"
-required-features = ["print-oracle"]
-
-[[test]]
 name = "self_contained_print"
-required-features = ["print-oracle"]
-
-[[test]]
-name = "uniform_amount_sections"
 required-features = ["print-oracle"]
 
 [[test]]

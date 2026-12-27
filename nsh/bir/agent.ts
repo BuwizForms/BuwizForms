@@ -30,8 +30,3 @@ export function drainAgent(): boolean {
 export function setAgentAccess(locked: boolean, taxpayerSession: boolean): void {
   Agent.setAccess(locked, taxpayerSession);
 }
-
-/** How the remote control stands, without starting it. */
-export function agentStatus(): AgentStatus {
-  return Agent.status();
-}

@@ -1,6 +1,6 @@
 // The in-memory draft of optional TIN verification papers for New tax profile. Bytes live only in this
 // module's signals and object URLs, never on disk; the host receives them as base64 only when Create and verify runs.
-import { signal, untracked } from "nsh";
+import { signal } from "nsh";
 import { Buffer } from "buffer";
 import { bir, type VerificationHandoff, type VerificationInput, type VerificationPaperInput, type VerificationProfileReplacement } from "../../bir";
 
@@ -326,9 +326,4 @@ export async function paperFromFile(kind: PaperKind, file: File, fallbackName: s
     previewUrl: contentType.startsWith("image/") ? URL.createObjectURL(file) : undefined,
     pages,
   };
-}
-
-/** Read the draft's reactive state once, outside a render closure. */
-export function verifySnapshot(draft: VerifyDraft): VerifyState {
-  return untracked(() => draft.state());
 }

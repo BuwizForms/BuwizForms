@@ -11,10 +11,7 @@ pub mod frozen_html;
 #[cfg(any(test, feature = "print-oracle"))]
 pub mod html_output;
 pub mod pdf_output;
-pub mod pdf_util;
 #[cfg(test)]
 mod print_bounds_proof;
 #[cfg(any(test, feature = "print-oracle"))]
 pub mod print_html;
-
-pub use pdf_util::{append_text_pages_to_pdf, build_simple_confirmation_pdf, PdfUtilityError};

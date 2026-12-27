@@ -7,7 +7,6 @@
 mod auth_oauth;
 mod auth_password;
 pub(crate) mod fetcher;
-pub mod gmail_api;
 pub(crate) mod google_error;
 mod inbox;
 pub(crate) mod oauth_server;
