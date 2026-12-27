@@ -78,14 +78,8 @@ fn html_cell(slug: &str, writer_key: &str) -> String {
 }
 
 /// The print document of `draft` (the in-app preview's own fill).
-fn document(slug: &str, code: &str, draft: &Value) -> String {
-    bir_print::frozen_html::filled_document(slug, &printed(code, draft)).unwrap()
-}
-
-/// `document` after the app's own print preparation and static field render.
-fn app_print_document(slug: &str, code: &str, draft: &Value) -> String {
-    let html = document(slug, code, draft);
-    crate::static_html::staticize(&crate::print_sheet::prepare_html_for(slug, &html, true))
+fn document(slug: &str, code: &str, draft: &Value) -> bir_sheet::FilledSheet {
+    sheet_joins::paper(slug, &printed(code, draft))
 }
 
 fn field_map(code: &str, draft: &Value) -> BTreeMap<String, String> {
@@ -1573,11 +1567,11 @@ fn ms_short_period_item_6_is_kept_when_the_gate_closes() {
         reopened["values"]["frm1701MS:txtTaxPaidPreviouslyFiledNo6b"],
         "555"
     );
-    let html = app_print_document("1701ms-2024", "1701MS", &reopened["draft"]);
+    let paper = document("1701ms-2024", "1701MS", &reopened["draft"]);
     for (writer_key, expected) in [("derived:tp_p5_6", "444"), ("derived:sp_p5_6", "555")] {
         let cell = html_cell("1701ms-2024", writer_key);
         assert_eq!(
-            crate::static_html::cell_text(&html, &cell).trim(),
+            sheet_joins::on_paper(&paper, &cell).trim(),
             expected,
             "print cell for {writer_key}"
         );
@@ -1688,10 +1682,10 @@ fn a_joint_off_item_61b_is_kept_and_62b_is_cleared() {
     assert_eq!(reopened["draft"], saved["draft"], "reopens as stored");
     assert_eq!(reopened["values"]["frm1701A:txt61B"], "666.00");
     assert_eq!(reopened["values"]["frm1701A:txt62B"], "0.00");
-    let html = app_print_document("1701a-2018", "1701A", &reopened["draft"]);
+    let paper = document("1701a-2018", "1701A", &reopened["draft"]);
     let cell = html_cell("1701a-2018", "derived:amount_61B");
     assert_eq!(
-        crate::static_html::cell_text(&html, &cell).trim(),
+        sheet_joins::on_paper(&paper, &cell).trim(),
         "666",
         "Item 61B prints in column B"
     );
@@ -1705,7 +1699,7 @@ fn a_joint_off_item_61b_is_kept_and_62b_is_cleared() {
     ] {
         let cell = html_cell("1701a-2018", writer_key);
         assert_eq!(
-            crate::static_html::cell_text(&html, &cell).trim(),
+            sheet_joins::on_paper(&paper, &cell).trim(),
             expected,
             "{writer_key} keeps Item 30 reconciled on paper"
         );
