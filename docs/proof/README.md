@@ -6,21 +6,20 @@ scripts:
 | File | Read by |
 |---|---|
 | `524/v0.2.0-release-produced.db` | the migration tests of `bir-core`, `scripts/e2e/runner.py` |
-| `814/` | the rounding tests of `bir-core` and `tools/official-xml` |
-| `print-oracle/` | `nsh/tests/print_oracle.rs`, `scripts/ci_plan.py` |
+| `814/mshta-rounding.md` | the rounding tests of `bir-core` and `tools/official-xml` |
+| `print-oracle/blank-v2-manifest.json` | `nsh/tests/print_oracle.rs`, `scripts/ci_plan.py` |
 | `print-uniform-amount-sections/GROUPS.md` | a test of `bir-print` |
-| `oracle/` | the queue of captures of the BIR's own program, and their input steps |
-
 Pictures, recordings and reports of a proof are posted on its pull request, from a throw-away branch that is
 never merged (`crew/playbooks/ui-proof.md`).
 
-## Earlier proof media, in git history
+## Earlier proof media and reports, in git history
 
 | What | Last commit that holds it |
 |---|---|
 | `docs/proof/1157` to `docs/proof/1236`, `form-review/`, `evidence/sign-in/` | `40824ba34` |
+| `docs/proof/oracle/` (the capture queue and its input steps), the reports of `docs/proof/814/`, `docs/proof/print-oracle/zero-defaults.md`, `docs/handover/` | `662b8bb24` |
 | every other folder of `docs/proof/`, `proof/`, `evidence/accounts-and-lock/` | `884dfcb0a` |
 
 ```sh
-git show 884dfcb0a:docs/proof/<folder>/<file> > <file>
+git show <commit>:<path> > <file>
 ```
