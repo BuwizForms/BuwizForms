@@ -9549,3 +9549,6 @@ mod one_line_tests {
         assert!(texts_seen > 100_000, "{texts_seen} texts");
     }
 }
+
+#[cfg(test)]
+mod names_tests;

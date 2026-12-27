@@ -692,6 +692,46 @@ mod tests {
     }
 
     #[test]
+    fn rejects_a_pdf_stamped_for_another_envelope() {
+        let raw = native_pdf(1, PAPER_WIDTH_PT, PAPER_HEIGHT_PT);
+        let (stamped, _) = finalize_native_pdf(&raw, &expectation(1)).expect("good PDF");
+        let mut other = expectation(1);
+        other.envelope_hash = "b".repeat(64);
+        let error = validate_pdf_bytes(&stamped, &other).expect_err("another envelope");
+        assert!(matches!(
+            error,
+            HtmlOutputError::EvidenceMismatch {
+                field: "envelope hash",
+                ..
+            }
+        ));
+
+        // The render binding holds the envelope too: writing the other hash
+        // into the file does not make it that envelope's.
+        let mut document = Document::load_mem(&stamped).expect("stamped PDF parses");
+        let binding = info_string(&document, b"BirRenderBindingSha256").expect("a binding");
+        apply_pdf_evidence(&mut document, &other, &binding);
+        let mut changed = Vec::new();
+        document.save_to(&mut changed).expect("changed PDF saves");
+        let error = validate_pdf_bytes(&changed, &other).expect_err("the old binding");
+        assert!(matches!(
+            error,
+            HtmlOutputError::EvidenceMismatch {
+                field: "render binding hash",
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn rejects_a_pdf_that_is_stamped_already() {
+        let raw = native_pdf(1, PAPER_WIDTH_PT, PAPER_HEIGHT_PT);
+        let (stamped, _) = finalize_native_pdf(&raw, &expectation(1)).expect("good PDF");
+        let error = finalize_native_pdf(&stamped, &expectation(1)).expect_err("a second stamp");
+        assert!(matches!(error, HtmlOutputError::PreexistingEvidence { .. }));
+    }
+
+    #[test]
     fn rejects_a_bad_render_binding_hash() {
         let raw = native_pdf(1, PAPER_WIDTH_PT, PAPER_HEIGHT_PT);
         let expectation = expectation(1);
