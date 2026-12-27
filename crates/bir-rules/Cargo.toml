@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "BIR form field rules used by Buwiz Forms."
-repository = "https://github.com/eBIRForms/eBIRForms"
+repository = "https://github.com/BuwizForms/BuwizForms"
 
 [dependencies]
 num-bigint = "0.4"

@@ -8,7 +8,7 @@ manual run asks for Windows ([CI.md](../CI.md)): the `NSH app
 on `windows-2025`, and `check` in
 [.github/workflows/ci.yml](../../.github/workflows/ci.yml) runs
 `cargo test --locked --workspace` on `windows-latest`. Tracked in
-[#90](https://github.com/eBIRForms/eBIRForms/issues/90). Back to the
+[#90](https://github.com/BuwizForms/BuwizForms/issues/90). Back to the
 [README](../../README.md). The same matrix for all platforms is in
 [FEATURES.md](../FEATURES.md).
 
@@ -175,7 +175,7 @@ there, but nobody has run it on that platform.
 ## What needs testing
 
 The test steps are collected in the Windows verification issue
-([#90](https://github.com/eBIRForms/eBIRForms/issues/90)).
+([#90](https://github.com/BuwizForms/BuwizForms/issues/90)).
 
 ## Unverified
 

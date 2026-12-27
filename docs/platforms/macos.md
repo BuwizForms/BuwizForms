@@ -34,7 +34,7 @@ there, but nobody has run it on that platform.
 ## Install and run
 
 - Download the `.dmg` from the
-  [Releases](https://github.com/eBIRForms/eBIRForms/releases) page and drag
+  [Releases](https://github.com/BuwizForms/BuwizForms/releases) page and drag
   `Buwiz Forms.app` to Applications.
 - From source: run `scripts/setup-macos.sh`, then `just run` (a development
   window on a scratch database). `just _package-mac` builds the universal
