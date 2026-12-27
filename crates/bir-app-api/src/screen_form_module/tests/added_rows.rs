@@ -1212,9 +1212,25 @@ fn entry(kind: AgentFormKind, key: &str, words: &str, amount: &str) -> Value {
     json!(if is_text { words } else { amount })
 }
 
+/// The day the tests that compare two drafts run on. A Draft's penalties carry
+/// the day they were computed for as filing and payment date, so both drafts
+/// of a comparison are made on this one.
+fn one_day() -> chrono::NaiveDate {
+    chrono::NaiveDate::from_ymd_opt(2026, 12, 26).unwrap()
+}
+
+fn on_one_day(run: impl FnOnce()) {
+    bir_core::forms::penalty_items::with_clock(one_day(), run);
+}
+
 /// The draft without what no two fills share: its times and its rows' IDs.
 /// An amount whose text is blank is blank, whether it counts as none or zero.
 fn plain(draft: &Value) -> Value {
+    assert_eq!(
+        bir_core::forms::penalty_items::today(),
+        one_day(),
+        "a test that compares drafts runs on_one_day"
+    );
     let mut draft = draft.clone();
     fn strip(value: &mut Value) {
         match value {
@@ -1246,19 +1262,19 @@ fn plain(draft: &Value) -> Value {
 /// leaves it empty.
 #[test]
 fn an_entry_typed_on_the_printed_line_is_row_1_of_its_added_rows() {
-    row_1_is_the_line("First");
+    on_one_day(|| row_1_is_the_line("First"));
 }
 
 /// A filer's own OTHERS or VARIOUS is an entry like any other: the number of
 /// rows says when the line reads their total, never its words.
 #[test]
 fn others_typed_on_the_printed_line_is_row_1_of_its_added_rows() {
-    row_1_is_the_line("OTHERS");
+    on_one_day(|| row_1_is_the_line("OTHERS"));
 }
 
 #[test]
 fn various_typed_on_the_printed_line_is_row_1_of_its_added_rows() {
-    row_1_is_the_line("VARIOUS");
+    on_one_day(|| row_1_is_the_line("VARIOUS"));
 }
 
 fn row_1_is_the_line(word: &str) {
@@ -1667,6 +1683,10 @@ fn deleting_a_row_stored_beside_a_typed_line_keeps_the_line() {
 /// row 2 away box by box puts row 1 back on the line. Nothing is asked.
 #[test]
 fn correcting_row_1_and_emptying_row_2_ask_nothing() {
+    on_one_day(corrected_and_emptied_rows);
+}
+
+fn corrected_and_emptied_rows() {
     setup();
     for item in lined_items() {
         let (code, place) = (item.code(), &item.place);
@@ -1842,6 +1862,10 @@ fn typed_lines() -> Vec<TypedLine> {
 /// also where row 1 leaves that cell out.
 #[test]
 fn two_entries_in_one_call_never_mix() {
+    on_one_day(two_entries_in_one_call);
+}
+
+fn two_entries_in_one_call() {
     setup();
     for (code, place, boxes, _, start, _) in typed_lines() {
         let kind = kind_of(code).unwrap();
@@ -1873,6 +1897,10 @@ fn two_entries_in_one_call_never_mix() {
 /// line whole, whatever else the call writes on it.
 #[test]
 fn a_blank_row_never_splits_the_line() {
+    on_one_day(blank_rows_beside_a_line);
+}
+
+fn blank_rows_beside_a_line() {
     setup();
     for (code, place, boxes, row_2, _, on_line) in typed_lines() {
         let kind = kind_of(code).unwrap();
@@ -1904,6 +1932,10 @@ fn a_blank_row_never_splits_the_line() {
 /// with the row to fill instead.
 #[test]
 fn an_older_return_s_stored_row_is_counted_once() {
+    on_one_day(stored_rows_counted_once);
+}
+
+fn stored_rows_counted_once() {
     setup();
     for item in lined_items() {
         let (code, place) = (item.code(), &item.place);
