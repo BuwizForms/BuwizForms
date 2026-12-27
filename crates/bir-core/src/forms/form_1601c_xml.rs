@@ -1270,7 +1270,7 @@ frm1601c:txtLineBus
         assert_eq!(
             crate::bir_xml::parse_bir_xml_with_codec_checked(
                 &draft.to_bir_xml_payload(),
-                bir_rules::serialization::BodyCodec::Utf8PercentRfc3986Unreserved,
+                crate::bir_xml::BodyCodec::Utf8PercentRfc3986Unreserved,
             )
             .expect("generated replay must pass the checked UTF-8 parser"),
             source_fields

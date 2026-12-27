@@ -7345,7 +7345,7 @@ mod tests {
         assert_eq!(
             crate::bir_xml::parse_bir_xml_with_codec_checked(
                 &decrypted_xml,
-                bir_rules::serialization::BodyCodec::Utf8PercentRfc3986Unreserved,
+                crate::bir_xml::BodyCodec::Utf8PercentRfc3986Unreserved,
             )
             .expect("the generated transport payload should contain checked UTF-8 BIR XML"),
             queued.to_bir_field_map()

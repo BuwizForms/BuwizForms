@@ -15,9 +15,9 @@ Only form 2550Q has a v2 rule set, it is `review_status: candidate`, and it is
 **test-only**. It must never be promoted. Five guards keep production closed,
 each one edit away from opening a filing path:
 
-- `crates/bir-core/src/form_rules/form_2550q.rs:42-44` — returns `None`
+- `crates/bir-core/src/form_rules/form_2550q.rs:45-47` — returns `None`
 - `crates/bir-rules/src/generated/mod.rs:4` — `#[cfg(test)]` candidate module
-- `crates/bir-core/src/form_rules/form_2550q.rs:930` — `#[cfg(test)]` evaluator
+- `crates/bir-core/src/form_rules/form_2550q.rs:532` — `#[cfg(test)]` evaluator
 - `crates/bir-rules/src/generated/registry.rs:18-19` — empty reviewed registry
 - `crates/bir-core/src/form_rules/payload.rs:228-234` — always returns `Err`
 

@@ -1832,7 +1832,7 @@ mod tests {
             .unwrap_or_else(|errors| panic!("{source_name} checked export failed: {errors:#?}"));
         let output_fields = crate::bir_xml::parse_bir_xml_with_codec_checked(
             &checked_output,
-            bir_rules::serialization::BodyCodec::Utf8PercentRfc3986Unreserved,
+            crate::bir_xml::BodyCodec::Utf8PercentRfc3986Unreserved,
         )
         .unwrap_or_else(|error| panic!("{source_name} generated output failed to parse: {error}"));
         let differences = source_fields
