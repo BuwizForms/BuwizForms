@@ -1,7 +1,7 @@
 //! PR 4: the monthly DST, percentage tax and VAT returns (2000, 2553,
 //! 2550M) against their printed sheets. The oracles are the frozen sheets'
 //! own files (sheets/<slug>.json captions and joins,
-//! index.html's printed text), the official keys, and hand lists from the
+//! the paper filled from them), the official keys, and hand lists from the
 //! sheets; never this module's own refusal.
 
 use super::*;
@@ -81,14 +81,8 @@ fn printed(code: &str, draft: &Value) -> BTreeMap<String, String> {
 }
 
 /// The print document of `draft` (the in-app preview's own fill).
-fn document(code: &str, slug: &str, draft: &Value) -> String {
-    bir_print::frozen_html::filled_document(slug, &printed(code, draft)).unwrap()
-}
-
-/// `document` after the app's own print preparation and static field render.
-fn app_print_document(code: &str, slug: &str, draft: &Value) -> String {
-    let html = document(code, slug, draft);
-    crate::static_html::staticize(&crate::print_sheet::prepare_html_for(slug, &html, true))
+fn document(code: &str, slug: &str, draft: &Value) -> bir_sheet::FilledSheet {
+    sheet_joins::paper(slug, &printed(code, draft))
 }
 
 fn html_cell(slug: &str, writer_key: &str) -> String {
@@ -420,8 +414,8 @@ fn pr4_form_2000_item_5_rdo_comes_from_the_profile_and_prints() {
         .unwrap();
     assert_eq!(cell["printed"], "5 RDO Code");
     let cell = cell["html_id"].as_str().unwrap();
-    let html = document("2000", "2000-dst-2018", &opened["draft"]);
-    assert_eq!(bir_print::frozen_html::printed_text(&html, cell), "039");
+    let paper = document("2000", "2000-dst-2018", &opened["draft"]);
+    assert_eq!(sheet_joins::on_paper(&paper, cell), "039");
     // Without Edit, the box refuses; with it, the edit stays on the return.
     let refused = fill(
         "2000",
@@ -437,8 +431,8 @@ fn pr4_form_2000_item_5_rdo_comes_from_the_profile_and_prints() {
     );
     assert_eq!(edited["rejected"], json!({}));
     assert_eq!(edited["draft"]["rdo_code"], "040");
-    let html = document("2000", "2000-dst-2018", &edited["draft"]);
-    assert_eq!(bir_print::frozen_html::printed_text(&html, cell), "040");
+    let paper = document("2000", "2000-dst-2018", &edited["draft"]);
+    assert_eq!(sheet_joins::on_paper(&paper, cell), "040");
     let profile = with_database(|db| {
         db.get_profile_by_tin(TIN)
             .map_err(|e| HostError::new(e.to_string()))
@@ -717,11 +711,11 @@ fn pr4_form_2000_schedule_dates_take_typed_dates_once_item_13_opens_them() {
             301.5,
             "Schedule {schedule}"
         );
-        let html = document("2000", "2000-dst-2018", &draft);
+        let paper = document("2000", "2000-dst-2018", &draft);
         for row in 0..3 {
             let parts: Vec<String> = date_cells(&key(date_stem, row))
                 .iter()
-                .map(|cell| bir_print::frozen_html::printed_text(&html, cell))
+                .map(|cell| sheet_joins::on_paper(&paper, cell))
                 .collect();
             assert_eq!(
                 parts,
@@ -729,7 +723,7 @@ fn pr4_form_2000_schedule_dates_take_typed_dates_once_item_13_opens_them() {
                 "Schedule {schedule} row {row}"
             );
             assert_eq!(
-                bir_print::frozen_html::printed_text(&html, &amount_cell(&key(amount_stem, row))),
+                sheet_joins::on_paper(&paper, &amount_cell(&key(amount_stem, row))),
                 "100",
                 "Schedule {schedule} row {row}"
             );
@@ -1182,10 +1176,10 @@ fn pr4_answers_that_remove_typed_entries_ask_first() {
                 reopened["draft"][field], 250.0,
                 "{code}: stored disabled value"
             );
-            let html = app_print_document(code, "2000-dst-2018", &reopened["draft"]);
+            let paper = document(code, "2000-dst-2018", &reopened["draft"]);
             let cell = html_cell("2000-dst-2018", key);
             assert_eq!(
-                crate::static_html::cell_text(&html, &cell),
+                sheet_joins::on_paper(&paper, &cell),
                 "25000",
                 "Item 15A prints through the in-app print path"
             );
@@ -1341,7 +1335,7 @@ fn pr4_form_2553_rows_14_to_17_follow_the_printed_sheet() {
     assert!(notices(&filled["draft"]).is_empty());
     // The print: row 15's amount prints next to the sheet's own
     // "Clark Development ... OT 0 1 1 5 %" text, the entry the draft holds.
-    let html = document("2553", "2553-1999", &filled["draft"]);
+    let paper = document("2553", "2553-1999", &filled["draft"]);
     let cell = |key: &str| -> String {
         writer_cells("2553-1999")["joins"]
             .as_array()
@@ -1354,7 +1348,7 @@ fn pr4_form_2553_rows_14_to_17_follow_the_printed_sheet() {
             .to_string()
     };
     assert_eq!(
-        bir_print::frozen_html::printed_text(&html, &cell("frm2553:txt15C")),
+        sheet_joins::on_paper(&paper, &cell("frm2553:txt15C")),
         "10,000.00"
     );
     assert!(sheet_text("2553-1999").contains("Clark Development OT 0 1 1 5 % Corporations 15A"));
@@ -1515,9 +1509,9 @@ fn pr4_form_2553_rows_14_to_17_follow_the_printed_sheet() {
     );
     assert_eq!(retyped["draft"]["schedule"][1]["atc_code"], "OT012");
     assert_eq!(amount(&retyped["values"], "frm2553:txt15E"), 70.0);
-    let html = document("2553", "2553-1999", &retyped["draft"]);
+    let paper = document("2553", "2553-1999", &retyped["draft"]);
     assert_eq!(
-        bir_print::frozen_html::printed_text(&html, &cell("frm2553:txt15C")),
+        sheet_joins::on_paper(&paper, &cell("frm2553:txt15C")),
         "2,000.00"
     );
     assert_eq!(
@@ -1753,7 +1747,7 @@ fn pr4_form_2550m_row_4_atc_is_the_drafts() {
     assert_eq!(shown["values"]["frm2550m:txtAtcCde4"], codes[3]);
     let map = printed("2550M", &draft);
     assert_eq!(map["frm2550m:txtAtcCde4"], codes[3]);
-    let html = document("2550M", "2550m-2007", &draft);
+    let paper = document("2550M", "2550m-2007", &draft);
     let cell = writer_cells("2550m-2007")["joins"]
         .as_array()
         .unwrap()
@@ -1763,7 +1757,7 @@ fn pr4_form_2550m_row_4_atc_is_the_drafts() {
         .as_str()
         .unwrap()
         .to_string();
-    assert_eq!(bir_print::frozen_html::printed_text(&html, &cell), codes[3]);
+    assert_eq!(sheet_joins::on_paper(&paper, &cell), codes[3]);
 }
 
 /// 2550M manual-3: page 1 prints the TIN and branch in item 4's combs
@@ -1775,7 +1769,7 @@ fn pr4_form_2550m_row_4_atc_is_the_drafts() {
 fn pr4_form_2550m_print_carries_the_tin_rdo_and_zip_of_the_draft() {
     setup();
     let opened = open("2550M", 3);
-    let html = document("2550M", "2550m-2007", &opened["draft"]);
+    let paper = document("2550M", "2550m-2007", &opened["draft"]);
     let cells = writer_cells("2550m-2007");
     let cell = |key: &str| -> String {
         cells["joins"]
@@ -1793,15 +1787,10 @@ fn pr4_form_2550m_print_carries_the_tin_rdo_and_zip_of_the_draft() {
         ("frm2550m:txtZipCode", "1100"),
     ] {
         assert_eq!(opened["values"][key], shown, "{key}");
-        assert_eq!(
-            bir_print::frozen_html::printed_text(&html, &cell(key)),
-            shown,
-            "{key}"
-        );
+        assert_eq!(sheet_joins::on_paper(&paper, &cell(key)), shown, "{key}");
     }
     // Item 4's combs, left to right on the sheet's item 4 row (data-row 7
-    // of sheets/2550m-2007.json), which the frozen writer-cells
-    // leaves unjoined (frozen_html.rs SHEET_JOINS joins them).
+    // of sheets/2550m-2007.json).
     for (key, comb, shown) in [
         ("frm2550m:txtTIN1", "p1c127", "123"),
         ("frm2550m:txtTIN2", "p1c9", "456"),
@@ -1809,19 +1798,12 @@ fn pr4_form_2550m_print_carries_the_tin_rdo_and_zip_of_the_draft() {
         ("frm2550m:txtBranchCode", "p1c13", "00000"),
     ] {
         assert_eq!(opened["values"][key], shown, "{key}");
-        assert_eq!(
-            bir_print::frozen_html::printed_text(&html, comb),
-            shown,
-            "{key}"
-        );
+        assert_eq!(sheet_joins::on_paper(&paper, comb), shown, "{key}");
     }
     let mut branch = opened["draft"].clone();
     branch["tin"] = json!("12345678800001");
-    let html = document("2550M", "2550m-2007", &branch);
-    assert_eq!(
-        bir_print::frozen_html::printed_text(&html, "p1c13"),
-        "00001"
-    );
+    let paper = document("2550M", "2550m-2007", &branch);
+    assert_eq!(sheet_joins::on_paper(&paper, "p1c13"), "00001");
 }
 
 /// Labels (2553 R3.0, R3.1; 2550M manual-0, manual-1; 2000 R3.3): options
@@ -2730,10 +2712,10 @@ fn dst_2000_disabled_item_15a_is_kept_through_reopen_print_and_payload() {
     let reopened = open("2000", 6);
     assert_eq!(reopened["draft"], saved["draft"], "reopens as stored");
     assert_eq!(reopened["draft"]["balance_carried_over"], 250.0);
-    let html = app_print_document("2000", "2000-dst-2018", &reopened["draft"]);
+    let paper = document("2000", "2000-dst-2018", &reopened["draft"]);
     let cell = html_cell("2000-dst-2018", key);
     assert_eq!(
-        crate::static_html::cell_text(&html, &cell),
+        sheet_joins::on_paper(&paper, &cell),
         "25000",
         "Item 15A's peso and centavo comb prints through the in-app print path"
     );

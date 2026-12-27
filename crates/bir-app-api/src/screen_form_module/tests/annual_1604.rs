@@ -1,7 +1,7 @@
 //! PR 6: the annual information returns (1604C, 1604F, 1604E) against
 //! their printed sheets. The oracles are the frozen sheets' own files
-//! (sheets/<slug>.json captions and joins, index.html's
-//! printed text and cell positions), the official keys, and hand lists
+//! (sheets/<slug>.json captions and joins, the paper
+//! filled from them), the official keys, and hand lists
 //! from the sheets; never this module's own refusal.
 
 use super::*;
@@ -117,8 +117,8 @@ fn printed(code: &str, draft: &Value) -> BTreeMap<String, String> {
 }
 
 /// The print document of `draft` (the in-app preview's own fill).
-fn document(code: &str, slug: &str, draft: &Value) -> String {
-    bir_print::frozen_html::filled_document(slug, &printed(code, draft)).unwrap()
+fn document(code: &str, slug: &str, draft: &Value) -> bir_sheet::FilledSheet {
+    sheet_joins::paper(slug, &printed(code, draft))
 }
 
 fn part<'a>(code: &str, name: &str) -> &'a Value {
@@ -540,13 +540,13 @@ fn pr6_part_ii_rows_compute_and_print_where_the_sheet_prints_them() {
         for (key, want) in &computed {
             assert_eq!(filled["values"][*key], *want, "{code} {key}");
         }
-        let html = document(code, slug, &filled["draft"]);
+        let paper = document(code, slug, &filled["draft"]);
         for (key, _, printed) in joins(slug) {
             let Some(typed) = edits.get(&key).and_then(Value::as_str) else {
                 continue;
             };
             let (_, id, _) = joins(slug).into_iter().find(|(k, _, _)| *k == key).unwrap();
-            let shown = bir_print::frozen_html::printed_text(&html, &id);
+            let shown = sheet_joins::on_paper(&paper, &id);
             let typed_amount = typed.parse::<f64>().ok();
             match typed_amount {
                 Some(n) if !typed.contains('/') => assert_eq!(
@@ -585,15 +585,15 @@ fn pr6_form_1604c_item_5_rdo_comes_from_the_profile_and_prints() {
         .into_iter()
         .find(|(k, _, _)| k == key)
         .unwrap();
-    let html = document("1604C", "1604c-2018", &opened["draft"]);
-    assert_eq!(bir_print::frozen_html::printed_text(&html, &cell), "039");
+    let paper = document("1604C", "1604c-2018", &opened["draft"]);
+    assert_eq!(sheet_joins::on_paper(&paper, &cell), "039");
     let refused = fill("1604C", &opened["draft"], json!({ key: "040" }));
     assert!(refused["rejected"].get(key).is_some());
     let edited = fill_unlocked("1604C", &opened["draft"], json!({ key: "040" }), &[key]);
     assert_eq!(edited["rejected"], json!({}));
     assert_eq!(edited["draft"]["rdo_code"], "040");
-    let html = document("1604C", "1604c-2018", &edited["draft"]);
-    assert_eq!(bir_print::frozen_html::printed_text(&html, &cell), "040");
+    let paper = document("1604C", "1604c-2018", &edited["draft"]);
+    assert_eq!(sheet_joins::on_paper(&paper, &cell), "040");
     let profile = with_database(|db| {
         db.get_profile_by_tin(TIN)
             .map_err(|e| HostError::new(e.to_string()))
@@ -676,14 +676,13 @@ fn pr6_profile_boxes_are_in_their_items_and_open_with_edit() {
             &[item6],
         );
         assert_eq!(edited["rejected"], json!({}), "{code}");
-        let html = document(code, slug, &edited["draft"]);
+        let paper = document(code, slug, &edited["draft"]);
         assert!(
-            bir_print::frozen_html::printed_text(&html, &name_cell)
-                .eq_ignore_ascii_case("Another Name Corp"),
+            sheet_joins::on_paper(&paper, &name_cell).eq_ignore_ascii_case("Another Name Corp"),
             "{code}: page 2's name follows item 6"
         );
         assert_eq!(
-            bir_print::frozen_html::printed_text(&html, &tin_cell),
+            sheet_joins::on_paper(&paper, &tin_cell),
             "12345678800000",
             "{code}: page 2's TIN"
         );
@@ -1057,8 +1056,8 @@ fn pr6_item_5_rdo_is_one_catalog_select_on_all_three() {
         assert_eq!(edited["rejected"], json!({}), "{code}");
         assert_eq!(edited["draft"]["rdo_code"], "040");
         let (_, cell, _) = joins(slug).into_iter().find(|(k, _, _)| k == key).unwrap();
-        let html = document(code, slug, &edited["draft"]);
-        assert_eq!(bir_print::frozen_html::printed_text(&html, &cell), "040");
+        let paper = document(code, slug, &edited["draft"]);
+        assert_eq!(sheet_joins::on_paper(&paper, &cell), "040");
         // A legacy value the catalog does not list.
         assert!(!options.iter().any(|o| o["value"] == "9Z9"));
         let mut legacy = opened["draft"].clone();
@@ -1071,8 +1070,8 @@ fn pr6_item_5_rdo_is_one_catalog_select_on_all_three() {
             "{code}: never changed on open"
         );
         assert_eq!(reopened["values"][key], "9Z9", "{code}: shown as stored");
-        let html = document(code, slug, &reopened["draft"]);
-        assert_eq!(bir_print::frozen_html::printed_text(&html, &cell), "9Z9");
+        let paper = document(code, slug, &reopened["draft"]);
+        assert_eq!(sheet_joins::on_paper(&paper, &cell), "9Z9");
         let values = values_json(kind_of(code).unwrap(), &reopened["draft"]).unwrap();
         assert_eq!(values[key], "9Z9", "{code}: the field map files it");
         // An unrelated edit keeps it.
@@ -1266,12 +1265,8 @@ fn pr6_part_ii_dates_clear_and_legacy_text_stays() {
         assert_eq!(cleared["rejected"], json!({}), "{code}: a clear is taken");
         assert_eq!(cleared["draft"].pointer(path), Some(&json!("")), "{code}");
         assert_eq!(cleared["values"][key], "", "{code}");
-        let html = document(code, slug, &cleared["draft"]);
-        assert_eq!(
-            bir_print::frozen_html::printed_text(&html, &cell),
-            "",
-            "{code}"
-        );
+        let paper = document(code, slug, &cleared["draft"]);
+        assert_eq!(sheet_joins::on_paper(&paper, &cell), "", "{code}");
         // Other text: a whole MM/DD/YYYY date or refused.
         for text in ["4/10/26", "04/10/26", "April", "04/2026"] {
             let refused = fill(code, &typed["draft"], json!({ key: text }));
@@ -1300,12 +1295,8 @@ fn pr6_part_ii_dates_clear_and_legacy_text_stays() {
             reopened["values"][key], "4/10/26",
             "{code}: shown as stored"
         );
-        let html = document(code, slug, &reopened["draft"]);
-        assert_eq!(
-            bir_print::frozen_html::printed_text(&html, &cell),
-            "4/10/26",
-            "{code}"
-        );
+        let paper = document(code, slug, &reopened["draft"]);
+        assert_eq!(sheet_joins::on_paper(&paper, &cell), "4/10/26", "{code}");
         let other = fill(code, &reopened["draft"], json!({}));
         assert_eq!(
             other["draft"].pointer(path),

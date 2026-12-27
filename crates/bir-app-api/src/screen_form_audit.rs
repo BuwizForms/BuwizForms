@@ -351,13 +351,10 @@ fn compare(form: &str, print: &str) -> &'static str {
 
 // ----------------------------------------------------------- print sheet
 
-/// `writer-cells.json` `not_joined`: writer key -> reviewed reason the sheet
-/// prints it nowhere, after bir-print's Rust-side joins (SHEET_JOINS), as
-/// the print fills it.
+/// The sheet's `not_joined`: writer key -> reviewed reason the sheet prints it
+/// nowhere.
 fn not_joined(slug: &str) -> BTreeMap<String, String> {
-    let Some(payload) = bir_print::frozen_html::merged_writer_cells_json(slug) else {
-        return BTreeMap::new();
-    };
+    let payload = super::sheet_joins::writer_cells(slug);
     let mut out = BTreeMap::new();
     for row in payload["not_joined"].as_array().into_iter().flatten() {
         let reason = row["reason"].as_str().unwrap_or_default().to_string();
@@ -391,7 +388,8 @@ impl Sheet {
             .into_iter()
             .map(|key| (key, "X".to_string()))
             .collect();
-        let left: BTreeSet<String> = bir_print::frozen_html::unprinted_keys(slug, &probe)
+        let sheet = bir_sheet::embedded_sheet(slug).expect("a committed sheet");
+        let left: BTreeSet<String> = bir_sheet::fill::unprinted_keys(&sheet, &probe)
             .unwrap_or_else(|_| probe.keys().cloned().collect())
             .into_iter()
             .collect();
@@ -1003,14 +1001,13 @@ fn audit_all_screen_forms() {
                                             "error": error.message(),
                                         })),
                                     Ok(print_saved) => {
-                                        if let Err(error) = bir_print::frozen_html::filled_document(
-                                            slug,
-                                            &print_saved,
-                                        ) {
+                                        let filled = bir_sheet::embedded_sheet(slug)
+                                            .and_then(|sheet| bir_sheet::fill_sheet(&sheet, &print_saved));
+                                        if let Err(error) = filled {
                                             findings
                                                 .entry("print_sheet_fill_failed")
                                                 .or_default()
-                                                .push(json!({"error": error}));
+                                                .push(json!({"error": error.to_string()}));
                                         }
                                         for field in &fields {
                                             let key = field.key.as_str();
@@ -3424,17 +3421,11 @@ fn every_shell_form_print_map_has_a_sheet_or_reviewed_reason() {
                 .unwrap_or_else(|| panic!("{code}: print slug missing"));
             let fields = print_map_of(kind, draft)
                 .unwrap_or_else(|error| panic!("{code}: print map: {error}"));
-            // A table's added rows print in the boxes the native sheet grows.
+            // A table's added rows print in the boxes the sheet grows.
             let sheet = bir_sheet::embedded_sheet(slug)
                 .unwrap_or_else(|error| panic!("{code} ({slug}): {error:?}"));
-            let unprinted = bir_sheet::fill::unprinted_keys(&sheet, &fields)
+            let missing = bir_sheet::fill::unprinted_keys(&sheet, &fields)
                 .unwrap_or_else(|error| panic!("{code} ({slug}): {error:?}"));
-            let missing = bir_print::frozen_html::unprinted_keys(slug, &fields)
-                .unwrap_or_else(|error| panic!("{code} ({slug}): {error}"))
-                .into_iter()
-                .filter(|key| unprinted.contains(key))
-                .filter(|key| !bir_print::continuation::continuation_covers_key(slug, key))
-                .collect::<Vec<_>>();
             assert!(
                 missing.is_empty(),
                 "{code} ({slug}): values have no printed box or reviewed not_joined reason: {missing:#?}"

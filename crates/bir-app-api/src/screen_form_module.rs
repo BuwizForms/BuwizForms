@@ -9709,7 +9709,7 @@ mod tests {
     use std::pin::pin;
     use std::task::{Context, Poll, Waker};
 
-    use super::sheet_joins::{comb_slots, sheet_cell, sheet_text, writer_cells};
+    use super::sheet_joins::{self, comb_slots, sheet_cell, sheet_text, writer_cells};
     use super::*;
     use crate::bir_module::{module, use_ephemeral_database};
 
@@ -17308,7 +17308,7 @@ mod tests {
                         Some(slug) => {
                             let (fields, _, _) =
                                 with_database(|db| print_map(db, kind, &saved["draft"])).unwrap();
-                            bir_print::frozen_html::filled_document(slug, &fields).expect("prints");
+                            sheet_joins::paper(slug, &fields);
                         }
                         None => assert!(
                             PRINT_SHEET_REVIEWED_ABSENT
@@ -22222,85 +22222,36 @@ mod tests {
             .collect()
     }
 
-    /// Every comb cell of a filled sheet, page by page in cell order, as it
-    /// prints (`printed_cell`): its boxes, or the plain line over them.
-    fn printed_cells_in_order(slug: &str, document: &str) -> String {
-        let printed = bir_print::frozen_html::printed_cells(document);
-        let mut cells: Vec<(u32, u32, String)> = comb_slots(slug)
-            .into_keys()
-            .filter_map(|id| {
-                let (page, cell) = id.strip_prefix('p')?.split_once('c')?;
-                Some((page.parse().ok()?, cell.parse().ok()?, id))
-            })
-            .collect();
-        cells.sort();
-        cells
-            .iter()
-            .map(|(_, _, id)| printed.get(id).map(|(text, _)| text.as_str()).unwrap_or(""))
-            .collect::<Vec<_>>()
-            .join(" ")
-    }
+    /// The name in the header of each later page, as page 1 prints it.
+    const REPEATED_NAMES: &[&str] = &[
+        "frm1702RT:txtPg2RegisteredName",
+        "frm1702RT:txtPg3RegisteredName",
+        "frm1702RT:txtPg4RegisteredName",
+    ];
 
     /// Nothing the print map carries is cut on the sheet: every text join
-    /// whose value runs past its comb's boxes prints whole there (an item
-    /// over stacked lines, across its lines). Returns what was cut.
+    /// whose value runs past its comb's boxes is whole on the paper, over the
+    /// lines of its item one after the other. Returns what was cut.
     fn cut_on_the_sheet(
         slug: &str,
         fields: &BTreeMap<String, String>,
-        document: &str,
+        paper: &bir_sheet::FilledSheet,
     ) -> Vec<String> {
-        let cells = writer_cells(slug);
         let slots = comb_slots(slug);
-        let stacked = bir_print::frozen_html::stacked_lines(slug).unwrap();
-        let mut key_of: BTreeMap<String, String> = BTreeMap::new();
+        let printed = squeezed(&sheet_joins::combs_on_paper(paper).join(" "));
         let mut cut = Vec::new();
-        for join in cells["joins"].as_array().unwrap() {
+        for join in writer_cells(slug)["joins"].as_array().unwrap() {
             let key = join["writer_key"].as_str().unwrap();
+            let value = fields.get(key).map(String::as_str).unwrap_or_default();
             let ids = (join["html_ids"].as_array().into_iter().flatten()).filter_map(Value::as_str);
-            for id in ids {
-                key_of.insert(id.to_string(), key.to_string());
-            }
-        }
-        let value = |cell: &str| {
-            key_of
-                .get(cell)
-                .and_then(|key| fields.get(key))
-                .cloned()
-                .unwrap_or_default()
-        };
-        let all = bir_print::frozen_html::printed_cells(document);
-        let printed = |cell: &str| {
-            all.get(cell)
-                .map(|(text, _)| text.clone())
-                .unwrap_or_default()
-        };
-        let over = |cell: &str| {
-            slots
-                .get(cell)
-                .is_some_and(|n| value(cell).chars().count() > *n)
-        };
-        for lines in &stacked {
-            if lines.iter().any(|cell| over(cell)) {
-                let want: String = lines.iter().map(|cell| value(cell)).collect();
-                let got: String = lines.iter().map(|cell| printed(cell)).collect();
-                if squeezed(&got) != squeezed(&want) {
-                    cut.push(format!("{lines:?}: {want:?} printed {got:?}"));
-                }
-            }
-        }
-        for cell in key_of.keys() {
-            if stacked.iter().flatten().any(|c| c == cell) || !over(cell) {
-                continue;
-            }
-            let cell_printed = printed(cell);
-            let rule3_truncated = cell_printed.ends_with("...")
-                && document.contains("data-overflow-warning=\"text-truncated\"");
-            if !rule3_truncated && squeezed(&cell_printed) != squeezed(&value(cell)) {
-                cut.push(format!(
-                    "{cell}: {:?} printed {:?}",
-                    value(cell),
-                    cell_printed
-                ));
+            let past_its_boxes = ids
+                .filter_map(|id| slots.get(id))
+                .any(|boxes| value.chars().count() > *boxes);
+            if past_its_boxes
+                && !REPEATED_NAMES.contains(&key)
+                && !printed.contains(&squeezed(value))
+            {
+                cut.push(format!("{key}: {value:?}"));
             }
         }
         cut
@@ -22336,10 +22287,10 @@ mod tests {
                 draft
             };
             let (fields, _, _) = with_database(|db| print_map(db, kind, &draft)).unwrap();
-            let document = bir_print::frozen_html::filled_document(slug, &fields).unwrap();
-            let printed = bir_print::frozen_html::printed_cells(&document);
-            let parts: Vec<&(String, Option<f64>)> =
-                lines.iter().map(|cell| &printed[*cell]).collect();
+            let paper = sheet_joins::paper(slug, &fields);
+            let parts: Vec<(String, Option<f64>)> = (lines.iter())
+                .map(|cell| sheet_joins::on_paper_sized(&paper, cell))
+                .collect();
             if len <= 38 {
                 assert_eq!(parts[0].0.trim_end(), text, "in the first line's boxes");
                 assert!(parts.iter().all(|(_, size)| size.is_none()));
@@ -22357,10 +22308,7 @@ mod tests {
                 assert!(!parts[1].0.trim().is_empty(), "{len}: the second line used");
                 continue;
             }
-            let whole: Vec<String> = parts
-                .iter()
-                .map(|(t, _)| t.replace("&#10;", " ").replace('\n', " "))
-                .collect();
+            let whole: Vec<String> = parts.iter().map(|(t, _)| t.replace('\n', " ")).collect();
             assert_eq!(whole.join(" "), text, "{len}: the whole address, in order");
             let sizes: Vec<f64> = parts.iter().map(|(_, size)| size.unwrap()).collect();
             assert!(sizes.iter().all(|s| *s >= 7.5 && *s <= 9.0));
@@ -23020,19 +22968,23 @@ mod tests {
                 assert_eq!(filled["rejected"], json!({}), "{code} {key}");
                 let (fields, _, _) =
                     with_database(|db| print_map(db, kind, &filled["draft"])).unwrap();
-                let document = bir_print::frozen_html::filled_document(slug, &fields).unwrap();
-                let printed = squeezed(&printed_cells_in_order(slug, &document));
-                let truncated_to_sheet = document
-                    .contains("data-overflow-warning=\"text-truncated\"")
-                    && document.contains(&format!(
-                        "data-writer-value=\"{}\"",
-                        text.to_ascii_uppercase()
-                    ));
+                let paper = sheet_joins::paper(slug, &fields);
+                let printed = squeezed(&sheet_joins::combs_on_paper(&paper).join(" "));
+                // The name in the header of a later page repeats page 1's on
+                // one line, and may end in "...".
+                let shortened = REPEATED_NAMES.contains(key).then(|| {
+                    let cell = &print_cells_of(slug, &[key.to_string()])[0];
+                    sheet_joins::on_paper(&paper, cell)
+                });
+                let shortened = shortened
+                    .as_deref()
+                    .and_then(|text| text.strip_suffix("..."));
                 assert!(
-                    printed.contains(&squeezed(&text)) || truncated_to_sheet,
-                    "{code} {key}: the whole {length} characters print or continue on additional sheet"
+                    printed.contains(&squeezed(&text))
+                        || shortened.is_some_and(|start| start.len() > 40 && text.starts_with(start)),
+                    "{code} {key}: the whole {length} characters print"
                 );
-                let cut = cut_on_the_sheet(slug, &fields, &document);
+                let cut = cut_on_the_sheet(slug, &fields, &paper);
                 assert!(cut.is_empty(), "{code} {key}: {cut:#?}");
                 whole += 1;
             }
@@ -23098,10 +23050,10 @@ mod tests {
                     let draft = &filled["draft"];
                     let kept = squeezed(&xml_pool(kind, draft, &pool.keys));
                     let (fields, _, _) = with_database(|db| print_map(db, kind, draft)).unwrap();
-                    let document = bir_print::frozen_html::filled_document(slug, &fields).unwrap();
+                    let paper = sheet_joins::paper(slug, &fields);
                     let printed: Vec<(String, Option<f64>)> = cells
                         .iter()
-                        .map(|cell| bir_print::frozen_html::printed_cell(&document, cell))
+                        .map(|cell| sheet_joins::on_paper_sized(&paper, cell))
                         .collect();
                     let text: String = printed.iter().map(|(t, _)| t.as_str()).collect();
                     // The return files the address: as typed, or, where the
@@ -25148,8 +25100,7 @@ mod tests {
             }),
             AgentFormKind::Form2551Q => unreachable!(),
         };
-        bir_print::frozen_html::filled_document_with_receipt(slug, &fields, None)
-            .expect("print sheet fills");
+        sheet_joins::paper(slug, &fields);
 
         // queue_form_draft loads it and runs the queue's own checks: either
         // it queues, or it refuses on validation (never on reading the row).
@@ -25849,33 +25800,40 @@ mod tests {
     /// 123-456-788-00000 and email, typed here by hand.
     #[test]
     fn page_one_tin_prints_from_the_draft_on_2551q_and_2550q() {
-        use bir_print::frozen_html::{filled_document, printed_text};
         setup();
         let opened = open("2551Q", 3);
         let draft: bir_core::forms::form_2551q::Form2551QDraft =
             serde_json::from_value(opened["draft"].clone()).unwrap();
-        let sheet = filled_document("2551q-2018", &draft.to_print_field_map()).unwrap();
+        let sheet = sheet_joins::paper("2551q-2018", &draft.to_print_field_map());
         for (name, shown) in [
             ("frm2551Qv2018:txtTIN1", "123"),
             ("frm2551Qv2018:txtTIN2", "456"),
             ("frm2551Qv2018:txtTIN3", "788"),
             ("frm2551Qv2018:txtBranchCode", "00000"),
         ] {
-            assert_eq!(printed_text(&sheet, name), shown, "2551Q {name}");
+            assert_eq!(
+                sheet_joins::on_paper_named(&sheet, name),
+                shown,
+                "2551Q {name}"
+            );
         }
         let opened = open("2550Q", 3);
         let draft: bir_core::forms::form_2550q::Form2550QDraft =
             serde_json::from_value(opened["draft"].clone()).unwrap();
-        let sheet = filled_document("2550q-2024", &draft.print_field_map()).unwrap();
+        let sheet = sheet_joins::paper("2550q-2024", &draft.print_field_map());
         for (name, shown) in [
             ("frm2550qv2024:txtTIN1", "123"),
             ("frm2550qv2024:txtTIN2", "456"),
             ("frm2550qv2024:txtTIN3", "788"),
         ] {
-            assert_eq!(printed_text(&sheet, name), shown, "2550Q {name}");
+            assert_eq!(
+                sheet_joins::on_paper_named(&sheet, name),
+                shown,
+                "2550Q {name}"
+            );
         }
         // writer-cells joins taxpayerEmailAddress to cell p1c48 (item 12).
-        assert_eq!(printed_text(&sheet, "p1c48"), "books@example.com");
+        assert_eq!(sheet_joins::on_paper(&sheet, "p1c48"), "books@example.com");
         assert_eq!(
             opened["values"]["frm2550qv2024:taxpayerEmailAddress"],
             "books@example.com"
