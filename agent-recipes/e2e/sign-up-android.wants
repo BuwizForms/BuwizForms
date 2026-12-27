@@ -1,6 +1,6 @@
 # Smoke 2, android: first-run sign-up on the phone layout without the ZIP and RDO pickers. On Android no node inside a
 # bottom sheet is pressable through gpui-agent (gap 1: a visible option row and the search box both refuse "offscreen",
-# semantic delivery too; proof/e2e-fixes-linux-android/README.md), and an empty ZIP and RDO are valid, so the taxpayer
+# semantic delivery too), and an empty ZIP and RDO are valid, so the taxpayer
 # is made without them. The pickers stay covered on iOS (sign-up-phone.json) and on every desktop. Every box is
 # filled with set_value: typing raises the keyboard, and the next press then only puts it away. After Create the
 # app is on the taxpayer's own page; Home is tab-home. $tin_field is the TIN's text box (NSH's OtpInput puts
