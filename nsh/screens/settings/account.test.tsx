@@ -251,6 +251,8 @@ for (const { name, size } of SIZES) {
     await app.press("id:settings-totp-confirm");
     await app.waitFor("text:Authenticator added.");
     expect(app.texts()).toContain("A code from your authenticator app also signs you in");
+    // The page is short enough that the message lies over the button.
+    await app.waitFor("id:toast", { state: "gone", timeout: 15_000 });
     await app.press("id:settings-totp-btn");
     await app.waitFor("text:Authenticator removed.");
     expect(app.texts()).toContain("Add");
