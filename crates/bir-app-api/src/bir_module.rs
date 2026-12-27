@@ -5687,19 +5687,56 @@ fn export_profile(
         return Err(HostError::new("Wrong PIN."));
     }
 
-    let file_name = profile_export_name();
-    if let Some(download) = crate::hooks::hooks().export_profile_download(&file_name, &mut |path| {
+    save_under_prompt(profile_export_name(), move |path| {
         export_profile_to(&tin, pin.as_deref(), path)
-            .map(|_| ())
-            .map_err(|error| error.to_string())
+    })
+}
+
+/// Hands a file that `write` makes to the person: Downloads on Android, the
+/// system's sheet on iOS, the save dialog elsewhere.
+fn save_under_prompt(
+    file_name: String,
+    write: impl Fn(&std::path::Path) -> HostResult + 'static,
+) -> Result<gpui_shell::host_modules::HostFuture, HostError> {
+    if let Some(download) = crate::hooks::hooks().export_profile_download(&file_name, &mut |path| {
+        write(path).map(|_| ()).map_err(|error| error.to_string())
     }) {
         return Ok(Box::pin(downloaded_export(download)));
     }
     let directory = std::env::home_dir().unwrap_or_else(|| std::path::PathBuf::from("/"));
     after_path_prompt(
         move |answer| crate::hooks::hooks().prompt_for_save_path(&directory, &file_name, answer),
-        move |path: std::path::PathBuf| export_profile_to(&tin, pin.as_deref(), &path),
+        move |path: std::path::PathBuf| write(&path),
     )
+}
+
+/// More than any list of deadlines needs.
+const CALENDAR_FILE_LIMIT: usize = 4 * 1024 * 1024;
+
+/// The page's deadlines as a calendar file (`nsh/screens/calendar/ics.ts`
+/// writes the text) under the host's save dialog. Only a calendar goes
+/// through, under a plain `.ics` name.
+fn export_calendar(
+    arguments: &gpui_shell::HostArguments,
+) -> Result<gpui_shell::host_modules::HostFuture, HostError> {
+    let file_name = arguments.string(0)?.to_string();
+    let text = arguments.string(1)?.to_string();
+    if arguments.len() > 2 || !file_name.ends_with(".ics") || file_name.contains(['/', '\\', ':']) {
+        return Err(HostError::new(
+            "export_calendar takes a file name and no path; the host opens the save dialog",
+        ));
+    }
+    if !text.starts_with("BEGIN:VCALENDAR\r\n") || text.len() > CALENDAR_FILE_LIMIT {
+        return Err(HostError::new("This is not a calendar file."));
+    }
+    save_under_prompt(file_name, move |path| {
+        std::fs::write(path, &text)
+            .map_err(|error| HostError::new(format!("The calendar could not be saved: {error}")))?;
+        Ok(HostObject::new()
+            .field("kind", "exported")
+            .field("path", path.display().to_string())
+            .into())
+    })
 }
 
 async fn downloaded_export(download: crate::hooks::DownloadExport) -> HostResult {
@@ -6057,6 +6094,7 @@ pub fn module() -> HostModule {
         .function("undo_last_import", undo_last_import)
         .function("import_safety_copy_status", import_safety_copy_status)
         .async_function("export_profile", export_profile)
+        .async_function("export_calendar", export_calendar)
         .function("list_background_jobs", |_| list_background_jobs())
         .function("delete_background_job", delete_background_job)
         .function("archive_background_job", archive_background_job)
@@ -6310,6 +6348,8 @@ export interface ExportResult {
 }
 /** The taxpayer's profile archive under the host's save dialog. A taxpayer with a PIN needs it as `pin`; the page never passes a path — the host chooses the file. */
 export function export_profile(tin: string, pin?: string | null): Promise<ExportResult>;
+/** A calendar file (.ics) under the host's save dialog: the name and the text, never a path. */
+export function export_calendar(file_name: string, text: string): Promise<ExportResult>;
 export interface PrintPreview {
     render_key: string;
     preview_key: string;
@@ -14333,7 +14373,37 @@ mod tests {
         }
     }
 
-    /// Past the argument checks, both verbs hand the panel to GPUI, never to
+    /// Only a calendar under a plain name reaches the save dialog.
+    #[test]
+    fn export_calendar_takes_a_calendar_and_no_path() {
+        if crate::test_isolation::isolate() {
+            return;
+        }
+        setup();
+        let module = module();
+        let calendar = "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n";
+        let refusal = |call| match module.begin("export_calendar", &call) {
+            Ok(_) => panic!("export_calendar answered a refused call"),
+            Err(refusal) => refusal.message().to_string(),
+        };
+        for call in [
+            args(vec![s("/tmp/a.ics"), s(calendar)]),
+            args(vec![s("..\\a.ics"), s(calendar)]),
+            args(vec![s("a.command"), s(calendar)]),
+            args(vec![s("a.ics"), s(calendar), s("/tmp/a.ics")]),
+        ] {
+            assert_eq!(
+                refusal(call),
+                "export_calendar takes a file name and no path; the host opens the save dialog"
+            );
+        }
+        assert_eq!(
+            refusal(args(vec![s("a.ics"), s("#!/bin/sh\n")])),
+            "This is not a calendar file."
+        );
+    }
+
+    /// Past the argument checks, the verbs hand the panel to GPUI, never to
     /// a blocking dialog: with no running app there is nothing to open it on,
     /// so the call refuses at once instead of spinning a modal run loop, and
     /// nothing is written or imported.
@@ -14346,6 +14416,10 @@ mod tests {
         let module = module();
         for (verb, call) in [
             ("export_profile", args(vec![s(TIN)])),
+            (
+                "export_calendar",
+                args(vec![s("BIR deadlines 2026.ics"), s("BEGIN:VCALENDAR\r\n")]),
+            ),
             ("import_archive", args(vec![])),
         ] {
             assert!(module.is_async(verb), "{verb} answers a promise");

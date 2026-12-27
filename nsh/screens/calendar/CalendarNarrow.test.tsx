@@ -4,8 +4,9 @@
 import { expect, open, test } from "nsh/test";
 import { bir } from "../../bir";
 import { isoDate, MONTHS_LONG } from "../../lib/dates";
+import { calendarFileRows } from "./ics";
 import {
-  byWhoAndHowOften, dayTone, type Filters, gridCells, gridRange, inMonthCount, longDay, rowKey, upcomingRange, upcomingRows,
+  byWhoAndHowOften, dayTone, type Filters, gridCells, gridRange, inMonth, inMonthCount, longDay, plural, rowKey, upcomingRange, upcomingRows,
 } from "./rows";
 import { SECOND_ROOT, seed, YEAR } from "./seed";
 
@@ -272,3 +273,12 @@ test("the Calendar tab opens it, and leaving it takes the page away", async () =
   await app.waitFor("id:tab-home");
   expect(app.shows("id:calendar-narrow")).toBe(false);
 }, 90_000);
+
+test("the shown month's open deadlines can go to the phone's calendar", async () => {
+  const app = await open(ENTRY, asking({ branch: true, second: true }));
+  await app.waitFor("id:calendar-narrow");
+  const [from, to] = gridRange(YEAR, 7);
+  const open_ = calendarFileRows(inMonth(YEAR, 7, bir.deadlines_between(from, to)), now);
+  expect(open_.length).toBeGreaterThan(0);
+  expect(app.texts()).toContain(`Add ${plural(open_.length, "deadline")} to my calendar`);
+}, 60_000);

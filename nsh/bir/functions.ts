@@ -167,6 +167,9 @@ export const disconnect_inbox_oauth = (...args: Parameters<typeof Host.disconnec
 export const dismiss_update = (...args: Parameters<typeof Host.dismiss_update>): ReturnType<typeof Host.dismiss_update> =>
   Door.call("dismiss_update", args) as ReturnType<typeof Host.dismiss_update>;
 
+export const export_calendar = (...args: Parameters<typeof Host.export_calendar>): ReturnType<typeof Host.export_calendar> =>
+  Door.callAsync("export_calendar", args) as unknown as ReturnType<typeof Host.export_calendar>;
+
 export const export_profile = (...args: Parameters<typeof Host.export_profile>): ReturnType<typeof Host.export_profile> =>
   Door.callAsync("export_profile", args) as unknown as ReturnType<typeof Host.export_profile>;
 
@@ -763,6 +766,7 @@ export const bir = {
   delete_verification_paper,
   disconnect_inbox_oauth,
   dismiss_update,
+  export_calendar,
   export_profile,
   fetch_account_confirmation,
   forms_catalog,
@@ -962,6 +966,7 @@ export const WRAPPED: readonly { name: string; kind: "sync" | "async" }[] = [
   { name: "delete_verification_paper", kind: "async" },
   { name: "disconnect_inbox_oauth", kind: "sync" },
   { name: "dismiss_update", kind: "sync" },
+  { name: "export_calendar", kind: "async" },
   { name: "export_profile", kind: "async" },
   { name: "fetch_account_confirmation", kind: "async" },
   { name: "forms_catalog", kind: "sync" },

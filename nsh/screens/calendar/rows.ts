@@ -229,9 +229,12 @@ export function longDay(iso: string): string {
 }
 
 /** How many of the rows fall in the month shown (month 0-11) of the year. */
-export function inMonthCount(year: number, month: number, rows: readonly DeadlineRow[]): number {
+export const inMonthCount = (year: number, month: number, rows: readonly DeadlineRow[]): number => inMonth(year, month, rows).length;
+
+/** The deadlines due in the month (0-11) of `year`. */
+export function inMonth(year: number, month: number, rows: readonly DeadlineRow[]): DeadlineRow[] {
   const prefix = `${year}-${String(month + 1).padStart(2, "0")}-`;
-  return rows.filter((d) => d.due_date.startsWith(prefix)).length;
+  return rows.filter((d) => d.due_date.startsWith(prefix));
 }
 
 // ---------------------------------------------------------------- narrow: the Upcoming list

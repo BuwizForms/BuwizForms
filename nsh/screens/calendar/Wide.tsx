@@ -5,11 +5,12 @@ import type { DeadlineRow } from "../../bir";
 import { MONTHS, MONTHS_LONG } from "../../lib/dates";
 import { app, store, today } from "../../shell";
 import { AppButton, EmptyRow, IconButton, Line, ListGroup, MultiCombo, PageHeader, PressCell, Segmented, Text, TOUCH } from "../../ui";
+import { AddToCalendar } from "./AddToCalendar";
 import { DayRow, DueRow } from "./DueRow";
 import { calendarState } from "./filters";
 import { contentWidth, MiniChip, taxpayerOptions, TaxYearNote } from "./parts";
 import {
-  byWhoAndHowOften, calendarRows, type Cell, countText, FREQ_OPTIONS, type Freq, gridCells, gridRange, groupRows, inMonthCount, longDay,
+  byWhoAndHowOften, calendarRows, type Cell, countText, FREQ_OPTIONS, type Freq, gridCells, gridRange, groupRows, inMonth, inMonthCount, longDay,
   plural, QUARTER_MONTHS, rowKey, WEEKDAYS,
 } from "./rows";
 
@@ -145,6 +146,9 @@ function ListView() {
       <View testID="calendar-count" class="mt-4">
         <Text variant="meta" tone="fg2">{countText(calendarState.filters(), rows())}</Text>
       </View>
+      <If when={rows().length > 0}>
+        <AddToCalendar class="mt-3" rows={rows()} year={calendarState.year()} />
+      </If>
       <If
         when={rows().length > 0}
         else={
@@ -249,6 +253,7 @@ function MonthView() {
           <Text variant="meta" tone="fg3">{`${plural(inMonthCount(y(), m(), rows()), "deadline")} this month`}</Text>
         </View>
       </View>
+      <AddToCalendar class="mt-3" rows={inMonth(y(), m(), rows())} year={y()} month={m() + 1} />
       <View class={`mt-3 w-full gap-4 ${side() ? "flex-row items-start" : ""}`}>
         <View
           testID="calendar-grid"

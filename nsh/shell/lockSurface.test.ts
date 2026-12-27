@@ -101,6 +101,7 @@ const ROOM = new Set([
   "delete_taxpayer",
   "delete_verification_paper",
   "disconnect_inbox_oauth",
+  "export_calendar",
   "export_profile",
   "fetch_account_confirmation",
   "generate_totp_secret",
