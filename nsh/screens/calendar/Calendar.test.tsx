@@ -302,10 +302,14 @@ test("narrowing the window swaps in the phone layout, and widening brings the fi
 }, 90_000);
 
 test("the page offers the open deadlines it shows as a calendar file, with their number", async () => {
-  const day = new Date(YEAR, 7, 15, 12);
+  const day = new Date(YEAR, 7, 5, 12); // before the monthly returns of August are due
   const app = await open(ENTRY, { ...asking({ branch: true, second: true, now: isoDate(day) }), clock: { time: day.getTime() } });
   await app.waitFor("id:calendar-list");
-  const label = (rows: DeadlineRow[]) => `Add ${plural(calendarFileRows(rows, day).length, "deadline")} to my calendar`;
+  const label = (rows: DeadlineRow[]) => {
+    const n = calendarFileRows(rows, day).length;
+    expect(n).toBeGreaterThan(0);
+    return `Add ${plural(n, "deadline")} to my calendar`;
+  };
   expect(app.texts()).toContain(label(yearRows));
   // The Month view: the shown month only.
   await app.press("label:Month");

@@ -275,10 +275,11 @@ test("the Calendar tab opens it, and leaving it takes the page away", async () =
 }, 90_000);
 
 test("the shown month's open deadlines can go to the phone's calendar", async () => {
-  const app = await open(ENTRY, asking({ branch: true, second: true }));
+  const day = new Date(YEAR, 7, 5, 12); // before the monthly returns of August are due
+  const app = await open(ENTRY, askingAt(day, { branch: true, second: true }));
   await app.waitFor("id:calendar-narrow");
   const [from, to] = gridRange(YEAR, 7);
-  const open_ = calendarFileRows(inMonth(YEAR, 7, bir.deadlines_between(from, to)), now);
+  const open_ = calendarFileRows(inMonth(YEAR, 7, bir.deadlines_between(from, to)), day);
   expect(open_.length).toBeGreaterThan(0);
   expect(app.texts()).toContain(`Add ${plural(open_.length, "deadline")} to my calendar`);
 }, 60_000);
