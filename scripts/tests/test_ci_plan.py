@@ -342,7 +342,7 @@ class QuickLaneTests(unittest.TestCase):
         for path in ("installer.iss", "installer.iss.bak", "assets/windowsfoo/x.png", "packaging/linux2/x.sh",
                      "scripts/tests_helper.py", "scripts/setup-linux.sh.orig", ".github/workflows/cirelease.yml",
                      "crates/bir-shell/src/host.rs", "app/main.js", "assets/linux/dev.goldcoders.bir.desktop",
-                     "scripts/linux_candidate_certification.md", "crates/bir-core/README.md", "assets/brandx/a.svg",
+                     "scripts/notes.md", "crates/bir-core/README.md", "assets/brandx/a.svg",
                      "assets/readmes/a.png", "assets/readme.png"):
             with self.subTest(path=path):
                 self.assertEqual(pr(path)["check_systems"], ["linux"])
@@ -885,7 +885,7 @@ class WorkflowTests(unittest.TestCase):
                                     "the pinned Poppler install is after the workspace tests")
             workspace_test_files.append(workflow.name)
         self.assertEqual(workspace_test_files,
-                         ["ci.yml", "html-candidate-certification.yml", "release-macos.yml", "release.yml"])
+                         ["ci.yml", "release-macos.yml", "release.yml"])
 
     def test_windows_script_tests_are_planned_for_script_inputs_and_count_in_the_gates(self):
         changes = job(CI, "changes")

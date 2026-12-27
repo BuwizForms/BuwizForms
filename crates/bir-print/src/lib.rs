@@ -4,7 +4,6 @@
 
 #[cfg(any(test, feature = "print-oracle"))]
 pub mod band_continuation;
-pub mod certification_observation;
 #[cfg(any(test, feature = "print-oracle"))]
 pub mod continuation;
 #[cfg(any(test, feature = "print-oracle"))]
