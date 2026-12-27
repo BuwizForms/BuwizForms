@@ -126,14 +126,6 @@ mock-account *args="":
 mock-bir *args="":
     cargo run --locked -p bir-core --features mock-bir --bin mock_bir -- {{args}}
 
-# Refused since accounts-and-lock A1 (I3): a release app ignores BIR_DATABASE_PATH, so it would open the owner's live
-# data folder, not the copy, against the mock. Needs rework before it runs again (docs/mock-bir.md).
-[macos]
-mock-bir-app db app="/Applications/Buwiz Forms.app":
-    #!/usr/bin/env bash
-    echo "mock-bir-app refused: since accounts-and-lock A1 a release app ignores BIR_DATABASE_PATH, so {{app}} would open the live data folder instead of {{db}}; the recipe needs rework (docs/mock-bir.md)." >&2
-    exit 1
-
 # bir-app-api's agent tests need the `headless` feature (was the shell-check
 # recipe's last line); the four safety variables keep it off keychain, a real
 # database and the BIR.
