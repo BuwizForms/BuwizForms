@@ -7,7 +7,6 @@
 //! the snapshot. Missing buffers remain missing and are reported as capture
 //! gaps; typed draft values are never formatted back into substitute input.
 
-use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 #[cfg(test)]
@@ -896,6 +895,7 @@ fn parse_group_id(value: &'static str) -> RepeatedGroupId {
 #[cfg(test)]
 mod live_validation_tests {
     use super::*;
+    use crate::forms::form_2550q_raw::validate_form_2550q_raw_bindings;
     use bir_rules::{
         CompiledRuleSet, EvaluationExpectation, EvaluationOutput, FormCode, FormRevision,
         OfficialPackageVersion, RuleSetId, RuleSetRegistryEntry, Sha256Digest,
