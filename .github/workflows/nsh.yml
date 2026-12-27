@@ -190,6 +190,22 @@ jobs:
           test -f buwiz-forms/nsh/Cargo.toml
           git -C nsh log -1 --format='NSH at %H %s'
 
+      # The lead shard builds the nsh command line, the app's checks for three targets and the test runner on one disk;
+      # with no saved builds that is more than the image leaves free. The Xcode kept is the one the build's own tools
+      # resolve (DEVELOPER_DIR, else xcode-select). GitHub's machines only: another Mac's Xcodes belong to somebody.
+      - name: Make room on the disk
+        if: env.LEAD_SHARD == 'true' && runner.environment == 'github-hosted'
+        run: |
+          df -h /
+          selected="${DEVELOPER_DIR:-$(xcode-select -p)}"
+          selected="$(realpath "${selected%/Contents/Developer}")"
+          echo "keeping $selected"
+          for app in /Applications/Xcode*.app; do
+            [ "$(realpath "$app" 2>/dev/null)" = "$selected" ] || sudo rm -rf "$app"
+          done
+          xcodebuild -version
+          df -h /
+
       - name: Install Rust
         uses: dtolnay/rust-toolchain@master
         with:
