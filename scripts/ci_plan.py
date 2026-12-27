@@ -62,14 +62,13 @@ CHECK_OS = {
 
 # Docs a Python script or script test reads are inputs to those tests, not plain docs. One list owns the rule;
 # scripts/tests/test_ci_plan.py scans the scripts and fails when one reads a docs path missing here. A trailing
-# slash is a prefix: check_fix_order_goal.py reads the local findings files under docs/form-findings/.
+# slash is a prefix.
 SCRIPT_INPUT_DOCS = (
     "docs/platforms/devin-blueprint.yml",
     "docs/CI.md",
     "docs/platforms/devin-environment.md",
     "docs/proof/E2E.md",
     "docs/stores/apple/privacy-answers.md",
-    "docs/form-findings/",
 )
 
 
