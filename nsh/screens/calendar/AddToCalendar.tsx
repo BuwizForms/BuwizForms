@@ -43,8 +43,13 @@ async function save(rows: readonly DeadlineRow[], fileName: string): Promise<voi
   }
 }
 
+/** An iPhone or iPad shows a calendar file saved in Files but has no way to add it to a calendar (tried on iOS 26.5), so the
+ *  button stays away there. */
+const canAddFile = () => platform.os !== "ios";
+
 /** The button and its one line. `rows` are the deadlines shown; `month` (1-12) when they are of one month. */
 export function AddToCalendar(props: { rows: readonly DeadlineRow[]; year: number; month?: number; class?: string }) {
+  if (!canAddFile()) return null;
   const open = () => calendarFileRows(props.rows, today());
   return (
     <View testID="calendar-export" class={`w-full flex-row flex-wrap items-center gap-x-3 gap-y-1.5 ${props.class ?? ""}`}>
