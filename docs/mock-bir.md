@@ -97,7 +97,7 @@ Submitted to Confirmed:
 1. After a real (not dry-run) submission, the worker schedules a
    `bir_poll_email <inbox>` job, if the taxpayer's email tracking is on.
 2. The job connects with IMAP over TLS on port 993 to the profile's IMAP
-   host (app password) or Gmail (Google sign-in), selects `INBOX` and
+   host with its app password, selects `INBOX` and
    searches for messages from BIR's sender address in the last 30 days (the
    address is a literal in `crates/bir-core/src/email/fetcher.rs`).
 3. Each message's text goes through `receipt::parse_bir_receipt_email`,

@@ -701,10 +701,6 @@ _package-mac-appstore args="":
     set -euo pipefail
     root="$(pwd)"
     CERT="${CODESIGN_IDENTITY:--}"
-    # Gmail Connect (a restricted Google scope) is out of the store build unless STORE_GMAIL=1: scripts/store_gmail.py.
-    # An assignment, not eval "$(...)": a failing script then stops the build (set -e) instead of evaluating nothing.
-    drop="$({{PYTHON}} scripts/store_gmail.py env)"
-    eval "$drop"
     # Drop local developer/relay/mail settings sourced from .env before building a store package.
     unset DEVELOPER_MODE DEV_MODE IMAP_EMAIL IMAP_APP_PASSWORD APP_PASSWORD APPLE_APP_PASSWORD
     for v in $(compgen -v BIR_SFTP_ || true); do unset "$v"; done
@@ -791,11 +787,11 @@ _package-mac-appstore args="":
     # A store/review build must never carry DEVELOPER_MODE or local .env settings in LSEnvironment.
     /usr/libexec/PlistBuddy -c "Delete :LSEnvironment:DEVELOPER_MODE" "$PLIST" 2>/dev/null || true
     /usr/libexec/PlistBuddy -c "Delete :LSEnvironment:DEV_MODE" "$PLIST" 2>/dev/null || true
-    # The store's entitlements: network.server only with Gmail Connect or the agent (scripts/store_gmail.py entitlements).
+    # The store's entitlements: network.server only with the agent (scripts/store_bundle.py entitlements).
     ENTITLEMENTS="$OUT/store.entitlements"
     agent_flag=""
     [ "$NSH_MAS_AGENT" = "1" ] && agent_flag="--agent"
-    {{PYTHON}} scripts/store_gmail.py entitlements "$root/entitlements.plist" "$ENTITLEMENTS" $agent_flag
+    {{PYTHON}} scripts/store_bundle.py entitlements "$root/entitlements.plist" "$ENTITLEMENTS" $agent_flag
     if [ "$CERT" = "-" ]; then
         # An ad hoc signature cannot carry the store's application and team identifiers (macOS refuses to launch an app
         # that claims them without a matching profile), so the local build keeps only the sandbox and its permissions.
@@ -807,7 +803,7 @@ _package-mac-appstore args="":
         cp "$PROFILE" "$APP/Contents/embedded.provisionprofile"
     fi
     {{PYTHON}} scripts/audit_no_legacy.py --package-root "$APP"
-    {{PYTHON}} scripts/store_gmail.py check "$APP"
+    {{PYTHON}} scripts/store_bundle.py check "$APP"
     xattr -cr "$APP"
     # App Store Connect refuses a package whose files only their owner can read, which is what a umask of 077 builds.
     chmod -R u+rwX,go+rX "$APP"
@@ -851,8 +847,7 @@ play-bundle *args:
     BUILD="${PARSED% *}"; [ "$BUILD" != - ] || BUILD=""
     DOTENV=(); [ "${PARSED##* }" != 1 ] || DOTENV=(--allow-dotenv)
     # `just` has loaded any .env into this recipe (`set dotenv-load`). A store build bakes nothing from it: the server
-    # addresses are unset below, and so is the Google client unless STORE_GMAIL=1 (Gmail Connect, which needs Google's
-    # verification of the app). The guard prints which names it reads, never their values.
+    # addresses are unset below. The guard prints which names it reads, never their values.
     {{PYTHON}} scripts/play_bundle_guard.py dotenv "$root" ${DOTENV[@]+"${DOTENV[@]}"}
     if [ -z "$BUILD" ]; then
         [ -f .env ] || { echo "❌ App Store Connect's next build number needs .env: give the number (just play-bundle 28)" >&2; exit 1; }
@@ -860,8 +855,6 @@ play-bundle *args:
         BUILD="$(uv run scripts/bump_build.py --print-next)"
     fi
     case "$BUILD" in ''|*[!0-9]*) echo "Invalid build number: $BUILD" >&2; exit 1 ;; esac
-    # STORE_GMAIL=1 without both Google values is refused before the build, not by the bundle check after it.
-    {{PYTHON}} scripts/play_bundle_guard.py gmail-env
     TARGET_SDK="$({{PYTHON}} -c 'import json; print(json.load(open("nsh/nsh.json"))["android"]["targetSdk"])')"
     # The build folder is this checkout's own (target/play-bundle) unless CARGO_TARGET_DIR is set: Cargo cannot tell two
     # checkouts of the same crate version apart in a shared folder, so a bundle could link another worktree's bir-core,
@@ -875,8 +868,6 @@ play-bundle *args:
     # scripts/setup-linux-nsh.sh writes; inside the image already (/.dockerenv), or on a Mac, it runs as it is.
     NSH_RUN=()
     if [ "$(uname -s)" = Linux ] && [ ! -f /.dockerenv ]; then
-        # The wrapper passes the build no Google client, so a Gmail bundle cannot be made here: say so before the build.
-        [ "${STORE_GMAIL:-}" != 1 ] || { echo "❌ STORE_GMAIL=1 builds only on the owner's Mac: the Linux container gets no Google client." >&2; exit 1; }
         # setup-linux-nsh.sh writes one wrapper per tools folder, beside it: ~/BuwizNsh/nsh2404.sh for the shared tools,
         # <folder>/../nsh2404-<name>.sh for NSH_TOOLS=<folder>/<name>.
         # Both paths resolved as setup resolves them (realpath): a trailing slash or a linked $HOME names the same folder.
@@ -932,10 +923,6 @@ play-bundle *args:
     unset NSH_KEYSTORE_PASSWORD BUWIZ_ANDROID_DEV BUWIZ_ANDROID_DEV_ENV BUWIZ_SERVER_URL BUWIZ_ACCOUNT_URL \
         DEVELOPER_MODE DEV_MODE IMAP_EMAIL IMAP_APP_PASSWORD APP_PASSWORD APPLE_APP_PASSWORD
     for v in $(compgen -v BIR_SFTP_ || true); do unset "$v"; done
-    # Gmail Connect needs Google's verification of the app first: store builds leave the Google client out unless the
-    # owner turns it on, and the bundle check then wants it in.
-    GMAIL=()
-    if [ "${STORE_GMAIL:-}" = 1 ]; then GMAIL=(--gmail); else unset GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET; fi
     # nsh builds libnsh.so in its generated workspace, which has no [profile.release]: this repository's own profile never
     # applies there, and Cargo's defaults make a library of about 212 MB. These make it 177 MB on arm64, 99 MB of it the
     # print sheets, which compress to 4 MB.
@@ -957,9 +944,8 @@ play-bundle *args:
     (cd nsh && ${NSH_RUN[@]+"${NSH_RUN[@]}"} nsh package --target android --format aab --abi arm64-v8a,armeabi-v7a --id com.buwiz.forms \
         --build "$BUILD" --app-version "{{VERSION}}" -o "$OUT")
     {{PYTHON}} scripts/android_bundle.py prepare "$OUT/{{APP_NAME}}.aab" "$AAB"
-    # The proof: the bundle's own library is a release build with the production addresses, under its size ceiling, and
-    # carries the Google client exactly when STORE_GMAIL=1.
-    if ! {{PYTHON}} scripts/android_bundle.py check "$AAB" --package com.buwiz.forms --version-code "$BUILD" --target-sdk "$TARGET_SDK" ${GMAIL[@]+"${GMAIL[@]}"}; then
+    # The proof: the bundle's own library is a release build with the production addresses, under its size ceiling.
+    if ! {{PYTHON}} scripts/android_bundle.py check "$AAB" --package com.buwiz.forms --version-code "$BUILD" --target-sdk "$TARGET_SDK"; then
         # A refused bundle never keeps the signable name: play-sign signs the newest unsigned bundle, and this one is not it.
         mv -f "$AAB" "${AAB%.aab}-refused.aab"
         echo "❌ the bundle failed its check and was moved aside: ${AAB%.aab}-refused.aab" >&2
@@ -1050,10 +1036,6 @@ ios-appstore:
         echo "❌ $PROFILE expired $EXPIRES." >&2; exit 1
     fi
     set -a && source .env && set +a
-    # Gmail Connect (a restricted Google scope) is out of the store build unless STORE_GMAIL=1: scripts/store_gmail.py.
-    # An assignment, not eval "$(...)": a failing script then stops the build (set -e) instead of evaluating nothing.
-    drop="$({{PYTHON}} scripts/store_gmail.py env)"
-    eval "$drop"
     # Drop local developer/relay/mail settings sourced from .env before building a store package.
     unset DEVELOPER_MODE DEV_MODE IMAP_EMAIL IMAP_APP_PASSWORD APP_PASSWORD APPLE_APP_PASSWORD
     for v in $(compgen -v BIR_SFTP_ || true); do unset "$v"; done
@@ -1110,7 +1092,7 @@ ios-appstore:
         echo "❌ $APP/Info.plist has NSScreenCaptureUsageDescription." >&2; exit 1
     fi
     {{PYTHON}} scripts/audit_no_legacy.py --package-root "$APP"
-    {{PYTHON}} scripts/store_gmail.py check "$APP"
+    {{PYTHON}} scripts/store_bundle.py check "$APP"
     # iOS has no agent build for the store: refuse one that carries the driver anyway (scripts/agent_upload_guard.py).
     {{PYTHON}} scripts/agent_upload_guard.py check ios "$APP"
     xattr -cr "$APP"

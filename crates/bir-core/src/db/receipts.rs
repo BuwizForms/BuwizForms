@@ -651,20 +651,41 @@ impl Database {
     }
 
     fn mailbox_has_verified_access(&self, mailbox: &str) -> Result<bool, DbError> {
-        if self
-            .inbox_oauth_tokens(mailbox)?
-            .is_some_and(|tokens| tokens.has_usable_refresh())
-        {
-            return Ok(true);
-        }
         Ok(self.list_profiles()?.into_iter().any(|profile| {
             crate::profile::inbox_emails_match(profile.inbox_email(), mailbox)
                 && profile.has_verified_imap_app_password()
         }))
     }
 
+    /// Every profile on `mailbox` holds one app password that Verify proved, with tracking on.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn verify_mailbox_for_tests(&self, mailbox: &str) {
+        for listed in self.list_profiles().expect("the profiles are read") {
+            if !crate::profile::inbox_emails_match(listed.inbox_email(), mailbox) {
+                continue;
+            }
+            let tin = listed.tin.full();
+            let stored = || {
+                self.get_profile(&tin)
+                    .expect("the profile is read")
+                    .expect("the profile is stored")
+            };
+            let mut profile = stored();
+            profile.imap_email = Some(mailbox.to_string());
+            profile.imap_app_password = Some("fixture-app-password".to_string());
+            profile.email_tracking_enabled = true;
+            self.save_profile(profile).expect("the password is saved");
+            let mut profile = stored();
+            let key = profile
+                .ensure_imap_app_password_credential_key()
+                .expect("a stored password has a credential id");
+            profile.mark_imap_app_password_verified(&key, chrono::Utc::now());
+            self.save_profile(profile).expect("the check is saved");
+        }
+    }
+
     /// A mailed receipt confirms only for a profile that uses the mailbox which received it,
-    /// and only while that mailbox has a verified app-password credential or usable Google grant.
+    /// and only while that mailbox has a verified app-password credential.
     pub(crate) fn receipt_mailbox_may_confirm(
         &self,
         receipt: &SubmissionReceipt,
