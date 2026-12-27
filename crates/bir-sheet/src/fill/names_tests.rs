@@ -4,7 +4,8 @@
 use std::collections::BTreeSet;
 
 use super::{
-    format_percentage_rate, is_amount_typed_key, is_identifier_cell, is_section_band_heading,
+    branch_five, format_percentage_rate, is_amount_typed_key, is_identifier_cell,
+    is_section_band_heading,
 };
 use crate::{NegativeStyle, embedded_sheet, embedded_slugs};
 
@@ -263,4 +264,21 @@ fn the_boxes_that_grow_hold_specify_or_description_text() {
         .map(|(slug, cells)| (*slug, cells.iter().map(ToString::to_string).collect()))
         .collect();
     assert_eq!(seen, pinned);
+}
+
+/// A branch fills its five boxes from the right: a short one gets zeros in
+/// front, a longer one keeps its last five digits, and a blank one prints
+/// nothing, so the sheet's own zeros stay.
+#[test]
+fn a_branch_fills_five_boxes() {
+    for (raw, printed) in [
+        ("1", Some("00001")),
+        ("012", Some("00012")),
+        ("12345", Some("12345")),
+        ("0000012", Some("00012")),
+        ("", None),
+        ("-", None),
+    ] {
+        assert_eq!(branch_five(raw).as_deref(), printed, "{raw:?}");
+    }
 }
