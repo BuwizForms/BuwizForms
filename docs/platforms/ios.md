@@ -1,7 +1,7 @@
 # iOS: App Store package
 
 The iOS app is the NSH app in `nsh/`, packaged by `nsh package --target ios`. Development runs use the Simulator
-(`just nsh-run-agent ios`, [devin-environment.md](devin-environment.md)). This page covers the App Store package.
+(`just nsh-run-agent ios`, [machine-setup.md](machine-setup.md)). This page covers the App Store package.
 
 ## What the package carries
 

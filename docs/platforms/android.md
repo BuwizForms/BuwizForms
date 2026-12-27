@@ -2,7 +2,7 @@
 
 The Android app is the NSH app in `nsh/`, packaged by `nsh package --target android --format aab`. Development runs use
 an emulator (`just nsh-run-agent android`, or `scripts/run-android-windows.ps1` on Windows,
-[devin-environment.md](devin-environment.md)). This page covers the Google Play bundle: what it carries, how it is built
+[machine-setup.md](machine-setup.md)). This page covers the Google Play bundle: what it carries, how it is built
 and signed, and what the Play Console needs.
 
 ## What the bundle carries

@@ -64,9 +64,8 @@ CHECK_OS = {
 # scripts/tests/test_ci_plan.py scans the scripts and fails when one reads a docs path missing here. A trailing
 # slash is a prefix.
 SCRIPT_INPUT_DOCS = (
-    "docs/platforms/devin-blueprint.yml",
     "docs/CI.md",
-    "docs/platforms/devin-environment.md",
+    "docs/platforms/machine-setup.md",
     "docs/proof/E2E.md",
     "docs/stores/apple/privacy-answers.md",
 )

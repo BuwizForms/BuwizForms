@@ -45,7 +45,7 @@ class KitPinsTests(unittest.TestCase):
 
     def test_live_docs_name_no_different_kit_or_plug_commit(self):
         pins = kit_pins.read_pins()
-        scan_roots = [ROOT / "docs", ROOT / "crew", ROOT / ".devin", ROOT / ".claude", ROOT / "AGENTS.md", ROOT / "README.md", ROOT / "nsh/AGENTS.md"]
+        scan_roots = [ROOT / "docs", ROOT / ".claude", ROOT / "AGENTS.md", ROOT / "README.md", ROOT / "nsh/AGENTS.md"]
         files = []
         for root in scan_roots:
             if root.is_dir():

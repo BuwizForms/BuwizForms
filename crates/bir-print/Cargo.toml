@@ -4,7 +4,7 @@ version = "1.0.3"
 edition = "2021"
 license.workspace = true
 description = "Buwiz Forms print and frozen-HTML rendering."
-repository = "https://github.com/eBIRForms/eBIRForms"
+repository = "https://github.com/BuwizForms/BuwizForms"
 
 [features]
 # No default: the shipped NSH app and bir-cli use plain SQLite.
