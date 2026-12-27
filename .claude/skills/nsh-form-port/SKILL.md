@@ -26,7 +26,7 @@ Study these before editing:
 - `crates/bir-print/src/frozen_html.rs` — frozen sheet generation, writer maps and print semantics.
 - `html-frozen/<print-slug>/index.html`, `form.css`, `writer-cells.json` — the form's actual reference layout.
 
-The 2551Q implementation (pull request #1160) is the model. Its proof material lives under `docs/proof/716/`.
+The 2551Q implementation (pull request #1160) is the model. Its proof material is in git history: `docs/proof/716/` at commit `884dfcb0a`.
 
 ## Non-negotiable rules
 

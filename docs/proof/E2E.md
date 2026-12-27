@@ -447,7 +447,7 @@ closed swallows every later press). The `queue` and `queue-send` recipes need a 
 | 10 | `birth-date` | the birth date, typed in the date box / the date sheet, read back, saved | `birth-date.wants` | `birth-date-phone.json` | `birth-date-phone.json` |
 | 11 | `sign-out` | sign out of the mock Buwiz account; the account gate inside the lock-screen shell | `sign-out-mock-desktop.wants` | `sign-out-mock-phone.wants` | `sign-out-mock-phone.wants` |
 
-Why the recipes look as they do (each from a machine's run on the real app, `proof/e2e-fixes-*/README.md`):
+Why the recipes look as they do (each from a machine's run on the real app):
 - After Create the app is on the taxpayer's own page (Forms tab, Add year band open), not Home. Home tiles are
   `home-tp-<9-digit TIN root>` (`$tin_root`) and are not pressable, so the narrow recipes reach the taxpayer through
   the header's Search (`nb-search`; the narrow palette searches tax profiles only, never forms).
@@ -478,8 +478,9 @@ Why the recipes look as they do (each from a machine's run on the real app, `pro
 
 Each machine ran the suite on its own branch (`try/e2e-fixes-apple` 18d4a188, `try/e2e-fixes-windows` c8ce9008,
 `try/e2e-fixes-linux-android` 53e241c5, all on main 6bd529d0), before the three were merged into this suite and
-before #403. The merged suite has not been run as a whole. Evidence: `proof/e2e-fixes-apple/{ios,macos}/final/`,
-`proof/e2e-fixes-windows/`, `proof/e2e-fixes-linux-android/{android,linux}-final/`.
+before #403. The merged suite has not been run as a whole. The reports are in git history, at `884dfcb0a`:
+`proof/e2e-fixes-apple/{ios,macos}/final/`, `proof/e2e-fixes-windows/`,
+`proof/e2e-fixes-linux-android/{android,linux}-final/`.
 
 | Recipe | Windows | macOS | iOS Simulator | Android emulator | Linux (420 px) |
 | --- | --- | --- | --- | --- | --- |
@@ -535,7 +536,8 @@ not checked: their device pixels include device chrome/scale outside this logica
 PNG readability are still checked. A mismatch, missing capture or unreadable PNG is a runner warning recorded in
 `report.json`; it becomes a hard failure only when compare proof mode declares that pair or its recipe folder.
 
-Then compare the two run folders:
+Then compare the two run folders. You name both: the repository holds no "before" run, so make it at the base commit as
+above, or download the one posted on a pull request:
 
 ```sh
 uv run -q --no-project --with 'pillow>=11.1' python scripts/e2e/compare_shots.py <before-run> <after-run> --out compare-out
@@ -545,7 +547,7 @@ The table has one line per pair the two runs share: the screen, `identical` or `
 number of differing pixels and the bounding box of the difference; `SIZE-DIFF` means the window or
 scale changed between the runs and the pair says nothing. Differing pairs get a side-by-side
 picture in the out folder (before left, after right, red divider) plus a `compare.json`.
-`--mask-top N` / `--mask-bottom N` drop the topmost or bottommost N pixel rows first (the status bar carries the clock, the bottom strip carries toasts). The tool exits 1 when any pair differs (`--allow-diff` for the old behaviour) and refuses an `--out` inside either input folder. With `--proof PAIR...`, visual differences are allowed as proof of the change, but only the declared run-relative pair files or recipe folders are audited: a pixel-identical before/after pair fails and both files are named, as does a declared capture missing from either run, an unreadable declared capture, a declared pair whose pixel sizes differ, or a runner capture warning on that pair. A pathless missing-capture warning is folder-scoped: it fails when its recipe folder is declared, not when only one pair file inside that folder is declared. A missing or unreadable `report.json` fails proof mode; older committed proof folders may keep it one level up. Exact legacy proof exemptions live in `scripts/e2e/grandfathered-proofs.json`; those print `grandfathered: <reason>` and pass, while everything not listed follows the strict rule. Pictures outside the declaration, including pictures present in only one run, do not fail proof mode.
+`--mask-top N` / `--mask-bottom N` drop the topmost or bottommost N pixel rows first (the status bar carries the clock, the bottom strip carries toasts). The tool exits 1 when any pair differs (`--allow-diff` for the old behaviour) and refuses an `--out` inside either input folder. With `--proof PAIR...`, visual differences are allowed as proof of the change, but only the declared run-relative pair files or recipe folders are audited: a pixel-identical before/after pair fails and both files are named, as does a declared capture missing from either run, an unreadable declared capture, a declared pair whose pixel sizes differ, or a runner capture warning on that pair. A pathless missing-capture warning is folder-scoped: it fails when its recipe folder is declared, not when only one pair file inside that folder is declared. A missing or unreadable `report.json` fails proof mode. The list of exempt runs, `scripts/e2e/grandfathered-proofs.json`, is empty and can only shrink, so every run follows the strict rule. Pictures outside the declaration, including pictures present in only one run, do not fail proof mode.
 
 **Noise, not layout**: toasts fading in or out, the text caret blinking, and paced typing caught
 mid-flight differ between two runs of the *same* state — before blaming the change, compare two
@@ -615,7 +617,7 @@ In gpui-agent and the plug (nsh-gpui-agent):
 - **Money boxes under injected text** (hexuria/nsh-gpui-agent#15): paced `500.25` lands as `0.25` on macOS and as
   scrambled digits on iOS; the same recipe passed on Windows. The iOS fallback `money-boxes-phone.json` is itself a
   known gap on iPhone: the merged iOS run recorded `expected "500.25", got Some(".52005")`
-  ([proof/e2e-merged-apple/ios/report.json](../../proof/e2e-merged-apple/ios/report.json#L64-L73)). Re-run on main
+  ([its report](https://github.com/eBIRForms/eBIRForms/blob/884dfcb0a961edf642f242f95aef11a59a6cce68/proof/e2e-merged-apple/ios/report.json#L64-L73)). Re-run on main
   (#403) before acting.
 - **The software keyboard in the tree** (hexuria/nsh-gpui-agent#11): Android lists `system.keyboard_hide`, so
   `money-boxes-paced-phone.json` hides the keyboard before scrolling back. iOS does not list that action, so the smoke

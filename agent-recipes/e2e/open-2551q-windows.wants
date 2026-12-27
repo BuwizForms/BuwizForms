@@ -1,7 +1,7 @@
 # Smoke 5, windows: New return > 2551Q, the default period, opened (tax-year.wants gave the branch its year and 2551Q),
 # then checks the facts 2551Q's validation reads. profile-facts has already seeded the branch's business
 # start date and the year's income-tax election, so no profile-prerequisite banner may appear; the return's
-# For-the is still unset. Proven on Windows only (proof/e2e-fixes-windows); the other desktops keep
+# For-the is still unset. Proven on Windows only; the other desktops keep
 # open-2551q.wants until it is proven there.
 click sb-new
 wait_until new-return-2551Q --timeout-ms 5000
