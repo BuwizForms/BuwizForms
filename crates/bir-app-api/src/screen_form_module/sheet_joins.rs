@@ -77,7 +77,7 @@ pub(super) fn comb_slots(slug: &str) -> BTreeMap<String, usize> {
 /// The sheet of a return as the app prints it, filled with the print map's values.
 pub(super) fn paper(slug: &str, fields: &BTreeMap<String, String>) -> bir_sheet::FilledSheet {
     let sheet = bir_sheet::embedded_sheet(slug).expect("a committed sheet");
-    bir_sheet::fill_sheet(&sheet, fields).unwrap_or_else(|error| panic!("{slug} prints: {error}"))
+    bir_sheet::fill_sheet(&sheet, fields).expect("the sheet fills")
 }
 
 /// What the paper shows in cell `id`: the characters of its boxes in order, or the
@@ -90,7 +90,7 @@ pub(super) fn on_paper(paper: &bir_sheet::FilledSheet, id: &str) -> String {
 pub(super) fn on_paper_sized(paper: &bir_sheet::FilledSheet, id: &str) -> (String, Option<f64>) {
     let cell = cells_of(paper)
         .find(|cell| cell.cell.id == id)
-        .unwrap_or_else(|| panic!("{} has cell {id}", paper.slug));
+        .expect("a cell of the sheet");
     shown(cell)
 }
 
@@ -109,7 +109,7 @@ pub(super) fn on_paper_named(paper: &bir_sheet::FilledSheet, name: &str) -> Stri
         (cell.cell.inputs.iter().chain(slots)).any(|input| input.name == name)
     };
     let cell = cells_of(paper).find(carries);
-    shown(cell.unwrap_or_else(|| panic!("{} has a box named {name}", paper.slug))).0
+    shown(cell.expect("a box of that name")).0
 }
 
 fn cells_of(paper: &bir_sheet::FilledSheet) -> impl Iterator<Item = &bir_sheet::FilledCell> {
