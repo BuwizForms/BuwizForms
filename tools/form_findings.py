@@ -4,7 +4,7 @@
 Reads the host export (tmp/form-findings/screen.json, from the ignored test
 `write_form_findings_export`), the runtime audit (tmp/screen-form-audit/
 runtime.json), rules/forms/<form>/fields.json, sheets/<slug>.json,
-html-frozen/<slug>/index.html, and writes docs/form-findings/<CODE>/
+and writes docs/form-findings/<CODE>/
 findings.json with one section per rule. Automatic only: each form is then
 reviewed by hand (screenshots), which may correct, drop or add findings and
 sets `reviewed`. A re-run keeps a reviewed file's manual fields
@@ -16,7 +16,6 @@ import json
 import re
 import sys
 from collections import defaultdict
-from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,19 +30,6 @@ DATE_TYPES = {"date-string-mm-dd-yyyy", "date-string", "date", "date-component-s
 PERIOD_KEY = re.compile(r"(?i)(year|month|quarter|qtr|date|day|period|rtnyear|yearend)")
 PENALTY = re.compile(r"(?i)\b(surcharge|interest|compromise|total penalties|penalt)")
 ITEM_TOKEN = re.compile(r"^\s*(?:Item\s+)?(\d+)([A-Za-z]?)\b")
-
-
-class Cells(HTMLParser):
-    """html_id -> comb slots / field kind from a frozen sheet."""
-
-    def __init__(self):
-        super().__init__()
-        self.cells = {}
-
-    def handle_starttag(self, tag, attrs):
-        a = dict(attrs)
-        if a.get("data-cell-kind") == "field" and a.get("id"):
-            self.cells[a["id"]] = {"kind": a.get("data-field-kind"), "slots": int(a.get("data-comb-slots") or 0)}
 
 
 def rules_dir(code):
@@ -77,11 +63,16 @@ def load_writer(slug):
 
 
 def load_cells(slug):
-    p = ROOT / "html-frozen" / slug / "index.html"
-    c = Cells()
-    if p.exists():
-        c.feed(p.read_text())
-    return c.cells
+    """Cell id -> comb boxes / field kind from the sheet."""
+    p = ROOT / "sheets" / f"{slug}.json"
+    if not p.exists():
+        return {}
+    pages = [page for paper in json.loads(p.read_text())["papers"] for page in paper["pages"]]
+    return {
+        cell["id"]: {"kind": cell.get("field_kind"), "slots": len(cell.get("comb_slots") or [])}
+        for page in pages
+        for cell in page["cells"]
+    }
 
 
 def short(k):
@@ -305,7 +296,7 @@ def analyse(form, runtime):
         r5f.append(finding(
             f"{len(growing)} growing text box(es) print in fixed char boxes: "
             + "; ".join(f"{short(k)} [{s}]" for k, s in growing[:5]) + ".",
-            f"html-frozen/{slug}/index.html data-comb-slots via writer-cells joins", [g[0] for g in growing],
+            f"sheets/{slug}.json comb_slots via writer-cells joins", [g[0] for g in growing],
             loc(growing[0][0]), "Boxes until the text no longer fits, then a plain field (page) and plain text (print)."))
     if overflow:
         r5f.append(finding(
