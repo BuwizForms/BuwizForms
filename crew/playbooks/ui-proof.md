@@ -23,21 +23,23 @@ Every UI task also returns:
 - screenshots of each state it changed, before and after where there is a before;
 - one screen recording of the flow from start to end, as a person would do it, under two minutes, `.mp4`. Phones: `--record`. Desktops: the machine's own recorder. A recorder is a camera, not a hand, so any recorder is fine.
 
-Never record the maintainer's own screen: a system recording captures whatever else is on it, and the file goes into a repository.
+Never record the maintainer's own screen: a system recording captures whatever else is on it, and the file is posted on a public pull request.
 
 ## Print proofs
 
 Render print proofs through the app's own print path (`staticize` in `crates/bir-app-api/src/static_html.rs`, then `print_sheet.rs`), never from the raw frozen HTML: the raw sheet is not what the filer prints. Use the demo taxpayer and invented values only.
 
-## The acceptance rule for a proof branch
+## The acceptance rule for a proof
 
-A proof is accepted only when its branch (a `try/` branch or the pull request's own) holds all of these:
+The branch holds the recipe files that drove the app, under `agent-recipes/`. Everything else is posted on the pull request, never committed: no picture, recording or report goes into the repository, not under `proof/`, `evidence/` or `docs/proof/` either. A machine without a pull request hands the files over with its report.
 
-1. The recipe files that drove the app, under `agent-recipes/`.
+A proof is accepted only when the pull request holds all of these:
+
+1. The recipes, by path and commit.
 2. The `report.json` and `report.md` that `just e2e` or `gpui-agent-cli` wrote.
-3. A README whose first line is `driver: gpui-agent-cli <version>`, which names the recipe, the app commit, and for phones the NSH commits and runtime hash; then one line per file saying what it shows and what it does not.
-4. The pictures and the recording, under `proof/` or `evidence/`.
+3. A proof comment whose first line is `driver: gpui-agent-cli <version>`, which names the recipe, the app commit, and for phones the NSH commits and runtime hash; then one line per file saying what it shows and what it does not.
+4. The pictures and the recording.
 
-A README that mentions real mouse, real keys, CGEvent, Simulator input, `adb shell input`, uiautomator, osascript, simctl taps, xdotool, UI Automation or any tool of the machine's own is not accepted, whatever it shows.
+A proof comment that mentions real mouse, real keys, CGEvent, Simulator input, `adb shell input`, uiautomator, osascript, simctl taps, xdotool, UI Automation or any tool of the machine's own is not accepted, whatever it shows.
 
 The role that ordered the proof looks at the pictures and the recording itself before it accepts the work. A text report alone is not proof for UI work.
