@@ -40,8 +40,7 @@ const TICKS: f64 = 0.6;
 const KNOWN: &[(&str, &str)] = &[
     // 8A If yes, please specify (frm1707:txtPg1I8TaxReliefSpec): top 2.6 pt
     // below the line under the caption, inside the white box; a 25-character
-    // value and a 58-character one both print inside it
-    // (docs/proof/value-cells-on-boxes/1707-item8a-specify.png).
+    // value and a 58-character one both print inside it.
     ("1707-2021", "p1c217"),
 ];
 

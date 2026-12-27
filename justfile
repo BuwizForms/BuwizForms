@@ -407,21 +407,6 @@ macos-native-print-gate out="target/macos-native-print-gate" filled_inputs="crat
 print-fidelity-gate out="target/print-fidelity-gate" oracle_root="proof-media-1281":
     {{PYTHON}} scripts/fidelity_gate/run_fidelity_gate.py {{quote(out)}} {{quote(oracle_root)}}
 
-# React native-evidence recipes were removed with the form-renderer.
-# Frozen HTML preview is the print path. These names stay so operators
-# do not follow a silent just recipe into a deleted driver.
-[macos]
-native-evidence-macos:
-    @echo "Frozen HTML is the print path. The React native-evidence driver was removed."
-    @echo "This recipe stays non-promotional and cannot write form-release-evidence.json."
-    @exit 1
-
-[macos]
-native-evidence-macos-external:
-    @echo "Frozen HTML is the print path. The React native-evidence driver was removed."
-    @echo "This recipe stays non-promotional and cannot write form-release-evidence.json."
-    @exit 1
-
 # Install a built package (auto-detects available artifacts)
 # Usage: just install [format]
 # Formats: exe, msix (Windows) | app, pkg, dmg (macOS) | deb, tar (Linux)

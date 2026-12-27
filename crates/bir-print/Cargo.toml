@@ -12,10 +12,6 @@ sqlcipher = ["bir-core/sqlcipher"]
 # Evidence-only frozen-HTML rendering and WebKit PDF normalization. Shipped binaries leave this off.
 print-oracle = []
 
-[[bin]]
-name = "verify_certification_pdf"
-path = "src/bin/verify_certification_pdf.rs"
-
 [[test]]
 name = "frozen_inventory_digests"
 required-features = ["print-oracle"]

@@ -303,8 +303,7 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
         public_release = self.job("release")
         for artifact in ("*-Setup.exe", "*.msi", "*-windows-x86_64.zip", "SHA256SUMS-windows-x64.txt"):
             self.assertIn(f"artifacts/**/{artifact}", public_release)
-        # The Store's .msix is unsigned and cannot be sideloaded: never on the public release, nor its sums
-        # (windows_candidate_certification.py: public_release_allows_msix is False).
+        # The Store's .msix is unsigned and cannot be sideloaded: never on the public release, nor its sums.
         files = public_release.split("files: |", maxsplit=1)[1].split("\n\n", maxsplit=1)[0]
         self.assertNotIn(".msix", files)
         self.assertNotIn("SHA256SUMS-windows-*", files)

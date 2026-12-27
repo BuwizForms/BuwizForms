@@ -54,5 +54,5 @@ Status legend:
 | macOS / iOS / Linux / Windows `print-overrides` packaging & smoke checks | `justfile`, `packaging/linux/*`, `scripts/package_*` | Native `bir-sheet` PDF / `PageOps` | **done (deleted)** |
 | `print_sheet.rs` (`prepare_html_for`), `html-frozen/` readers, `hexuria/buwiz-forms-html` workflow checks | `crates/bir-app-api/src/print_sheet.rs`, `crates/bir-print/src/frozen_html.rs`, `.github/workflows/*` | Oracle reference inputs & release-gate policy tests | **oracle-only (retained)** |
 | Unused `libwebkit2gtk-4.1-dev` apt installs in CI | `.github/workflows/{ci,release,release-macos,bir}.yml` | Retired GPUI/WebKitGTK 4.1 print lane | **done (deleted)** |
-| `libwebkit2gtk-4.1-dev` in legacy HTML certification lane | `.github/workflows/html-candidate-certification.yml`, `scripts/setup-linux.sh`, `scripts/linux_candidate_certification.py` | Legacy HTML candidate certification lane | **oracle-only (retained)** |
+| `libwebkit2gtk-4.1-dev` in the Linux setup script | `scripts/setup-linux.sh` | None: no build uses it | **setup script only** |
 | Linux WebKitGTK 6.0 (`nsh.json` feature exclusion, CI apt, Linux packages, `scripts/setup-linux-nsh.sh`) | `nsh/nsh.json`, `.github/workflows/*`, `packaging/linux/*`, `scripts/setup-linux-nsh.sh` | Native GTK 4 without WebKitGTK | **linux-no-webkit (tracked separately)** |
