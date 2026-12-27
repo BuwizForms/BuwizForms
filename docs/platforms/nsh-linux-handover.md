@@ -9,7 +9,7 @@ WebKitGTK **6.0 / 2.42+**, GStreamer base/good plug-ins, D-Bus and fonts are req
 Ubuntu 22.04 and Debian 12 are not supported by these binaries. Build each architecture
 on its own runner (`ubuntu-24.04`, `ubuntu-24.04-arm`). Arch packages are x64 only.
 The NSH checkout must remain beside buwiz-forms at the pin in `.github/workflows/nsh.yml`.
-See [NSH development](nsh.md) and [machine setup](devin-environment.md) for source builds.
+See [NSH development](nsh.md) and [machine setup](machine-setup.md) for source builds.
 
 Never use a real filing database or credentials for a packaging smoke test. Set:
 

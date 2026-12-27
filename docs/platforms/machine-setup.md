@@ -1,26 +1,7 @@
-# Devin environment recipes
+# Setting up a machine
 
-Copy-paste setup for a Devin environment (or any fresh machine) that builds buwiz-forms and runs the NSH app in the
-Android emulator and the iOS simulator. Each platform is one block of a Devin blueprint; paste the blocks you need into
-the repository's blueprint (Settings > Environment, or ask Devin to "update the blueprint with
-docs/platforms/devin-environment.md").
-
-## On another Devin account
-
-[`devin-blueprint.yml`](devin-blueprint.yml) is the whole blueprint (Linux, macOS and Windows blocks) and is all you
-need to pass on. On the other account:
-
-1. Connect GitHub and give Devin access to the buwiz-forms repository (for example `BuwizForms/BuwizForms`).
-   `hexuria/nsh` is public, so it needs no access.
-2. Settings > Environment > buwiz-forms > Blueprint: paste `devin-blueprint.yml`, delete the blocks for platforms you
-   don't use, and save. Each block builds its own snapshot; the Windows Android build and the Linux NSH sidecar take
-   the longest.
-3. Start sessions on the platform you want (Linux is the default; pick macOS or Windows for the others). The
-   blueprint's `knowledge` entries tell each session how to start the apps, the emulator or Simulator, and
-   `just mock-account` for Sign in.
-
-No secrets are needed. The blueprint reads `scripts/setup-*.sh`/`.ps1`, `just mock-account` and `nsh/kit-pins.toml`
-from the checked-out branch, so that branch must include them.
+What a fresh machine needs to build buwiz-forms and run the NSH app on the desktop, in the Android emulator and in the
+iOS Simulator. No secrets are needed. The set-up scripts read `nsh/kit-pins.toml` from the checked-out branch.
 
 | Platform | Desktop app | Android emulator | iOS simulator |
 | --- | --- | --- | --- |
@@ -41,19 +22,18 @@ agent skill (`SKILL.md`, `performance.md`) from
 instead; a `.commit` file there records which one. `--check` reports both; `--no-impeccable` (`-NoImpeccable` on
 Windows) skips both. The general scripts do not install the verification tools themselves.
 
-The Linux blueprint block adds them: it installs `valgrind` in `initialize`, and its `maintenance` installs a prebuilt
-`cargo-binstall` (the newest release needs a newer Rust than this repo pins) and runs `impeccable setup host
---with-kani`. Maintenance also sets `IMPECCABLE_BACKEND=host` in the environment on every build because impeccable's Docker toolbox ships an older Rust than `rust-toolchain.toml`, so toolbox runs
-cannot build this workspace. `impeccable doctor` then shows every tool on the host except TLC, which needs Java and
-the TLA+ tools jar and is not installed.
+To add them on Linux: install `valgrind` (`sudo apt-get install -y valgrind`), put the pinned prebuilt
+`cargo-binstall` in place with `ensure_cargo_binstall` from `scripts/lib/prebuilt.sh` (the newest release needs a newer
+Rust than this repo pins), then run `IMPECCABLE_BACKEND=host impeccable setup host --with-kani`. Keep
+`IMPECCABLE_BACKEND=host` in the environment: impeccable's Docker toolbox ships an older Rust than `rust-toolchain.toml`,
+so toolbox runs cannot build this workspace. `impeccable doctor` then shows every tool on the host except TLC, which
+needs Java and the TLA+ tools jar and is not installed.
 
 The gpui-agent CLI version lives in `nsh/kit-pins.toml`; its compatibility mirror `GPUI_AGENT_CLI_VERSION` and the remaining versions and digests live in `scripts/impeccable.pin`. Move the impeccable CLI with
 `scripts/update-prebuilt-pins.py` (see "Prebuilt tools" below) and edit the skill commit or cargo-binstall version
-there; nothing else hard-codes them. Linux maintenance re-downloads `cargo-binstall` when its pin moves, runs
-`scripts/setup-impeccable.sh`, and re-syncs the host tools when the CLI or `cargo-binstall` version changes; elsewhere
-re-run the platform's setup script. On Linux and macOS, if Cargo's install directory (`$CARGO_INSTALL_ROOT/bin`, else
-`$CARGO_HOME/bin`, else `~/.cargo/bin`) is not on `PATH`, the setup scripts add it for their own run and warn you to
-add it to your shell profile.
+there; nothing else hard-codes them. After a pin moves, run the platform's setup script again. On Linux and macOS, if
+Cargo's install directory (`$CARGO_INSTALL_ROOT/bin`, else `$CARGO_HOME/bin`, else `~/.cargo/bin`) is not on `PATH`,
+the setup scripts add it for their own run and warn you to add it to your shell profile.
 
 ## Prebuilt tools
 
@@ -88,8 +68,8 @@ from source, because its release archives are glibc builds.
 The gpui-agent CLI version lives in `nsh/kit-pins.toml` (`gpui_agent_version`, mirrored as `GPUI_AGENT_CLI_VERSION`, separate from the app's `gpui-agent`
 library pin because recipes can need a newer CLI); its release digests live in `scripts/impeccable.pin`. The other
 prebuilt pins live in `scripts/impeccable.pin`: `IMPECCABLE_VERSION` and `IMPECCABLE_SKILL_COMMIT` for impeccable,
-and `CARGO_BINSTALL_VERSION` plus the two `CARGO_BINSTALL_SHA256_*_linux_musl` digests for the Linux blueprint's
-impeccable host setup. macOS and Windows do not download cargo-binstall.
+and `CARGO_BINSTALL_VERSION` plus the two `CARGO_BINSTALL_SHA256_*_linux_musl` digests for
+impeccable's host setup on Linux. macOS and Windows do not download cargo-binstall.
 
 To bump `gpui-agent-cli`, `impeccable` or `just` after its release is published, run `scripts/update-prebuilt-pins.py` with
 the tool and version, for example `python3 scripts/update-prebuilt-pins.py gpui-agent-cli 0.4.2`. The script reads the
@@ -148,11 +128,21 @@ The iOS Simulator shares the host's localhost; start `just mock-account &`
 before `nsh run --target ios`, with no port forwarding. Keep the account mock
 running alongside `mock-bir` and `mock-relay` when testing both sign-in and filing.
 
+## macOS (desktop and iOS Simulator)
+
+`scripts/setup-macos.sh` installs the desktop toolchain, the iOS Rust targets, the NSH checkout and the `nsh` tool. The
+desktop app is `just nsh-run`. For the Simulator, with the mock BIR and the mock relay running, from `nsh/`:
+
+```sh
+SIMCTL_CHILD_BIR_RELAY_URL=http://127.0.0.1:8787 SIMCTL_CHILD_EBIR_TEST_ENV=1 SIMCTL_CHILD_BUWIZ_NO_KEYCHAIN=1 \
+  SIMCTL_CHILD_BIR_AUTH_BYPASS=1 SIMCTL_CHILD_BIR_SFTP_DRY_RUN=1 nsh run --target ios
+```
+
 ## Linux (desktop and Android)
 
 Use separate explicit development ports so starting Android does not replace
-the desktop's remembered NSH development session. With the blueprint's sidecar
-installed, launch each in its own terminal:
+the desktop's remembered NSH development session. With the sidecar from
+`scripts/setup-linux-nsh.sh` installed, launch each in its own terminal:
 
 ```sh
 # Cairo avoids stale pixels in the NSH GTK window.
@@ -161,7 +151,7 @@ installed, launch each in its own terminal:
 
 With the Android emulator running:
 
-The blueprint provisions the SDK/emulator and installs the pinned NSH Android
+`scripts/setup-linux-nsh.sh` provisions the SDK/emulator and installs the pinned NSH Android
 development runtime under `~/BuwizNsh/tools/runtime/android/dev`. The sidecar
 bakes `BUWIZ_ANDROID_DEV_ENV='EBIR_TEST_ENV=1;BUWIZ_NO_KEYCHAIN=1;BIR_SFTP_DRY_RUN=1'`
 into the Android app so it uses a scratch database, disables the keychain, and
@@ -190,7 +180,7 @@ booted API 35 in about two minutes and reached the app's first screen in about 1
    `nsh android release runtime` at the pin. Both are copies with the commit in `nsh-ref`. `nsh package` takes the
    release one even for a development build. Never link a runtime into an NSH checkout's build folder, and never run
    `nsh update`, which replaces the tool with Longbridge's latest release: either one makes every later check a check
-   of another NSH than the pin. On a Devin machine, whose `~/.gitconfig` sends GitHub through Devin's git proxy, the
+   of another NSH than the pin. Where `~/.gitconfig` sends GitHub through a git proxy, the
    container fetches with the git CLI and without that file (`CARGO_NET_GIT_FETCH_WITH_CLI=true`,
    `GIT_CONFIG_GLOBAL=/dev/null`): the proxy's sign-in does not work in the container, and Cargo's first fetch failed
    there. The script sets this itself; a wrapper patched by hand is replaced when the script runs again.
@@ -232,53 +222,39 @@ A machine that only builds and packages Android (no nested virtualization, so no
 unavailable emulator acceleration is then a warning, and the NSH command line and the Android runtime are still set up.
 It sets `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `ANDROID_NDK_HOME`, `JAVA_HOME` and `LIBCLANG_PATH` machine-wide and enables
 the Windows Hypervisor Platform feature, which the emulator needs for acceleration. That feature takes effect after a
-reboot. The blueprint's `initialize` steps run setup and launch during the same build boot, so the launch step
-uses `-SkipIfRebootPending`: when acceleration is unavailable and WHPX awaits a reboot, it prints a restart notice
+reboot. To run setup and launch in one go before that reboot, give the launcher
+`-SkipIfRebootPending`: when acceleration is unavailable and WHPX awaits a reboot, it prints a restart notice
 and succeeds without packaging or launching. False or missing CPU virtualization flags are inconclusive under a
 hypervisor: the launcher warns that VT-x could not be verified before the reboot, rather than rejecting the build.
 `HypervisorPresent` alone does not prove nested virtualization is exposed. The post-reboot acceleration check remains
 mandatory; deferral is not proof that the emulator will work. Setup records the current Windows boot time, so this deferral expires
-after a reboot (including a session VM booting from the snapshot). Run the normal launcher from the startup knowledge
+after a reboot (including a VM booting from a snapshot). Run the normal launcher
 after boot. For a direct launch on the setup machine, run `Restart-Computer` first, then rerun
 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-android-windows.ps1`.
-Without the build-only switch, a pending reboot stops the launcher with that instruction; other acceleration failures
+Without that switch, a pending reboot stops the launcher with that instruction; other acceleration failures
 remain errors, even with the switch.
 
-```yaml
-runs-on: windows
-shell: powershell
-initialize:
-  - name: desktop toolchain (VS Build Tools, Rust, OpenSSL, just, Perl, NASM)
-    run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup-windows.ps1
-  - name: Android SDK, NDK, emulator and AVD
-    run: |
-      $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
-      powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup-android-windows.ps1
-      exit $LASTEXITCODE
-  - name: package and launch Android with the mock account server
-    run: |
-      $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
-      powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-android-windows.ps1 -SkipIfRebootPending
-      exit $LASTEXITCODE
-knowledge:
-  - name: startup
-    contents: |
-      Android: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-android-windows.ps1
-      Desktop app (separate process, repository root):
-        $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
-        $env:OPENSSL_DIR = [Environment]::GetEnvironmentVariable('OPENSSL_DIR','User')
-        $env:OPENSSL_LIB_DIR = [Environment]::GetEnvironmentVariable('OPENSSL_LIB_DIR','User')
-        $env:BUWIZ_NO_KEYCHAIN=1; $env:EBIR_TEST_ENV=1; $env:BIR_SFTP_DRY_RUN=1; just run
-  - name: test
-    contents: |
-      cargo test -p bir-core ; $env:Path = "$HOME\BuwizNsh\tools\bin;$env:Path" ; cd nsh ; nsh check -v ; nsh build
+Run both scripts in an administrator PowerShell, then open a new window so the new PATH applies:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup-windows.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup-android-windows.ps1
+```
+
+Then, from the repository root:
+
+```powershell
+# Android, with the mock account server
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-android-windows.ps1
+# Desktop app, in a window of its own
+$env:BUWIZ_NO_KEYCHAIN=1; $env:EBIR_TEST_ENV=1; $env:BIR_AUTH_BYPASS=1; $env:BIR_SFTP_DRY_RUN=1; just run
 ```
 
 The Android app does not read the shell's safety variables at runtime: they are baked into the APK through
 `BUWIZ_ANDROID_DEV_ENV` (or a private `dev.env`), as `docs/relay.md` describes. Never bake secrets into it.
 
-Each step is a new process, so steps after the first reload `Path` from the registry to see what the earlier steps
-installed. The scripts self-elevate only when not already elevated; Devin builds run as Administrator.
+An automated set-up that runs each step in a new process reloads `Path` from the registry first, to see what the earlier
+steps installed. The scripts self-elevate only when not already elevated.
 
 Setup checks out `kit_ref` from `nsh/kit-pins.toml`, rebuilds the CLI when the pin changes, installs all three
 Android Rust targets on toolchain 1.99.0, and runs `cargo xtask android --dev` and
@@ -295,9 +271,9 @@ set `PERL=C:/tools/msys64/usr/bin/perl.exe`, unset `PERL5LIB`, set
 limits debug artifacts. Strawberry/Git Perl do not work for Android OpenSSL builds.
 Host-side dependencies use `X86_64_PC_WINDOWS_MSVC_OPENSSL_NO_VENDOR=1` and the user-scope
 OpenSSL directories. New Windows shells must reload both directories, not only PATH.
-The ENVRC generator converts Devin's Git Bash `/c/...` filename to a native Windows path
-before writing quoted exports with forward-slash values because Devin's envrc
-is sourced by Git Bash; bare Windows paths containing spaces or backslashes are not shell-safe.
+When `$ENVRC` names a file, `setup-android-windows.ps1` also writes the variables there as quoted
+exports with forward-slash values, for a Git Bash that sources it; a `/c/...` filename is converted
+to a native Windows path first; bare Windows paths containing spaces or backslashes are not shell-safe.
 
 `setup-android-windows.ps1 -Run` chains setup and launch. The run helper removes non-x86_64
 libraries, strips libnsh.so, zipaligns, signs with the standard debug key, then uses
@@ -314,12 +290,3 @@ screen timeout is extended to thirty minutes for recording. Local taxpayer onboa
 remains a user choice after cloud account sign-in.
 Never use real credentials with the mock. Logs and APKs persist under
 `~/BuwizNsh/android-windows`. Both emulator and mock server remain running.
-
-## Without Devin
-
-Run the same scripts by hand in an administrator PowerShell, then open a new window so the new PATH applies:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1
-powershell -ExecutionPolicy Bypass -File scripts\setup-android-windows.ps1
-```
