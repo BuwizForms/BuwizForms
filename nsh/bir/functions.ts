@@ -116,7 +116,6 @@ export const cloud_pin_reset_start = (...args: Parameters<typeof Host.cloud_pin_
 export const cloud_pin_reset_verify = (...args: Parameters<typeof Host.cloud_pin_reset_verify>): ReturnType<typeof Host.cloud_pin_reset_verify> =>
   Door.callAsync("cloud_pin_reset_verify", args) as unknown as ReturnType<typeof Host.cloud_pin_reset_verify>;
 
-
 export const copy_setup_from = (...args: Parameters<typeof Host.copy_setup_from>): ReturnType<typeof Host.copy_setup_from> =>
   Door.call("copy_setup_from", args) as ReturnType<typeof Host.copy_setup_from>;
 
@@ -158,7 +157,6 @@ export const delete_taxpayer = (...args: Parameters<typeof Host.delete_taxpayer>
 
 export const delete_verification_paper = (...args: Parameters<typeof Host.delete_verification_paper>): ReturnType<typeof Host.delete_verification_paper> =>
   Door.callAsync("delete_verification_paper", args) as unknown as ReturnType<typeof Host.delete_verification_paper>;
-
 
 export const dismiss_update = (...args: Parameters<typeof Host.dismiss_update>): ReturnType<typeof Host.dismiss_update> =>
   Door.call("dismiss_update", args) as ReturnType<typeof Host.dismiss_update>;
