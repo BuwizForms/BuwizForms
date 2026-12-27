@@ -4074,7 +4074,7 @@ fn form_1701_schedules_4_and_6_follow_the_itemized_gate() {
 
 /// The whole table: every Schedule 3.A/4/6 input box, in every regime, both
 /// columns, single and joint. Expected state is the official rule the
-//  compute chain enforces (see form-review/check/1701-gates): graduated
+/// compute chain enforces: graduated
 /// boxes open under graduated rates either method, itemized boxes only
 /// graduated + itemized, column B only on a joint return with the spouse in
 /// the regime. At main this fails on 61 boxes.
