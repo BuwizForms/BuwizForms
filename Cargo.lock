@@ -644,6 +644,7 @@ dependencies = [
  "bir-core",
  "bir-print",
  "bir-sheet-test-fixtures",
+ "flate2",
  "glifo",
  "image",
  "jsonschema",
