@@ -84,6 +84,27 @@ test("special characters are escaped, and no line is longer than 75 bytes", () =
   }
 });
 
+test("the file keeps the format's rules (RFC 5545): line ends, the head, and what each event must have", () => {
+  const file = calendarFile([row(), row({ form_code: "0619E", due_date: "2026-09-15" })], now);
+  expect(file.replace(/\r\n/g, "").match(/[\r\n]/)).toBeNull();
+  expect(file.endsWith("END:VCALENDAR\r\n")).toBe(true);
+  const all = lines(file);
+  expect(all.slice(0, 3)).toEqual(["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Buwiz//Buwiz Forms//EN"]);
+  const events = all.join("\n").split("BEGIN:VEVENT\n").slice(1).map((e) => e.split("\nEND:VEVENT")[0]!.split("\n"));
+  expect(events.length).toBe(2);
+  for (const event of events) {
+    const once = (rule: RegExp) => expect(event.filter((line) => rule.test(line)).length).toBe(1);
+    once(/^UID:[0-9a-f]{16}@buwiz-forms$/);
+    once(/^DTSTAMP:\d{8}T\d{6}Z$/);
+    once(/^DTSTART;VALUE=DATE:\d{8}$/);
+    once(/^DTEND;VALUE=DATE:\d{8}$/);
+    once(/^SUMMARY:/);
+    once(/^BEGIN:VALARM$/);
+    once(/^ACTION:DISPLAY$/);
+    once(/^END:VALARM$/);
+  }
+});
+
 test("the file's name says the year, and the month when one is shown", () => {
   expect(calendarFileName(2026)).toBe("BIR deadlines 2026.ics");
   expect(calendarFileName(2026, 1)).toBe("BIR deadlines January 2026.ics");
