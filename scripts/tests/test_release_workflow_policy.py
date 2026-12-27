@@ -75,7 +75,7 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
         self.assertIn('git rev-parse "refs/tags/$GITHUB_REF_NAME^{commit}"', preflight)
         self.assertIn('= "$GITHUB_SHA"', preflight)
         self.assertIn(
-            "git ls-files --error-unmatch Cargo.lock package-lock.json",
+            "git ls-files --error-unmatch Cargo.lock",
             preflight,
         )
         self.assertIn(r"^v[0-9]+\.[0-9]+\.[0-9]+$", preflight)
@@ -163,7 +163,7 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
         self.assertNotIn('NSH_VERSION="$(awk', preflight)
         self.assertIn('"$TAG_VERSION" != "$NSH_VERSION"', preflight)
         self.assertIn("nsh/nsh.json version $NSH_VERSION", preflight)
-        self.assertIn("Cargo.lock package-lock.json nsh/Cargo.lock", preflight)
+        self.assertIn("Cargo.lock nsh/Cargo.lock", preflight)
         self.assertEqual(self.justfile.count("scripts/set_release_version.py"), 2)
         build_macos = self.job("build-macos", self.macos_workflow)
         self.assertIn("needs: preflight", build_macos)
