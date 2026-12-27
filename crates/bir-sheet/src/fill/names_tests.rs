@@ -172,7 +172,9 @@ fn a_rate_prints_with_one_percent_sign() {
 
 /// The print classes exactly the TIN and ATC joins listed in
 /// `identifier-joins.tsv`, which the print parity test reads whole from the
-/// page: a change to the classing is a change of that list.
+/// page: a change to the classing is a change of that list. A key of the list
+/// a sheet names as not printed (the header of a page that carries nothing
+/// else) has no join.
 #[test]
 fn identifier_classing_matches_the_pinned_list() {
     let pinned: BTreeSet<(String, String)> =
@@ -185,16 +187,26 @@ fn identifier_classing_matches_the_pinned_list() {
             })
             .collect();
     let mut classed = BTreeSet::new();
+    let mut unprinted = BTreeSet::new();
     for slug in embedded_slugs() {
         let sheet = embedded_sheet(slug).expect("a committed sheet");
+        for key in sheet
+            .writer_cells
+            .not_joined
+            .iter()
+            .flat_map(|row| &row.writer_keys)
+        {
+            unprinted.insert((slug.to_string(), key.clone()));
+        }
         for join in &sheet.writer_cells.joins {
             if is_identifier_cell(&join.writer_key, join.printed.as_deref()) {
                 classed.insert((slug.to_string(), join.writer_key.clone()));
             }
         }
     }
-    assert_eq!(classed, pinned);
     assert_eq!(pinned.len(), 300);
+    let pinned: BTreeSet<_> = pinned.difference(&unprinted).cloned().collect();
+    assert_eq!(classed, pinned);
 }
 
 /// The forms whose official page brackets a negative amount; every other
