@@ -3,9 +3,8 @@
 # system bus (a container or headless host has no logind and no real system bus; glib honours
 # DBUS_SYSTEM_BUS_ADDRESS), the app follows XDG_SESSION_ID=e2elock's session object, and this script emits the
 # same org.freedesktop.login1.Session.Lock signal the desktop's locker would, after the first recipe passes.
-# Proof of run-20261203-main/: the lock suite and the close-and-reopen drive below.
 set -uo pipefail
-cd "$(dirname "$0")/../../.."
+cd "$(dirname "$0")/../.."
 export BUWIZ_NO_KEYCHAIN=1 EBIR_TEST_ENV=1 BIR_SFTP_DRY_RUN=1 XDG_SESSION_ID=e2elock GSK_RENDERER=cairo
 unset BIR_AUTH_BYPASS
 
