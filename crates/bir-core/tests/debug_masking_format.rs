@@ -9,8 +9,6 @@ const ADDRESS: &str = "1 Invented Street";
 const PHONE: &str = "09170000000";
 const EMAIL: &str = "juana@example.com";
 const TIN_TAIL: &str = "789-000";
-const ACCESS_TOKEN: &str = "invented-access-token";
-const REFRESH_TOKEN: &str = "invented-refresh-token";
 
 fn assert_masked<T: Debug>(type_name: &str, value: &T) {
     let debug = format!("{value:?}");
@@ -623,29 +621,6 @@ fn core_data_debug_output_masks_invented_taxpayer_values() {
         },
     );
 
-    assert_masked(
-        "ProfileCalendarLink",
-        &bir_core::db::ProfileCalendarLink {
-            profile_tin: TIN.to_string(),
-            google_calendar_id: "invented-calendar".to_string(),
-            calendar_name: NAME.to_string(),
-            enabled: true,
-            last_synced_at: None,
-            last_error: Some(format!("{NAME} {EMAIL}")),
-        },
-    );
-    assert_masked(
-        "CalendarEventLink",
-        &bir_core::db::CalendarEventLink {
-            profile_tin: TIN.to_string(),
-            obligation_key: "2551Q".to_string(),
-            google_event_id: "invented-event".to_string(),
-            content_hash: String::new(),
-            taxable_year: 2024,
-            form_code: "2551Q".to_string(),
-            period_label: "Q1".to_string(),
-        },
-    );
     assert_masked(
         "EffectiveYearFacts",
         &bir_core::tax_profile::EffectiveYearFacts {

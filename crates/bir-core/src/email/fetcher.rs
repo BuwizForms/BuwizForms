@@ -918,7 +918,6 @@ fn receipt_body_log_fingerprint(body: &str) -> (usize, String) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::db::AlertRecordOutcome;
 
     const INBOX: &str = "filer@example.com";
 

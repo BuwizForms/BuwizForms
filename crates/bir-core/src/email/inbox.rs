@@ -503,7 +503,7 @@ mod tests {
     #[test]
     fn receipt_confirms_jane_when_juan_reads_the_inbox() {
         let db = Database::open_in_memory_for_tests().expect("in-memory db");
-        let mut juan = profile("000", "Juan");
+        let juan = profile("000", "Juan");
         save(&db, juan);
         db.verify_mailbox_for_tests(SHARED_INBOX);
 

@@ -783,7 +783,6 @@ impl Database {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::db::ProfileCalendarLink;
     use tempfile::NamedTempFile;
 
     fn listing_test_profile(seg1: &str) -> TaxpayerProfile {

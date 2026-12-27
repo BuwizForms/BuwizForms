@@ -2594,7 +2594,7 @@ mod tests {
     fn the_schema_of_a_current_database_reads_as_the_current_version() {
         let conn = test_conn();
         migrate_database(&conn).unwrap();
-        assert_eq!(version_by_shape(&conn).unwrap(), CURRENT_MIGRATION_VERSION);
+        assert_eq!(version_by_shape(&conn).unwrap(), SHAPE_MARKS[0].0);
         let versions: Vec<i32> = SHAPE_MARKS.iter().map(|mark| mark.0).collect();
         assert!(
             versions.windows(2).all(|pair| pair[0] > pair[1]),
@@ -2795,7 +2795,7 @@ mod tests {
             let version: i32 = conn
                 .pragma_query_value(None, "user_version", |row| row.get(0))
                 .unwrap();
-            assert_eq!(version, 32);
+            assert_eq!(version, CURRENT_MIGRATION_VERSION);
             let letter: (String, i64, i64, i64, Option<i64>, String, Vec<u8>) = conn
                 .query_row(
                     "SELECT access, test, is_new, read_unsent, amended, match_state, raw_mail
