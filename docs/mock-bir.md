@@ -22,7 +22,7 @@ just mock-bir --delay 12 --delay-at close      # be slow
 the non-default `mock-bir` feature, so none of it is linked into the app).
 At start it prints the folder paths, the host key fingerprint, and the
 environment values the app needs. It also writes those values to
-`target/mock-bir/app.env`, which `just mock-bir-app` reads. Ctrl-C stops it
+`target/mock-bir/app.env`, which `just mock-relay` reads. Ctrl-C stops it
 and removes `app.env`.
 
 It prints one line per event: connection, login (accepted or refused),
@@ -77,110 +77,17 @@ copy of the database, throw the copy away and make a new one.
 
 ## Point the app at it
 
-### Make a copy of the database
+The end-to-end tests in `crates/bir-core/src/mock_bir_e2e.rs` drive the app's
+own transport and queue worker against the mock. A running mock relay hands its
+files on to the mock ([relay.md](relay.md)).
 
-Quit the app first (tray menu, Quit), so the database is not being written.
-Then copy the database files to a folder outside the app's data folder:
+**Never point the installed app at the mock.** A release build ignores
+`BIR_DATABASE_PATH` (single-room mode exists only in debug builds and test
+environments), so it opens the live data folder, not a copy.
 
-```sh
-mkdir -p ~/BuwizMock
-cp "$HOME/Library/Application Support/dev.goldcoders.bir/bir_data.db"* ~/BuwizMock/
-```
-
-The `*` copies `bir_data.db` and, if present, its `-wal` and `-shm` files.
-The NSH app's database is plain SQLite, so the copy opens without a
-keychain item. Do not copy the legacy app's database from
-`~/Library/Group Containers/group.dev.goldcoders.bir`: it is
-SQLCipher-encrypted and the NSH app refuses it.
-
-Before the first run, know what the copy holds:
-
-- **Queued returns in the copy are sent to the mock the moment the app
-  starts.** That is the point, but only if the mock values are in place
-  before launch. `just mock-bir-app` makes sure of that.
-- Confirmation-email tracking in the copy uses your real
-  mailbox. The inbox poll only reads. Turn
-  tracking off in the copy if you do not want that (it cannot confirm a mock
-  filing anyway, see below).
-- Do not set `EBIR_TEST_ENV`: it forces a dry run (nothing reaches the mock).
-
-### Installed app (refused since accounts-and-lock A1)
-
-**`just mock-bir-app` refuses to run.** Since accounts-and-lock A1 a release
-build ignores `BIR_DATABASE_PATH` (single-room mode exists only in debug
-builds and test environments), so the installed app would open the live data
-folder, not the copy, against the mock. The recipe needs rework; the
-`LSEnvironment` route below has the same problem and must not be used either.
-What follows describes the recipe as it was.
-
-With the mock running in one terminal:
-
-```sh
-just mock-bir-app ~/BuwizMock/bir_data.db
-# another install location:
-just mock-bir-app ~/BuwizMock/bir_data.db "/Applications/Buwiz Forms.app"
-```
-
-The recipe refuses a database inside the app's data folder, refuses a mock
-that is not listening, refuses a non-loopback host, clears any other
-`BIR_SFTP_*` or dry-run value (including ones from `.env`), then starts the
-bundle's executable with `BIR_DATABASE_PATH` and the values from
-`target/mock-bir/app.env`. It is the same as:
-
-```sh
-BIR_DATABASE_PATH=~/BuwizMock/bir_data.db \
-BIR_SFTP_HOST=127.0.0.1 BIR_SFTP_PORT=2222 \
-BIR_SFTP_USERNAME=mock-filer BIR_SFTP_PASSWORD=mock-password-not-a-bir-secret \
-BIR_SFTP_HOST_KEY_SHA256=<fingerprint the mock printed> \
-"/Applications/Buwiz Forms.app/Contents/MacOS/eBIRForms"
-```
-
-Then queue a return as usual. The mock prints the connection, the login and
-the file; the app shows the return as Submitted. Quit the app to finish.
-Going back to normal needs nothing: open the app from Finder or the Dock as
-usual and it uses the real database and the real BIR path again.
-
-### Dev run
-
-There is no `nsh-run` form of this test. `just nsh-run` deliberately exports
-`EBIR_TEST_ENV=1` and `BIR_SFTP_DRY_RUN=1`, and either one forces the
-transport's dry run even when a loopback `BIR_SFTP_HOST` is set. Use
-`just mock-bir-app` for an end-to-end mock submission with the database copy.
-
-### Installed app opened from Finder (`LSEnvironment`, do not use since A1)
-
-A release build ignores `LSEnvironment:BIR_DATABASE_PATH` too, so this opens
-the live data folder. Kept for the record only.
-
-Possible, but riskier: if Launch Services does not apply the values, a
-release build with no `BIR_SFTP_HOST` sends queued returns to the **real
-BIR**, and the worker starts at launch, before you can check. Prefer
-`just mock-bir-app`. If you still want it, with the app quit:
-
-```sh
-PLIST="/Applications/Buwiz Forms.app/Contents/Info.plist"
-/usr/libexec/PlistBuddy -c "Add :LSEnvironment dict" "$PLIST"
-/usr/libexec/PlistBuddy -c "Add :LSEnvironment:BIR_DATABASE_PATH string $HOME/BuwizMock/bir_data.db" "$PLIST"
-/usr/libexec/PlistBuddy -c "Add :LSEnvironment:BIR_SFTP_HOST string 127.0.0.1" "$PLIST"
-/usr/libexec/PlistBuddy -c "Add :LSEnvironment:BIR_SFTP_PORT string 2222" "$PLIST"
-/usr/libexec/PlistBuddy -c "Add :LSEnvironment:BIR_SFTP_USERNAME string mock-filer" "$PLIST"
-/usr/libexec/PlistBuddy -c "Add :LSEnvironment:BIR_SFTP_PASSWORD string mock-password-not-a-bir-secret" "$PLIST"
-/usr/libexec/PlistBuddy -c "Add :LSEnvironment:BIR_SFTP_HOST_KEY_SHA256 string <fingerprint>" "$PLIST"
-# Editing Info.plist breaks the signature: sign again, as `just _package-mac` does.
-codesign --force --options runtime --entitlements entitlements.dev.plist --sign - "/Applications/Buwiz Forms.app"
-/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/Buwiz Forms.app"
-```
-
-The new signature can make macOS ask once whether the app may use its
-keychain item; allow it. After launching, check the values reached the
-process before queueing anything:
-
-```sh
-ps -Eww -p "$(pgrep -x eBIRForms)" | tr ' ' '\n' | grep -E '^(BIR_SFTP_HOST|BIR_DATABASE_PATH)='
-```
-
-To go back: quit the app, `/usr/libexec/PlistBuddy -c "Delete :LSEnvironment" "$PLIST"`,
-sign and `lsregister -f` again as above (or reinstall the app).
+`just nsh-run` sends nothing to the mock: it exports `EBIR_TEST_ENV=1` and
+`BIR_SFTP_DRY_RUN=1`, and either one forces the transport's dry run even when
+a loopback `BIR_SFTP_HOST` is set.
 
 ## The confirmation step
 
@@ -217,7 +124,7 @@ receipt matching rules are exercised for real. What that leaves out: the
 IMAP connection and login, the sender search, HTML-only messages, and the
 delay before BIR's email arrives.
 
-In the installed app, a return sent to the mock **stays Submitted**. A real
+In the app, a return sent to the mock **stays Submitted**. A real
 BIR email for the same period cannot confirm it either: it was received
 before this queue authorization, so the timing rule ignores it.
 

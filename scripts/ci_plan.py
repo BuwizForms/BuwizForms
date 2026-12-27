@@ -62,14 +62,13 @@ CHECK_OS = {
 
 # Docs a Python script or script test reads are inputs to those tests, not plain docs. One list owns the rule;
 # scripts/tests/test_ci_plan.py scans the scripts and fails when one reads a docs path missing here. A trailing
-# slash is a prefix: check_fix_order_goal.py reads the local findings files under docs/form-findings/.
+# slash is a prefix.
 SCRIPT_INPUT_DOCS = (
     "docs/platforms/devin-blueprint.yml",
     "docs/CI.md",
     "docs/platforms/devin-environment.md",
     "docs/proof/E2E.md",
     "docs/stores/apple/privacy-answers.md",
-    "docs/form-findings/",
 )
 
 
@@ -302,7 +301,7 @@ def decide(
     plan = dict(lane=lane, chosen_systems=[], check_systems=[], check_tests=False, nsh_check=False,
                 nsh_agent_check=False, scripts=False, scripts_windows=False, installer=False, validation_systems=[],
                 nsh_systems=[], screens=False, build=False, nsh_rust=False, core_plain=False, shards=[0], shard_count=1,
-                screens_filter="", docs_only=False, legacy_in_changes=False, legacy_guard=False)
+                screens_filter="", docs_only=False)
 
     if lane in ("quick", "suite"):
         seen = what_changed(changed)
@@ -349,9 +348,6 @@ def decide(
                     nsh_systems=list(SYSTEMS), shards=list(range(SHARDS)), shard_count=SHARDS)
         reasons.append("nightly run: everything on all three systems")
 
-    plan["legacy_in_changes"] = lane in ("quick", "suite") and plan["docs_only"]
-    plan["legacy_guard"] = (not ref.startswith("refs/heads/test/") and lane in ("quick", "suite", "manual", "nightly")
-                            and not plan["legacy_in_changes"])
     if not plan["screens"]:
         # Without screen tests only the lead shard has work.
         plan["shards"], plan["shard_count"] = [0], 1
@@ -406,8 +402,6 @@ def outputs(plan: dict) -> dict[str, str]:
         "lane": plan["lane"],
         "chosen_systems": ",".join(plan["chosen_systems"]),
         "docs_only": flag(plan["docs_only"]),
-        "legacy_in_changes": flag(plan["legacy_in_changes"]),
-        "legacy_guard": flag(plan["legacy_guard"]),
         "check": flag(bool(check)),
         "check_matrix": json.dumps({"include": check}, separators=(",", ":")),
         "nsh_check": flag(plan["nsh_check"]),

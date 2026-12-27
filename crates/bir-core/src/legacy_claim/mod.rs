@@ -1,8 +1,8 @@
 //! The legacy claim: the one `bir_data.db` of an install from before rooms becomes the room of the account that may
 //! open it (accounts-and-lock PLAN §A.3).
 //!
-//! **No call site in the app** (O2). Only this module's tests and the rehearsal harness call it; A3a adds the launch
-//! resume and the sign-in call, A3a-2 the legacy unlock page. Until then nothing here runs in a build that ships.
+//! **No call site in the app** (O2). Only this module's tests call it; A3a adds the launch resume
+//! and the sign-in call, A3a-2 the legacy unlock page. Until then nothing here runs in a build that ships.
 //!
 //! What it guarantees, step by step (PLAN §A.3.2):
 //! 1. **Start.** Signed in, not practice, not single-room mode, the legacy file there, its owner lock held through the
@@ -33,8 +33,6 @@ mod files;
 #[cfg(test)]
 pub(crate) mod fixtures;
 mod probe;
-#[cfg(test)]
-mod rehearsal;
 #[cfg(test)]
 mod tests;
 
