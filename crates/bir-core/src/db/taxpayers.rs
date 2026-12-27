@@ -1157,7 +1157,7 @@ fn active_codes(conn: &Connection, tin: &str, year: u16) -> Result<Vec<String>> 
 
 /// Every table keyed by a full TIN (`column` holds root + branch code).
 /// `profiles` and `taxpayers` are handled separately by the TIN move.
-const TIN_KEYED_TABLES: [(&str, &str); 13] = [
+const TIN_KEYED_TABLES: [(&str, &str); 11] = [
     ("form_drafts", "tin"),
     ("per_year_forms", "tin"),
     ("year_facts", "tin"),

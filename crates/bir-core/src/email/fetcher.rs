@@ -583,7 +583,10 @@ fn fetch_with_auth(
                 match parse_bir_receipt_email(&text_content, safe_html) {
                     Ok(receipt) => {
                         let authentication =
-                            crate::receipt_auth::authentication_verdict_for_message(body, host);
+                            crate::receipt_auth::authentication_verdict_for_message(
+                                body,
+                                imap_host(profile),
+                            );
                         let mut pending_notice = false;
                         if let Ok(db_guard) = lock_timing::lock(&db)
                             && let Ok((submission_receipt, _is_new)) = db_guard
