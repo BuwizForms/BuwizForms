@@ -73,9 +73,9 @@ TypeScript code:
 - Profiles, the PIN and authenticator-app lock, the calendar and the
   notifications drawer.
 - The light and dark theme (Cmd/Ctrl+T).
-- Dry-run mode for development (`BIR_SFTP_DRY_RUN`). Live filing is not in
-  any shipped build: the `direct-bir` cargo feature that would send to the
-  BIR itself is never enabled in them.
+- Dry-run mode for development (`BIR_SFTP_DRY_RUN`). The app
+  holds no code that files with the BIR itself; a release sends through the
+  Buwiz relay.
 - The frozen printed sheets.
 
 ## Security and privacy

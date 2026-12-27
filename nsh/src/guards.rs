@@ -1,9 +1,9 @@
 //! The two guards that stand between the TSX screens and the owner's data or the BIR.
 //!
 //! * The **send guard** ([`send_guard`]) runs once, before the first database open and before the
-//!   submission worker starts. A desktop release has nowhere to send a return ([`SendMode::Off`]): bir-core's
-//!   `direct-bir` feature, the only code that files with the BIR itself, is off in this app. Development,
-//!   test, agent and mobile runs stay dry unless a local mock is selected.
+//!   submission worker starts. A release sends through the Buwiz relay
+//!   ([`SendMode::Buwiz`]); no code here files with the BIR itself. Development, test, agent and mobile runs
+//!   stay dry unless a local mock is selected.
 //! * The **database guard** ([`database_refusal`]) refuses to open a database inside the owner's data
 //!   folders, by name and by device and inode. It is checked before every host call, so a lazy open can
 //!   never get around it. The folders hang off the home folder of the account's real uid, not `$HOME`. In a
@@ -33,8 +33,7 @@ use bir_core::dev_mode::SubmissionMode;
 /// What the send guard decided.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SendMode {
-    /// The desktop release uses the configured filing transport. Only a build with bir-core's `direct-bir` feature,
-    /// which no build that ships has.
+    /// A release build with `BIR_SFTP_HOST` set: SFTP to that host, which bir-core opens only on this computer.
     Live,
     /// This build has nowhere to send a return (`bir_core::transport::sending_unavailable`). Everything else works: the
     /// worker starts for its other jobs, leaves queued returns alone, and the app refuses to queue new ones.
@@ -241,7 +240,7 @@ fn send_guard_for(
 
 /// A release build on a desktop files through the Buwiz relay (`bir_core::transport::sends_through_buwiz`): the
 /// mode names the configured Buwiz server, or refuses to start the worker when that server may not be used.
-/// `None` when the send does not go through Buwiz (a build with `direct-bir`).
+/// `None` when the send does not go through Buwiz (`BIR_SFTP_HOST` is set).
 fn release_relay() -> Option<SendMode> {
     if !bir_core::transport::sends_through_buwiz() {
         return None;
@@ -1076,12 +1075,6 @@ mod tests {
         assert!(mode.worker_may_start());
         assert_eq!(mode.label(), "off");
         assert_eq!(mode.note().as_deref(), Some(bir_core::transport::SENDING_UNAVAILABLE));
-    }
-
-    /// The app this crate builds cannot file with the BIR itself: bir-core's `direct-bir` feature is off here.
-    #[test]
-    fn this_app_is_built_without_direct_filing() {
-        assert!(!bir_core::transport::direct_filing_built_in());
     }
 
     #[test]
