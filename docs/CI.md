@@ -185,9 +185,9 @@ verify.
 Both workflows take the same inputs (Actions tab, Run workflow, or `gh`):
 
 ```sh
-gh workflow run nsh.yml --repo eBIRForms/eBIRForms --ref feat/x \
+gh workflow run nsh.yml --repo BuwizForms/BuwizForms --ref feat/x \
   -f systems=macos -f suites=screens -f screens='screens/form/**' -f shard=all
-gh workflow run ci.yml --repo eBIRForms/eBIRForms --ref feat/x -f systems=all -f suites=validation
+gh workflow run ci.yml --repo BuwizForms/BuwizForms --ref feat/x -f systems=all -f suites=validation
 ```
 
 - `systems`: `all`, or a comma list of `linux`, `windows`, `macos`. On a branch the default is
@@ -279,7 +279,7 @@ just ci-batch-verify test/linux-windows/batch-412-415-418   # after the merges
   `just ci-batch` commands that run each half of the list, side by side on their own branches. Repeat on the red half.
 - `just ci-batch-merge <branch>` refuses unless the batch is green. It reads `main`'s sha and each pull request again
   from GitHub, refuses if any of them moved (or is no longer open, ready and based on `main`), and then prints the
-  `gh pr merge <n> --repo eBIRForms/eBIRForms --squash --match-head-commit <recorded sha>` commands in order. It runs
+  `gh pr merge <n> --repo BuwizForms/BuwizForms --squash --match-head-commit <recorded sha>` commands in order. It runs
   none of them: whoever merges (the maintainer, or the crew's conductor) runs them in that order.
 - `just ci-batch-verify <branch>`, after the merges, compares `main`'s tree hash with the batch's `Batch-Tree`: equal
   or not equal. Not equal means the batch's proof does not cover `main`; prove `main` itself (`just ci-main`).
