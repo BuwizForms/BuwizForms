@@ -242,8 +242,6 @@ class ScriptDocsPolicyTests(unittest.TestCase):
                 self.assertFalse(plan["nsh_check"])
                 self.assertTrue(plan["scripts"])
                 self.assertFalse(plan["docs_only"])
-                self.assertFalse(plan["legacy_in_changes"])
-                self.assertTrue(plan["legacy_guard"])
 
 
 class QuickLaneTests(unittest.TestCase):
@@ -264,18 +262,13 @@ class QuickLaneTests(unittest.TestCase):
                   "assets/brand/buwiz-forms.svg", "assets/badges/forms.svg", ".github/PULL_REQUEST.md")
         self.assert_quick(plan, check=False, nsh_check=False)
         self.assertTrue(plan["docs_only"])
-        self.assertTrue(plan["legacy_in_changes"])
-        self.assertFalse(plan["legacy_guard"])
         out = ci_plan.outputs(plan)
-        self.assertEqual((out["docs_only"], out["legacy_in_changes"], out["legacy_guard"]), ("true", "true", "false"))
+        self.assertEqual(out["docs_only"], "true")
 
     def test_docs_plus_one_non_docs_file_plans_as_today(self):
         plan = pr("docs/x.md", "crates/bir-core/src/lib.rs")
         self.assert_quick(plan, check=True, nsh_check=True)
         self.assertFalse(plan["docs_only"])
-        self.assertFalse(plan["legacy_in_changes"])
-        self.assertTrue(plan["legacy_guard"])
-        self.assertEqual(ci_plan.outputs(plan)["legacy_guard"], "true")
 
     def test_the_readme_and_its_pictures_are_docs(self):
         # #494: README.md with assets/readme/showcase.png ran every quick check as app code.
@@ -402,7 +395,7 @@ class ClosedAndDraftTests(unittest.TestCase):
         out = ci_plan.outputs(plan)
         for name in ("check", "nsh_check", "nsh_agent_check", "scripts", "scripts_windows", "installer", "validation",
                      "nsh_macos", "nsh_linux", "nsh_windows", "screens", "build", "nsh_rust", "core_plain", "linux_packages",
-                     "docs_only", "legacy_in_changes", "legacy_guard"):
+                     "docs_only"):
             self.assertEqual(out[name], "false", name)
         self.assertEqual(json.loads(out["check_matrix"]), {"include": []})
         self.assertEqual(json.loads(out["validation_matrix"]), [])
@@ -621,11 +614,6 @@ class TestLaneTests(unittest.TestCase):
         self.assertEqual(plan["check_systems"], [])
         self.assertEqual(plan["nsh_systems"], [])
         self.assertFalse(plan["installer"])
-        self.assertFalse(plan["legacy_in_changes"])
-        self.assertFalse(plan["legacy_guard"])
-
-    def test_a_manual_run_on_a_test_branch_keeps_the_legacy_guard_off(self):
-        self.assertFalse(manual(ref="refs/heads/test/linux/x")["legacy_guard"])
 
     def test_unknown_range_runs_every_suite_on_the_chosen_systems(self):
         plan = ci_plan.decide(event="push", ref="refs/heads/test/windows/x", changed=None)
@@ -902,7 +890,7 @@ class WorkflowTests(unittest.TestCase):
             with self.subTest(gate=gate_name):
                 gate = job(CI, gate_name)
                 self.assertIn("needs: [ changes, check, nsh-check, nsh-agent-check, windows-setup, scripts, scripts-windows, "
-                              "validation-rules-v1, validation-rules-v2, legacy-guard ]", gate)
+                              "validation-rules-v1, validation-rules-v2 ]", gate)
                 self.assertIn("SCRIPTS_WINDOWS: ${{ needs.scripts-windows.result }}", gate)
                 self.assertIn("WANT_SCRIPTS_WINDOWS: ${{ needs.changes.outputs.scripts_windows }}", gate)
                 self.assertIn('expect scripts-windows "$SCRIPTS_WINDOWS" "$WANT_SCRIPTS_WINDOWS"', gate)
@@ -968,18 +956,6 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("          PR_SYNC_LANE: none\n", plan)
         for name in ("nsh-macos", "nsh-linux", "nsh-windows", "core-plain-test", "linux-packages", "tests-ok"):
             self.assertIn("needs.plan.outputs", job(NSH, name), name)
-
-    def test_docs_only_legacy_scans_run_inside_changes_and_the_legacy_job_plans_nothing(self):
-        changes = job(CI, "changes")
-        for output in ("docs_only", "legacy_in_changes", "legacy_guard"):
-            self.assertIn(f"      {output}: ${{{{ steps.decide.outputs.{output} }}}}\n", changes)
-        for script in ("check_no_legacy_desktop.py", "check_no_bir_shell.py"):
-            self.assertIn(f"      if: steps.decide.outputs.legacy_in_changes == 'true'\n"
-                          f"      run: python3 -I scripts/{script}\n", changes)
-        guard = job(CI, "legacy-guard")
-        self.assertIn("needs.changes.outputs.legacy_guard == 'true'", guard)
-        for gate_name in ("ci-ok", "tests-ok"):
-            self.assertIn("WANT_LEGACY_GUARD: ${{ needs.changes.outputs.legacy_guard }}", job(CI, gate_name))
 
     def test_non_suite_labels_never_create_checks_named_ci_ok_or_tests_ok(self):
         gate = job(CI, "ci-ok")
@@ -1067,11 +1043,11 @@ class WorkflowTests(unittest.TestCase):
         assert needs is not None
         self.assertEqual([name.strip() for name in needs.group(1).split(",")],
                          ["changes", "check", "nsh-check", "nsh-agent-check", "windows-setup", "scripts", "scripts-windows",
-                          "validation-rules-v1", "validation-rules-v2", "legacy-guard"])
+                          "validation-rules-v1", "validation-rules-v2"])
         self.assertIn('[[ "$CHANGES" == success ]]', gate)
         self.assertIn(CI_OK_NAME, gate)
         for name in ("check", "nsh-check", "nsh-agent-check", "windows-setup", "scripts", "scripts-windows",
-                     "validation-rules-v1", "validation-rules-v2", "legacy-guard"):
+                     "validation-rules-v1", "validation-rules-v2"):
             self.assertIn(f"expect {name} ", gate)
         # Folded into ci-ok; nothing waits for a runner just to read two results.
         self.assertNotIn("\n  validation-rules:\n", CI)
@@ -1081,9 +1057,9 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn(CI_TESTS_OK_NAME, ci_gate)
         self.assertIn("always() && github.event_name == 'pull_request' && needs.changes.outputs.lane == 'suite'", ci_gate)
         self.assertIn("needs: [ changes, check, nsh-check, nsh-agent-check, windows-setup, scripts, scripts-windows, "
-                      "validation-rules-v1, validation-rules-v2, legacy-guard ]", ci_gate)
+                      "validation-rules-v1, validation-rules-v2 ]", ci_gate)
         for name in ("check", "nsh-check", "nsh-agent-check", "windows-setup", "scripts", "scripts-windows",
-                     "validation-rules-v1", "validation-rules-v2", "legacy-guard"):
+                     "validation-rules-v1", "validation-rules-v2"):
             self.assertIn(f"expect {name} ", ci_gate)
 
         plan_job = job(NSH, "plan")
@@ -1129,7 +1105,7 @@ class WorkflowTests(unittest.TestCase):
                             and "github.event_name == 'pull_request'" in condition)):
                     guarded.add(name)
         self.assertEqual(sorted(set(names) - guarded), [])
-        for name in ("changes", "legacy-guard", "ci-ok"):
+        for name in ("changes", "ci-ok"):
             self.assertIn(NOT_CLOSED_OR_DRAFT, job(CI, name), name)
 
     def test_quick_and_test_jobs_build_without_incremental_data(self):
