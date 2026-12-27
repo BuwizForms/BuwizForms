@@ -316,7 +316,9 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    # Cold: with no saved dependency builds the lead shard compiles about 3,100 crates before its tests, a little over
+    # two hours. Only main saves them, at the end of the job, so its first run on a new kit has to finish cold.
+    timeout-minutes: 180
     env:
       RUSTUP_TOOLCHAIN: "1.99.0"
       CARGO_INCREMENTAL: "0"
