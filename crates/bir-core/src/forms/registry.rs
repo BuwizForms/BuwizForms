@@ -3,7 +3,6 @@
 //! # Status
 //!
 //! This module is a **static data file**. Its primary active consumers are:
-//! - `news_fetcher::normalize_notice()` — matches article text against `FORM_REGISTRY` form codes
 //! - `dashboard.rs` — filters `FormArtifact` lists using `FilingFrequency`
 //!
 //! The eligibility helper functions (`forms_for_taxpayer`, `forms_for_profile`) are

@@ -9,7 +9,7 @@
 //
 // Shared helpers for controls (masks, date text, money text) live in nsh/ui (applyMask, formatMoney, shownDate,
 // parseTypedDate, formatMDY, DATE_ERROR ...): import them from "../../../ui", never re-implement them here.
-import type { Accessor, JSX, ViewRef } from "nsh";
+import type { Accessor, ViewRef } from "nsh";
 
 // ---------------------------------------------------------------- what controls/index.tsx exports (B2)
 //
@@ -18,12 +18,6 @@ import type { Accessor, JSX, ViewRef } from "nsh";
 //   export function RadioGroupControl(props: RadioGroupProps): JSX.Element;   // an item's radios
 //   export function ScheduleControl(props: ScheduleProps): JSX.Element;       // a schedule table, rows in a drawer/sheet
 // Testids: a box "fp-<key>", a radio "fp-<key>", a schedule "fp-table-<first key>", its row "fp-row-<first key>-<n>".
-/** The shape controls/index.tsx exports (type check only). */
-export interface ControlsModule {
-  FieldControl(props: FieldControlProps): JSX.Element;
-  RadioGroupControl(props: RadioGroupProps): JSX.Element;
-  ScheduleControl(props: ScheduleProps): JSX.Element;
-}
 
 // ---------------------------------------------------------------- the schema (forms/forms-schema.json, via bir.screen_form_schema)
 

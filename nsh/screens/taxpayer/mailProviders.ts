@@ -11,8 +11,6 @@ export interface MailProvider {
   disabled?: boolean;
 }
 
-export const SSL_PORT_GUIDANCE = "use the provider's SSL/TLS port";
-
 export const MAIL_PROVIDERS: MailProvider[] = [
   {
     key: "gmail",
