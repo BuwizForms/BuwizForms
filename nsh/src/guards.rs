@@ -491,7 +491,7 @@ pub fn account_home() -> Option<PathBuf> {
     }
 }
 
-/// Where the NSH app keeps its own data (bir-core's `platform::data_dir` of the plain build): the default under
+/// Where the NSH app keeps its own data (bir-core's `platform::data_dir`): the default under
 /// `home` (macOS and iOS `Library/Application Support`, Windows `AppData\Local`, elsewhere `.local/share`), and where the
 /// variable the app reads (`LOCALAPPDATA` on Windows, an absolute `XDG_DATA_HOME` elsewhere off macOS) moves it.
 pub fn app_data_folders(home: &Path) -> Vec<PathBuf> {

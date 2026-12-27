@@ -124,7 +124,7 @@ MACHINERY_TESTS = {
     ("nsh/src/guards.rs", "the_protected_folders_ignore_userprofile"),
     ("nsh/src/print.rs", "a_failed_print_or_save_is_written_to_the_log_and_a_cancel_is_not"),
     ("nsh/src/lib.rs", "android_status_uses_injected_directory_without_a_reactive_runtime"),
-    ("nsh/src/lib.rs", "bir_core_is_built_as_plain_sqlite_with_the_nsh_data_folder"),
+    ("nsh/src/lib.rs", "bir_core_keeps_plain_sqlite_in_the_nsh_data_folder"),
 }
 
 

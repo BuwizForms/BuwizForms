@@ -53,6 +53,8 @@ pub mod crypto;
 pub mod db;
 pub mod dev_mode;
 pub mod email;
+pub mod email_sign_in;
+pub mod env_file;
 pub mod export;
 pub mod filing_queue;
 pub mod form;
@@ -61,19 +63,11 @@ pub mod forms;
 pub mod google_calendar;
 pub mod http_timeouts;
 pub mod import;
+pub mod install_id;
 pub mod integration;
 pub mod ipc;
 pub mod job_display;
-pub mod test_env;
-#[cfg(any(test, feature = "test-support"))]
-pub mod test_fixtures;
-// Its master-key half (`resolve_master_key`, `KeyMode`, add-only writes) is
-// used only by the SQLCipher build; Google Calendar uses the rest in both.
-pub mod email_sign_in;
-pub mod env_file;
-pub mod install_id;
 #[cfg(target_os = "macos")]
-#[cfg_attr(not(feature = "sqlcipher"), allow(dead_code))]
 mod keychain;
 pub mod legacy_claim;
 pub mod legacy_migration;
@@ -105,6 +99,9 @@ pub mod send_in_flight;
 pub mod session_epoch;
 pub mod sqlcipher_import;
 pub mod tax_profile;
+pub mod test_env;
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_fixtures;
 #[cfg(test)]
 pub(crate) mod test_logs;
 pub mod time_utils;

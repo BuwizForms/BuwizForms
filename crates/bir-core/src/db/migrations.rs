@@ -1069,7 +1069,7 @@ const SHAPE_MARKS: &[(i32, &str, Option<&str>)] = &[
 /// `user_version` 0, read from its schema.
 ///
 /// SQLCipher's `sqlcipher_export` copies the schema and the rows but not
-/// `user_version`, so a database the encrypted build restored from a backup,
+/// `user_version`, so a database version 0.1 restored from a backup,
 /// and the database inside every backup archive it exported, says 0 whatever
 /// its schema is. Read as "legacy, version 1", such a copy had every
 /// migration run over it again, and the one-time data steps (the v8 and v9
@@ -2758,7 +2758,7 @@ mod tests {
 
     /// A copy of a current database that lost its `user_version` (what
     /// `sqlcipher_export` leaves: every restore and every backup archive of
-    /// the encrypted build) is not migrated again from the start: the forms a
+    /// version 0.1) is not migrated again from the start: the forms a
     /// person set for a year stay as they set them. Before, the v8 and v9
     /// backfills replaced them with generated rows.
     #[test]
@@ -4814,7 +4814,7 @@ mod tests {
         let db = crate::db::Database {
             conn,
             _owner_lock: None,
-            reader_key: None,
+            may_open_reader: false,
         };
         let taxpayers = db.list_taxpayers().unwrap();
         let summary: Vec<_> = taxpayers

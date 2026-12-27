@@ -893,7 +893,7 @@ jobs:
           cargo build --manifest-path .nsh/rust-describe/Cargo.toml -p $hostPackage
 
 
-  # bir-core and bir-app-api with --no-default-features: the plain-SQLite build the NSH app ships (no sqlcipher).
+  # The tests of bir-core and bir-app-api on their own, built with the features the NSH app ships.
   # `just core-plain-test` sets the four safety variables itself. Linux, because it is the cheapest runner; the
   # system packages are a guess from the existing CI job's list and the dbus crate the keychain code pulls in.
   core-plain-test:

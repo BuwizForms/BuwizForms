@@ -1,5 +1,6 @@
-//! macOS keychain access for generic passwords: the SQLCipher master key and
-//! the Google Calendar OAuth credentials.
+//! macOS keychain access for generic passwords: the Google Calendar OAuth
+//! credentials, and the database key of version 0.1, read once to take its
+//! data over ([`crate::sqlcipher_import`]).
 //!
 //! Every operation goes to the Security framework in-process first and falls
 //! back to the `/usr/bin/security` CLI that earlier releases used exclusively.
@@ -10,15 +11,13 @@
 //! read may be refused until the user approves it.
 //!
 //! The decision logic is written against [`KeychainStore`] so the lookup
-//! order and the never-overwrite rules are unit-tested without a keychain.
+//! order is unit-tested without a keychain.
 
 use std::sync::mpsc;
 use std::time::Duration;
 
 /// `OSStatus` for "the specified item could not be found in the keychain".
 const ERR_SEC_ITEM_NOT_FOUND: i32 = -25300;
-/// `OSStatus` for "the specified item already exists in the keychain".
-const ERR_SEC_DUPLICATE_ITEM: i32 = -25299;
 
 /// How long a native keychain call may block before it is treated as
 /// unreadable. Native calls run on a helper thread so the caller (often the
@@ -51,14 +50,6 @@ pub(crate) enum Lookup {
     Unavailable(String),
 }
 
-/// Result of adding an item that must not already exist.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum AddOutcome {
-    Added,
-    AlreadyExists,
-    Failed(String),
-}
-
 /// Result of deleting an item.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum DeleteOutcome {
@@ -71,9 +62,6 @@ pub(crate) enum DeleteOutcome {
 pub(crate) trait KeychainStore {
     fn name(&self) -> &'static str;
     fn read(&self, service: &str, account: &str) -> Lookup;
-    /// Add an item, failing with [`AddOutcome::AlreadyExists`] rather than
-    /// replacing one that is already there.
-    fn add_new(&self, service: &str, account: &str, value: &str) -> AddOutcome;
     /// Create or replace an item.
     fn upsert(&self, service: &str, account: &str, value: &str) -> Result<(), String>;
     fn delete(&self, service: &str, account: &str) -> DeleteOutcome;
@@ -121,75 +109,6 @@ fn describe(lookup: &Lookup) -> String {
         Lookup::Unreadable(error) => error.clone(),
         Lookup::Unavailable(error) => format!("unavailable ({error})"),
     }
-}
-
-/// Whether [`resolve_master_key`] may create a key when none exists.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum KeyMode {
-    CreateIfMissing,
-    ExistingOnly,
-}
-
-/// Find the SQLCipher master key, creating one only on a genuine first run.
-///
-/// Data-loss rules this enforces:
-/// - an existing key is never replaced: a malformed or unreadable key is an
-///   error, and creation uses add-only calls that fail if an item exists;
-/// - a key is generated only when both stores agree it is absent
-///   ([`read_with_fallback`] returned [`Lookup::Missing`]).
-pub(crate) fn resolve_master_key(
-    native: &dyn KeychainStore,
-    legacy: &dyn KeychainStore,
-    service: &str,
-    account: &str,
-    mode: KeyMode,
-    generate: impl FnOnce() -> String,
-) -> Result<String, String> {
-    match read_with_fallback(native, legacy, service, account) {
-        Lookup::Found(hex_key) if hex_key.len() == 64 => Ok(hex_key),
-        // A key is present but malformed. Replacing it would destroy the
-        // only means of decrypting an existing database, so stop.
-        Lookup::Found(hex_key) => Err(format!(
-            "The SQLCipher master key in the keychain is {} characters, expected 64. \
-             Refusing to replace it - if it were regenerated the existing database \
-             could never be decrypted again.",
-            hex_key.len()
-        )),
-        Lookup::Unreadable(error) | Lookup::Unavailable(error) => Err(format!(
-            "Could not read the existing SQLCipher master key ({error}). Refusing to \
-             generate a replacement, because that would make the database permanently \
-             unreadable. If a keychain prompt appeared, approve it and retry."
-        )),
-        Lookup::Missing if mode == KeyMode::ExistingOnly => {
-            Err("Existing SQLCipher master key was not available: not found".to_string())
-        }
-        Lookup::Missing => {
-            let hex_key = generate();
-            match native.add_new(service, account, &hex_key) {
-                AddOutcome::Added => Ok(hex_key),
-                AddOutcome::AlreadyExists => Err(already_exists_error(native.name())),
-                AddOutcome::Failed(native_error) => {
-                    match legacy.add_new(service, account, &hex_key) {
-                        AddOutcome::Added => Ok(hex_key),
-                        AddOutcome::AlreadyExists => Err(already_exists_error(legacy.name())),
-                        AddOutcome::Failed(legacy_error) => Err(format!(
-                            "Failed to store master key in keychain: {}: {native_error}; {}: \
-                         {legacy_error}",
-                            native.name(),
-                            legacy.name()
-                        )),
-                    }
-                }
-            }
-        }
-    }
-}
-
-fn already_exists_error(store: &str) -> String {
-    format!(
-        "A SQLCipher master key appeared in the keychain ({store}) while a new one was \
-         being stored. Refusing to overwrite it; relaunch to use the existing key."
-    )
 }
 
 /// Create or replace an item: native first, CLI if the native write fails.
@@ -286,27 +205,6 @@ impl KeychainStore for NativeKeychain {
             }
         })
         .unwrap_or_else(|| Lookup::Unreadable(TIMED_OUT.to_string()))
-    }
-
-    fn add_new(&self, service: &str, account: &str, value: &str) -> AddOutcome {
-        if keychain_off() {
-            return AddOutcome::Failed(KEYCHAIN_OFF.to_string());
-        }
-        let (service, account, value) = (service.to_owned(), account.to_owned(), value.to_owned());
-        bounded(move || {
-            use security_framework::os::macos::keychain::SecKeychain;
-            // `SecKeychainAddGenericPassword` never modifies an existing item;
-            // it fails with errSecDuplicateItem instead.
-            let result = SecKeychain::default().and_then(|keychain| {
-                keychain.add_generic_password(&service, &account, value.as_bytes())
-            });
-            match result {
-                Ok(()) => AddOutcome::Added,
-                Err(error) if error.code() == ERR_SEC_DUPLICATE_ITEM => AddOutcome::AlreadyExists,
-                Err(error) => AddOutcome::Failed(status_text(error)),
-            }
-        })
-        .unwrap_or_else(|| AddOutcome::Failed(TIMED_OUT.to_string()))
     }
 
     fn upsert(&self, service: &str, account: &str, value: &str) -> Result<(), String> {
@@ -435,38 +333,6 @@ impl KeychainStore for SecurityCli {
         ))
     }
 
-    fn add_new(&self, service: &str, account: &str, value: &str) -> AddOutcome {
-        if keychain_off() {
-            return AddOutcome::Failed(KEYCHAIN_OFF.to_string());
-        }
-        // Deliberately NOT -U ("update if exists"): without it the add fails
-        // rather than overwrites.
-        match Self::run(&[
-            "add-generic-password",
-            "-s",
-            service,
-            "-a",
-            account,
-            "-w",
-            value,
-        ]) {
-            Ok(output) => {
-                let stderr = Self::stderr(&output);
-                // `security add-generic-password` reports an existing item on
-                // stderr but may still exit 0, so the status alone cannot be
-                // trusted here.
-                if stderr.contains("already exists") {
-                    AddOutcome::AlreadyExists
-                } else if output.status.success() {
-                    AddOutcome::Added
-                } else {
-                    AddOutcome::Failed(stderr)
-                }
-            }
-            Err(error) => AddOutcome::Failed(format!("could not run: {error}")),
-        }
-    }
-
     fn upsert(&self, service: &str, account: &str, value: &str) -> Result<(), String> {
         if keychain_off() {
             return Err(KEYCHAIN_OFF.to_string());
@@ -521,7 +387,6 @@ mod tests {
     struct Fake {
         name: &'static str,
         read: Lookup,
-        add: AddOutcome,
         upsert: Result<(), String>,
         delete: DeleteOutcome,
         calls: RefCell<Vec<String>>,
@@ -532,7 +397,6 @@ mod tests {
             Self {
                 name,
                 read,
-                add: AddOutcome::Added,
                 upsert: Ok(()),
                 delete: DeleteOutcome::Deleted,
                 calls: RefCell::new(Vec::new()),
@@ -545,7 +409,7 @@ mod tests {
             self.calls
                 .borrow()
                 .iter()
-                .any(|call| call.starts_with("add") || call.starts_with("upsert"))
+                .any(|call| call.starts_with("upsert"))
         }
     }
 
@@ -556,10 +420,6 @@ mod tests {
         fn read(&self, _: &str, _: &str) -> Lookup {
             self.calls.borrow_mut().push("read".into());
             self.read.clone()
-        }
-        fn add_new(&self, _: &str, _: &str, value: &str) -> AddOutcome {
-            self.calls.borrow_mut().push(format!("add {value}"));
-            self.add.clone()
         }
         fn upsert(&self, _: &str, _: &str, value: &str) -> Result<(), String> {
             self.calls.borrow_mut().push(format!("upsert {value}"));
@@ -573,10 +433,6 @@ mod tests {
 
     fn unreadable() -> Lookup {
         Lookup::Unreadable("denied".into())
-    }
-
-    fn resolve(native: &Fake, legacy: &Fake, mode: KeyMode) -> Result<String, String> {
-        resolve_master_key(native, legacy, SERVICE, ACCOUNT, mode, || OTHER.to_string())
     }
 
     // ---- lookup order ----
@@ -637,125 +493,6 @@ mod tests {
                 Lookup::Unreadable(_)
             ));
         }
-    }
-
-    // ---- master key: never overwrite, never generate over an unreadable key ----
-
-    #[test]
-    fn existing_key_is_returned_and_nothing_is_written() {
-        let native = Fake::new("native", Lookup::Found(VALID.into()));
-        let legacy = Fake::new("cli", Lookup::Missing);
-        assert_eq!(
-            resolve(&native, &legacy, KeyMode::CreateIfMissing),
-            Ok(VALID.into())
-        );
-        assert!(!native.wrote() && !legacy.wrote());
-    }
-
-    #[test]
-    fn legacy_key_is_returned_and_not_migrated_or_rewritten() {
-        let native = Fake::new("native", unreadable());
-        let legacy = Fake::new("cli", Lookup::Found(VALID.into()));
-        assert_eq!(
-            resolve(&native, &legacy, KeyMode::CreateIfMissing),
-            Ok(VALID.into())
-        );
-        assert!(!native.wrote() && !legacy.wrote());
-    }
-
-    #[test]
-    fn unreadable_key_is_an_error_and_no_key_is_generated() {
-        for (native_read, legacy_read) in [
-            (unreadable(), Lookup::Missing),
-            (unreadable(), unreadable()),
-            (Lookup::Missing, unreadable()),
-            (unreadable(), Lookup::Unavailable("no binary".into())),
-        ] {
-            let native = Fake::new("native", native_read);
-            let legacy = Fake::new("cli", legacy_read);
-            let mut generated = false;
-            let result = resolve_master_key(
-                &native,
-                &legacy,
-                SERVICE,
-                ACCOUNT,
-                KeyMode::CreateIfMissing,
-                || {
-                    generated = true;
-                    OTHER.to_string()
-                },
-            );
-            assert!(result.is_err());
-            assert!(!generated, "must not generate over an unreadable key");
-            assert!(!native.wrote() && !legacy.wrote());
-        }
-    }
-
-    #[test]
-    fn malformed_key_is_an_error_and_is_not_replaced() {
-        let native = Fake::new("native", Lookup::Found("abc".into()));
-        let legacy = Fake::new("cli", Lookup::Missing);
-        assert!(resolve(&native, &legacy, KeyMode::CreateIfMissing).is_err());
-        assert!(!native.wrote() && !legacy.wrote());
-    }
-
-    #[test]
-    fn genuine_first_run_adds_natively_without_overwrite() {
-        let native = Fake::new("native", Lookup::Missing);
-        let legacy = Fake::new("cli", Lookup::Missing);
-        assert_eq!(
-            resolve(&native, &legacy, KeyMode::CreateIfMissing),
-            Ok(OTHER.into())
-        );
-        assert_eq!(
-            native.calls(),
-            vec!["read".to_string(), format!("add {OTHER}")]
-        );
-        assert!(!legacy.wrote());
-    }
-
-    #[test]
-    fn native_add_failure_falls_back_to_cli_add() {
-        let mut native = Fake::new("native", Lookup::Missing);
-        native.add = AddOutcome::Failed("sandbox".into());
-        let legacy = Fake::new("cli", Lookup::Missing);
-        assert_eq!(
-            resolve(&native, &legacy, KeyMode::CreateIfMissing),
-            Ok(OTHER.into())
-        );
-        assert!(legacy.calls().contains(&format!("add {OTHER}")));
-        assert!(!native.calls().iter().any(|c| c.starts_with("upsert")));
-        assert!(!legacy.calls().iter().any(|c| c.starts_with("upsert")));
-    }
-
-    #[test]
-    fn a_key_that_appears_during_creation_is_never_overwritten() {
-        let mut native = Fake::new("native", Lookup::Missing);
-        native.add = AddOutcome::AlreadyExists;
-        let legacy = Fake::new("cli", Lookup::Missing);
-        assert!(resolve(&native, &legacy, KeyMode::CreateIfMissing).is_err());
-        assert!(!legacy.wrote(), "must not retry the write elsewhere");
-
-        let mut native = Fake::new("native", Lookup::Missing);
-        native.add = AddOutcome::Failed("x".into());
-        let mut legacy = Fake::new("cli", Lookup::Missing);
-        legacy.add = AddOutcome::AlreadyExists;
-        assert!(resolve(&native, &legacy, KeyMode::CreateIfMissing).is_err());
-    }
-
-    #[test]
-    fn existing_only_mode_never_creates() {
-        let native = Fake::new("native", Lookup::Missing);
-        let legacy = Fake::new("cli", Lookup::Missing);
-        assert!(resolve(&native, &legacy, KeyMode::ExistingOnly).is_err());
-        assert!(!native.wrote() && !legacy.wrote());
-
-        let native = Fake::new("native", unreadable());
-        let legacy = Fake::new("cli", Lookup::Found(VALID.into()));
-        assert_eq!(
-            resolve(&native, &legacy, KeyMode::ExistingOnly),
-            Ok(VALID.into())
-        );
     }
 
     // ---- calendar credentials: upsert and delete ----
@@ -825,10 +562,6 @@ mod tests {
                 let name = store.name();
                 assert_eq!(store.read(service, account), Lookup::Missing, "{name} read");
                 assert!(
-                    matches!(store.add_new(service, account, "x"), AddOutcome::Failed(_)),
-                    "{name} add_new"
-                );
-                assert!(
                     store.upsert(service, account, "x").is_err(),
                     "{name} upsert"
                 );
@@ -838,16 +571,6 @@ mod tests {
                     "{name} delete"
                 );
             }
-            // A master key is never created through them either.
-            let result = resolve_master_key(
-                &NativeKeychain,
-                &SecurityCli,
-                service,
-                account,
-                KeyMode::CreateIfMissing,
-                || VALID.to_string(),
-            );
-            assert!(result.is_err(), "no key is generated: {result:?}");
         });
     }
 }

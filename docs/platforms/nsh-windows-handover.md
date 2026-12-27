@@ -188,13 +188,13 @@ Pass: exit code 0, no warning lines (every warning is a finding), and `nsh\.nsh\
 Step "03-rust-tests" { cargo test --manifest-path Cargo.toml --no-fail-fast }
 ```
 
-Pass: every `test result` line says `ok` and 0 failed. Nobody has run these on Windows; write down each failure with its first assertion line. The test `bir_core_is_built_as_plain_sqlite_with_the_nsh_data_folder` (`nsh/src/lib.rs:154`) fails if bir-core was built with sqlcipher; the gate is `cargo tree -e features -i libsqlite3-sys --manifest-path Cargo.toml`, which must show no `bundled-sqlcipher` (comment in `nsh/Cargo.toml`).
+Pass: every `test result` line says `ok` and 0 failed. Nobody has run these on Windows; write down each failure with its first assertion line. The test `bir_core_keeps_plain_sqlite_in_the_nsh_data_folder` (`nsh/src/lib.rs`) checks that a new database is plain SQLite in the app's own folder.
 
 **4.4 Plain-SQLite core tests** (`just core-plain-test` is `[unix]`; this is its PowerShell form, from the repository root; CI runs it on Ubuntu only):
 
 ```powershell
 Set-Location $Repo
-Step "04-core-plain" { cargo test -p bir-core --no-default-features; cargo test -p bir-app-api --no-default-features }
+Step "04-core-plain" { cargo test -p bir-core; cargo test -p bir-app-api }
 ```
 
 Pass: both finish with 0 failed. (For orientation: `cargo test -p bir-app-api` with default features passed 666 tests on the Mac per the PR body; the plain count is not known.)
