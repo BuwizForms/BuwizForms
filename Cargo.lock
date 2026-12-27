@@ -561,13 +561,11 @@ dependencies = [
 name = "bir-print"
 version = "1.0.3"
 dependencies = [
- "bir-core",
  "bir-sheet",
  "lopdf 0.34.0",
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "tempfile",
  "thiserror",
 ]
 

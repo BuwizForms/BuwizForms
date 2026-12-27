@@ -17,8 +17,6 @@ python3 scripts/kit_pins.py get kit_ref
 grep -n 'gpui-agent' Cargo.toml nsh/Cargo.toml
 ```
 
-One more repository feeds the app: hexuria/buwiz-forms-html, the source of the frozen print sheets, owned by the `forms` role. CI checks out its default branch (`.github/workflows/ci.yml`). Only the maintainer merges there.
-
 ## The order of a cross-repo change
 
 A change that spans repositories lands one step at a time, each step merged and released before the next starts:

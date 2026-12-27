@@ -21,8 +21,11 @@ portable corpus audit. It reads all 659 JSON files, performs the 43-form
 structural audit, and validates the 520 legacy-v1 JSON documents separately
 from the 139 v2 JSON documents. The `rules/ir/v2` and `rules/schema/v2`
 documents use cross-file Draft 2020-12 references and are also checked by
-`rtk npm run rules:check`. The per-form audit records the exact verification
+`rtk cargo run --locked -p bir-rules-codegen -- check`. The per-form audit records the exact verification
 command used.
+
+`guides/<form>.txt` holds the words of the guide BIR prints with a form, for the
+11 forms whose rules or messages quote it ("BIR's 1707-2021 guide").
 
 ## Repository ownership and runtime consumption
 

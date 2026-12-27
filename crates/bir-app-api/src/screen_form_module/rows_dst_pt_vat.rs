@@ -13,7 +13,7 @@
 //!   classification, ATC and rate (sheets/2553-1999.json: Pagcor
 //!   OT010 5%, Clark Development Corporations OT011 5%, Special/Regular
 //!   Economic/Free Port Zone Enterprises OT011 5%, Others OT012), and the
-//!   print fills only their amounts (writer-cells.json rule: "rows 14-17
+//!   print fills only their amounts (the sheet's note: "rows 14-17
 //!   expose only some columns"), next to that static text. So a new entry
 //!   on rows 14-17 is that row's printed entry: typing a blank row's
 //!   taxable amount gives it its printed ATC through `Form2553Draft::set_atc`

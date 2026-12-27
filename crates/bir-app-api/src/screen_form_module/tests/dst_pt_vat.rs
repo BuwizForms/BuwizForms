@@ -1761,10 +1761,9 @@ fn pr4_form_2550m_row_4_atc_is_the_drafts() {
 }
 
 /// 2550M manual-3: page 1 prints the TIN and branch in item 4's combs
-/// (bir-print's Rust-side SHEET_JOINS; the frozen writer-cells.json leaves
+/// (added to the sheet's own joins; BIR's list leaves
 /// them out) and items 5 and 10 one digit per box (their writer_cells
-/// joins); the print fill's own test is bir-print's
-/// filled_document_2550m_prints_the_tin_and_one_character_per_box).
+/// joins).
 #[test]
 fn pr4_form_2550m_print_carries_the_tin_rdo_and_zip_of_the_draft() {
     setup();
@@ -2860,6 +2859,8 @@ fn form_2000_a_worked_out_tax_due_may_be_typed_over() {
         ("15%", "Same rate as original instrument"),
     ]
     .map(|(share, words)| {
+        let guide = include_str!("../../../../../rules/guides/2000-dst-2018.txt");
+        assert!(guide.contains(words), "the guide says {words}");
         format!(
             "BIR's program takes {share} of the tax base. The guide on the form says “{words}”. If your tax is different, type it over this amount."
         )

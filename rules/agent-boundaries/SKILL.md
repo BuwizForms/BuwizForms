@@ -66,7 +66,7 @@ rtk cargo run --locked -p bir-rules-codegen -- validate-v1
 rtk cargo run --locked -p bir-rules-codegen -- audit
 rtk cargo run --locked -p bir-rules-codegen -- roll-pin --rule-set-id <id> --dry-run
 rtk cargo run --locked -p bir-rules-codegen -- build-2550q-bindings
-rtk npm run rules:check
+rtk cargo run --locked -p bir-rules-codegen -- check
 rtk cargo test --locked -p bir-rules -p bir-rules-codegen
 rtk cargo test --locked -p bir-core form_2550q
 ```

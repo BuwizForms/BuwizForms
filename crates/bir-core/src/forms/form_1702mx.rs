@@ -451,7 +451,7 @@ impl Form1702MXDraft {
         // Overlay every official field value onto the sheet-aligned print map
         // so all joined schedules (Part II Items 14-16 and Schedules 1-10) print
         // the exact official values, skipping only official keys that
-        // `1702mx-2018c/writer-cells.json` does not yet join or list in `not_joined`.
+        // `sheets/1702mx-2018c.json` does not yet join or list in `not_joined`.
         let untouched_amount_keys = self.untouched_amount_print_keys();
         for (k, v) in self.to_official_field_map() {
             if k == "frm1702MX:drpPg3Sc1I11CB" || k.starts_with("frm1702MX:txtPg6Sc6_SubTotal") {

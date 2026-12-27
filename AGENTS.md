@@ -18,7 +18,7 @@ crates/bir-app-api       the API the screens call; native print coordination (na
 crates/bir-rules*        the validation-rules corpus tooling
 nsh/                     the app: TSX screens over a Rust crate. Read nsh/AGENTS.md before changing it.
 forms/, rules/           form definitions and the official form's rules, with evidence
-html-frozen/             reference HTML sheets, read by tests only (not embedded in shipped builds)
+sheets/                  the printed forms, one JSON file each. docs/FORMS.md says how to correct one.
 agent-recipes/           gpui-agent recipes; agent-recipes/e2e/ holds the e2e suites
 scripts/                 setup, CI planning, the batch tool, the e2e runner; scripts/tests/ tests them
 docs/                    platform pages, CI (docs/CI.md), proof (docs/proof/E2E.md), versioning

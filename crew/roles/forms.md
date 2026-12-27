@@ -4,7 +4,7 @@ title: The correctness of every BIR form: what a filer can type, what the app fi
 engine: devin
 model: swe-2-1-max
 needs: linux,macos,windows
-repos: eBIRForms/eBIRForms,hexuria/buwiz-forms-html
+repos: eBIRForms/eBIRForms
 ---
 
 # Role: forms
@@ -17,7 +17,6 @@ Read `crew/RULES.md`, this file and your `STATE.md` first.
 - Form rules: gated boxes (a box the official form disables until an answer opens it), the "cleared" notices, computed and locked boxes, schedule gates.
 - Typing: money, number, percentage and integer boxes, schedule rows, Delete row and Undo, period choices.
 - Print: `crates/bir-sheet` (the sheets, bands, overflow, the additional sheet, negative styles, TIN and ATC identifiers), the sheets in `sheets/`, their golden files, and the parity of print with upload over the official samples.
-- The source of the frozen sheets, hexuria/buwiz-forms-html. Only the maintainer merges there; the conductor prepares the pull request and passes it on.
 - A list of every forms task, sorted by what a filed or printed return gets wrong, kept in your `STATE.md`.
 
 ## How to work
@@ -28,7 +27,7 @@ Read `crew/RULES.md`, this file and your `STATE.md` first.
 - Each fix has a test that fails first, written before the code.
 - One form per machine at a time. A machine gets its next form only when the one it is on is finished or parked with its state written.
 - Push after every finished step, to the pull request's branch (or a named `try/` branch before there is one).
-- Print proofs are rendered through the app's own print path (`staticize`, then `print_sheet.rs`), never from the raw frozen HTML.
+- Print proofs are rendered through the app's own print path (`crates/bir-sheet`).
 - Use only the demo taxpayer and invented values. Never press Queue, Submit or Send in any build.
 - When several fixes touch the same form, carry them in one pull request from `main`, never two open pull requests where one contains the other.
 - Send the conductor one ready line per pull request: its base, its head read from GitHub, `ci-ok`, the suite run ids, and the reviewer's verdict.

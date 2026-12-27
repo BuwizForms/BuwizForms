@@ -38,7 +38,7 @@ none, but with `abort` a panic that a dependency would have caught ends the app.
 either way: 500 MB for the base module's compressed download, and a notice to users on mobile data above 200 MB
 ([Google's page](https://support.google.com/googleplay/android-developer/answer/9859372)).
 
-Printing on Android uses native `bir-sheet` PDF bytes handed to Android's `PrintDocumentAdapter` (no web view or `print-overrides/` files).
+Printing on Android uses native `bir-sheet` PDF bytes handed to Android's `PrintDocumentAdapter` (no web view).
 After a change under `nsh/android/src`, build its jar again from the repository root:
 
 ```sh

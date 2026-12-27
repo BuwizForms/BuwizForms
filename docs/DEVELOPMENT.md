@@ -47,10 +47,6 @@ We follow a "less is better" philosophy. You only need to remember a few core co
 - `just test` — Run all unit and integration test suites.
 - `just mock-bir` — A local mock of the BIR SFTP endpoint. See [mock-bir.md](mock-bir.md).
 
-**Reference HTML sheets:**
-- `html-frozen/` holds reference HTML sheets used only by tests; shipped binaries do not embed `html-frozen/` and print natively via `bir-sheet`.
-- Product CI checks out `hexuria/buwiz-forms-html` and runs `freeze_html.py --verify` plus `stamp_frozen_names.py --check-all` to keep oracle inputs valid.
-
 **Dependency Management:**
 - `just audit` — Check for security vulnerabilities in dependencies using the RustSec database.
 - `just outdated` — Display a list of dependencies that have newer versions available.
@@ -242,8 +238,7 @@ The **macOS** release job codesigns and notarizes the DMG. Configure these Repos
   here). See `nsh/AGENTS.md`.
 - `crates/bir-sheet/`: Native committed-sheet layout, canvas `PageOps`, rasterizer, and PDF painter (`write_pdf`).
 - `crates/bir-print/`: Native PDF validation/stamping (`pdf_output`).
-- `packages/form-specs/`: Paper/pagination specifications plus migration and release-evidence manifests.
-- `html-frozen/`: The HTML pages the sheets were made from. No code of the app reads their layout.
+- `sheets/`: The printed forms, one file each.
 
 ### Form Engine
 
@@ -254,24 +249,18 @@ Adding a new BIR tax form now crosses two separately gated tracks:
 2. **Print presentation** — the committed sheet `sheets/<form>.json`, drawn by
    `crates/bir-sheet/`. See "Native sheet printing" in [FORMS.md](FORMS.md).
 3. **Promotion evidence** — filing support changes only after the in-app gates
-   pass; the checks of the reference sheets run in CI (`freeze_html.py --verify` /
-   `stamp_frozen_names.py --check-all`).
+   pass.
 
-Each of these three concerns is machine-checked. Freeze `--verify` / `--check-all`
-states what a preview sheet must satisfy, `cargo run -p
+Each of these three concerns is machine-checked. `cargo test -p bir-sheet`
+states what a sheet must satisfy, `cargo run -p
 bir-rules-codegen -- status` states the validation-rules boundary conditions,
-and `npm run audit:no-legacy` states what must stay absent. Read those three
+and `python3 scripts/audit_no_legacy.py` states what must stay absent. Read those three
 rather than any prose description of them.
 
 ---
 
 ## Reference and Boundary Tooling
 
-- `scripts/reference/` — deterministic form provenance tooling.
-  `inventory_form.py` pins an exact revision, `prepare_official_reference.py`
-  renders a pinned official PDF into calibration-only rasters, and
-  `verify_form_conversion.py` audits a conversion at the `preview` and
-  `release` stages. Reference hashes are pinned in Rust.
 - `rules/agent-boundaries/` — the fail-closed boundary record for the 2550Q
   candidate rule set. `cargo run -p bir-rules-codegen -- status` asserts on its
   contents, so it is a safety contract rather than documentation.
@@ -279,7 +268,7 @@ rather than any prose description of them.
 Narrative design notes, migration research, and agent workflow definitions are
 maintained in a separate private repository and are deliberately not published
 here. Paths of the form `docs/...` in source comments refer to that repository.
-README and runbook examples use standard `npm`, `python3`, and `cargo` commands
+README and runbook examples use standard `python3` and `cargo` commands
 so developers can run the workflow without an agent-specific command wrapper.
 
 ---

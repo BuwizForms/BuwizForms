@@ -17,6 +17,7 @@ never merged (`crew/playbooks/ui-proof.md`).
 |---|---|
 | `docs/proof/1157` to `docs/proof/1236`, `form-review/`, `evidence/sign-in/` | `40824ba34` |
 | `docs/proof/oracle/` (the capture queue and its input steps), the reports of `docs/proof/814/`, `docs/proof/print-oracle/zero-defaults.md`, `docs/handover/` | `662b8bb24` |
+| `html-frozen/` (the HTML pages, guides and writer cells the sheets were made from; `forms/schema-overrides.json` cites them), `print-overrides/`, `scripts/reference/`, `packages/form-specs/`, `docs/nsh-forms/` | `60c8f1db` |
 | every other folder of `docs/proof/`, `proof/`, `evidence/accounts-and-lock/` | `884dfcb0a` |
 
 ```sh

@@ -74,7 +74,7 @@ will assign their unambiguous runtime IDs.
 12. Run the v2 audit and deterministic drift check:
 
     ```text
-    npm run rules:check
+    cargo run --locked -p bir-rules-codegen -- check
     ```
 
     The compiler emits deterministic executable Rust for the audited safe

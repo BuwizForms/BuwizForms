@@ -35,7 +35,7 @@ Columns:
   The form type is the official `formType` and PROD SFTP folder name.
 - **Queue** is the registry's `queue_submission` flag. "no" means the form
   cannot be queued (see below).
-- **Printed sheet** is the form slug (also the folder name under `html-frozen/` for reference comparisons in tests).
+- **Printed sheet** is the form slug, the name of its file in `sheets/`.
 
 | Code | Name | Revision | Form type | Queue | Official samples | Printed sheet |
 |---|---|---|---|---|---|---|
@@ -124,10 +124,6 @@ commit `fe86f57d`).
   flags.
 - There is no fallback renderer. A form that cannot print stays blocked with a
   diagnostic instead of switching to another document engine.
-- `packages/form-specs/form-migration-status.json` and
-  `form-release-evidence.json` are older than the registry. The migration file
-  lists 10 forms and was last changed on 19 July 2026. Do not read them as the
-  current list.
 
 ## Native sheet printing
 
@@ -150,9 +146,7 @@ write_pdf / raster`), validated and stamped by `crates/bir-print::pdf_output`.
 4. Official PDFs are used to compare by eye. They are not used to print.
 
 Platform print details are in [macOS](platforms/macos.md),
-[Windows](platforms/windows.md) and [Linux](platforms/linux.md). The HTML pages
-in `html-frozen/` are what the sheets were first made from; printing and the
-print tests do not read them.
+[Windows](platforms/windows.md) and [Linux](platforms/linux.md).
 
 ## Unverified
 
