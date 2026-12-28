@@ -125,33 +125,52 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    /// Each text is taken or refused exactly as the rules library does it, with
-    /// the same words. This comparison goes when the library leaves the app.
+    /// Which texts may name a row, and the exact words of each refusal.
     #[test]
-    fn row_names_are_taken_and_refused_like_the_library_does() {
+    fn row_names_are_taken_or_refused_with_fixed_words() {
         let long = "a".repeat(255);
-        let too_long = "a".repeat(256);
         for text in [
             "row-00000000000000000001",
             "a",
             "a_b.c:d/e-f",
             long.as_str(),
-            too_long.as_str(),
-            "",
-            "-row",
-            "row-",
-            "row 1",
-            "row\n1",
-            "rów1",
-            "ñ",
         ] {
-            let ours = StableInstanceId::parse(text).map(|id| id.to_string());
-            let library = bir_rules::StableInstanceId::parse(text).map(|id| id.to_string());
-            assert_eq!(
-                ours.map_err(|error| error.to_string()),
-                library.map_err(|error| error.to_string()),
-                "{text:?}"
-            );
+            assert_eq!(StableInstanceId::parse(text).unwrap().as_str(), text);
+        }
+        let too_long = "a".repeat(256);
+        for (text, words) in [
+            (
+                too_long.as_str(),
+                "stable instance ID must be no longer than 255 bytes",
+            ),
+            ("", "stable instance ID must not be empty"),
+            (
+                "-row",
+                "stable instance ID must start and end with an ASCII letter or digit",
+            ),
+            (
+                "row-",
+                "stable instance ID must start and end with an ASCII letter or digit",
+            ),
+            (
+                "row 1",
+                "stable instance ID contains invalid character ' ' at byte 3",
+            ),
+            (
+                "row\n1",
+                "stable instance ID contains invalid character '\\n' at byte 3",
+            ),
+            (
+                "rów1",
+                "stable instance ID contains invalid character 'ó' at byte 1",
+            ),
+            (
+                "ñ",
+                "stable instance ID must start and end with an ASCII letter or digit",
+            ),
+        ] {
+            let refused = StableInstanceId::parse(text).unwrap_err();
+            assert_eq!(refused.to_string(), words, "{text:?}");
         }
     }
 
@@ -185,15 +204,23 @@ mod tests {
             assert_eq!(serde_json::to_value(&value).unwrap(), saved);
             assert_eq!(serde_json::from_value::<RawValue>(saved).unwrap(), value);
         }
-        for other in [
-            json!({"state": "text"}),
-            json!({"state": "Text", "text": ""}),
-            json!({"state": "text", "text": "", "extra": 1}),
-            json!("text"),
+        for (other, words) in [
+            (json!({"state": "text"}), "missing field `text`"),
+            (
+                json!({"state": "Text", "text": ""}),
+                "unknown variant `Text`, expected `absent` or `text`",
+            ),
+            (
+                json!({"state": "text", "text": "", "extra": 1}),
+                "invalid value: string \"extra\", expected \"state\" or \"text\"",
+            ),
+            (
+                json!("text"),
+                "invalid type: string \"text\", expected adjacently tagged enum RawValue",
+            ),
         ] {
-            let ours = serde_json::from_value::<RawValue>(other.clone()).unwrap_err();
-            let library = serde_json::from_value::<bir_rules::RawValue>(other).unwrap_err();
-            assert_eq!(ours.to_string(), library.to_string());
+            let refused = serde_json::from_value::<RawValue>(other).unwrap_err();
+            assert_eq!(refused.to_string(), words);
         }
     }
 }
