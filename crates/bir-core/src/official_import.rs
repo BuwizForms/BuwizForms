@@ -73,11 +73,11 @@ impl ImportedSubmissionClient for NetworkSubmissionClient {
     fn submit<'a>(
         &'a self,
         form_type: &'a str,
-        tin: &'a str,
+        _tin: &'a str,
         filename: &'a str,
         payload: &'a [u8],
     ) -> Pin<Box<dyn Future<Output = Result<(), TransportError>> + Send + 'a>> {
-        Box::pin(submit_iaf(form_type, tin, filename, payload))
+        Box::pin(submit_iaf(form_type, filename, payload))
     }
 }
 

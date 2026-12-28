@@ -104,7 +104,7 @@ MACHINERY_TESTS = {
     ("crates/bir-core/src/db/mod.rs", "a_thread_started_for_this_one_runs_under_its_database_name_when_given_it"),
     ("crates/bir-core/src/dev_mode.rs", "with_the_keychain_off_no_test_server_password_is_found_or_stored"),
     ("crates/bir-core/src/email_sign_in.rs", "with_the_keychain_off_the_pending_request_is_a_private_file_until_cleared"),
-    ("crates/bir-core/src/keychain.rs", "with_the_keychain_off_the_real_stores_find_nothing_and_store_nothing"),
+    ("crates/bir-core/src/keychain.rs", "with_the_keychain_off_the_real_stores_find_nothing"),
     ("crates/bir-core/src/logging.rs", "shell_job_output_masks_tins_in_output_log_and_warn_line"),
     ("crates/bir-core/src/logging.rs", "shell_job_secret_spanning_a_newline_is_masked"),
     ("crates/bir-core/src/mock_bir_e2e.rs", "run_worker"),
@@ -121,7 +121,7 @@ MACHINERY_TESTS = {
     ("nsh/src/guards.rs", "the_protected_folders_ignore_userprofile"),
     ("nsh/src/print.rs", "a_failed_print_or_save_is_written_to_the_log_and_a_cancel_is_not"),
     ("nsh/src/lib.rs", "android_status_uses_injected_directory_without_a_reactive_runtime"),
-    ("nsh/src/lib.rs", "bir_core_is_built_as_plain_sqlite_with_the_nsh_data_folder"),
+    ("nsh/src/lib.rs", "bir_core_keeps_plain_sqlite_in_the_nsh_data_folder"),
 }
 
 

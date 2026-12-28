@@ -142,25 +142,25 @@ headless-agent-test:
     cargo test --locked -p bir-cli
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
-# bir-core and bir-app-api tests in the plain-SQLite build the NSH app ships (no sqlcipher), with the four safety variables:
+# bir-core and bir-app-api tests on their own, with the four safety variables:
 # nothing reaches the keychain, a real database or the BIR.
 [unix]
 core-plain-test:
     #!/usr/bin/env bash
     set -euo pipefail
     source scripts/test-env-prologue.sh
-    cargo test -p bir-core --no-default-features
-    cargo test -p bir-app-api --no-default-features
+    cargo test -p bir-core
+    cargo test -p bir-app-api
 
-# bir-core and bir-app-api in the plain-SQLite build, Windows side of the same guard.
+# bir-core and bir-app-api on their own, Windows side of the same guard.
 [windows]
 core-plain-test:
     #!pwsh -NoProfile
     $ErrorActionPreference = 'Stop'
     . ./scripts/test-env-prologue.ps1
-    cargo test -p bir-core --no-default-features
+    cargo test -p bir-core
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
-    cargo test -p bir-app-api --no-default-features
+    cargo test -p bir-app-api
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
 # Run code formatting, linting, and type checking

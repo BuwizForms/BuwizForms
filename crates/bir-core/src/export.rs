@@ -411,48 +411,8 @@ fn with_plaintext_copy(
     then(&temp_db_path)
 }
 
-/// SQLCipher build: export the encrypted DB into a new unencrypted file.
-#[cfg(feature = "sqlcipher")]
-fn write_plaintext_copy(db: &Database, temp_db_path: &Path) -> Result<(), DbError> {
-    db.conn.execute(
-        "ATTACH DATABASE ?1 AS plaintext KEY '';",
-        rusqlite::params![path_as_utf8(temp_db_path)?],
-    )?;
-    let exported = (|| -> Result<(), DbError> {
-        let mut stmt = db.conn.prepare("SELECT sqlcipher_export('plaintext');")?;
-        let _ = stmt.query([])?.next()?;
-        drop(stmt);
-        copy_schema_version(&db.conn, "main", "plaintext")
-    })();
-    // Detach on every way out: left attached to the live connection,
-    // "plaintext" would make every later export fail until a restart. The
-    // first error is the one reported.
-    let detached = db.conn.execute("DETACH DATABASE plaintext;", []);
-    exported?;
-    detached?;
-    Ok(())
-}
-
-/// Give the attached database `to` the `user_version` of `from`.
-/// `sqlcipher_export` copies the schema and the rows but not the version, and
-/// a database that says 0 is migrated again from the start at its next open
-/// (see `version_by_shape` in `db/migrations.rs`).
-#[cfg(feature = "sqlcipher")]
-pub(crate) fn copy_schema_version(
-    conn: &rusqlite::Connection,
-    from: &str,
-    to: &str,
-) -> Result<(), DbError> {
-    let version: i32 =
-        conn.query_row(&format!("PRAGMA {from}.user_version"), [], |row| row.get(0))?;
-    conn.execute_batch(&format!("PRAGMA {to}.user_version = {version};"))?;
-    Ok(())
-}
-
-/// Plain build: the DB is already plain SQLite, and there is no
-/// `sqlcipher_export`. `VACUUM INTO` writes a consistent, compact copy into a
+/// The DB is plain SQLite: `VACUUM INTO` writes a consistent, compact copy into a
 /// new file without touching the source.
-#[cfg(not(feature = "sqlcipher"))]
 fn write_plaintext_copy(db: &Database, temp_db_path: &Path) -> Result<(), DbError> {
     db.conn.execute(
         "VACUUM INTO ?1;",
@@ -485,45 +445,8 @@ pub fn export_existing_database_zip(
     )
 }
 
-/// SQLCipher build: attach the encrypted source read-only and export it into
-/// a new unencrypted file.
-#[cfg(feature = "sqlcipher")]
-fn write_plaintext_copy_of_existing(
-    source_database: &Path,
-    temp_db_path: &Path,
-) -> Result<(), DbError> {
-    let flags = rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE
-        | rusqlite::OpenFlags::SQLITE_OPEN_CREATE
-        | rusqlite::OpenFlags::SQLITE_OPEN_URI;
-    let connection = rusqlite::Connection::open_with_flags(temp_db_path, flags)?;
-    let key_hex = Database::get_existing_master_key()?;
-    let source_uri = sqlite_read_only_uri(source_database)?;
-
-    connection.execute(
-        &format!(
-            "ATTACH DATABASE ?1 AS encrypted_source KEY \"x'{}'\";",
-            key_hex
-        ),
-        rusqlite::params![source_uri],
-    )?;
-    let _: i64 = connection.query_row(
-        "SELECT count(*) FROM encrypted_source.sqlite_master",
-        [],
-        |row| row.get(0),
-    )?;
-    let mut statement =
-        connection.prepare("SELECT sqlcipher_export('main', 'encrypted_source');")?;
-    let _ = statement.query([])?.next()?;
-    drop(statement);
-    copy_schema_version(&connection, "encrypted_source", "main")?;
-    connection.execute("DETACH DATABASE encrypted_source;", [])?;
-    drop(connection);
-    Ok(())
-}
-
-/// Plain build: open the source read-only (`mode=ro`) and `VACUUM INTO` a new
+/// Open the source read-only (`mode=ro`) and `VACUUM INTO` a new
 /// file. The source is never written.
-#[cfg(not(feature = "sqlcipher"))]
 fn write_plaintext_copy_of_existing(
     source_database: &Path,
     temp_db_path: &Path,
@@ -840,40 +763,6 @@ mod tests {
     #[test]
     fn android_database_backup_staging_is_private_and_removed_after_failure() {
         check_android_backup_staging(true);
-    }
-
-    /// A failed `sqlcipher_export` (here: its target is read-only) still
-    /// detaches "plaintext" from the live connection, so the next export
-    /// works. (Before, it stayed attached and every later export failed on the
-    /// ATTACH until a restart.)
-    #[cfg(all(unix, feature = "sqlcipher"))]
-    #[test]
-    fn a_failed_export_detaches_the_plain_copy() {
-        use std::os::unix::fs::PermissionsExt;
-        let directory = tempfile::tempdir().expect("temporary directory");
-        let db = Database::open(directory.path().join("live.db")).expect("live database");
-        db.set_setting("export_probe", "detached").expect("seed");
-        let target = directory.path().join("read-only.db");
-        fs::write(&target, b"").unwrap();
-        fs::set_permissions(&target, fs::Permissions::from_mode(0o400)).unwrap();
-
-        write_plaintext_copy(&db, &target).expect_err("a read-only target fails the export");
-        let attached: Vec<String> = db
-            .conn
-            .prepare("PRAGMA database_list")
-            .unwrap()
-            .query_map([], |row| row.get::<_, String>(1))
-            .unwrap()
-            .collect::<Result<_, _>>()
-            .unwrap();
-        assert!(
-            !attached.iter().any(|name| name == "plaintext"),
-            "{attached:?}"
-        );
-
-        let archive = directory.path().join("backup.zip");
-        export_database_zip(&db, &archive).expect("the next export works");
-        assert!(archive.is_file());
     }
 
     // ---------- a profile export carries no credential and no row id ----------

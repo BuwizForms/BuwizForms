@@ -11785,7 +11785,6 @@ mod tests {
 
     /// #523: a room reopen failure cannot skip demotion or make the pause decision on the
     /// wrong slot: the restored file itself is made safe before the recovery error returns.
-    #[cfg(not(feature = "sqlcipher"))]
     #[test]
     fn undo_demotes_the_restored_file_before_a_reopen_failure_returns() {
         if crate::test_isolation::isolate() {
@@ -11962,7 +11961,6 @@ mod tests {
 
     /// #523: a demotion that cannot finish leaves a durable room marker, so restarting the
     /// process cannot unblock the restored queue; the failed undo's own copy is removed.
-    #[cfg(not(feature = "sqlcipher"))]
     #[test]
     fn a_failed_undo_demotion_blocks_sending_after_restart_and_removes_its_copy() {
         if crate::test_isolation::isolate() {
@@ -13166,7 +13164,6 @@ mod tests {
     /// A3a/D2: a successful install whose fresh room reopen fails still cannot leave the room's
     /// handle on the placeholder. The live restored file is opened back into that handle, so the
     /// next read sees the restored data.
-    #[cfg(not(feature = "sqlcipher"))]
     #[test]
     fn a_failed_reopen_reopens_the_restored_file_in_the_rooms_handle() {
         if crate::test_isolation::isolate() {
@@ -13216,7 +13213,6 @@ mod tests {
     /// #799/C: if the fresh reopen and the in-place recovery both fail, the placeholder is
     /// never served again: the machine blocks the room and database access refuses. A child
     /// process: SESSION, the account file's folder and the thread's database slot are process-wide.
-    #[cfg(not(feature = "sqlcipher"))]
     #[test]
     fn a_double_reopen_failure_makes_the_room_unavailable() {
         if crate::test_isolation::isolate() {
@@ -13281,7 +13277,6 @@ mod tests {
 
     /// #799/C: the install-failure arm is fail-closed too. When putting the room's own handle
     /// back on its file also fails, a save never reaches the in-memory placeholder.
-    #[cfg(not(feature = "sqlcipher"))]
     #[test]
     fn an_install_and_reopen_failure_blocks_the_room() {
         if crate::test_isolation::isolate() {
@@ -13363,7 +13358,6 @@ mod tests {
     /// A3a/D2: in rooms mode the session's room handle is the slot. A failed install must put
     /// that same handle back on the live file at once — not leave the in-memory placeholder
     /// the swap installed — so the next read still sees the room's data.
-    #[cfg(not(feature = "sqlcipher"))]
     #[test]
     fn a_failed_install_reopens_the_rooms_live_file() {
         if crate::test_isolation::isolate() {
@@ -13406,11 +13400,10 @@ mod tests {
         crate::account_gate::set_unlocked(false);
     }
 
-    /// Plain build: the replace fails after the room handle was moved to the
+    /// The replace fails after the room handle was moved to the
     /// placeholder (the checked file is gone, so the rename has nothing to
     /// move). The import reports it and the room is back on the file that is
     /// still there, at once and not at the next call, with its data.
-    #[cfg(not(feature = "sqlcipher"))]
     #[test]
     fn a_database_replace_that_fails_puts_the_connection_back() {
         if crate::test_isolation::isolate() {

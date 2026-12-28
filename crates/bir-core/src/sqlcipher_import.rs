@@ -1048,7 +1048,7 @@ mod tests {
             !scratch.layout.device_dir().exists(),
             "the device folder is not made"
         );
-        // The SQLCipher build keeps its data in that folder: it is never staged into itself.
+        // The first app's own folder is never staged into itself.
         assert_eq!(
             stage(&scratch.old, &Layout::at(&scratch.old), fixture_key).unwrap(),
             Staged::Nothing
