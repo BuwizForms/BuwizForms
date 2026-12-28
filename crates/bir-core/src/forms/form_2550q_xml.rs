@@ -7,13 +7,6 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use bir_rules::{RawValue, StableInstanceId};
-
-use crate::form_rules::{
-    form_2550q_group_bindings, form_2550q_singleton_field_ids,
-    seed_raw_editor_state_from_reviewed_fields,
-};
-
 use super::FormValidator;
 use super::form_2550q::{
     Form2550QAdvanceVatRow, Form2550QCapitalGoodRow, Form2550QCreditableVatRow, Form2550QDate,
@@ -22,6 +15,11 @@ use super::form_2550q::{
     Form2550QTaxpayerClassification, Form2550QXmlFinalFlag, PRESERVED_UNMODELED_XML_KEYS,
     is_preserved_unmodeled_xml_key,
 };
+use super::form_2550q_raw::{
+    form_2550q_group_bindings, form_2550q_singleton_field_ids,
+    seed_raw_editor_state_from_reviewed_fields,
+};
+use super::row_identity::{RawValue, StableInstanceId};
 
 const EXACT_SOURCE_FIELD_COUNT: usize = 160;
 const SCHEDULE_ROW_SUFFIXES: [u8; 2] = [10, 11];
@@ -2188,7 +2186,6 @@ mod tests {
     use super::*;
     use crate::form_rules::{Form2550QCaptureGap, Form2550QFieldValueSource};
     use crate::profile::TaxpayerProfile;
-    use bir_rules::RawValue;
     use sha2::{Digest, Sha256};
 
     fn profile() -> TaxpayerProfile {
@@ -2420,10 +2417,8 @@ mod tests {
         draft
             .raw_editor_state
             .set_singleton("signatory", RawValue::Text("LOCAL PRINT ONLY".to_string()));
-        draft.schedule_1[0].instance_id = Some(
-            bir_rules::StableInstanceId::parse("row-00000000000000000999")
-                .expect("valid strict row ID"),
-        );
+        draft.schedule_1[0].instance_id =
+            Some(StableInstanceId::parse("row-00000000000000000999").expect("valid strict row ID"));
 
         assert_eq!(draft.to_bir_field_map(), baseline_map);
         assert_eq!(draft.to_bir_xml_payload(), baseline_xml);
@@ -2744,8 +2739,7 @@ mod tests {
         let original_next_ordinal = orphan.row_identity_state.next_ordinal();
         orphan.raw_editor_state.set_repeated(
             super::super::form_2550q::Form2550QRowFamily::Schedule1,
-            bir_rules::StableInstanceId::parse("row-00000000000000000999")
-                .expect("strict orphan row ID"),
+            StableInstanceId::parse("row-00000000000000000999").expect("strict orphan row ID"),
             "txtInputTax1",
             RawValue::Text("10.00".to_string()),
         );
@@ -2910,7 +2904,7 @@ mod tests {
         assert_eq!(plain_draft.to_bir_field_map(), plain_fields);
         let plain_replay_fields = crate::bir_xml::parse_bir_xml_with_codec_checked(
             &plain_draft.to_bir_xml_payload(),
-            bir_rules::serialization::BodyCodec::Utf8PercentRfc3986Unreserved,
+            crate::bir_xml::BodyCodec::Utf8PercentRfc3986Unreserved,
         )
         .expect("generated editable payload must decode as checked UTF-8 XML");
         let plain_replay = Form2550QDraft::from_bir_field_map(&plain_replay_fields)
@@ -2951,7 +2945,7 @@ mod tests {
         assert_eq!(encrypted_fields, decrypted_fields);
         let encrypted_replay_fields = crate::bir_xml::parse_bir_xml_with_codec_checked(
             &encrypted_draft.to_bir_xml_payload(),
-            bir_rules::serialization::BodyCodec::Utf8PercentRfc3986Unreserved,
+            crate::bir_xml::BodyCodec::Utf8PercentRfc3986Unreserved,
         )
         .expect("generated companion semantics must decode as checked UTF-8 XML");
         let encrypted_replay = Form2550QDraft::from_bir_field_map(&encrypted_replay_fields)
