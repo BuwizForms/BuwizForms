@@ -1,15 +1,10 @@
-//! Rendered print parity: every official sample, printed on its frozen
-//! sheet the way the app prints it (`QueueableForm::print_field_map` into
-//! `bir_print::frozen_html::filled_document_with_report`, official pages,
-//! cloned continuation pages and the plain additional sheet), must show
-//! what its official upload (`<stem>.official.xml`) holds.
+//! Print parity: every official sample, printed on its sheet the way the app
+//! prints it (`QueueableForm::print_field_map` into `bir_sheet::fill_sheet`),
+//! must show what its official upload (`<stem>.official.xml`) holds.
 //!
-//! What is read is the rendered page: the characters in a comb's boxes (a
-//! preprinted decimal point between the peso boxes and the last two), the
-//! value of a plain box, the split peso and centavo parts of a box with a
-//! preprinted point, the plain rectangle laid over a comb an amount does not
-//! fit, and, for a text shortened with "...", the full text the additional
-//! sheet prints.
+//! What is read is the filled sheet: the characters in a comb's boxes, the
+//! value of a plain box, the peso and centavo parts of a box with a preprinted
+//! point, and the plain text laid over a comb its value does not fit.
 //!
 //! - An amount compares as the signed number it is, centavos included:
 //!   `(200,000)` equals `-200000`, `1,000.51` does not equal `1001`. An
@@ -26,42 +21,21 @@
 //!   as typed) and line breaks (a long text takes two lines).
 //!
 //! Covered: every `joins`, `money_joins`, `peso_joins`, `date_joins` and
-//! `xbox_joins` row of the sheet's writer-cells.json (with the print's own
-//! SHEET_JOINS merged in), every stamped `name=` input, the 1800/1801 sheet
-//! joins of `frozen_html.rs` (DONOR_ESTATE_JOINS), the derived combs (each
+//! `xbox_joins` row of the sheet's writer cells, every input named by its
+//! key, the 1800/1801 joins ([`DONOR_ESTATE`]), the derived combs (each
 //! printed `derived:` value against the print map, and the derived amounts of
 //! 1700, 1701A, 1701-MS, 1702-EX and 1702Q against the upload control they
-//! show), and the rows no official cell holds (the pop-ups and rows past the
-//! sheet's last line): each such upload value must print on a continuation
-//! page or the additional sheet, the cloned TOTAL rows must print the
-//! upload's total, and the additional sheet's subtotals must equal the sum
-//! of the rows they total. The only keys not compared are the
-//! [`ALLOWED`] exceptions, each with its reason.
+//! show), and the rows a table grows for entries past the form's own: each of
+//! their cells prints the upload's value for its key. (The upload's values no
+//! box prints are listed by sample in `bir-sheet`'s golden fills.) The only keys not compared are the [`ALLOWED`]
+//! exceptions, each with its reason.
 
 use crate::{
     frozen_slug_for_sample, is_currency_text, norm_numeric, official_amount_keys, official_samples,
     parse_official_xml_fields, prints_the_date, samples_dir,
 };
-use bir_print::frozen_html::{
-    filled_document_with_report, merged_writer_cells_json, stacked_lines,
-};
+use bir_sheet::{FilledCell, FilledSheet};
 use std::collections::{BTreeMap, BTreeSet};
-
-fn attr<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
-    let needle = format!(" {name}=\"");
-    let start = tag.find(&needle)? + needle.len();
-    let end = tag[start..].find('"')?;
-    Some(&tag[start..start + end])
-}
-
-fn unescape(s: &str) -> String {
-    s.replace("&#10;", "\n")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&amp;", "&")
-}
 
 /// One printed input: its comb slot (if any) and the text it shows.
 #[derive(Clone, Debug)]
@@ -77,79 +51,134 @@ struct Printed {
     inputs: BTreeMap<String, Vec<Input>>,
     /// A box with a preprinted point: its peso and centavo parts.
     decimal: BTreeMap<String, (String, String)>,
-    /// The plain rectangle laid over a comb (`data-overflow-of`).
+    /// The plain text laid over a comb its value does not fit.
     overflow: BTreeMap<String, String>,
-    /// Cells shortened with "...": their full value.
-    truncated: BTreeMap<String, String>,
-    /// Every input carrying a `data-writer-value`: (cell, writer value).
-    writers: Vec<(String, String)>,
+    /// Every cell of a row a table grew: its id and the key it prints.
+    grown: Vec<(String, String)>,
+    /// The size of each amount laid over the boxes of a comb, or smaller than
+    /// its box's own type.
+    sized_amounts: Vec<(f64, String)>,
+}
+
+/// The form's own cell a cell of the filled sheet repeats: `p2c34` of the row a
+/// table added under it, or of the header of a page carried on.
+fn own_id(cell: &str) -> &str {
+    let digits = |from: usize| {
+        let rest = cell.as_bytes()[from..].iter();
+        from + rest.take_while(|b| b.is_ascii_digit()).count()
+    };
+    let page = digits(1);
+    if cell.starts_with('p') && cell[page..].starts_with('c') {
+        &cell[..digits(page + 1)]
+    } else {
+        cell
+    }
 }
 
 impl Printed {
-    fn of(pages: &str) -> Self {
+    fn of(paper: &FilledSheet) -> Self {
         let mut out = Printed::default();
-        let mut from = 0;
-        while let Some(rel) = pages[from..].find("<input") {
-            let start = from + rel;
-            let Some(end) = pages[start..].find('>') else {
-                break;
-            };
-            let tag = &pages[start..=start + end];
-            from = start + end + 1;
-            let value = if attr(tag, "type") == Some("checkbox") {
-                if tag.contains(" checked") { "X" } else { "" }.to_string()
-            } else {
-                unescape(attr(tag, "value").unwrap_or(""))
-            };
-            let writer = attr(tag, "data-writer-value").map(unescape);
-            if attr(tag, "data-overflow-warning") == Some("text-truncated") {
-                let cell = attr(tag, "data-overflow-of")
-                    .or_else(|| attr(tag, "name"))
-                    .unwrap_or("");
-                if let Some(full) = &writer {
-                    out.truncated.insert(cell.to_string(), full.clone());
-                }
-            }
-            if let Some(of) = attr(tag, "data-decimal-of") {
-                let entry = out.decimal.entry(of.to_string()).or_default();
-                match attr(tag, "data-decimal-part") {
-                    Some("peso") => entry.0 = value,
-                    _ => entry.1 = value,
-                }
-                continue;
-            }
-            if let Some(of) = attr(tag, "data-overflow-of") {
-                out.overflow.insert(of.to_string(), value);
-                continue;
-            }
-            let slot = attr(tag, "data-slot-index").and_then(|s| s.parse().ok());
-            let name = attr(tag, "name");
-            if let (Some(name), Some(writer)) = (name, &writer) {
-                out.writers.push((name.to_string(), writer.clone()));
-            }
-            let input = Input { slot, value };
-            if let Some(name) = name {
-                out.inputs
-                    .entry(name.to_string())
-                    .or_default()
-                    .push(input.clone());
-            }
-            if let Some(id) = attr(tag, "id").filter(|id| name != Some(*id)) {
-                out.inputs.entry(format!("#{id}")).or_default().push(input);
-            }
+        let cells = (paper.papers.iter().flat_map(|paper| &paper.pages)).flat_map(|p| &p.cells);
+        for cell in cells {
+            out.add(cell);
         }
         out
     }
 
+    fn add(&mut self, printed: &FilledCell) {
+        let cell = &printed.cell;
+        if cell.id != own_id(&cell.id) && !cell.writer_key.is_empty() {
+            self.grown.push((cell.id.clone(), cell.writer_key.clone()));
+        }
+        // A cell of plain boxes has a run a character, each with its box's number.
+        let plain = cell.comb_slots.is_empty();
+        let mut lines: Vec<_> = (printed.runs.iter())
+            .filter(|run| plain || run.slot_index.is_none())
+            .collect();
+        lines.sort_by(|a, b| (a.text.y.total_cmp(&b.text.y)).then(a.text.x.total_cmp(&b.text.x)));
+        let part = |end: &str| {
+            let run = lines
+                .iter()
+                .find(|run| run.input_id.as_deref().is_some_and(|id| id.ends_with(end)));
+            run.map(|run| run.text.text.clone())
+        };
+        if let (Some(peso), Some(cents)) = (part("-peso"), part("-cents")) {
+            self.decimal.insert(cell.id.clone(), (peso, cents));
+            return;
+        }
+        // The boxes of one cell hold a character each; a text's lines are under one another.
+        let between = if cell.inputs.len() > 1 { "" } else { "\n" };
+        let whole = lines
+            .iter()
+            .map(|run| run.text.text.as_str())
+            .collect::<Vec<_>>()
+            .join(between);
+        let mut inputs = Vec::new();
+        for slot in &cell.comb_slots {
+            let run = printed
+                .runs
+                .iter()
+                .find(|run| run.slot_index == Some(slot.index));
+            // A slot that takes no character is the preprinted point's column.
+            if slot.input.is_none() && run.is_none() {
+                continue;
+            }
+            let value = run.map(|run| run.text.text.clone()).unwrap_or_default();
+            let input = Input {
+                slot: Some(slot.index as usize),
+                value,
+            };
+            if let Some(name) = slot.input.as_ref().map(|input| &input.name)
+                && *name != cell.field_name
+                && !name.is_empty()
+            {
+                self.inputs
+                    .entry(name.clone())
+                    .or_default()
+                    .push(input.clone());
+            }
+            inputs.push(input);
+        }
+        if inputs.is_empty() {
+            let input = Input {
+                slot: None,
+                value: whole,
+            };
+            for named in &cell.inputs {
+                // One box of a cell that holds several is named by its own id.
+                let own = lines
+                    .iter()
+                    .find(|run| run.input_id.as_deref() == Some(&named.id));
+                let value = own.map(|run| run.text.text.clone()).unwrap_or_default();
+                if let Some(run) = own.filter(|run| run.text.size + 0.01 < named.style.size)
+                    && norm_numeric(&value).is_some()
+                {
+                    self.sized_amounts.push((run.text.size, value.clone()));
+                }
+                self.inputs
+                    .insert(named.id.clone(), vec![Input { slot: None, value }]);
+                if !named.name.is_empty() && named.name != cell.field_name {
+                    self.inputs
+                        .entry(named.name.clone())
+                        .or_default()
+                        .push(input.clone());
+                }
+            }
+            inputs.push(input);
+        } else if !whole.is_empty() {
+            for run in &lines {
+                let value = run.text.text.trim();
+                if norm_numeric(value).is_some() {
+                    self.sized_amounts.push((run.text.size, value.to_string()));
+                }
+            }
+            self.overflow.insert(cell.id.clone(), whole);
+        }
+        self.inputs.insert(cell.id.clone(), inputs);
+    }
+
     fn slots(&self, cell: &str) -> Vec<Input> {
         let mut slots = self.inputs.get(cell).cloned().unwrap_or_default();
-        if slots.is_empty() {
-            slots = self
-                .inputs
-                .get(&format!("#{cell}"))
-                .cloned()
-                .unwrap_or_default();
-        }
         slots.sort_by_key(|input| input.slot.unwrap_or(usize::MAX));
         slots
     }
@@ -203,50 +232,30 @@ impl Printed {
     }
 }
 
-/// The official pages, the cloned continuation pages and the plain
-/// additional sheet of a rendered document.
-fn split_pages(document: &str) -> (String, String, String) {
-    let marker = "<div class=\"page ";
-    let mut starts = Vec::new();
-    let mut pos = 0;
-    while let Some(rel) = document[pos..].find(marker) {
-        starts.push(pos + rel);
-        pos += rel + marker.len();
+/// An item's caption without the line it names: "9 Registered Address" of
+/// "9 Registered Address (line 2)", ", line 2", "(second line)".
+fn item_of(caption: &str) -> &str {
+    let named = |at: usize| caption[at..].contains("line");
+    match caption.rfind([',', '(']) {
+        Some(at) if named(at) => caption[..at].trim_end(),
+        _ => caption,
     }
-    let (mut official, mut band, mut plain) = (String::new(), String::new(), String::new());
-    for (i, &start) in starts.iter().enumerate() {
-        let end = starts.get(i + 1).copied().unwrap_or(document.len());
-        let page = &document[start..end];
-        let open = &page[..page.find('>').unwrap_or(page.len())];
-        if open.contains("page-continuation-band") {
-            band.push_str(page);
-        } else if open.contains("page-continuation") {
-            plain.push_str(page);
-        } else if !open.contains("page-receipt") {
-            official.push_str(page);
-        }
-    }
-    (official, band, plain)
 }
 
-/// The text of every table cell on the plain additional sheet.
-fn plain_cells(plain: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut from = 0;
-    while let Some(rel) = plain[from..].find("<td") {
-        let start = from + rel;
-        let Some(open_end) = plain[start..].find('>') else {
-            break;
-        };
-        let body_start = start + open_end + 1;
-        let Some(close) = plain[body_start..].find("</td>") else {
-            break;
-        };
-        let body = &plain[body_start..body_start + close];
-        out.push(unescape(body).trim().to_string());
-        from = body_start + close;
+/// The combs an item's text runs over, a line each: joins whose captions name
+/// the lines of one item, in the sheet's order.
+fn stacked_lines(data: &bir_sheet::SheetData) -> Vec<Vec<String>> {
+    let joins = || (data.writer_cells.joins.iter()).filter(|join| join.html_ids.len() == 1);
+    let mut groups: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for join in joins() {
+        let caption = join.printed.as_deref().unwrap_or_default();
+        let lines = groups.entry(item_of(caption)).or_default();
+        // Two boxes under one caption that names no line are two values.
+        if lines.is_empty() || item_of(caption) != caption {
+            lines.push(join.html_ids[0].clone());
+        }
     }
-    out
+    groups.into_values().filter(|ids| ids.len() > 1).collect()
 }
 
 /// How a value is compared.
@@ -260,74 +269,45 @@ enum Kind {
 fn kind_of(key: &str, official: &str, amounts: &BTreeSet<String>) -> Kind {
     if amounts.contains(key) || is_currency_text(official) {
         Kind::Amount
-    } else if key.to_ascii_uppercase().contains("TIN") {
+    } else if key.to_ascii_uppercase().contains("TIN")
+        && !official.contains(|c: char| c.is_alphabetic())
+    {
         Kind::Tin
     } else {
         Kind::Text
     }
 }
 
-/// Every amount `pages` print in a type the print sized (an inline
-/// `font-size`): right-aligned figures and two-decimal amounts, with
-/// whether it is marked `amount-small` (carried to the additional sheet).
-fn amount_sizes(pages: &str) -> Vec<(f64, String, bool)> {
-    let mut out = Vec::new();
-    let mut from = 0;
-    while let Some(rel) = pages[from..].find("<input") {
-        let start = from + rel;
-        let Some(end) = pages[start..].find('>') else {
-            break;
-        };
-        let tag = &pages[start..=start + end];
-        from = start + end + 1;
-        let value = unescape(attr(tag, "value").unwrap_or(""))
-            .trim()
-            .to_string();
-        let style = attr(tag, "style").unwrap_or("");
-        let Some(size) = style
-            .rfind("font-size:")
-            .and_then(|at| style[at + "font-size:".len()..].split("pt").next())
-            .and_then(|v| v.parse::<f64>().ok())
-        else {
-            continue;
-        };
-        let amount = norm_numeric(&value).is_some()
-            && (style.contains("text-align:right") || is_currency_text(&value));
-        if amount && !value.is_empty() {
-            let small = attr(tag, "data-overflow-warning") == Some("amount-small");
-            out.push((size, value, small));
-        }
-    }
-    out
-}
-
 /// The smallest type (pt) an amount prints in on each sheet over the 79
 /// official samples (`RENDERED_PARITY_DUMP=1` prints them): the sheets
-/// where some sample amount is sized (a rectangle over a comb, or a box
-/// it does not fit at its class size); on every other sheet each sample
-/// amount prints at its box's own size. A sheet missing here, or an
-/// amount smaller than its entry, fails the parity test.
+/// where some sample amount is sized (laid over a comb, or in a box it does
+/// not fit at its own size); on every other sheet each sample amount prints
+/// at its box's own size. A sheet missing here, or an amount smaller than its
+/// entry, fails the parity test.
 const SMALLEST_AMOUNT_PT: &[(&str, f64)] = &[
-    ("1604f-2018", 8.55),
+    ("0605-1999", 9.0),
+    ("1606-2018", 8.52),
     ("1700-2018", 9.0),
-    ("1701-2018", 9.0),
+    ("1701-2018", 8.48),
     ("1701a-2018", 9.0),
     ("1701ms-2024", 9.0),
     ("1701q-2018", 9.0),
     ("1702ex-2018", 9.0),
-    ("1702q-2018", 9.0),
-    ("1801-2018", 8.55),
-    ("2200a-2020", 8.55),
-    ("2200p-2020", 7.76),
-    ("2550m-2007", 9.2),
-    ("2550q-2024", 9.2),
+    ("1702mx-2018c", 7.84),
+    ("1800-2018", 8.55),
+    ("1801-2018", 7.99),
+    ("2000-ot-2018", 8.44),
+    ("2200m-2018", 8.36),
+    ("2200p-2020", 6.84),
+    ("2200s-2018", 8.68),
+    ("2550m-2007", 8.1),
+    ("2552-2018", 8.36),
+    ("2553-1999", 9.0),
 ];
 
 /// The TIN and ATC joins (sheet, writer key), pinned in
-/// `fixtures/identifier-joins.tsv`: read whole from the page, never from the
-/// additional sheet, and never shortened. bir-print's
-/// `identifier_classing_matches_the_pinned_list` checks the print classes
-/// exactly these, so a change to the classing is a diff of the list.
+/// `fixtures/identifier-joins.tsv`: read whole from the page, never
+/// shortened.
 fn pinned_identifiers() -> BTreeSet<(String, String)> {
     include_str!("fixtures/identifier-joins.tsv")
         .lines()
@@ -339,81 +319,7 @@ fn pinned_identifiers() -> BTreeSet<(String, String)> {
         .collect()
 }
 
-/// Cloned continuation cell id -> the upload key it prints
-/// (`data-upload-key` on the cell's `<div>`).
-fn upload_keys(pages: &str) -> BTreeMap<String, String> {
-    let mut out = BTreeMap::new();
-    let mut from = 0;
-    while let Some(rel) = pages[from..].find("<div id=\"") {
-        let start = from + rel;
-        let end = pages[start..].find('>').map_or(pages.len(), |e| start + e);
-        let tag = &pages[start..end];
-        from = end;
-        if let (Some(id), Some(key)) = (attr(tag, "id"), attr(tag, "data-upload-key")) {
-            out.insert(id.to_string(), unescape(key));
-        }
-    }
-    out
-}
-
-/// The original cell a continuation clone copies: `cont_<schedule>_<page>_
-/// <band>_<row>_<cell>` (a cloned row) or `cont_tot_<schedule>_<cell>` (the
-/// cloned TOTAL row) -> `(clone prefix, original cell id)`.
-fn clone_origin(cell: &str) -> (&str, &str) {
-    match cell.rfind("_p") {
-        Some(at) => (&cell[..=at], &cell[at + 1..]),
-        None => ("", cell),
-    }
-}
-
-/// The continuation clones among `cells` that carry no `data-upload-key`:
-/// every cloned cell except a centavo half (`cents`, the cent cells of the
-/// sheet's money joins, read with their peso cell) must name the upload key
-/// it prints, so it is compared with the upload, never with itself.
-fn clones_without_upload_key<'a>(
-    cells: impl IntoIterator<Item = &'a String>,
-    upload_keys: &BTreeMap<String, String>,
-    cents: &BTreeSet<String>,
-) -> Vec<String> {
-    cells
-        .into_iter()
-        .filter(|cell| cell.starts_with("cont_"))
-        .filter(|cell| !cents.contains(clone_origin(cell).1))
-        .filter(|cell| !upload_keys.contains_key(cell.as_str()))
-        .cloned()
-        .collect()
-}
-
-/// The additional sheet's schedule tables: (schedule heading, row number)
-/// -> the row's cells in column order.
-fn plain_table_rows(plain: &str) -> BTreeMap<(String, usize), Vec<String>> {
-    let mut out = BTreeMap::new();
-    let marker = " (continued)</div>";
-    let mut from = 0;
-    while let Some(rel) = plain[from..].find(marker) {
-        let at = from + rel;
-        let heading = unescape(&plain[plain[..at].rfind('>').map_or(0, |g| g + 1)..at]);
-        from = at + marker.len();
-        let Some(body_rel) = plain[from..].find("<tbody>") else {
-            break;
-        };
-        let body_start = from + body_rel;
-        let body_end = plain[body_start..]
-            .find("</tbody>")
-            .map_or(plain.len(), |e| body_start + e);
-        for row in plain[body_start..body_end].split("<tr").skip(1) {
-            let cells = plain_cells(row);
-            let Some(number) = cells.first().and_then(|n| n.parse::<usize>().ok()) else {
-                continue;
-            };
-            out.insert((heading.clone(), number), cells[1..].to_vec());
-        }
-        from = body_end;
-    }
-    out
-}
-
-/// frozen_html.rs `is_attachment_count_key`: a count printed in digit boxes.
+/// A count printed in digit boxes.
 fn is_attachment_count(key: &str) -> bool {
     let key = key.to_ascii_lowercase();
     matches!(
@@ -479,7 +385,9 @@ fn shows(official: &str, printed: &str, kind: Kind) -> bool {
         }
         Kind::Tin => {
             let digits = |s: &str| s.chars().filter(char::is_ascii_digit).collect::<String>();
-            if digits(off) != digits(prt)
+            // In a narrow column the branch code takes a line of its own.
+            let prt = prt.replace('\n', "");
+            if digits(off) != digits(&prt)
                 || !prt
                     .chars()
                     .all(|c| c.is_ascii_digit() || c == '-' || c == ' ')
@@ -529,6 +437,16 @@ const ALLOWED: &[(&str, &str, &str)] = &[
          ATC is elected; the box stays blank",
     ),
     (
+        "2200an-2018",
+        "frm2200ANv2018:txtXGOthers1",
+        "the sheet preprints \"XG\" in the box; the ATC's number follows it",
+    ),
+    (
+        "2200an-2018",
+        "frm2200ANv2018:txtXGOthers2",
+        "the sheet preprints \"XG\" in the box; the ATC's number follows it",
+    ),
+    (
         "1701-2018",
         "frm1701:txtPg2I2SpouseRDOCode",
         "with the spouse column closed the upload writes 000; the box stays blank",
@@ -541,6 +459,9 @@ fn allowed(slug: &str, key: &str, official: &str, printed: &str) -> bool {
             && *k == key
             && match key {
                 "frm1702RT:drpPg1I5AtcOther" => official == "IC010" && printed.is_empty(),
+                "frm2200ANv2018:txtXGOthers1" | "frm2200ANv2018:txtXGOthers2" => {
+                    official.strip_prefix("XG") == Some(printed)
+                }
                 "frm1701:txtPg2I2SpouseRDOCode" => official == "000" && printed.is_empty(),
                 _ => official.len() == 4 && printed.trim() == &official[2..],
             }
@@ -852,11 +773,9 @@ fn every_official_sample_prints_its_upload_on_the_rendered_sheet() {
         let official = parse_official_xml_fields(&xml);
         let get = |key: &str| official.get(key).map(String::as_str).unwrap_or("");
         let amounts = official_amount_keys(slug);
-        let rendered = filled_document_with_report(slug, map, None).expect("render");
-        let (pages, band, plain) = split_pages(&rendered.html);
-        let printed = Printed::of(&pages);
-        let band_printed = Printed::of(&band);
-        let plain_cells = plain_cells(&plain);
+        let data = bir_sheet::embedded_sheet(slug).expect("a committed sheet");
+        let paper = bir_sheet::fill_sheet(&data, map).expect("the sheet fills");
+        let printed = Printed::of(&paper);
         let mut check = Check {
             stem,
             slug,
@@ -864,18 +783,10 @@ fn every_official_sample_prints_its_upload_on_the_rendered_sheet() {
             checked: 0,
             dump,
         };
-        // A text shortened with "..." counts as printed in full only when
-        // the additional sheet carries its full text.
-        let full_text = |cell: &str, shown: String| -> String {
-            match printed.truncated.get(cell) {
-                Some(full) if plain_cells.iter().any(|c| c == full.trim()) => full.clone(),
-                _ => shown,
-            }
-        };
-        let wc = merged_writer_cells_json(slug).expect("writer cells");
+        let wc = serde_json::to_value(&data.writer_cells).expect("writer cells");
         let rows = |section: &str| wc[section].as_array().cloned().unwrap_or_default();
         let ids = |row: &serde_json::Value, one: &str, many: &str| -> Vec<String> {
-            match (row.get(one), row.get(many)) {
+            match (row.get(one).filter(|id| !id.is_null()), row.get(many)) {
                 (Some(id), _) => vec![id.as_str().unwrap().to_string()],
                 (_, Some(list)) => list
                     .as_array()
@@ -885,6 +796,18 @@ fn every_official_sample_prints_its_upload_on_the_rendered_sheet() {
                     .collect(),
                 _ => Vec::new(),
             }
+        };
+        let money_cells = |row: &serde_json::Value| row["cells"].as_array().cloned().unwrap();
+        let text = |cell: &serde_json::Value, id: &str| cell[id].as_str().map(str::to_string);
+        let pesos_and_cents = |row: &serde_json::Value| -> Vec<(String, String)> {
+            (money_cells(row).iter())
+                .filter_map(|c| Some((text(c, "peso_html_id")?, text(c, "cent_html_id")?)))
+                .collect()
+        };
+        let decimals = |row: &serde_json::Value| -> Vec<String> {
+            (money_cells(row).iter())
+                .filter_map(|cell| text(cell, "decimal_html_id"))
+                .collect()
         };
         let mut covered: BTreeSet<String> = BTreeSet::new();
 
@@ -900,7 +823,7 @@ fn every_official_sample_prints_its_upload_on_the_rendered_sheet() {
             })
             .collect();
         let mut stacked_cells: BTreeSet<String> = BTreeSet::new();
-        for group in stacked_lines(slug).expect("stacked lines") {
+        for group in stacked_lines(&data) {
             let keys: Vec<&String> = group.iter().filter_map(|c| key_of_cell.get(c)).collect();
             if keys.iter().any(|k| k.starts_with("derived:")) || keys.len() != group.len() {
                 continue;
@@ -909,7 +832,7 @@ fn every_official_sample_prints_its_upload_on_the_rendered_sheet() {
             let off: String = keys.iter().map(|k| get(k)).collect::<Vec<_>>().join("");
             let prt = group
                 .iter()
-                .map(|cell| full_text(cell, printed.cell(cell)))
+                .map(|cell| printed.cell(cell))
                 .collect::<Vec<_>>()
                 .join(" ");
             let off = off.replace(char::is_whitespace, "");
@@ -926,29 +849,22 @@ fn every_official_sample_prints_its_upload_on_the_rendered_sheet() {
                 if stacked_cells.contains(&cell) {
                     continue;
                 }
-                // An amount or an identifier (a TIN, an ATC) is never cut on
-                // the page: only long text shortened with "..." may count its
-                // full text on the additional sheet.
-                let raw = printed.cell(&cell);
-                let identifier = identifiers.contains(&(slug.to_string(), key.to_string()));
-                if identifier {
+                // An identifier (a TIN, an ATC) is never cut.
+                let shown = printed.cell(&cell);
+                if identifiers.contains(&(slug.to_string(), key.to_string())) {
+                    let cut = if shown.contains("...") {
+                        shown.as_str()
+                    } else {
+                        ""
+                    };
                     check.compare(
                         &format!("identifier printed whole -> {cell}"),
                         key,
                         "",
-                        if raw.contains("...") || printed.truncated.contains_key(&cell) {
-                            raw.as_str()
-                        } else {
-                            ""
-                        },
+                        cut,
                         Kind::Text,
                     );
                 }
-                let shown = if identifier {
-                    raw.clone()
-                } else {
-                    full_text(&cell, raw.clone())
-                };
                 if key.starts_with("derived:") {
                     let value = map.get(key).map(String::as_str).unwrap_or("");
                     // A nine-box TIN comb before a preprinted branch prints
@@ -970,11 +886,6 @@ fn every_official_sample_prints_its_upload_on_the_rendered_sheet() {
                     } else {
                         Kind::Text
                     };
-                    let shown = if kind == Kind::Amount {
-                        raw.clone()
-                    } else {
-                        shown
-                    };
                     check.compare("derived", key, value, &shown, kind);
                     if let Some(source) = derived_amount_source(slug, key) {
                         check.compare(
@@ -990,13 +901,13 @@ fn every_official_sample_prints_its_upload_on_the_rendered_sheet() {
                 }
                 let off = get(key);
                 // An attachment count fills the sheet's digit boxes (`00` in
-                // three boxes prints `000`): the same count.
-                let kind = if is_attachment_count(key) {
+                // three boxes prints `000`): the same count. A whole amount of
+                // the upload prints as one, with its commas and centavos.
+                let kind = if is_attachment_count(key) || is_currency_text(&shown) {
                     Kind::Amount
                 } else {
                     kind_of(key, off, &amounts)
                 };
-                let shown = if kind == Kind::Amount { raw } else { shown };
                 check.compare(&format!("join -> {cell}"), key, off, &shown, kind);
             }
         }
@@ -1005,15 +916,14 @@ fn every_official_sample_prints_its_upload_on_the_rendered_sheet() {
         for row in rows("money_joins") {
             let key = row["writer_key"].as_str().unwrap();
             covered.insert(key.to_string());
-            let pesos = ids(&row, "peso_html_id", "peso_html_ids");
-            let cents = ids(&row, "cent_html_id", "cent_html_ids");
+            let pesos = pesos_and_cents(&row);
             let off = get(key);
             let value = if key.starts_with("derived:") {
                 map.get(key).map(String::as_str).unwrap_or("")
             } else {
                 off
             };
-            for (peso, cent) in pesos.iter().zip(&cents) {
+            for (peso, cent) in &pesos {
                 let p = printed.cell(peso);
                 let c = printed.cell(cent);
                 let shown = if c.trim().is_empty()
@@ -1034,7 +944,7 @@ fn every_official_sample_prints_its_upload_on_the_rendered_sheet() {
                     Kind::Amount,
                 );
             }
-            for cell in ids(&row, "decimal_html_id", "decimal_html_ids") {
+            for cell in decimals(&row) {
                 let shown = printed.decimal_comb(&cell);
                 check.compare(
                     &format!("money -> {cell}"),
@@ -1122,7 +1032,7 @@ fn every_official_sample_prints_its_upload_on_the_rendered_sheet() {
 
         // 6. Stamped inputs (`name=` the writer key).
         for name in printed.inputs.keys() {
-            if name.starts_with('#') || covered.contains(name) || !official.contains_key(name) {
+            if covered.contains(name) || !official.contains_key(name) {
                 continue;
             }
             covered.insert(name.clone());
@@ -1131,7 +1041,7 @@ fn every_official_sample_prints_its_upload_on_the_rendered_sheet() {
             check.compare("stamped", name, off, &printed.cell(name), kind);
         }
 
-        // 7. The 1800/1801 joins frozen_html.rs adds (DONOR_ESTATE_JOINS).
+        // 7. The joins of 1800 and 1801 that make one text of several keys.
         for (sheet, cell, keys, how) in DONOR_ESTATE {
             if *sheet != slug {
                 continue;
@@ -1199,7 +1109,6 @@ fn every_official_sample_prints_its_upload_on_the_rendered_sheet() {
                 }
                 _ => {
                     let off = get(keys[0]);
-                    let shown = full_text(cell, shown);
                     check.compare(
                         &format!("sheet join -> {cell}"),
                         keys[0],
@@ -1211,203 +1120,98 @@ fn every_official_sample_prints_its_upload_on_the_rendered_sheet() {
             }
         }
 
-        // 8. Continuation pages: every cloned cell prints the upload's value
-        //    for the control it holds (`data-upload-key`: the cloned row's
-        //    own key, or the TOTAL row's total). Every clone but a centavo
-        //    half (read with its peso cell) must carry that key: a clone
-        //    without one fails, by sheet and cell.
+        // 8. The rows a table grew: each of their cells prints the upload's
+        //    value for its key, a centavo cell with the peso cell of its row.
         let mut cent_of: BTreeMap<String, String> = BTreeMap::new();
-        let mut decimal_cells: BTreeSet<String> = BTreeSet::new();
         for row in rows("money_joins") {
-            let pesos = ids(&row, "peso_html_id", "peso_html_ids");
-            let cents = ids(&row, "cent_html_id", "cent_html_ids");
-            cent_of.extend(pesos.into_iter().zip(cents));
-            decimal_cells.extend(ids(&row, "decimal_html_id", "decimal_html_ids"));
+            cent_of.extend(pesos_and_cents(&row));
         }
-        // A value in an amount column of a table's rows is that number,
-        // however the upload punctuates it.
-        let row_amounts: BTreeSet<&String> = rendered
-            .overflow
-            .schedules
-            .iter()
-            .flat_map(|schedule| {
-                schedule.rows.iter().flat_map(|row| {
-                    row.keys
-                        .iter()
-                        .zip(&schedule.columns)
-                        .filter(|(_, column)| column.is_amount)
-                        .map(|(key, _)| key)
-                })
-            })
-            .collect();
-        let row_kind = |key: &String, off: &str| {
-            if row_amounts.contains(key) && norm_numeric(off).is_some() {
-                Kind::Amount
-            } else {
-                kind_of(key, off, &amounts)
+        let cents: BTreeSet<&String> = cent_of.values().collect();
+        // The part of its MM/DD/YYYY each cell of a date prints.
+        let mut date_part: BTreeMap<String, usize> = BTreeMap::new();
+        for row in rows("date_joins") {
+            for (part, id) in ["mm_html_id", "dd_html_id", "yyyy_html_id"]
+                .iter()
+                .enumerate()
+            {
+                date_part.extend(text(&row, id).map(|cell| (cell, part)));
             }
-        };
-        let upload_keys = upload_keys(&band);
-        let cents: BTreeSet<String> = cent_of.values().cloned().collect();
-        let cloned = band_printed.writers.iter().map(|(cell, _)| cell);
-        for cell in clones_without_upload_key(cloned, &upload_keys, &cents) {
-            check.failures.push(format!(
-                "{stem} ({slug}) continuation clone {cell} carries no data-upload-key"
-            ));
         }
-        for (cell, _) in &band_printed.writers {
-            if !cell.starts_with("cont_") {
+        for (cell, key) in &printed.grown {
+            let own = own_id(cell);
+            let row = &cell[own.len()..];
+            // The header of a page carried on repeats its own page's keys.
+            let key = key.split('@').next().unwrap_or(key);
+            covered.insert(key.to_string());
+            if cents.contains(&own.to_string()) {
                 continue;
             }
-            // `cont_<schedule>_<page>_<band>_<row>_<cell>` (a cloned row) or
-            // `cont_tot_<schedule>_<cell>` (the cloned TOTAL row).
-            let (prefix, orig) = clone_origin(cell);
-            let shown = if let Some(cent) = cent_of.get(orig) {
-                let peso_cell = band_printed.cell(cell);
-                let cent_cell = band_printed.cell(&format!("{prefix}{cent}"));
-                if band_printed.overflow.contains_key(cell.as_str()) && cent_cell.trim().is_empty()
-                {
-                    peso_cell
-                } else if peso_cell.trim().is_empty() && cent_cell.trim().is_empty() {
-                    String::new()
-                } else {
-                    format!("{}.{}", peso_cell.trim(), cent_cell.trim())
-                }
-            } else if decimal_cells.contains(orig) {
-                band_printed.decimal_comb(cell)
-            } else {
-                band_printed.cell(cell)
-            };
-            if key_of_cell
-                .get(orig)
-                .is_some_and(|key| identifiers.contains(&(slug.to_string(), key.clone())))
+            // The page's TIN and dates take several cells: each repeats the
+            // cell of the form's own page.
+            if row.starts_with('@') && (key.starts_with("derived:") || date_part.contains_key(own))
             {
+                let (off, shown) = (printed.cell(own), printed.cell(cell));
                 check.compare(
-                    "identifier printed whole",
-                    cell,
-                    "",
-                    if shown.contains("...") {
-                        shown.as_str()
-                    } else {
-                        ""
-                    },
+                    &format!("page header -> {cell}"),
+                    key,
+                    &off,
+                    &shown,
                     Kind::Text,
                 );
+                continue;
             }
-            if let Some(key) = upload_keys.get(cell) {
-                let off = get(key);
-                // As on the form's own pages, a text shortened with "..."
-                // counts when the additional sheet carries it whole.
-                let shown = match band_printed.truncated.get(cell) {
-                    Some(full) if plain_cells.iter().any(|c| c == full.trim()) => full.clone(),
-                    _ => shown,
-                };
+            let shown = match cent_of.get(own) {
+                Some(cent) => {
+                    let (peso, cent) = (printed.cell(cell), printed.cell(&format!("{cent}{row}")));
+                    if cent.trim().is_empty() {
+                        peso
+                    } else {
+                        format!("{}.{}", peso.trim(), cent.trim())
+                    }
+                }
+                None => printed.cell(cell),
+            };
+            // A table's own subtotal of its added rows is no value of the
+            // upload: `grow_tests.rs` of bir-sheet adds it up.
+            if key.starts_with("grow:subtotal:") {
+                assert!(!shown.trim().is_empty(), "{stem} {cell} prints no subtotal");
+                continue;
+            }
+            let off = if key.starts_with("derived:") {
+                map.get(key).map(String::as_str).unwrap_or("")
+            } else {
+                get(key)
+            };
+            if let Some(part) = date_part.get(own) {
+                let off = off.split('/').nth(*part).unwrap_or("");
                 check.compare(
-                    &format!("continuation -> {cell}"),
+                    &format!("grown date -> {cell}"),
                     key,
                     off,
                     &shown,
-                    row_kind(key, off),
-                );
-            }
-        }
-
-        // 9. Every row no official cell holds (pop-up rows, rows past the
-        //    sheet's last line), by its own keys: the print map holds the
-        //    upload's value for each key, and the row prints on a
-        //    continuation page (its cells carry the key, checked above) or
-        //    on the additional sheet's table for its schedule, in its own
-        //    row and column.
-        let report = &rendered.overflow;
-        let plain_rows = plain_table_rows(&plain);
-        let on_band: BTreeSet<&String> = upload_keys.values().collect();
-        for schedule in &report.schedules {
-            for row in &schedule.rows {
-                for (index, key) in row.keys.iter().enumerate() {
-                    let off = get(key).trim();
-                    if off.is_empty()
-                        || matches!(off, "false" | "true")
-                        || norm_numeric(off) == Some(0.0)
-                    {
-                        continue;
-                    }
-                    let kind = row_kind(key, off);
-                    let value = row.values.get(index).map(String::as_str).unwrap_or("");
-                    check.compare("continued row: print map", key, off, value, kind);
-                    if on_band.contains(key) {
-                        continue;
-                    }
-                    let printed = plain_rows
-                        .get(&(schedule.heading.clone(), row.row_number))
-                        .and_then(|cells| cells.get(index))
-                        .map(String::as_str)
-                        .unwrap_or("");
-                    check.compare(
-                        &format!("continued row {} on the additional sheet", row.row_number),
-                        key,
-                        off,
-                        printed,
-                        kind,
-                    );
-                }
-            }
-        }
-
-        // 10. The additional sheet's subtotals equal the sum of the upload's
-        //     values for their rows' keys.
-        for schedule in &report.schedules {
-            for (index, column) in schedule.columns.iter().enumerate() {
-                let Some(subtotal) = &column.subtotal else {
-                    continue;
-                };
-                let sum: f64 = schedule
-                    .rows
-                    .iter()
-                    .filter_map(|r| r.keys.get(index).and_then(|k| norm_numeric(get(k))))
-                    .sum();
-                let expected = format!("{sum:.2}");
-                check.compare(
-                    "additional-sheet subtotal",
-                    &format!("{} / {}", schedule.heading, column.heading),
-                    &expected,
-                    subtotal,
                     Kind::Amount,
                 );
-                if !plain.is_empty() && !band.contains("cont_") {
-                    let on_sheet = plain_cells.iter().any(|c| c == subtotal);
-                    check.compare(
-                        "additional-sheet subtotal printed",
-                        &format!("{} / {}", schedule.heading, column.heading),
-                        subtotal,
-                        if on_sheet { subtotal.as_str() } else { "" },
-                        Kind::Text,
-                    );
-                }
+                continue;
             }
+            let kind = if norm_numeric(off).is_some() {
+                Kind::Amount
+            } else {
+                kind_of(key, off, &amounts)
+            };
+            check.compare(&format!("grown row -> {cell}"), key, off, &shown, kind);
         }
 
-        // N1: every amount printed in a shrunk type: its size, and below
-        // 5 pt it is also on the additional sheet.
-        for (size, value, small) in amount_sizes(&pages).into_iter().chain(amount_sizes(&band)) {
-            let entry = smallest.entry(slug).or_insert((size, stem.to_string()));
-            if size < entry.0 {
-                *entry = (size, stem.to_string());
-            }
-            if size < 5.0 {
-                let carried = small && plain_cells.iter().any(|c| shows(&value, c, Kind::Amount));
-                check.compare(
-                    &format!("amount at {size} pt also on the additional sheet"),
-                    &value,
-                    &value,
-                    if carried { value.as_str() } else { "" },
-                    Kind::Text,
-                );
+        // The smallest type such an amount prints in.
+        for (size, _) in &printed.sized_amounts {
+            let entry = smallest.entry(slug).or_insert((*size, stem.to_string()));
+            if *size < entry.0 {
+                *entry = (*size, stem.to_string());
             }
         }
         checked += check.checked;
         failures.extend(check.failures);
     }
-    // N1: the smallest type any amount prints in, per sheet, over the 79
+    // The smallest type any such amount prints in, per sheet, over the
     // samples. A change that shrinks an amount further fails here.
     for (slug, (size, stem)) in &smallest {
         if dump {
@@ -1426,7 +1230,7 @@ fn every_official_sample_prints_its_upload_on_the_rendered_sheet() {
     }
     assert!(
         failures.is_empty(),
-        "rendered print parity: {} mismatches in {} checks over {} samples:\n{}",
+        "print parity: {} mismatches in {} checks over {} samples:\n{}",
         failures.len(),
         checked,
         samples.len(),
@@ -1434,7 +1238,8 @@ fn every_official_sample_prints_its_upload_on_the_rendered_sheet() {
     );
 }
 
-/// frozen_html.rs DONOR_ESTATE_JOINS: `(sheet, cell, upload keys, how)`.
+/// The joins of 1800 and 1801 that make one text of several keys, or of one
+/// typed over the boxes: `(sheet, cell, upload keys, how)`.
 const DONOR_ESTATE: &[(&str, &str, &[&str], &str)] = &[
     (
         "1801-2018",
@@ -1489,41 +1294,10 @@ const DONOR_ESTATE: &[(&str, &str, &[&str], &str)] = &[
     ("1800-2018", "p1c57", &["frm1800v2018:TaxTreaty"], "text"),
 ];
 
-/// F1, on the rendered sheet: 1701Q-2025Q2's upload holds
-/// `txt42A=-1,000.51`, which the official page shows; the sheet's Item 42
-/// box is a whole-peso comb with no centavo boxes (a writer-cells
-/// `peso_joins` row, p2c34). Before, the print rounded it to `-1001`.
-/// A continuation clone that lost its `data-upload-key` is reported by sheet
-/// and cell; a centavo half without one is not (it is read with its peso
-/// cell), and a clone with its key passes.
-#[test]
-fn a_continuation_clone_without_its_upload_key_fails() {
-    let clones: Vec<String> = [
-        "cont_s1_2_0_1_p2c40",
-        "cont_s1_2_0_1_p2c41",
-        "cont_tot_s1_p2c60",
-        "p2c40",
-    ]
-    .iter()
-    .map(|c| c.to_string())
-    .collect();
-    let mut keys = BTreeMap::new();
-    keys.insert("cont_s1_2_0_1_p2c40".to_string(), "frm:txtAmt1".to_string());
-    keys.insert("cont_tot_s1_p2c60".to_string(), "frm:txtTotal".to_string());
-    let cents: BTreeSet<String> = ["p2c41".to_string()].into_iter().collect();
-    assert!(clones_without_upload_key(&clones, &keys, &cents).is_empty());
-    keys.remove("cont_tot_s1_p2c60");
-    assert_eq!(
-        clones_without_upload_key(&clones, &keys, &cents),
-        ["cont_tot_s1_p2c60"]
-    );
-    let no_cents = BTreeSet::new();
-    assert_eq!(
-        clones_without_upload_key(&clones, &keys, &no_cents),
-        ["cont_s1_2_0_1_p2c41", "cont_tot_s1_p2c60"]
-    );
-}
-
+/// 1701Q-2025Q2's upload holds `txt42A=-1,000.51`, which the official page
+/// shows; the sheet's Item 42 box is a whole-peso comb with no centavo boxes
+/// (a `peso_joins` row, p2c34): the amount prints over the boxes, centavos
+/// and all.
 #[test]
 fn form_1701q_item_42_prints_the_uploads_centavos() {
     use bir_core::forms::queueable::QueueableForm as _;
@@ -1532,9 +1306,8 @@ fn form_1701q_item_42_prints_the_uploads_centavos() {
         .expect("official xml");
     let official = parse_official_xml_fields(&xml);
     assert_eq!(official["frm1701q:txt42A"], "-1,000.51");
-    let rendered = filled_document_with_report("1701q-2018", &map, None).expect("render");
-    let (pages, _, _) = split_pages(&rendered.html);
-    let printed = Printed::of(&pages);
+    let data = bir_sheet::embedded_sheet("1701q-2018").expect("a committed sheet");
+    let printed = Printed::of(&bir_sheet::fill_sheet(&data, &map).expect("the sheet fills"));
     assert!(
         printed
             .slots("p2c34")
@@ -1545,9 +1318,7 @@ fn form_1701q_item_42_prints_the_uploads_centavos() {
 }
 
 /// TINs and ATCs are identifiers: they print whole on the page, shrunk to
-/// their cell, never shortened with "..." (the 1600-PT/1600-VT Schedule 1
-/// payee TINs printed `987654...` and `111222...`; 2200-P's Others ATCs
-/// `9...`, 2200-AN's Schedule 1B Others ATC `X...`).
+/// their cell, never shortened with "...".
 #[test]
 fn tins_and_atcs_print_whole_on_the_page() {
     let cases: [(&str, &str, &[(&str, &str)]); 4] = [
@@ -1566,20 +1337,17 @@ fn tins_and_atcs_print_whole_on_the_page() {
             "2200p-2020",
             &[("p2c376", "999"), ("p2c390", "998")],
         ),
-        ("2200AN-06302025", "2200an-2018", &[("p2c245", "XG130")]),
+        ("2200AN-06302025", "2200an-2018", &[("p2c245", "130")]),
     ];
     let samples = official_samples();
     for (stem, slug, cells) in cases {
         let map = &samples.iter().find(|(s, _)| *s == stem).expect(stem).1;
-        let rendered = filled_document_with_report(slug, map, None).expect("render");
-        let (pages, _, _) = split_pages(&rendered.html);
-        let printed = Printed::of(&pages);
+        let data = bir_sheet::embedded_sheet(slug).expect("a committed sheet");
+        let printed = Printed::of(&bir_sheet::fill_sheet(&data, map).expect("the sheet fills"));
         for (cell, value) in cells {
-            assert_eq!(printed.cell(cell), *value, "{stem} {cell}");
-            assert!(
-                !printed.truncated.contains_key(*cell),
-                "{stem} {cell} is marked for the additional sheet"
-            );
+            // A narrow column gives a TIN's branch code a line of its own.
+            let shown = printed.cell(cell).replace('\n', "");
+            assert_eq!(shown, *value, "{stem} {cell}");
         }
     }
 }
