@@ -38,7 +38,8 @@ artifacts; publishing is `release.yml`'s job.
 The quick checks are:
 
 - `quick checks (ubuntu-22.04)`: the Python script tests, `just --summary`, `cargo fmt --all -- --check`,
-  `cargo clippy --locked --workspace -- -D warnings`, and the production-boundary check (`bir-rules-codegen -- status --boundaries-only`).
+  `cargo clippy --locked --workspace -- -D warnings`, and the production-boundary check
+  (`bir-rules-codegen -- status --boundaries-only`).
 - `NSH app type check (Linux)`: `just nsh-check -v`, which checks the app's crate and then its TSX types.
 - `NSH app agent compile check (Linux)`: on a pull request that moves `nsh/Cargo.toml`, `nsh/Cargo.lock` or an
   agent-only app file, compiles the app and Linux plug with `--features agent --no-run`; skipped otherwise.
