@@ -19,11 +19,11 @@ use super::penalty_items::PenaltyItems;
 use super::penalty_items::PenaltyState;
 use std::collections::{BTreeMap, BTreeSet};
 
-use bir_rules::StableInstanceId;
 use serde::{Deserialize, Serialize};
 
 use super::official_inputs::has_cent_precision;
 use super::queueable::{QueueableForm, SubmissionLifecycle};
+use super::row_identity::StableInstanceId;
 use super::{FilingPeriod, FormValidator};
 use crate::official_xml::{
     Codec, Entry, OfficialLayout, Part, official_amount, parse_official_amount,
