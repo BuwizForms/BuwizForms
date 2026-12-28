@@ -261,6 +261,21 @@ impl ClientError {
         )
     }
 
+    /// Whether Buwiz refused what was asked, with a code of its own, known to
+    /// this app or not: the same return would be refused again. Not an answer
+    /// without such a code (a proxy's page, a network's sign-in page), a
+    /// question about the sign-in or the device's signature (401), a "not
+    /// now" (408, 425, 429), or one of [`crate::wire::NEW_TRY_CODES`].
+    pub fn is_refusal(&self) -> bool {
+        let Self::Server { status, code, .. } = self else {
+            return false;
+        };
+        (400..500).contains(status)
+            && !matches!(status, 401 | 408 | 425 | 429)
+            && code != NO_CODE
+            && !crate::wire::NEW_TRY_CODES.contains(&code.as_str())
+    }
+
     /// The server's `wait_until` on a hold.
     pub fn wait_until(&self) -> Option<DateTime<Utc>> {
         match self {
@@ -288,6 +303,10 @@ pub enum SendError {
     /// Nothing reached BIR; sending again is safe.
     #[error("{0}")]
     NotSent(String),
+    /// Nothing reached BIR: Buwiz refused this return
+    /// ([`ClientError::is_refusal`]) and would refuse it again.
+    #[error("{0}")]
+    Refused(String),
     /// BIR may have the return. Never send it again automatically.
     #[error("{0}")]
     MaybeSent(String),
@@ -314,7 +333,9 @@ impl SendError {
     /// BIR may have that return whatever its text says.
     pub fn refusal(&self) -> Option<TinRefusal> {
         match self {
-            SendError::NotSent(reason) => TinRefusal::from_reason(reason),
+            SendError::NotSent(reason) | SendError::Refused(reason) => {
+                TinRefusal::from_reason(reason)
+            }
             SendError::MaybeSent(_) | SendError::NotATry { .. } | SendError::Counted { .. } => None,
         }
     }
@@ -1247,6 +1268,8 @@ impl Submitter {
                     wait_until: error.wait_until(),
                     reason: error.to_string(),
                 }
+            } else if error.is_refusal() {
+                SendError::Refused(error.to_string())
             } else {
                 SendError::NotSent(error.to_string())
             }
@@ -1794,13 +1817,16 @@ fn server_error(
     }
 }
 
+/// The code of an answer that carries none.
+const NO_CODE: &str = "error";
+
 fn error_code_and_message(status: u16, body: &Value) -> (String, String) {
     match &body["error"] {
         Value::Object(error) => (
             error
                 .get("code")
                 .and_then(Value::as_str)
-                .unwrap_or("error")
+                .unwrap_or(NO_CODE)
                 .to_owned(),
             error
                 .get("message")
@@ -1815,7 +1841,7 @@ fn error_code_and_message(status: u16, body: &Value) -> (String, String) {
                 .unwrap_or(code)
                 .to_owned(),
         ),
-        _ => ("error".to_owned(), format!("the server answered {status}")),
+        _ => (NO_CODE.to_owned(), format!("the server answered {status}")),
     }
 }
 
@@ -1903,6 +1929,7 @@ mod tests {
         match outcome(ending, status, None, receipt.map(str::to_owned), verify) {
             Ok(_) => "sent",
             Err(SendError::NotSent(_)) => "not sent",
+            Err(SendError::Refused(_)) => "refused",
             Err(SendError::MaybeSent(_)) => "maybe sent",
             Err(SendError::NotATry { .. }) => "not a try",
             Err(SendError::Counted { .. }) => "counted",
@@ -1989,7 +2016,11 @@ mod tests {
     #[test]
     fn outcome_messages_are_unchanged_where_the_outcome_is() {
         let message = |answer: Result<(String, Receipt), SendError>| match answer {
-            Err(SendError::NotSent(message) | SendError::MaybeSent(message)) => message,
+            Err(
+                SendError::NotSent(message)
+                | SendError::Refused(message)
+                | SendError::MaybeSent(message),
+            ) => message,
             Err(SendError::NotATry { reason, .. } | SendError::Counted { reason, .. }) => reason,
             Ok(_) => panic!("sent"),
         };
@@ -3171,6 +3202,59 @@ mod tests {
         );
     }
 
+    /// Only an answer of Buwiz itself that says no: not a code this app
+    /// knows how to mend, not a "not now", and not a page of something on
+    /// the way to Buwiz.
+    #[test]
+    fn a_refusal_is_a_4xx_with_a_code_of_the_server() {
+        let coded = |code: &str| json!({"error": {"code": code, "message": "No."}});
+        for (status, body, refusal) in [
+            (403, coded("form_closed"), true),
+            (400, coded("return_mismatch"), true),
+            (409, coded("idempotency_mismatch"), true),
+            (426, coded("update_the_app"), true),
+            (403, coded("tin_paused"), true),
+            (409, coded("ticket_used"), false),
+            (403, coded("ticket_expired"), false),
+            (401, coded("clock_skew"), false),
+            (408, coded("form_closed"), false),
+            (429, coded("too_many_requests"), false),
+            (500, coded("form_closed"), false),
+            (503, coded("bir_busy"), false),
+            (403, json!({"error": {"message": "No."}}), false),
+            (403, Value::Null, false),
+        ] {
+            let error = server_error(status, None, &body, Utc::now());
+            assert_eq!(error.is_refusal(), refusal, "{status} {body}");
+        }
+        assert!(!ClientError::Network("form_closed".into()).is_refusal());
+    }
+
+    #[tokio::test]
+    async fn a_send_refused_with_an_unknown_code_is_refused_and_a_proxys_page_is_not() {
+        let refused = json!({"error": {"code": "form_closed", "message": "This form is closed."}});
+        let (client, seen, _) = filing(
+            Answer::json(403, &refused),
+            Answer::hang_up(),
+            Answer::hang_up(),
+        );
+        let sent = client.send(RETURN, b"<xml/>").await;
+        assert_eq!(
+            sent.unwrap_err(),
+            SendError::Refused("This form is closed. (form_closed)".into())
+        );
+        assert_eq!(tickets(&seen), 1);
+
+        let page = Answer {
+            status: 403,
+            headers: Vec::new(),
+            body: "<html>Sign in to this network</html>".into(),
+        };
+        let (client, _, _) = filing(page, Answer::hang_up(), Answer::hang_up());
+        let sent = client.send(RETURN, b"<xml/>").await;
+        assert!(matches!(sent, Err(SendError::NotSent(_))), "{sent:?}");
+    }
+
     // ------------------------------------------- an open submission's floor
 
     use crate::testkit::{Answer, Seen, serve, submitter, trust_documents};
@@ -3832,6 +3916,7 @@ mod tests {
         match settled {
             Settled::Sent(_) => "sent",
             Settled::Failed(SendError::NotSent(_)) => "not sent",
+            Settled::Failed(SendError::Refused(_)) => "refused",
             Settled::Failed(SendError::NotATry { .. }) => "not a try",
             Settled::Failed(SendError::Counted { .. }) => "counted",
             Settled::Failed(SendError::MaybeSent(_)) => "maybe sent",
