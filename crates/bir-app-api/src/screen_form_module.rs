@@ -2206,7 +2206,7 @@ pub fn load_draft(
             let mut draft = draft.unwrap_or_else(|| {
                 form_2550q::Form2550QDraft::new_from_profile(profile, year, quarter)
             });
-            bir_core::form_rules::prepare_form_2550q_live_row_identities(&mut draft)
+            bir_core::forms::form_2550q_raw::prepare_form_2550q_live_row_identities(&mut draft)
                 .map_err(|error| format!("the 2550Q draft's row identities are unsafe: {error}"))?;
             serde_json::to_value(draft).map_err(|error| error.to_string())
         }),
@@ -6154,9 +6154,10 @@ fn screen_form_fill(arguments: &HostArguments) -> HostResult {
         if kind == AgentFormKind::Queueable(QueueableKind::Form2550Q) {
             let mut typed: bir_core::forms::form_2550q::Form2550QDraft =
                 serde_json::from_value(draft.clone()).map_err(|e| host_error(e.to_string()))?;
-            bir_core::form_rules::prepare_form_2550q_live_row_identities(&mut typed).map_err(
-                |e| host_error(format!("the 2550Q draft's row identities are unsafe: {e}")),
-            )?;
+            bir_core::forms::form_2550q_raw::prepare_form_2550q_live_row_identities(&mut typed)
+                .map_err(|e| {
+                    host_error(format!("the 2550Q draft's row identities are unsafe: {e}"))
+                })?;
             draft = serde_json::to_value(typed).map_err(|e| host_error(e.to_string()))?;
         }
         // A write that moved the record its penalties resolve from (a typed
