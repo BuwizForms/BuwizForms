@@ -7,7 +7,6 @@ scripts:
 |---|---|
 | `524/v0.2.0-release-produced.db` | the migration tests of `bir-core`, `scripts/e2e/runner.py` |
 | `814/mshta-rounding.md` | the rounding tests of `bir-core` and `tools/official-xml` |
-| `print-uniform-amount-sections/GROUPS.md` | a test of `bir-print` |
 
 Pictures, recordings and reports of a proof are posted on its pull request, from a throw-away branch that is
 never merged ([`UI-PROOF.md`](UI-PROOF.md)).
@@ -18,6 +17,7 @@ never merged ([`UI-PROOF.md`](UI-PROOF.md)).
 |---|---|
 | `docs/proof/1157` to `docs/proof/1236`, `form-review/`, `evidence/sign-in/` | `40824ba34` |
 | `docs/proof/oracle/` (the capture queue and its input steps), the reports of `docs/proof/814/`, `docs/proof/print-oracle/zero-defaults.md`, `docs/handover/` | `662b8bb24` |
+| `html-frozen/` (the HTML pages, guides and writer cells the sheets were made from; `forms/schema-overrides.json` cites them), `print-overrides/`, `scripts/reference/`, `packages/form-specs/`, `docs/nsh-forms/` | `60c8f1db` |
 | every other folder of `docs/proof/`, `proof/`, `evidence/accounts-and-lock/` | `884dfcb0a` |
 
 ```sh

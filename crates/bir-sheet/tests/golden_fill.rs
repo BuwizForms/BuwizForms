@@ -1,10 +1,12 @@
-//! Golden print-fill captures from the HTML oracle.
+//! What the 44 forms print of the sample returns, box by box, held to the
+//! values in `tests/golden`, and the number of pages of each, held to
+//! `tests/golden-pages.tsv`.
 //!
-//! `BIR_SHEET_GOLDEN_UPDATE=1 cargo test -p bir-sheet --test golden_fill`
-//! regenerates the committed JSON. Without that variable the test only checks
-//! the captures. Empty untouched boxes are omitted; every non-empty printed
-//! piece and every effective font size is retained. The same oracle documents
-//! also pin the total output page count after continuation pagination.
+//! The values in `tests/golden` were read from the last run of the HTML pages
+//! the sheets were made from, at commit 1124cf34. Empty untouched boxes are
+//! left out; every printed piece and its size is kept. The lists below name
+//! each place where the sheet prints another way on purpose, and why; a
+//! change made on purpose is written there.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -30,376 +32,6 @@ struct GoldenSample {
     cells: BTreeMap<String, GoldenCell>,
 }
 
-#[derive(Debug, Clone)]
-struct InputPiece {
-    order: usize,
-    value: String,
-    class: String,
-    font_size_pt: Option<f64>,
-    slot: Option<usize>,
-    maxlength_one: bool,
-}
-
-#[derive(Debug, Default)]
-struct CellPieces {
-    base: Vec<InputPiece>,
-    overflow: Vec<InputPiece>,
-    decimal_peso: Vec<InputPiece>,
-    decimal_cents: Vec<InputPiece>,
-}
-
-fn attr<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
-    let needle = format!(" {name}=\"");
-    let at = tag.find(&needle)? + needle.len();
-    let end = tag[at..].find('"')?;
-    Some(&tag[at..at + end])
-}
-
-fn unescape(text: &str) -> String {
-    text.replace("&#10;", "\n")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
-        .replace("&apos;", "'")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&amp;", "&")
-}
-
-fn inline_font_size(tag: &str) -> Option<f64> {
-    let style = attr(tag, "style")?;
-    style.split(';').find_map(|part| {
-        part.trim()
-            .strip_prefix("font-size:")?
-            .trim()
-            .strip_suffix("pt")?
-            .parse()
-            .ok()
-    })
-}
-
-fn rule_font_size(body: &str) -> Option<f64> {
-    body.split(';').find_map(|part| {
-        part.trim()
-            .strip_prefix("font-size:")?
-            .trim()
-            .strip_suffix("pt")?
-            .parse()
-            .ok()
-    })
-}
-
-fn selector_classes(selector: &str) -> Vec<&str> {
-    let mut out = Vec::new();
-    for token in selector.split([',', ' ', '>']) {
-        let mut rest = token;
-        while let Some(at) = rest.find(".fh") {
-            let start = at + 1;
-            let len = rest[start..]
-                .chars()
-                .take_while(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
-                .map(char::len_utf8)
-                .sum::<usize>();
-            if len > 0 {
-                out.push(&rest[start..start + len]);
-            }
-            rest = &rest[start + len..];
-        }
-    }
-    out
-}
-
-fn css_font_sizes(document: &str) -> BTreeMap<String, f64> {
-    let mut out = BTreeMap::new();
-    let mut rest = document;
-    while let Some(start) = rest.find("<style") {
-        let after_open = &rest[start..];
-        let Some(open_end) = after_open.find('>') else {
-            break;
-        };
-        let css_start = start + open_end + 1;
-        let Some(close) = rest[css_start..].find("</style>") else {
-            break;
-        };
-        let css = &rest[css_start..css_start + close];
-        for rule in css.split('}') {
-            let Some((selector, body)) = rule.split_once('{') else {
-                continue;
-            };
-            let Some(size) = rule_font_size(body) else {
-                continue;
-            };
-            for class in selector_classes(selector) {
-                out.entry(class.to_string()).or_insert(size);
-            }
-        }
-        rest = &rest[css_start + close + "</style>".len()..];
-    }
-    out
-}
-
-fn effective_font_size(fonts: &BTreeMap<String, f64>, piece: &InputPiece) -> Option<f64> {
-    piece.font_size_pt.or_else(|| {
-        piece
-            .class
-            .split_whitespace()
-            .filter(|class| class.starts_with("fh"))
-            .find_map(|class| fonts.get(class).copied())
-    })
-}
-
-fn suffix_slot(id: &str) -> Option<usize> {
-    let (_, suffix) = id.rsplit_once("-s")?;
-    suffix.parse().ok()
-}
-
-fn strip_scripts(document: &str) -> String {
-    let mut out = String::with_capacity(document.len());
-    let mut rest = document;
-    while let Some(start) = rest.find("<script") {
-        out.push_str(&rest[..start]);
-        match rest[start..].find("</script>") {
-            Some(end) => rest = &rest[start + end + "</script>".len()..],
-            None => rest = "",
-        }
-    }
-    out.push_str(rest);
-    out
-}
-
-fn parse_pieces(document: &str) -> BTreeMap<String, CellPieces> {
-    let without_scripts = strip_scripts(document);
-    let document = without_scripts.as_str();
-    let mut out: BTreeMap<String, CellPieces> = BTreeMap::new();
-    #[derive(Clone)]
-    struct Open {
-        cell: Option<String>,
-        continuation_page: Option<String>,
-    }
-    let mut open: Vec<Open> = Vec::new();
-    let mut template_depth = 0usize;
-    let mut rest = document;
-    let mut order = 0usize;
-
-    while let Some(at) = rest.find('<') {
-        let after = &rest[at..];
-        let Some(end_rel) = after.find('>') else {
-            break;
-        };
-        let end = at + end_rel + 1;
-        let tag = &rest[at..end];
-        if tag.starts_with("<template") {
-            template_depth += 1;
-            rest = &rest[end..];
-            continue;
-        }
-        if tag.starts_with("</template") {
-            template_depth = template_depth.saturating_sub(1);
-            rest = &rest[end..];
-            continue;
-        }
-        if template_depth == 0 && tag.starts_with("<div") {
-            let classes: Vec<&str> = attr(tag, "class")
-                .unwrap_or_default()
-                .split_whitespace()
-                .collect();
-            let cell = if classes.contains(&"c") {
-                attr(tag, "id")
-                    .or_else(|| attr(tag, "data-cell-id"))
-                    .map(str::to_string)
-            } else {
-                None
-            };
-            let parent_page = open
-                .iter()
-                .rev()
-                .find_map(|frame| frame.continuation_page.clone());
-            let continuation_page = if classes.contains(&"page-continuation-band") {
-                attr(tag, "id").map(str::to_string).or(parent_page)
-            } else {
-                parent_page
-            };
-            open.push(Open {
-                cell,
-                continuation_page,
-            });
-        } else if template_depth == 0 && tag.starts_with("</div") {
-            open.pop();
-        } else if template_depth == 0 && tag.starts_with("<input") {
-            let class = attr(tag, "class").unwrap_or_default();
-            if class.split_whitespace().any(|c| c == "fi") {
-                let id = attr(tag, "id").unwrap_or_default();
-                let nested_cell = open.iter().rev().find_map(|frame| frame.cell.clone());
-                let overflow_cell = attr(tag, "data-overflow-of").map(str::to_string);
-                let decimal_cell = attr(tag, "data-decimal-of").map(str::to_string);
-                let cell = overflow_cell
-                    .clone()
-                    .or_else(|| decimal_cell.clone())
-                    .or(nested_cell)
-                    .unwrap_or_else(|| {
-                        if let Some((base, _)) = id.rsplit_once("-s") {
-                            base.to_string()
-                        } else if let Some(base) = id.strip_suffix("-i") {
-                            base.to_string()
-                        } else if let Some((base, tail)) = id.rsplit_once("-i") {
-                            if tail.bytes().all(|b| b.is_ascii_digit()) && !tail.is_empty() {
-                                base.to_string()
-                            } else {
-                                id.to_string()
-                            }
-                        } else {
-                            id.to_string()
-                        }
-                    });
-                let continuation_page = open
-                    .iter()
-                    .rev()
-                    .find_map(|frame| frame.continuation_page.clone());
-                let cell = match continuation_page {
-                    Some(page) if !cell.starts_with("cont_") => {
-                        format!("{page}-band-header-{cell}")
-                    }
-                    _ => cell,
-                };
-                if !cell.is_empty() {
-                    let piece = InputPiece {
-                        order,
-                        value: unescape(attr(tag, "value").unwrap_or_default()),
-                        class: class.to_string(),
-                        font_size_pt: inline_font_size(tag),
-                        slot: attr(tag, "data-slot-index")
-                            .and_then(|v| v.parse().ok())
-                            .or_else(|| suffix_slot(id)),
-                        maxlength_one: attr(tag, "maxlength") == Some("1"),
-                    };
-                    let entry = out.entry(cell).or_default();
-                    if overflow_cell.is_some() {
-                        entry.overflow.push(piece);
-                    } else if attr(tag, "data-decimal-part") == Some("peso") {
-                        entry.decimal_peso.push(piece);
-                    } else if attr(tag, "data-decimal-part") == Some("cents") {
-                        entry.decimal_cents.push(piece);
-                    } else {
-                        entry.base.push(piece);
-                    }
-                    order += 1;
-                }
-            }
-        }
-        rest = &rest[end.min(rest.len())..];
-    }
-    out
-}
-
-fn golden_cells(document: &str) -> BTreeMap<String, GoldenCell> {
-    let fonts = css_font_sizes(document);
-    parse_pieces(document)
-        .into_iter()
-        .filter_map(|(cell, pieces)| {
-            let (mut display, decimal, overflow, split) = if !pieces.overflow.is_empty() {
-                let split = pieces.overflow.len() > 1;
-                (pieces.overflow, false, true, split)
-            } else if !pieces.decimal_peso.is_empty() || !pieces.decimal_cents.is_empty() {
-                let display = pieces
-                    .decimal_peso
-                    .into_iter()
-                    .chain(pieces.decimal_cents)
-                    .collect();
-                (display, true, false, true)
-            } else {
-                let comb = pieces.base.iter().any(|piece| piece.slot.is_some());
-                let split_boxes = pieces.base.len() > 1
-                    && pieces
-                        .base
-                        .iter()
-                        .all(|piece| piece.slot.is_none() && piece.maxlength_one);
-                (pieces.base, false, false, comb || split_boxes)
-            };
-            if display.iter().any(|piece| piece.slot.is_some()) {
-                display.sort_by_key(|piece| (piece.slot.unwrap_or(usize::MAX), piece.order));
-            } else {
-                display.sort_by_key(|piece| piece.order);
-            }
-            let values: Vec<String> = display.iter().map(|piece| piece.value.clone()).collect();
-            let text = if decimal && values.len() == 2 {
-                format!("{}.{}", values[0], values[1])
-            } else if overflow {
-                values.join("\n")
-            } else {
-                values.concat()
-            };
-            let font_size_pt = display
-                .iter()
-                .find(|piece| !piece.value.is_empty())
-                .or_else(|| display.first())
-                .and_then(|piece| effective_font_size(&fonts, piece));
-            if display.iter().all(|piece| piece.value.is_empty()) {
-                return None;
-            }
-            Some((
-                cell,
-                GoldenCell {
-                    text,
-                    font_size_pt,
-                    slots: split.then_some(values),
-                },
-            ))
-        })
-        .collect()
-}
-
-struct OracleCapture {
-    golden: GoldenSample,
-    page_count: usize,
-}
-
-/// Whether `key` holds a text over some boxes of a comb that several items
-/// share (`{key}@{first box}-{last box}`): native prints it whole over those
-/// boxes. The oracle knows one text a comb and is not given them.
-fn over_part_of_a_comb(key: &str) -> bool {
-    key.contains('@')
-}
-
-fn oracle(sample: &bir_sheet_test_fixtures::PrintMapSample) -> Result<OracleCapture, String> {
-    let mut fields = sample.fields.clone();
-    fields.retain(|key, _| !over_part_of_a_comb(key));
-    let document =
-        bir_print::frozen_html::filled_document_with_report(sample.slug, &fields, None)?.html;
-    Ok(OracleCapture {
-        golden: GoldenSample {
-            schema_version: 1,
-            slug: sample.slug.to_string(),
-            sample: sample.sample.clone(),
-            unprinted_keys: bir_print::frozen_html::unprinted_keys(sample.slug, &fields)?,
-            cells: golden_cells(&document),
-        },
-        page_count: document.matches("<div class=\"page").count(),
-    })
-}
-
-fn oracle_samples(
-    samples: &[bir_sheet_test_fixtures::PrintMapSample],
-) -> Vec<Result<OracleCapture, String>> {
-    let workers = std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(1)
-        .min(16)
-        .min(samples.len());
-    if workers <= 1 {
-        return samples.iter().map(oracle).collect();
-    }
-    let chunk_size = samples.len().div_ceil(workers);
-    std::thread::scope(|scope| {
-        let handles: Vec<_> = samples
-            .chunks(chunk_size)
-            .map(|chunk| scope.spawn(move || chunk.iter().map(oracle).collect::<Vec<_>>()))
-            .collect();
-        handles
-            .into_iter()
-            .flat_map(|handle| handle.join().expect("oracle worker panicked"))
-            .collect()
-    })
-}
-
 fn sanitize(name: &str) -> String {
     name.chars()
         .map(|ch| {
@@ -416,108 +48,46 @@ fn golden_path(root: &Path, slug: &str, sample: &str) -> PathBuf {
     root.join(slug).join(format!("{}.json", sanitize(sample)))
 }
 
+/// The number of pages each sample prints. After a change made on purpose, run
+/// it once with `BIR_SHEET_GOLDEN_PAGES_UPDATE=1` and read the diff.
 #[test]
-fn html_oracle_goldens_are_current() {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/golden");
-    let regenerate = std::env::var("BIR_SHEET_GOLDEN_UPDATE").is_ok();
+fn every_sample_prints_its_number_of_pages() {
     let samples = bir_sheet_test_fixtures::print_map_samples();
-    assert!(!samples.is_empty());
-    let slugs: BTreeSet<_> = samples.iter().map(|sample| sample.slug).collect();
-    assert_eq!(slugs.len(), 44, "golden samples cover the 44 frozen sheets");
-
-    let results = oracle_samples(&samples);
-    let mut failures = Vec::new();
-    let mut page_count_failures = Vec::new();
-    let mut paths = BTreeSet::new();
-    for (sample, result) in samples.iter().zip(results) {
-        let capture = result.unwrap_or_else(|error| {
-            panic!("{} {} oracle failed: {error}", sample.slug, sample.sample)
-        });
-        let actual = capture.golden;
-        let path = golden_path(&root, sample.slug, &sample.sample);
-        assert!(
-            paths.insert(path.clone()),
-            "golden filename collision: {}",
-            path.display()
-        );
-        let json = format!("{}\n", serde_json::to_string_pretty(&actual).unwrap());
-        if regenerate {
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, json).unwrap();
-            continue;
-        }
-        let expected = fs::read_to_string(&path)
-            .unwrap_or_else(|error| panic!("missing golden {}: {error}", path.display()));
-        if expected != json {
-            failures.push(format!("{} {}", sample.slug, sample.sample));
-        }
-
-        let sheet = bir_sheet::embedded_sheet(sample.slug).unwrap_or_else(|error| {
-            panic!("{} {} sheet load: {error}", sample.slug, sample.sample)
-        });
+    let forms: BTreeSet<_> = samples.iter().map(|sample| sample.slug).collect();
+    assert_eq!(forms.len(), 44, "samples cover the 44 forms");
+    let mut list = String::new();
+    for sample in &samples {
+        let name = format!("{} {}", sample.slug, sample.sample);
+        let sheet = bir_sheet::embedded_sheet(sample.slug)
+            .unwrap_or_else(|error| panic!("{name} sheet load: {error}"));
         let filled = bir_sheet::fill_sheet(&sheet, &sample.fields)
-            .unwrap_or_else(|error| panic!("{} {} fill: {error}", sample.slug, sample.sample));
-        let native_pages = bir_sheet::layout(&filled)
-            .unwrap_or_else(|error| panic!("{} {} layout: {error}", sample.slug, sample.sample))
+            .unwrap_or_else(|error| panic!("{name} fill: {error}"));
+        let pages = bir_sheet::layout(&filled)
+            .unwrap_or_else(|error| panic!("{name} layout: {error}"))
             .len();
-        let departure = NATIVE_PAGE_COUNTS
-            .iter()
-            .find(|(slug, name, ..)| *slug == sample.slug && *name == sample.sample);
-        if let Some((_, _, pages, why)) = departure {
-            assert_eq!(
-                native_pages, *pages,
-                "{} {}: {why}",
-                sample.slug, sample.sample
-            );
-            assert_ne!(
-                native_pages, capture.page_count,
-                "{} {}: stale NATIVE_PAGE_COUNTS entry ({why})",
-                sample.slug, sample.sample
-            );
-        } else if native_pages != capture.page_count
-            && native_pages != sheet.papers.iter().map(|p| p.pages.len()).sum::<usize>()
-            && !grows_rows(&filled)
-        {
-            // A sample whose texts are longer than their boxes prints no
-            // extra sheet, only the form's own pages, and one whose rows grow
-            // the lettered pages they fill.
-            page_count_failures.push(format!(
-                "{} {}: native {native_pages}, oracle {}",
-                sample.slug, sample.sample, capture.page_count
-            ));
-        }
+        list.push_str(&format!("{}\t{}\t{pages}\n", sample.slug, sample.sample));
     }
-    assert!(
-        failures.is_empty(),
-        "{} goldens differ; regenerate with BIR_SHEET_GOLDEN_UPDATE=1: {}",
-        failures.len(),
-        failures.join(", ")
-    );
-    assert!(
-        page_count_failures.is_empty(),
-        "{} page-count mismatches:\n{}",
-        page_count_failures.len(),
-        page_count_failures.join("\n")
-    );
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden-pages.tsv");
+    if std::env::var_os("BIR_SHEET_GOLDEN_PAGES_UPDATE").is_some() {
+        fs::write(path, &list).unwrap();
+    }
+    let expected = fs::read_to_string(path).expect("tests/golden-pages.tsv");
+    for (printed, listed) in list.lines().zip(expected.lines()) {
+        assert_eq!(printed, listed);
+    }
+    assert_eq!(list.len(), expected.len(), "golden-pages.tsv lines");
 }
 
-/// Whether a filled sheet prints rows added inside a table of the form (their
-/// cells' ids carry the table's `+`).
-fn grows_rows(filled: &bir_sheet::FilledSheet) -> bool {
-    filled
-        .papers
-        .iter()
-        .flat_map(|paper| &paper.pages)
-        .flat_map(|page| &page.cells)
-        .any(|cell| cell.cell.id.contains('+'))
+/// Whether `key` holds a text over some boxes of a comb that several items
+/// share (`{key}@{first box}-{last box}`): it prints whole over those boxes.
+fn over_part_of_a_comb(key: &str) -> bool {
+    key.contains('@')
 }
 
 fn comparable_sheet_cell_id(id: &str) -> Option<String> {
-    // Plain continuation tables are ordinary text in the HTML oracle, not
-    // input cells, so the per-cell golden comparison cannot key them. Their
-    // row values, oracle overflow shape and page counts are covered against
-    // the HTML oracle by the gate harness test
-    // `p2b_safety_tests::every_form_repeatable_schedule_prints_all_overflow_rows_in_flow_strips`.
+    // Plain continuation tables are ordinary text in the golden files, not
+    // input cells, so they are not compared by cell. Their rows and pages are
+    // held by `p2b_safety_tests::every_form_repeatable_schedule_prints_all_overflow_rows_in_flow_strips`.
     if id.starts_with("continuation-") {
         return None;
     }
@@ -621,23 +191,6 @@ fn sheet_cells(filled: &bir_sheet::FilledSheet) -> (BTreeMap<String, GoldenCell>
 /// print is wrong there (owner decision 2026-12-16: native is checked for
 /// its own consistency, not against the HTML). Each entry pins the exact
 /// text and size native prints: (sample, cell, native text, size pt, why).
-/// Samples whose native print has a different page count from the oracle's:
-/// form, sample, native pages, reason.
-const NATIVE_PAGE_COUNTS: &[(&str, &str, usize, &str)] = &[
-    (
-        "2200an-2018",
-        "2200AN-06302025",
-        2,
-        "the Others tax code fits its box beside the form's own XG, so no additional sheet lists it",
-    ),
-    (
-        "1602q-2019",
-        "1602Q-2025Q3",
-        2,
-        "the third page carries only its header, so it is not printed",
-    ),
-];
-
 /// The boxes of the last pages that carry only their header, which are not
 /// printed: the TIN and the name, which print on the form's other pages.
 const HEADER_ONLY_PAGE_CELLS: &[(&str, &[&str])] = &[
@@ -1684,7 +1237,7 @@ fn with_row_open(key: &str) -> String {
 }
 
 #[test]
-fn sheet_fill_matches_html_oracle_goldens() {
+fn every_sample_prints_its_golden_values() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/golden");
     let samples = bir_sheet_test_fixtures::print_map_samples();
     let all_forms: BTreeSet<&str> = samples.iter().map(|sample| sample.slug).collect();

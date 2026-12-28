@@ -1418,7 +1418,8 @@ fn settle_queueable<F: QueueableForm>(
 /// the same failure with the full external mask.
 fn before_claim_note(error: &crate::transport::TransportError) -> String {
     let note = match error {
-        crate::transport::TransportError::RelayHeld { reason, .. } => reason.clone(),
+        crate::transport::TransportError::RelayHeld { reason, .. }
+        | crate::transport::TransportError::Refused(reason) => reason.clone(),
         _ => format!(
             "BIR SFTP session failed before upload (no PUT attempted): {}",
             error.unmasked_text()
@@ -6848,6 +6849,8 @@ mod tests {
         BuwizHeld,
         /// Buwiz was not ready before any claim (signed out, unreachable): not a try.
         BuwizHeldBeforeClaim,
+        /// Buwiz refused with a code before the claim.
+        BuwizRefusedBeforeClaim,
         /// The same hold carrying external detail the person must be able to read.
         BuwizHeldBeforeClaimExternal,
         /// The Buwiz relay cannot say whether the BIR has the return.
@@ -6856,6 +6859,8 @@ mod tests {
         BuwizKilled,
     }
 
+    /// A refusal whose code this app does not know.
+    const BUWIZ_NEW_REFUSAL: &str = "This form is closed for this year. (form_closed)";
     /// The refusal the Buwiz test outcomes carry.
     const BUWIZ_REFUSAL: &str = "This TIN is not on your Buwiz account. (tin_not_active)";
     /// The hold the Buwiz test outcomes carry.
@@ -6972,6 +6977,9 @@ mod tests {
                             wait_until: None,
                         })
                     }
+                    TestTransportOutcome::BuwizRefusedBeforeClaim => Err(
+                        crate::transport::TransportError::Refused(BUWIZ_NEW_REFUSAL.into()),
+                    ),
                     TestTransportOutcome::BuwizHeldBeforeClaimExternal => {
                         Err(crate::transport::TransportError::RelayHeld {
                             reason: "held for TIN 1234567890000; Wrong password: please reset it; write payroll.team@example.com; reference ABC9876543210000".into(),
@@ -7083,6 +7091,7 @@ mod tests {
                         ))
                     }
                     TestTransportOutcome::BuwizHeldBeforeClaim
+                    | TestTransportOutcome::BuwizRefusedBeforeClaim
                     | TestTransportOutcome::BuwizHeldBeforeClaimExternal => {
                         panic!("PUT must not run when Buwiz was not ready")
                     }
@@ -9334,6 +9343,19 @@ mod tests {
                 (4..=5).contains(&minutes_from_now(state.next_retry_at)),
                 "{path}"
             );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_refusal_before_the_claim_returns_the_return_to_draft_with_the_servers_sentence() {
+        for (path, state) in
+            buwiz_on_every_path(TestTransportOutcome::BuwizRefusedBeforeClaim).await
+        {
+            assert_eq!(state.status, FilingStatus::Draft, "{path}");
+            assert!(!state.claimed, "{path}");
+            assert_eq!(state.error.as_deref(), Some(BUWIZ_NEW_REFUSAL), "{path}");
+            assert!(state.sent.is_empty(), "{path}");
+            assert_eq!(state.sent_again, 0, "{path}");
         }
     }
 

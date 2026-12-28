@@ -416,9 +416,9 @@ fn page_rule_scale_and_placement_match_the_writer_css() {
 }
 
 fn writer_reference_page_fit(native_width: f64, native_height: f64) -> [f64; 6] {
-    // Reference copy of bir-print/src/print_html.rs's private fit_scale and
-    // WebKit page_scale_rule margin arithmetic. Keep this f32: the exactness
-    // being pinned is the writer's precision before its `{:.4}` CSS output.
+    // The page fit the sheets were measured with, written out on its own.
+    // Keep this f32: what is pinned is that precision before the four
+    // decimals.
     let paper_width = 595.28f32;
     let paper_height = 841.89f32;
     let safety = 10.0f32;
@@ -1873,7 +1873,7 @@ fn sheet_load_validates_band_row_positions() {
 #[test]
 fn sheet_load_rejects_a_band_row_cell_without_static_cell_data() {
     let json = embedded_sheet_json("1601-fq-2020").expect("embedded sheet json");
-    let mut value: Value = serde_json::from_str(json).expect("sheet json");
+    let mut value: Value = serde_json::from_str(&json).expect("sheet json");
     let cell = &mut value["papers"][0]["pages"][0]["bands"][0]["rows"][0]["cells"][0]["id"];
     *cell = Value::String("missing-static-cell".to_owned());
     let error = SheetData::from_json(&value.to_string())
@@ -1885,7 +1885,7 @@ fn sheet_load_rejects_a_band_row_cell_without_static_cell_data() {
 #[test]
 fn sheet_load_rejects_a_rule6_field_outside_its_page_layout() {
     let json = embedded_sheet_json("2550q-2024").expect("embedded sheet json");
-    let mut value: Value = serde_json::from_str(json).expect("sheet json");
+    let mut value: Value = serde_json::from_str(&json).expect("sheet json");
     let field = &mut value["papers"][0]["pages"][0]["rule6_layout"]["rule6_fields"][0];
     field["band_id"] = Value::String("missing-band".to_owned());
     let error = SheetData::from_json(&value.to_string())
@@ -1896,7 +1896,7 @@ fn sheet_load_rejects_a_rule6_field_outside_its_page_layout() {
         "{detail}"
     );
 
-    let mut value: Value = serde_json::from_str(json).expect("sheet json");
+    let mut value: Value = serde_json::from_str(&json).expect("sheet json");
     let field = &mut value["papers"][0]["pages"][0]["rule6_layout"]["rule6_fields"][0];
     field["cell_id"] = Value::String("p2c1".to_owned());
     let error = SheetData::from_json(&value.to_string())

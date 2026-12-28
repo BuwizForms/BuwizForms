@@ -334,7 +334,7 @@ pub fn detect_overflow(
         .map_err(|e| format!("failed to encode writer cells for {slug}: {e}"))?;
 
     // Collect every non-empty key that is NOT printed on the frozen sheet:
-    // 1) keys returned by frozen_html::unprinted_keys (completely unmapped)
+    // 1) the keys the sheet has no box for
     // 2) keys listed in writer-cells.json `not_joined` (many forms document
     //    their overflow schedule rows there so the coverage gate passes).
     let mut unprinted: BTreeSet<String> = unprinted_writer_keys(data, fields);
@@ -4097,7 +4097,7 @@ pub(crate) fn parse_amount(val: &str) -> Option<f64> {
 }
 
 /// A column total, grouped, with a negative in the form's official
-/// [`frozen_html::NegativeStyle`] (brackets on 1702MX, 1702RT and 1707A,
+/// `NegativeStyle` (brackets on 1702MX, 1702RT and 1707A,
 /// a minus elsewhere).
 pub(crate) fn format_amount(value: f64, slug: &str) -> String {
     let negative = value < -0.005;

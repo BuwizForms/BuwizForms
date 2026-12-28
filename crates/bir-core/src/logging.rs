@@ -2203,17 +2203,10 @@ mod tests {
     }
 
     fn policy_exempt_path(path: &Path) -> bool {
-        // This operator tool reads only the public form-evidence corpus, never
-        // taxpayer records; its stderr is command output rather than app logs.
-        path.ends_with("crates/bir-rules-codegen/src/main.rs")
-            // The sheet build script reads only the committed blank form sheets
-            // under sheets/, never taxpayer records; its panics are compile
-            // errors naming the sheet file and the validation problem.
-            || path.ends_with("crates/bir-sheet/build.rs")
-            // The fidelity harness reads only the synthetic proof-media
-            // corpus, never taxpayer records; its stderr is CI command output
-            // naming the sample file and the comparison problem.
-            || path.ends_with("crates/bir-pdf-compare/src/bin/fidelity_pixel_batch.rs")
+        // The sheet build script reads only the committed blank form sheets
+        // under sheets/, never taxpayer records; its panics are compile
+        // errors naming the sheet file and the validation problem.
+        path.ends_with("crates/bir-sheet/build.rs")
             // The macOS print gate is a debug-only CI tool. It reads only the
             // committed blank sheets and the synthetic print-input samples,
             // never taxpayer records; its stderr is CI command output naming
@@ -2241,7 +2234,6 @@ mod tests {
             || inside.ends_with("/tests.rs")
             || inside.ends_with("/testkit.rs")
             || inside.ends_with("/screen_form_audit.rs")
-            || inside.ends_with("/print_bounds_proof.rs")
     }
 
     #[test]
@@ -2253,7 +2245,7 @@ mod tests {
         ));
         assert!(crates_test_path(
             root,
-            Path::new(r"C:\repo\crates\bir-print\src\print_bounds_proof.rs")
+            Path::new(r"C:\repo\crates\bir-core\src\testkit.rs")
         ));
     }
 
@@ -2796,22 +2788,6 @@ fn taxpayer_names(
             name_hits.len(),
             3,
             "agent::say, redacted_eprintln, and stdout names must be found: {name_hits:?}"
-        );
-    }
-
-    #[test]
-    fn codegen_main_exemption_is_justified_by_content() {
-        let main = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .and_then(Path::parent)
-            .expect("repository root")
-            .join("crates/bir-rules-codegen/src/main.rs");
-        let source = std::fs::read_to_string(main).expect("read codegen main");
-        let taxpayer_term = Regex::new(r"\b(?:tin|taxpayer|full_name|registered_name|surname)\b")
-            .expect("static taxpayer term regex");
-        assert!(
-            !taxpayer_term.is_match(&source),
-            "the whole-file output-policy exemption is only for an operator tool that never names taxpayer data"
         );
     }
 

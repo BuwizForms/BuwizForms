@@ -465,6 +465,7 @@ impl Form2550QRawEditorState {
             .retain(|path, _| !path.contains(&marker));
     }
 
+    #[cfg(test)]
     pub(crate) fn mark_malformed(
         &mut self,
         stable_path: impl Into<String>,
@@ -472,10 +473,6 @@ impl Form2550QRawEditorState {
     ) {
         self.malformed_fields
             .insert(stable_path.into(), message.into());
-    }
-
-    pub(crate) fn clear_malformed(&mut self, stable_path: &str) {
-        self.malformed_fields.remove(stable_path);
     }
 
     pub fn clear_all_malformed(&mut self) {
@@ -2879,10 +2876,9 @@ impl super::queueable::QueueableForm for Form2550QDraft {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::form_rules::{Form2550QCaptureGap, Form2550QFieldValueSource};
     use crate::forms::form_2550q_raw::{
         Form2550QCaptureError, form_2550q_group_bindings, form_2550q_local_print_raw_field_keys,
-        form_2550q_singleton_field_ids,
+        form_2550q_singleton_field_ids, prepare_form_2550q_live_row_identities,
     };
 
     fn profile() -> TaxpayerProfile {
@@ -3523,104 +3519,12 @@ mod tests {
     }
 
     #[test]
-    fn inert_capture_omits_uncaptured_buffers_instead_of_formatting_typed_values() {
+    fn a_kept_local_print_text_survives_save_and_open() {
         let mut draft = Form2550QDraft::new_from_profile(&profile(), 2026, 1);
-        draft.part_iv.item_31a_vatable_sales = Some(123.45);
-        let source =
-            Form2550QFieldValueSource::try_capture(&mut draft).expect("empty raw state captures");
-
-        assert_eq!(source.snapshot().repeated_group_instances().len(), 6);
-        assert!(
-            source.snapshot().fields().is_empty(),
-            "typed 123.45 must not be formatted into a raw buffer"
-        );
-        assert_eq!(
-            source
-                .gaps()
-                .iter()
-                .filter(|gap| matches!(gap, Form2550QCaptureGap::MissingRawBuffer { .. }))
-                .count(),
-            106
-        );
-        assert_eq!(
-            source
-                .gaps()
-                .iter()
-                .filter(|gap| matches!(gap, Form2550QCaptureGap::NoLiveEditorControls { .. }))
-                .count(),
-            0
-        );
-        assert_eq!(source.excluded_local_print_buffer_count(), 0);
-    }
-
-    #[test]
-    fn inert_capture_preserves_raw_states_and_excludes_local_print_buffers() {
-        let mut draft = Form2550QDraft::new_from_profile(&profile(), 2026, 1);
-        draft
-            .raw_editor_state
-            .set_singleton("frm2550qv2024:vatPaidReturn", RawValue::Absent);
-        draft
-            .raw_editor_state
-            .set_singleton("frm2550qv2024:surcharge", RawValue::Text(String::new()));
         draft.raw_editor_state.set_singleton(
             "signatory",
             RawValue::Text("AUTHORIZED REPRESENTATIVE".to_string()),
         );
-        let schedule_id = draft.schedule_1[0]
-            .instance_id
-            .clone()
-            .expect("new row has identity");
-        draft.raw_editor_state.set_repeated(
-            Form2550QRowFamily::Schedule1,
-            schedule_id.clone(),
-            "txtInputTax1",
-            RawValue::Text("not-a-number".to_string()),
-        );
-        draft.raw_editor_state.mark_malformed(
-            format!("schedule-1/{schedule_id}/txtInputTax1"),
-            "not a number",
-        );
-
-        let source =
-            Form2550QFieldValueSource::try_capture(&mut draft).expect("raw state captures");
-        assert_eq!(source.snapshot().fields().len(), 3);
-        assert_eq!(source.excluded_local_print_buffer_count(), 1);
-        assert_eq!(source.excluded_local_print_buffer_keys(), ["signatory"]);
-        assert!(source.gaps().iter().any(|gap| matches!(
-            gap,
-            Form2550QCaptureGap::ExcludedLocalPrintRawBuffer {
-                field_key: "signatory"
-            }
-        )));
-        assert!(
-            source
-                .snapshot()
-                .fields()
-                .iter()
-                .all(|raw| raw.field().field_id().as_str() != "signatory")
-        );
-        assert!(
-            source
-                .snapshot()
-                .fields()
-                .iter()
-                .any(|raw| raw.value() == &bir_rules::RawValue::Absent)
-        );
-        assert!(
-            source
-                .snapshot()
-                .fields()
-                .iter()
-                .any(|raw| raw.value() == &bir_rules::RawValue::Text(String::new()))
-        );
-        assert!(
-            source
-                .snapshot()
-                .fields()
-                .iter()
-                .any(|raw| raw.value() == &bir_rules::RawValue::Text("not-a-number".to_string()))
-        );
-
         let restored: Form2550QDraft = serde_json::from_value(
             serde_json::to_value(&draft).expect("draft with local print raw state serializes"),
         )
@@ -3632,52 +3536,14 @@ mod tests {
     }
 
     #[test]
-    fn inert_capture_is_stable_when_vectors_are_reordered() {
-        let mut draft = Form2550QDraft::new_from_profile(&profile(), 2026, 1);
-        let schedule_id = draft.schedule_4[1]
-            .instance_id
-            .clone()
-            .expect("new row has identity");
-        draft.raw_editor_state.set_repeated(
-            Form2550QRowFamily::Schedule4,
-            schedule_id,
-            "txtOfficialReceiptNumber4",
-            RawValue::Text("OR-123".to_string()),
-        );
-        let first =
-            Form2550QFieldValueSource::try_capture(&mut draft).expect("first capture succeeds");
-
-        draft.schedule_1.reverse();
-        draft.schedule_3.reverse();
-        draft.schedule_4.reverse();
-        let reordered =
-            Form2550QFieldValueSource::try_capture(&mut draft).expect("reordered capture succeeds");
-
-        assert_eq!(first.snapshot(), reordered.snapshot());
-        assert_eq!(first.gaps(), reordered.gaps());
-    }
-
-    #[test]
-    fn inert_capture_rejects_unknown_raw_keys_versions_and_orphan_rows() {
+    fn unknown_raw_keys_and_orphan_rows_are_refused() {
         let mut unknown = Form2550QDraft::new_from_profile(&profile(), 2026, 1);
         unknown
             .raw_editor_state
             .set_singleton("future_unreviewed_field", RawValue::Text("x".to_string()));
         assert!(matches!(
-            Form2550QFieldValueSource::try_capture(&mut unknown),
+            validate_form_2550q_raw_bindings(&unknown),
             Err(Form2550QCaptureError::UnexpectedSingletonField { .. })
-        ));
-
-        let versioned = Form2550QDraft::new_from_profile(&profile(), 2026, 1);
-        let mut json = serde_json::to_value(versioned).expect("draft serializes");
-        json["raw_editor_state"]["version"] = serde_json::json!(2);
-        let mut versioned: Form2550QDraft =
-            serde_json::from_value(json).expect("unknown version stays inspectable");
-        assert!(matches!(
-            Form2550QFieldValueSource::try_capture(&mut versioned),
-            Err(Form2550QCaptureError::RawEditorState(
-                Form2550QRawEditorStateError::UnsupportedVersion { actual: 2 }
-            ))
         ));
 
         let mut orphan = Form2550QDraft::new_from_profile(&profile(), 2026, 1);
@@ -3688,11 +3554,90 @@ mod tests {
             RawValue::Text("10.00".to_string()),
         );
         assert!(matches!(
-            Form2550QFieldValueSource::try_capture(&mut orphan),
+            validate_form_2550q_raw_bindings(&orphan),
             Err(Form2550QCaptureError::OrphanRepeatedInstance {
                 family: Form2550QRowFamily::Schedule1,
                 ..
             })
+        ));
+    }
+
+    #[test]
+    fn a_kept_row_text_without_a_row_name_is_refused_and_no_name_is_given() {
+        let mut draft = Form2550QDraft::new_from_profile(&profile(), 2026, 1);
+        let instance_id = draft.schedule_1[0]
+            .instance_id
+            .clone()
+            .expect("new row is identified");
+        draft.raw_editor_state.set_repeated(
+            Form2550QRowFamily::Schedule1,
+            instance_id,
+            "txtInputTax1",
+            RawValue::Text("10.00".to_string()),
+        );
+        draft.schedule_1[0].instance_id = None;
+        for refused in [
+            validate_form_2550q_raw_bindings(&draft).unwrap_err(),
+            prepare_form_2550q_live_row_identities(&mut draft).unwrap_err(),
+        ] {
+            assert!(matches!(
+                refused,
+                Form2550QCaptureError::AmbiguousLegacyRepeatedBinding {
+                    family: Form2550QRowFamily::Schedule1
+                }
+            ));
+        }
+        assert!(draft.schedule_1[0].instance_id.is_none());
+    }
+
+    #[test]
+    fn malformed_marks_must_name_a_known_box_of_an_existing_row() {
+        let mut marked = Form2550QDraft::new_from_profile(&profile(), 2026, 1);
+        let instance_id = marked.schedule_1[0]
+            .instance_id
+            .clone()
+            .expect("new row is identified");
+        marked.raw_editor_state.set_repeated(
+            Form2550QRowFamily::Schedule1,
+            instance_id.clone(),
+            "txtInputTax1",
+            RawValue::Text("not-money".to_string()),
+        );
+        marked.raw_editor_state.mark_malformed(
+            format!("schedule-1/{instance_id}/txtInputTax1"),
+            "not money",
+        );
+        assert_eq!(validate_form_2550q_raw_bindings(&marked), Ok(()));
+        marked.schedule_1.reverse();
+        assert_eq!(validate_form_2550q_raw_bindings(&marked), Ok(()));
+
+        let refusal = |path: String| {
+            let mut draft = Form2550QDraft::new_from_profile(&profile(), 2026, 1);
+            let path = path.replace(
+                "FIRST",
+                draft.schedule_1[0].instance_id.as_ref().unwrap().as_str(),
+            );
+            draft.raw_editor_state.mark_malformed(path, "not money");
+            validate_form_2550q_raw_bindings(&draft).unwrap_err()
+        };
+        assert!(matches!(
+            refusal("schedule-1/row-1/txtInputTax1".to_string()),
+            Form2550QCaptureError::InvalidMalformedPath { .. }
+        ));
+        assert!(matches!(
+            refusal("schedule-1/FIRST/futureMember".to_string()),
+            Form2550QCaptureError::UnknownMalformedField { .. }
+        ));
+        assert!(matches!(
+            refusal("frm2550qv2024:surcharge".to_string()),
+            Form2550QCaptureError::MalformedPathWithoutRawValue { .. }
+        ));
+        assert!(matches!(
+            refusal("schedule-1/row-00000000000000000999/txtInputTax1".to_string()),
+            Form2550QCaptureError::OrphanMalformedRepeatedInstance {
+                family: Form2550QRowFamily::Schedule1,
+                ..
+            }
         ));
     }
 

@@ -1280,7 +1280,7 @@ fn infer_v22_access_mode(conn: &Connection) -> Result<(), DbError> {
     Ok(())
 }
 
-/// Add the omitted exact [`FormRevisionKey`](bir_rules::FormRevisionKey)
+/// Add the omitted parts of the exact form revision (code, revision, package)
 /// components to draft pins, immutable Final Copies, and migration audit rows.
 ///
 /// Columns remain nullable only for additive SQLite compatibility. Persistence
