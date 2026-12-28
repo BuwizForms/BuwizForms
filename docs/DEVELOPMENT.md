@@ -47,8 +47,8 @@ We follow a "less is better" philosophy. You only need to remember a few core co
 - `just test` — Run all unit and integration test suites.
 - `just mock-bir` — A local mock of the BIR SFTP endpoint. See [mock-bir.md](mock-bir.md).
 
-**Print oracle (dev tool):**
-- `html-frozen/` holds reference HTML sheets used only by tests and the `--features print-oracle` dev/comparison tool; shipped binaries do not embed `html-frozen/` and print natively via `bir-sheet`.
+**Reference HTML sheets:**
+- `html-frozen/` holds reference HTML sheets used only by tests; shipped binaries do not embed `html-frozen/` and print natively via `bir-sheet`.
 - Product CI checks out `hexuria/buwiz-forms-html` and runs `freeze_html.py --verify` plus `stamp_frozen_names.py --check-all` to keep oracle inputs valid.
 
 **Dependency Management:**
@@ -243,7 +243,7 @@ The **macOS** release job codesigns and notarizes the DMG. Configure these Repos
 - `crates/bir-sheet/`: Native committed-sheet layout, canvas `PageOps`, rasterizer, and PDF painter (`write_pdf`).
 - `crates/bir-print/`: Native PDF validation/stamping (`pdf_output`); frozen-HTML oracle helpers (`frozen_html`, `html_output`, `print_html`) compile only under `test` or `feature = "print-oracle"`.
 - `packages/form-specs/`: Paper/pagination specifications plus migration and release-evidence manifests.
-- `html-frozen/`: Committed reference HTML sheets for the `print-oracle` dev tool and parity tests (not embedded in shipped builds).
+- `html-frozen/`: Committed reference HTML sheets for the parity tests (not embedded in shipped builds).
 
 ### Form Engine
 
@@ -252,10 +252,9 @@ Adding a new BIR tax form now crosses two separately gated tracks:
 1. **Filing support** — authoritative source evidence, typed domain model,
    formulas, validation, XML, persistence, queue submission, and desktop UI.
 2. **Print presentation** — native committed sheets in `crates/bir-sheet/`,
-   with optional `html-frozen/` oracle reference inputs for `--features print-oracle`
-   comparison.
+   with optional `html-frozen/` reference inputs for the parity tests.
 3. **Promotion evidence** — filing support changes only after the in-app gates
-   pass; print-oracle reference checks run in CI (`freeze_html.py --verify` /
+   pass; the checks of the reference sheets run in CI (`freeze_html.py --verify` /
    `stamp_frozen_names.py --check-all`).
 
 Each of these three concerns is machine-checked. Freeze `--verify` / `--check-all`

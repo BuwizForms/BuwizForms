@@ -110,7 +110,7 @@ fn with_row_ids(kind: AgentFormKind, draft: Value) -> Option<Value> {
     }
     let mut typed: bir_core::forms::form_2550q::Form2550QDraft =
         serde_json::from_value(draft).ok()?;
-    bir_core::form_rules::prepare_form_2550q_live_row_identities(&mut typed).ok()?;
+    bir_core::forms::form_2550q_raw::prepare_form_2550q_live_row_identities(&mut typed).ok()?;
     serde_json::to_value(typed).ok()
 }
 

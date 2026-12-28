@@ -7,14 +7,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use bir_rules::RawValue;
-pub use bir_rules::StableInstanceId;
 use serde::{Deserialize, Deserializer, Serialize};
 
+use super::form_2550q_raw::validate_form_2550q_raw_bindings;
 use super::queueable::SubmissionLifecycle;
+use super::row_identity::RawValue;
+pub use super::row_identity::StableInstanceId;
 use super::{FilingPeriod, FilingStatus, FormValidator};
 use crate::filing_queue::QueueAuthSource;
-use crate::form_rules::validate_form_2550q_raw_bindings;
 use crate::profile::{EoptTier, TaxpayerProfile};
 use crate::validation::{email_refusal, validate_ph_phone, validate_zip};
 
@@ -2879,9 +2879,9 @@ impl super::queueable::QueueableForm for Form2550QDraft {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::form_rules::{
-        Form2550QCaptureError, Form2550QCaptureGap, Form2550QFieldValueSource,
-        form_2550q_group_bindings, form_2550q_local_print_raw_field_keys,
+    use crate::form_rules::{Form2550QCaptureGap, Form2550QFieldValueSource};
+    use crate::forms::form_2550q_raw::{
+        Form2550QCaptureError, form_2550q_group_bindings, form_2550q_local_print_raw_field_keys,
         form_2550q_singleton_field_ids,
     };
 
@@ -3604,21 +3604,21 @@ mod tests {
                 .snapshot()
                 .fields()
                 .iter()
-                .any(|raw| raw.value() == &RawValue::Absent)
+                .any(|raw| raw.value() == &bir_rules::RawValue::Absent)
         );
         assert!(
             source
                 .snapshot()
                 .fields()
                 .iter()
-                .any(|raw| raw.value() == &RawValue::Text(String::new()))
+                .any(|raw| raw.value() == &bir_rules::RawValue::Text(String::new()))
         );
         assert!(
             source
                 .snapshot()
                 .fields()
                 .iter()
-                .any(|raw| raw.value() == &RawValue::Text("not-a-number".to_string()))
+                .any(|raw| raw.value() == &bir_rules::RawValue::Text("not-a-number".to_string()))
         );
 
         let restored: Form2550QDraft = serde_json::from_value(

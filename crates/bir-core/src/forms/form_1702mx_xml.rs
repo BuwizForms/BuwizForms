@@ -1487,7 +1487,7 @@ mod tests {
         assert_eq!(draft.to_bir_field_map(), fields);
         let regenerated = crate::bir_xml::parse_bir_xml_with_codec_checked(
             &draft.to_bir_xml_payload(),
-            bir_rules::serialization::BodyCodec::Utf8PercentRfc3986Unreserved,
+            crate::bir_xml::BodyCodec::Utf8PercentRfc3986Unreserved,
         )
         .expect("parse regenerated UTF-8 payload");
         assert_eq!(regenerated, fields);
