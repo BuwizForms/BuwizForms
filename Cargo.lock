@@ -621,6 +621,7 @@ version = "1.0.3"
 dependencies = [
  "bir-core",
  "bir-sheet",
+ "chrono",
  "hex",
  "serde_json",
  "sha2 0.10.9",
