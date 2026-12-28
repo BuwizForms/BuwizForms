@@ -563,30 +563,11 @@ fn official_print_samples() -> Vec<PrintMapSample> {
         .collect()
 }
 
-fn print_2307_joins() -> Vec<(String, Vec<String>)> {
+fn print_2307_joins() -> Vec<String> {
     let sheet = bir_sheet::embedded_sheet("2307-2018").expect("the 2307 sheet");
     (sheet.writer_cells.joins.iter())
-        .map(|join| (join.writer_key.clone(), join.html_ids.clone()))
+        .map(|join| join.writer_key.clone())
         .collect()
-}
-
-fn print_2307_comb_capacity(html: &str, cell: &str) -> Option<usize> {
-    let marker = format!("data-field-name=\"{cell}\"");
-    let at = html.find(&marker)?;
-    let head = &html[..at];
-    let div_start = head.rfind("<div")?;
-    let div = &html[div_start..at + marker.len()];
-    let cap_marker = "data-comb-capacity=\"";
-    let cap_at = div.find(cap_marker)? + cap_marker.len();
-    let end = div[cap_at..].find('"')?;
-    div[cap_at..cap_at + end].parse().ok()
-}
-
-fn print_2307_filler(capacity: Option<usize>) -> String {
-    match capacity {
-        Some(cap) => "Q".repeat(cap),
-        None => "QQQ".to_string(),
-    }
 }
 
 fn encode_index(mut index: usize, len: usize) -> String {
@@ -599,17 +580,12 @@ fn encode_index(mut index: usize, len: usize) -> String {
 }
 
 fn print_2307_samples() -> Vec<PrintMapSample> {
-    let html_path =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../html-frozen/2307-2018/index.html");
-    let html = std::fs::read_to_string(html_path).expect("2307 frozen html");
     let joins = print_2307_joins();
     let mut out = Vec::new();
 
-    for (key, ids) in &joins {
-        let first = ids.first().cloned().unwrap_or_default();
-        let value = print_2307_filler(print_2307_comb_capacity(&html, &first));
+    for key in &joins {
         let mut fields = BTreeMap::new();
-        fields.insert(key.clone(), value);
+        fields.insert(key.clone(), "QQQ".to_string());
         out.push(PrintMapSample {
             slug: "2307-2018",
             sample: format!("2307-column-{key}"),
@@ -618,10 +594,8 @@ fn print_2307_samples() -> Vec<PrintMapSample> {
     }
 
     let mut fields = BTreeMap::new();
-    for (index, (key, ids)) in joins.iter().enumerate() {
-        let first = ids.first().cloned().unwrap_or_default();
-        let len = print_2307_comb_capacity(&html, &first).unwrap_or(3).min(5);
-        fields.insert(key.clone(), encode_index(index, len));
+    for (index, key) in joins.iter().enumerate() {
+        fields.insert(key.clone(), encode_index(index, 3));
     }
     out.push(PrintMapSample {
         slug: "2307-2018",
