@@ -26,7 +26,7 @@
 # What it does NOT need (unlike Windows/Linux):
 #   - No system OpenSSL: openssl-src compiles from vendored source with the
 #     system perl + cc that macOS already ships
-#   - No WebKitGTK/GTK: previews render through the platform WKWebView
+#   - No GTK: the app uses the windows and controls of macOS
 #   - No font packages: the UI font resolves from the system font set
 #
 # Usage:
