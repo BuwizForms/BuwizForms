@@ -70,7 +70,7 @@ pip3 install --user unicorn
 
 # per plaintext:
 python3 /tmp/encrypt-tool/official_encrypt_sha.py \
-  crates/bir-core/tests/sample-payloads/<stem>.plain.xml \
+  crates/bir-core/tests/sample-payloads/<stem>.official.xml \
   crates/bir-core/tests/sample-payloads/<stem>.iaf.xml
 # prints: exit 0, official_sha256 <pin>, ours_identical True
 ```

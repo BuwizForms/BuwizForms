@@ -79,10 +79,6 @@ test_errors.txt
 *.py[cod]
 /.ruff_cache/
 
-# Validation codegen transaction leftovers
-/crates/bir-rules/src/generated.bir-rules-codegen-backup-*/
-/crates/bir-rules/src/generated.bir-rules-codegen-staging-*/
-
 # One-off scratch files
 scratch*.js
 scratch*.rs
@@ -111,8 +107,7 @@ node_modules/
 # Private agent configuration and internal research: stowed, not published.
 # These stay on disk so local tooling keeps working; they are tracked in the
 # stow repository instead. Build-critical files formerly under docs/ and
-# .codex/ now live in schemas/validation-rules/, scripts/reference/ and
-# rules/agent-boundaries/ (see .stow-README.md).
+# .codex/ now live in scripts/reference/ (see .stow-README.md).
 #
 # Published on purpose: the root AGENTS.md and CLAUDE.md, and the skill
 # .claude/skills/nsh-form-port. A person's own additions go in

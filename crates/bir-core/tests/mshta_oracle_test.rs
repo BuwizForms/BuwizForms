@@ -77,7 +77,7 @@ fn plaintext_matches_mshta_capture_beyond_the_allowlist() {
         .filter_map(|e| e.ok())
         .filter_map(|e| {
             let n = e.file_name().to_string_lossy().to_string();
-            n.strip_suffix(".plain.xml").map(|s| s.to_string())
+            n.strip_suffix(".official.xml").map(|s| s.to_string())
         })
         .collect();
     sample_stems.sort();
@@ -150,7 +150,7 @@ fn plaintext_matches_mshta_capture_beyond_the_allowlist() {
     for entry in capture_files {
         let fname = entry.file_name().to_string_lossy().to_string();
         let stem = fname.strip_suffix(".mshta.xml").unwrap().to_string();
-        let plain_path = format!("{base}/sample-payloads/{stem}.plain.xml");
+        let plain_path = format!("{base}/sample-payloads/{stem}.official.xml");
         let plain_raw = std::fs::read_to_string(&plain_path)
             .unwrap_or_else(|e| panic!("{stem}: cannot read sample plaintext: {e}"));
         let oracle_raw = std::fs::read_to_string(entry.path())

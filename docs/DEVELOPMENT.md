@@ -257,24 +257,21 @@ Adding a new BIR tax form now crosses two separately gated tracks:
    pass; the checks of the reference sheets run in CI (`freeze_html.py --verify` /
    `stamp_frozen_names.py --check-all`).
 
-Each of these three concerns is machine-checked. Freeze `--verify` / `--check-all`
-states what a preview sheet must satisfy, `cargo run -p
-bir-rules-codegen -- status` states the validation-rules boundary conditions,
-and `npm run audit:no-legacy` states what must stay absent. Read those three
-rather than any prose description of them.
+The print and absence rules are machine-checked. Freeze `--verify` / `--check-all`
+states what a preview sheet must satisfy, and `npm run audit:no-legacy` states
+what must stay absent. Read those two rather than any prose description of them.
 
 ---
 
-## Reference and Boundary Tooling
+## Reference Tooling
 
 - `scripts/reference/` — deterministic form provenance tooling.
   `inventory_form.py` pins an exact revision, `prepare_official_reference.py`
   renders a pinned official PDF into calibration-only rasters, and
   `verify_form_conversion.py` audits a conversion at the `preview` and
   `release` stages. Reference hashes are pinned in Rust.
-- `rules/agent-boundaries/` — the fail-closed boundary record for the 2550Q
-  candidate rule set. `cargo run -p bir-rules-codegen -- status` asserts on its
-  contents, so it is a safety contract rather than documentation.
+- `rules/forms/` — notes on the official package 7.9.6.0, form by form.
+  `rules/README.md` says what they are and are not.
 
 Narrative design notes, migration research, and agent workflow definitions are
 maintained in a separate private repository and are deliberately not published

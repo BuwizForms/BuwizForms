@@ -58,7 +58,6 @@ pub mod env_file;
 pub mod export;
 pub mod filing_queue;
 pub mod form;
-pub mod form_rules;
 pub mod forms;
 pub mod http_timeouts;
 pub mod import;
@@ -106,7 +105,6 @@ pub(crate) mod test_logs;
 pub mod time_utils;
 pub mod transport;
 pub mod validation;
-pub mod validation_summary;
 pub mod welcome;
 
 /// Local mock of the BIR SFTP endpoint. Tests and the `mock-bir` feature
@@ -130,13 +128,6 @@ pub mod mock_account;
 pub use bir_submit;
 
 // Re-export core types
-pub use bir_rules::{
-    BehaviorProfile, CompiledRuleSet, ContextFingerprint, ContextValueSnapshot, EvaluationResult,
-    FieldValueSource, FormRevisionKey, InputRevision, RuleAssessment, RuleFieldRef, RuleSeverity,
-    RuleViolation, ValidationContext, ValidationPhase, ValidationReport, WorkflowAction,
-    WorkflowNotification, WorkflowNotificationChannel, WorkflowStateId, WorkflowTransitionError,
-    WorkflowTransitionId, WorkflowTransitionResult,
-};
 pub use bir_xml::{
     BirXmlParseError, generate_bir_xml, parse_bir_xml_checked, parse_bir_xml_with_codec_checked,
 };
@@ -146,10 +137,6 @@ pub use export::{
     export_profile_data,
 };
 pub use filing_queue::{QueueAuthSource, QueueAuthorization, QueueCompletion, parse_1601c_period};
-pub use form_rules::{
-    CheckedFinalCopyPayload, CheckedFinalCopyPayloadError, ShadowEvaluationOutcome,
-    TrustedEvaluation, WorkflowDispatchError,
-};
 pub use forms::{
     ATC_TABLE_2551Q, FilingStatus, Form2551QDraft, FormDraftSummary, FormFilingProgress,
     FormSuggestion, FormSuggestionSource, FormsSetReconcileResult, QuarterState, Schedule1Row,
@@ -183,4 +170,3 @@ pub use profile::{
 pub use receipt::{BirReceiptConfirmation, parse_bir_receipt_email, split_bir_filename};
 pub use time_utils::format_next_run;
 pub use validation::{ValidationError, validate_ph_phone, validate_profile, validate_zip};
-pub use validation_summary::{SummaryIssue, SummaryUnavailable, ValidationSummary};
