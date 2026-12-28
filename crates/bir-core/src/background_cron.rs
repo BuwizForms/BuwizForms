@@ -737,7 +737,7 @@ impl SubmissionTransport for NetworkSubmissionTransport {
     fn open_session<'a>(
         &'a self,
         form_type: &'a str,
-        tin: &'a str,
+        _tin: &'a str,
     ) -> Pin<
         Box<
             dyn Future<Output = Result<Self::Session, crate::transport::TransportError>>
@@ -751,7 +751,7 @@ impl SubmissionTransport for NetworkSubmissionTransport {
             if crate::transport::sends_through_buwiz() {
                 return crate::relay::open().await.map(NetworkSession::Buwiz);
             }
-            crate::transport::open_iaf_session(form_type, tin)
+            crate::transport::open_iaf_session(form_type)
                 .await
                 .map(NetworkSession::Iaf)
         })
@@ -8188,9 +8188,8 @@ mod tests {
         assert!(stored.lifecycle.restored_send_hold);
     }
 
-    /// A build with nowhere to send (not a dry run, no mock, no `direct-bir`) leaves a queued return exactly as it
+    /// A build with nowhere to send (not a dry run, no mock) leaves a queued return exactly as it
     /// is: no job starts for it, no attempt is counted and it does not go back to Draft.
-    #[cfg(not(feature = "direct-bir"))]
     #[tokio::test(flavor = "current_thread")]
     async fn a_build_with_nowhere_to_send_leaves_the_queue_alone() {
         let _queue_turn = queue_transport_test_turn().await;

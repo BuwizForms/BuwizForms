@@ -130,11 +130,10 @@ before this queue authorization, so the timing rule ignores it.
 
 ## What this does not prove about the real BIR
 
-- **The dispatcher.** With `BIR_SFTP_HOST` set the app skips the dispatcher
-  request, its HTTPS-then-HTTP fallback and the unwrapping of the connection
-  fields. Only a build with bir-core's `direct-bir` cargo feature goes through
-  all of that (no build that ships has it); the mock does not.
-- **Host-key handling.** The mock run pins the mock's key. The official path
+- **The way in.** The app holds no code that asks the BIR's dispatcher for a
+  server. A release sends through the Buwiz relay, which this mock does not
+  exercise.
+- **Host-key handling.** The mock run pins the mock's key. BIR's own client
   accepts any host key.
 - **The real server.** Its SSH implementation and algorithms, which SFTP
   extensions it offers (the mock offers none, so the client sends no
