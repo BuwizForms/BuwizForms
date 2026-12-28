@@ -395,7 +395,7 @@ Drive the app with gpui-agent (build the agent feature in, enable the host
 with GPUI_AGENT=1, then talk to it with the CLI):
 
     cargo build --locked -p bir-cli
-    GPUI_AGENT=1 GPUI_AGENT_TOKEN=dev-secret ./target/debug/bir serve &
+    GPUI_AGENT=1 GPUI_AGENT_TOKEN=dev-secret ./target/debug/buwiz-forms-host serve &
     GPUI_AGENT_TOKEN=dev-secret gpui-agent hello
     GPUI_AGENT_TOKEN=dev-secret gpui-agent snapshot --pretty
 

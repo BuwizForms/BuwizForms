@@ -201,7 +201,7 @@ sudo apt-get install -y \
 
 - Notifications are in-app (the drawer and toasts); the rows belong to the open
   account's room.
-- The headless `bir` uses `notify-rust`. Signing out closes the notification
+- The headless `buwiz-forms-host` uses `notify-rust`. Signing out closes the notification
   handles that signing-out process still holds, and NSH's `closeAll` closes the
   system notifications this process showed.
 - `notify-rust` exposes close only through the live handle of the process that

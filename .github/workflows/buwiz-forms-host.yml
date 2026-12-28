@@ -1,16 +1,16 @@
-# Tag bir-vMAJOR.MINOR.PATCH to build and release the headless `bir` executable.
-name: bir
+# Tag buwiz-forms-host-vMAJOR.MINOR.PATCH to build and release the headless `buwiz-forms-host` executable.
+name: buwiz-forms-host
 
 on:
   push:
     tags:
-      - "bir-v*"
+      - "buwiz-forms-host-v*"
 
 permissions:
   contents: write
 
 concurrency:
-  group: bir-${{ github.ref }}
+  group: buwiz-forms-host-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -34,15 +34,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Require bir-vMAJOR.MINOR.PATCH
+      - name: Require buwiz-forms-host-vMAJOR.MINOR.PATCH
         shell: bash
         run: |
           set -euo pipefail
-          if [[ ! "${GITHUB_REF_NAME}" =~ ^bir-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "tag must be bir-vMAJOR.MINOR.PATCH: ${GITHUB_REF_NAME}" >&2
+          if [[ ! "${GITHUB_REF_NAME}" =~ ^buwiz-forms-host-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "tag must be buwiz-forms-host-vMAJOR.MINOR.PATCH: ${GITHUB_REF_NAME}" >&2
             exit 1
           fi
-          tag_ver="${GITHUB_REF_NAME#bir-v}"
+          tag_ver="${GITHUB_REF_NAME#buwiz-forms-host-v}"
           # crates/bir-cli takes `version.workspace = true`: the tag must match [workspace.package] in Cargo.toml.
           cargo_ver="$(awk '
             /^\[/ { in_pkg = ($0 == "[workspace.package]") }
@@ -90,8 +90,8 @@ jobs:
         with:
           save-if: false
 
-      - name: Build bir
-        run: cargo build --locked --release -p bir-cli --bin bir --target ${{ matrix.target }}
+      - name: Build buwiz-forms-host
+        run: cargo build --locked --release -p bir-cli --bin buwiz-forms-host --target ${{ matrix.target }}
 
       - name: Pack cargo-binstall archive
         shell: bash
@@ -99,14 +99,14 @@ jobs:
           set -euo pipefail
           stage="$(mktemp -d)"
           if [[ "${{ runner.os }}" == "Windows" ]]; then
-            cp "target/${{ matrix.target }}/release/bir.exe" "${stage}/bir.exe"
-            archive_member="bir.exe"
+            cp "target/${{ matrix.target }}/release/buwiz-forms-host.exe" "${stage}/buwiz-forms-host.exe"
+            archive_member="buwiz-forms-host.exe"
           else
-            cp "target/${{ matrix.target }}/release/bir" "${stage}/bir"
-            chmod 755 "${stage}/bir"
-            archive_member="bir"
+            cp "target/${{ matrix.target }}/release/buwiz-forms-host" "${stage}/buwiz-forms-host"
+            chmod 755 "${stage}/buwiz-forms-host"
+            archive_member="buwiz-forms-host"
           fi
-          archive="bir-${{ matrix.target }}.tgz"
+          archive="buwiz-forms-host-${{ matrix.target }}.tgz"
           tar -C "${stage}" -czf "${archive}" "${archive_member}"
           if command -v sha256sum >/dev/null 2>&1; then
             sha256sum "${archive}" > "${archive}.sha256"
@@ -117,10 +117,10 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: bir-${{ matrix.target }}
+          name: buwiz-forms-host-${{ matrix.target }}
           path: |
-            bir-${{ matrix.target }}.tgz
-            bir-${{ matrix.target }}.tgz.sha256
+            buwiz-forms-host-${{ matrix.target }}.tgz
+            buwiz-forms-host-${{ matrix.target }}.tgz.sha256
           if-no-files-found: error
 
   release:
@@ -138,10 +138,10 @@ jobs:
         run: |
           set -euo pipefail
           cd dist
-          sha256sum -c bir-x86_64-unknown-linux-gnu.tgz.sha256
-          sha256sum -c bir-aarch64-apple-darwin.tgz.sha256
-          sha256sum -c bir-x86_64-pc-windows-msvc.tgz.sha256
-          cat bir-x86_64-unknown-linux-gnu.tgz.sha256 bir-aarch64-apple-darwin.tgz.sha256 bir-x86_64-pc-windows-msvc.tgz.sha256 > SHA256SUMS
+          sha256sum -c buwiz-forms-host-x86_64-unknown-linux-gnu.tgz.sha256
+          sha256sum -c buwiz-forms-host-aarch64-apple-darwin.tgz.sha256
+          sha256sum -c buwiz-forms-host-x86_64-pc-windows-msvc.tgz.sha256
+          cat buwiz-forms-host-x86_64-unknown-linux-gnu.tgz.sha256 buwiz-forms-host-aarch64-apple-darwin.tgz.sha256 buwiz-forms-host-x86_64-pc-windows-msvc.tgz.sha256 > SHA256SUMS
 
       - uses: softprops/action-gh-release@v2
         with:
@@ -152,16 +152,16 @@ jobs:
           # CLI release published with GitHub's default would take it over.
           make_latest: false
           body: |
-            `bir` headless CLI.
+            `buwiz-forms-host` headless CLI.
 
-            From a checkout: `cargo install --path crates/bir-cli --locked` (installs `bir`).
+            From a checkout: `cargo install --path crates/bir-cli --locked` (installs `buwiz-forms-host`).
 
             The desktop app is the `vMAJOR.MINOR.PATCH` release (dmg/deb/exe).
           files: |
-            dist/bir-x86_64-unknown-linux-gnu.tgz
-            dist/bir-x86_64-unknown-linux-gnu.tgz.sha256
-            dist/bir-aarch64-apple-darwin.tgz
-            dist/bir-aarch64-apple-darwin.tgz.sha256
-            dist/bir-x86_64-pc-windows-msvc.tgz
-            dist/bir-x86_64-pc-windows-msvc.tgz.sha256
+            dist/buwiz-forms-host-x86_64-unknown-linux-gnu.tgz
+            dist/buwiz-forms-host-x86_64-unknown-linux-gnu.tgz.sha256
+            dist/buwiz-forms-host-aarch64-apple-darwin.tgz
+            dist/buwiz-forms-host-aarch64-apple-darwin.tgz.sha256
+            dist/buwiz-forms-host-x86_64-pc-windows-msvc.tgz
+            dist/buwiz-forms-host-x86_64-pc-windows-msvc.tgz.sha256
             dist/SHA256SUMS

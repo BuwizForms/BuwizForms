@@ -62,7 +62,7 @@ We follow a "less is better" philosophy. You only need to remember a few core co
 
 The agent is a build feature, off by default. Nothing in a product build can
 reach it unless it is compiled in (`just nsh-run-agent` wraps the nsh build
-with `nsh/agent/cargo-with-agent.sh`; the headless `bir` builds its `agent`
+with `nsh/agent/cargo-with-agent.sh`; the headless `buwiz-forms-host` builds its `agent`
 and `headless` cargo features). Even a feature-enabled binary stays silent
 until `GPUI_AGENT=1`. There is no `scripts/bir-agent` wrapper: launch the
 host with env vars, then talk to it with `gpui-agent`.
@@ -86,7 +86,7 @@ GPUI_AGENT=1 GPUI_AGENT_TOKEN=<local-development-token> \
 # Or the headless host (no window):
 cargo build --locked -p bir-cli --features headless
 GPUI_AGENT=1 GPUI_AGENT_TOKEN=<local-development-token> \
-  target/debug/bir serve
+  target/debug/buwiz-forms-host serve
 
 export GPUI_AGENT_ADDR=127.0.0.1:17421      # default; use 127.0.0.1:17423 when NativeChat owns 17421
 # Release binaries also need:
@@ -113,7 +113,7 @@ A bare `gpui-agent` command (no `--addr`, no `--connect`) talks to
 
 Before driving a host, check who owns the port — `lsof -nP -iTCP:17421
 -sTCP:LISTEN` (or `17423` when that is `GPUI_AGENT_ADDR`) must show the NSH app or
-the headless `bir`. Another process there (an editor forwarding a remote machine,
+the headless `buwiz-forms-host`. Another process there (an editor forwarding a remote machine,
 say) answers the protocol convincingly; `hello.os` and the chord style
 (`cmd-b` on macOS, `ctrl-b` on Linux) tell the two apart. A `focused`-scope
 keybinding needs `--activate` when the app is not the frontmost application,
@@ -123,14 +123,14 @@ The full contract — authorization, the two-host port handoff, screenshot and
 scroll semantics, and the AI-agent playbook — is in
 [`docs/agent.md`](agent.md).
 
-## Publishing the `bir` CLI
+## Publishing the `buwiz-forms-host` CLI
 
-- The headless agent binary is `bir`, from `crates/bir-cli` in the root
+- The headless agent binary is `buwiz-forms-host`, from `crates/bir-cli` in the root
   workspace. Build locally with `cargo build --locked -p bir-cli`.
   Install from a checkout with `cargo install --path crates/bir-cli --locked`.
 - Desktop releases use tags `vMAJOR.MINOR.PATCH` (`just publish`); headless
-  archives use `bir-vMAJOR.MINOR.PATCH`. `.github/workflows/bir.yml` builds
-  `bir` from `crates/bir-cli` against the workspace version in the root
+  archives use `buwiz-forms-host-vMAJOR.MINOR.PATCH`. `.github/workflows/buwiz-forms-host.yml` builds
+  `buwiz-forms-host` from `crates/bir-cli` against the workspace version in the root
   `Cargo.toml` and archives it. Cargo publishing is not configured.
 - The toolchain is pinned to Rust 1.99.0.
 - `scripts/test_publish_bir.py` tests the publish script.
@@ -235,7 +235,7 @@ The **macOS** release job codesigns and notarizes the DMG. Configure these Repos
 - `crates/bir-core/`: Contains all domain logic, SQLite database integrations, API communications, IMAP automated email tracking, cryptography, and XML generation logic.
   - `forms/` — Form data models, `FormValidator` trait, ATC tax code tables, and the form registry.
   - `db/` — Decomposed database layer with domain-specific modules (`profiles.rs`, `drafts.rs`, `submissions.rs`, `receipts.rs`, `jobs.rs`, `notices.rs`, `migrations.rs`).
-- `crates/bir-app-api/`: The UI-free host functions both hosts share: windows, forms, inputs, locking, and theming. Opt-in gpui-agent / headless `bir` runbook: [`docs/agent.md`](agent.md).
+- `crates/bir-app-api/`: The UI-free host functions both hosts share: windows, forms, inputs, locking, and theming. Opt-in gpui-agent / headless `buwiz-forms-host` runbook: [`docs/agent.md`](agent.md).
 - `nsh/`: The Buwiz Forms app on Native Shell — TypeScript screens in
   `nsh/screens/`, the frame in `nsh/shell/`, the kit in `nsh/ui/`, and the
   Rust host and door in `nsh/src/` (windows, printing and the tray live
@@ -292,11 +292,11 @@ so developers can run the workflow without an agent-specific command wrapper.
     (the sandboxed Mac App Store build uses the group container)
   - Windows: `%LOCALAPPDATA%\dev.goldcoders.bir\bir_data.db`
   - Linux: `~/.local/share/dev.goldcoders.bir/bir_data.db`
-  - gpui-agent / headless `bir` live path, token, and `--wait` handoff: [`docs/agent.md`](agent.md)
+  - gpui-agent / headless `buwiz-forms-host` live path, token, and `--wait` handoff: [`docs/agent.md`](agent.md)
 - **Background Engine:** Background cron tasks (auto-fetch) run in-process on a dedicated thread and are decoupled from the active taxpayer profile.
 - **Schema Migrations:** Managed via a `schema_version` table with forward-only numbered migrations in `bir-core/src/db/migrations.rs`.
 - **Security:** Sensitive credential fields (`imap_app_password`, `profile_pin_hash`) are zeroed on `Drop` via the `zeroize` crate. Never log raw tokens.
 - **Feature Flags:**
   - `dev-tools` — Developer diagnostics: the `--dev-export-live-database` command, and (in a **release** build) permission to open a form whose support level is not release-ready yet. A debug build already satisfies that gate through `debug_assertions`, so `dev-tools` changes nothing there. Automatically included in `just run`.
-  - `agent` — Opt-in gpui-agent control plane for the NSH app and the headless `bir` command (`crates/bir-cli`). It does **not** need `dev-tools`: a debug build with `--features agent` alone binds the agent and drives every form the app can open. Release builds omit the feature unless explicitly enabled; the Mac App Store package (`just _package-mac-appstore`) builds with `mas_build`. Runtime bind requires `GPUI_AGENT=1` **and** `GPUI_AGENT_TOKEN` (protocol v2 HMAC). Release binaries also need `GPUI_AGENT_ALLOW_RELEASE=1`. `GPUI_AGENT_INSECURE_NO_TOKEN=1` is demo-only. There is no `scripts/bir-agent` wrapper; set those env vars and use `gpui-agent`. Authorization, `--wait` handoff, and the AI-agent playbook live in [`docs/agent.md`](agent.md).
+  - `agent` — Opt-in gpui-agent control plane for the NSH app and the headless `buwiz-forms-host` command (`crates/bir-cli`). It does **not** need `dev-tools`: a debug build with `--features agent` alone binds the agent and drives every form the app can open. Release builds omit the feature unless explicitly enabled; the Mac App Store package (`just _package-mac-appstore`) builds with `mas_build`. Runtime bind requires `GPUI_AGENT=1` **and** `GPUI_AGENT_TOKEN` (protocol v2 HMAC). Release binaries also need `GPUI_AGENT_ALLOW_RELEASE=1`. `GPUI_AGENT_INSECURE_NO_TOKEN=1` is demo-only. There is no `scripts/bir-agent` wrapper; set those env vars and use `gpui-agent`. Authorization, `--wait` handoff, and the AI-agent playbook live in [`docs/agent.md`](agent.md).
 - **Tracing:** Debug builds initialize `tracing-subscriber` automatically. Control verbosity with `RUST_LOG` (default: `nsh_app_ebirforms=debug,bir_print=debug,bir_core=info`).

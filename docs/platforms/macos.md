@@ -94,7 +94,7 @@ there, but nobody has run it on that platform.
 
 - Alerts and receipts appear in the app's notifications drawer
   (the bell in the top bar; ⌘⇧N); the rows belong to the open account's room.
-- A bundled headless `bir` daemon posts system banners through
+- A bundled headless `buwiz-forms-host` daemon posts system banners through
   `UNUserNotificationCenter` with fixed event identifiers that carry no account,
   taxpayer, room or server data. Signing out removes the app's pending and
   delivered system notifications (`removePending…` and `removeDelivered…`).
@@ -135,7 +135,7 @@ there, but nobody has run it on that platform.
 ## Unverified
 
 - The exact `instance.port` path on macOS.
-- Whether the `bir` headless daemon still posts `osascript` banners.
+- Whether the `buwiz-forms-host` headless daemon still posts `osascript` banners.
 - Whether real-mouse clicks (not accessibility actions) reach the
   menu-bar item on remote/dev machines — a raw mouse click can be
   swallowed by the remote desktop while `AXPress` works (2026-11-24).

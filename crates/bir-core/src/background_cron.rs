@@ -252,7 +252,7 @@ pub struct RoomTick {
 
 pub type RoomSource = Arc<dyn Fn() -> Option<RoomTick> + Send + Sync>;
 
-/// A source that always answers the one handle: tests, `bir-headless serve` (its process never
+/// A source that always answers the one handle: tests, `buwiz-forms-host serve` (its process never
 /// changes rooms), and single-room mode.
 pub fn fixed_room_source(db: Arc<Mutex<Database>>) -> RoomSource {
     Arc::new(move || {
@@ -287,7 +287,7 @@ pub fn room_of_job_key(key: &str) -> &str {
     key.split('|').next().unwrap_or(key)
 }
 
-/// The queue worker loop until [`request_shutdown`] (the `bir` command line, `bir serve`).
+/// The queue worker loop until [`request_shutdown`] (the `buwiz-forms-host` command line, `buwiz-forms-host serve`).
 pub fn start_cron_jobs(source: RoomSource) -> impl Future<Output = ()> + Send {
     run_cron_jobs(source, CronStop::new())
 }
@@ -11990,7 +11990,7 @@ mod tests {
 
     /// One loop after another in one process, as one engine after another starts its worker: a loop's own stop
     /// ends it and nothing else, the next is not born stopped, and each puts its own wake channel in and takes it
-    /// out. `request_shutdown` (the `bir` command line's quit) stops the loop running then, not one started after it.
+    /// out. `request_shutdown` (the `buwiz-forms-host` command line's quit) stops the loop running then, not one started after it.
     /// In a child process of its own: the wake channel and the shutdown generation are the process's, and no other
     /// test may share them while this one reads them.
     #[test]

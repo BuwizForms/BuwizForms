@@ -1,5 +1,5 @@
 //! The `.env` refusal proven with a REAL spawned child: this test binary re-executes itself with a
-//! planted `.env` beside it as the working directory, exactly the route `bir` children of headless
+//! planted `.env` beside it as the working directory, exactly the route `buwiz-forms-host` children of headless
 //! tests take (#751). The child applies `load_dotenv` at startup and reports the planted names it can
 //! see; under EBIR_TEST_ENV it must see none of them, whatever the caller forgot to strip.
 

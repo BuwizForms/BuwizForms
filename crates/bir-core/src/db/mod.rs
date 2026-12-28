@@ -298,7 +298,7 @@ pub enum DbError {
     #[error("{}", crate::forms::queueable::AMENDED_RETURN_ALERT)]
     AmendedReturnRequired,
     #[error(
-        "live database {} is already open (painted bir or bir-headless). \
+        "live database {} is already open (painted bir or buwiz-forms-host). \
          Single live-DB owner: quit the other process. There is no protocol Op::Yield.",
         .0.display()
     )]
@@ -345,7 +345,7 @@ pub(crate) fn write_settings_in_transaction(
 
 pub struct Database {
     pub(crate) conn: Connection,
-    /// Sidecar exclusive lock for painted `bir` / `bir-headless serve`.
+    /// Sidecar exclusive lock for painted `bir` / `buwiz-forms-host serve`.
     /// `None` for ephemeral fixtures and `Database::open` test helpers.
     _owner_lock: Option<OwnerLock>,
     /// Opened with [`Database::open`], so [`Database::open_reader`] may open a
@@ -467,7 +467,7 @@ fn named_database() -> Option<PathBuf> {
 
 /// A database a caller named ([`set_database_path_override`] or `BIR_DATABASE_PATH`) that this process does
 /// **not** obey, because single-room mode is not allowed here (a release build outside a test environment). A host
-/// that would otherwise run on the live data instead (`bir-headless serve`) refuses with it.
+/// that would otherwise run on the live data instead (`buwiz-forms-host serve`) refuses with it.
 pub fn ignored_database_path() -> Option<PathBuf> {
     (!single_room_allowed()).then(named_database).flatten()
 }
@@ -621,7 +621,7 @@ pub fn room_device_dir(path: &Path) -> Option<PathBuf> {
     Some(rooms.parent()?.to_path_buf())
 }
 
-/// Live DB file painted `bir` and `bir-headless serve` open.
+/// Live DB file painted `bir` and `buwiz-forms-host serve` open.
 ///
 /// In order:
 /// - single-room mode ([`single_room_database`]): the file a debug or test
@@ -745,7 +745,7 @@ pub fn take_device_instance_lock(device_dir: &Path) -> Result<OwnerLock, DbError
     })
 }
 
-/// Exclusive non-blocking lock so painted `bir` and `bir-headless` cannot
+/// Exclusive non-blocking lock so painted `bir` and `buwiz-forms-host` cannot
 /// both own the live file. There is no protocol `Op::Yield`.
 ///
 /// While this process holds the lock with [`hold_owner_lock`], the held lock
@@ -1238,13 +1238,13 @@ pub fn open_live_database() -> Result<(Database, PathBuf, Option<PathBuf>), DbEr
     Ok((db.with_owner_lock(lock), path, recovered))
 }
 
-/// Open the live file without quarantining. `bir-headless serve`
+/// Open the live file without quarantining. `buwiz-forms-host serve`
 /// must not recreate a taxpayer DB on a transient key/WAL error.
 pub fn open_serve_database() -> Result<(Database, PathBuf), DbError> {
     open_serve_database_at(&app_database_path())
 }
 
-/// [`open_serve_database`] on `path`, the file `bir-headless serve` chose.
+/// [`open_serve_database`] on `path`, the file `buwiz-forms-host serve` chose.
 pub fn open_serve_database_at(path: &Path) -> Result<(Database, PathBuf), DbError> {
     if recovery_notice_present(path) {
         return Err(DbError::Other(
