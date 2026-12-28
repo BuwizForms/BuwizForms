@@ -185,7 +185,7 @@ The test steps are collected in the Windows verification issue
 - NSH system toasts use one app group. Signing out calls `closeAll`, which
   removes pending and delivered toasts of that app group, including toasts an
   earlier process left in Action Center.
-- The separate headless `bir` daemon posts through `notify-rust`'s Windows
+- The separate headless `buwiz-forms-host` daemon posts through `notify-rust`'s Windows
   backend. That backend exposes no close verb, so a toast the daemon has already
   delivered cannot be withdrawn on Windows yet; this is the backend limit for
   daemon-delivered notifications.

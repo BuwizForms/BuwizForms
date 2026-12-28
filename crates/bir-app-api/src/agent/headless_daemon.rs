@@ -1,7 +1,7 @@
 //! Pid file, logfile, and Docker-like `serve --detach` / `logs` helpers.
 //!
 //! Compiled without `--features agent` so path/pid/follow tests run in default
-//! CI. The `bir` command (crates/bir-cli) is the only production caller.
+//! CI. The `buwiz-forms-host` command (crates/bir-cli) is the only production caller.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
@@ -31,7 +31,7 @@ pub fn log_path() -> PathBuf {
     if let Some(path) = env_path(LOG_ENV) {
         return path;
     }
-    default_log_dir().join("bir-headless.log")
+    default_log_dir().join("buwiz-forms-host.log")
 }
 
 pub fn pid_path() -> PathBuf {
@@ -48,7 +48,7 @@ pub fn pid_path() -> PathBuf {
             name.push(".headless.pid");
             db_path.with_file_name(name)
         }
-        None => bir_core::platform::device_dir().join("bir-headless.pid"),
+        None => bir_core::platform::device_dir().join("buwiz-forms-host.pid"),
     }
 }
 
@@ -65,7 +65,7 @@ fn env_path(name: &str) -> Option<PathBuf> {
 
 pub fn missing_log_message(path: &Path) -> String {
     format!(
-        "no bir-headless log at {}. Start a daemon with `bir serve --detach` \
+        "no buwiz-forms-host log at {}. Start a daemon with `buwiz-forms-host serve --detach` \
          (or a launchd unit that writes the same path). If the process is already \
          running in the foreground, its output is on that terminal, not this file.",
         path.display()
@@ -74,8 +74,8 @@ pub fn missing_log_message(path: &Path) -> String {
 
 pub fn already_running_message(pid: u32) -> String {
     format!(
-        "bir already running (pid {pid}). Use `bir status`, \
-         `bir logs --follow`, or `bir shutdown`. \
+        "buwiz-forms-host already running (pid {pid}). Use `buwiz-forms-host status`, \
+         `buwiz-forms-host logs --follow`, or `buwiz-forms-host shutdown`. \
          Pass `--wait` to start a background waiter that takes over after the \
          current owner releases the bind and live-DB lock."
     )
@@ -349,7 +349,7 @@ pub fn spawn_detached_command(exe: &Path, args: &[String]) -> Result<DetachInfo,
         remove_pid_file_if_pid(&pid_file, pid);
         let detail = fs::read_to_string(&log_path).unwrap_or_default();
         let mut message = format!(
-            "bir failed to stay running (pid {pid}, {status}). See {}",
+            "buwiz-forms-host failed to stay running (pid {pid}, {status}). See {}",
             log_path.display()
         );
         let tail = log_tail_text(&detail, 40);
@@ -463,8 +463,8 @@ mod tests {
     use std::thread;
 
     fn isolate_paths(dir: &Path) -> (PathBuf, PathBuf) {
-        let log = dir.join("logs/bir-headless.log");
-        let pid = dir.join("bir-headless.pid");
+        let log = dir.join("logs/buwiz-forms-host.log");
+        let pid = dir.join("buwiz-forms-host.pid");
         (log, pid)
     }
 
@@ -497,7 +497,10 @@ mod tests {
                 ("BIR_DATABASE_PATH", Some(db.to_str().expect("utf8"))),
             ],
             || {
-                assert_eq!(log_path(), directory.path().join("logs/bir-headless.log"));
+                assert_eq!(
+                    log_path(),
+                    directory.path().join("logs/buwiz-forms-host.log")
+                );
                 let mut expected_pid = db.clone().into_os_string();
                 expected_pid.push(".headless.pid");
                 assert_eq!(pid_path(), PathBuf::from(expected_pid));
@@ -610,7 +613,7 @@ mod tests {
     #[test]
     fn pid_file_round_trip_and_stale_pid_is_not_live() {
         let directory = tempfile::tempdir().expect("temp dir");
-        let path = directory.path().join("bir-headless.pid");
+        let path = directory.path().join("buwiz-forms-host.pid");
         write_pid_file(&path, std::process::id()).unwrap();
         assert_eq!(live_pid(&path), Some(std::process::id()));
         write_pid_file(&path, 1_000_000_007).unwrap();
