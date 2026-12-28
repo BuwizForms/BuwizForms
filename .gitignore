@@ -113,21 +113,15 @@ node_modules/
 # stow repository instead. Build-critical files formerly under docs/ and
 # .codex/ now live in schemas/validation-rules/ and rules/agent-boundaries/ (see .stow-README.md).
 #
-# Published on purpose: the root AGENTS.md and CLAUDE.md, the crew's skill and
-# its generated agent files (.claude/agents, .claude/skills, .devin/agents),
-# and everything under crew/. `crew lint` keeps private details out of them.
-# A person's own additions go in AGENTS.local.md / CLAUDE.local.md (both agent
-# CLIs read those), the crew's live state in .crew/, their settings in
-# crew.local.ini: none of these is ever committed here.
+# Published on purpose: the root AGENTS.md and CLAUDE.md, and the skill
+# .claude/skills/nsh-form-port. A person's own additions go in
+# AGENTS.local.md / CLAUDE.local.md, never committed here; the .crew/ and
+# crew.local.ini a checkout may still hold are private too.
 /.claude/*
-!/.claude/agents/
-/.claude/agents/*
-!/.claude/agents/crew-*.md
 !/.claude/skills/
 /.claude/skills/*
-!/.claude/skills/crew/
-/.devin/agents/*
-!/.devin/agents/crew-*.md
+!/.claude/skills/nsh-form-port/
+/.devin/
 /.codex/
 /.crew/
 /crew.local.ini

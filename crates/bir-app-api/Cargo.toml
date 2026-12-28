@@ -7,10 +7,6 @@ publish = false
 description = "UI-free host functions (the `bir` module) shared by the gpui shell and the NSH app"
 
 [features]
-# SQLCipher database encryption, passed through to bir-core.
-# Nothing enables it (the NSH app and bir-cli ship plain SQLite), so it is
-# no longer the default.
-sqlcipher = ["bir-core/sqlcipher"]
 # Device filings, the agent's send path and the gpui-agent session both hosts share (`agent/`); enabled by
 # `nsh-app-ebirforms/agent`.
 agent = ["dep:reqwest", "dep:gpui-agent"]

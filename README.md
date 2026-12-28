@@ -4,9 +4,9 @@
 
 # Buwiz Forms
 
-[![CI](https://github.com/eBIRForms/eBIRForms/actions/workflows/ci.yml/badge.svg)](https://github.com/eBIRForms/eBIRForms/actions/workflows/ci.yml)
-[![Release](https://github.com/eBIRForms/eBIRForms/actions/workflows/release.yml/badge.svg)](https://github.com/eBIRForms/eBIRForms/actions/workflows/release.yml)
-[![Release (macOS)](https://github.com/eBIRForms/eBIRForms/actions/workflows/release-macos.yml/badge.svg)](https://github.com/eBIRForms/eBIRForms/actions/workflows/release-macos.yml)
+[![CI](https://github.com/BuwizForms/BuwizForms/actions/workflows/ci.yml/badge.svg)](https://github.com/BuwizForms/BuwizForms/actions/workflows/ci.yml)
+[![Release](https://github.com/BuwizForms/BuwizForms/actions/workflows/release.yml/badge.svg)](https://github.com/BuwizForms/BuwizForms/actions/workflows/release.yml)
+[![Release (macOS)](https://github.com/BuwizForms/BuwizForms/actions/workflows/release-macos.yml/badge.svg)](https://github.com/BuwizForms/BuwizForms/actions/workflows/release-macos.yml)
 
 ![App version](assets/badges/version.svg)
 ![eBIRForms package version](assets/badges/ebirforms.svg)
@@ -55,7 +55,7 @@ runtime requirements, key storage, close and quit behaviour, and known limits.
 
 ## Install
 
-Download from the [Releases](https://github.com/eBIRForms/eBIRForms/releases)
+Download from the [Releases](https://github.com/BuwizForms/BuwizForms/releases)
 page:
 
 - **macOS:** open the `.dmg` and drag `Buwiz Forms.app` to Applications.
@@ -138,8 +138,7 @@ automatically. An unclaimed one goes back to Draft once, to be checked and
 queued again; a claimed one stays Queued because its outcome is unknown. To
 simulate a submission, start the app with `BIR_SFTP_DRY_RUN=1`; nothing is
 sent. Debug builds are dry by default, and never send through Buwiz's
-production server. The code that files with the BIR itself is compiled only
-with bir-core's `direct-bir` cargo feature, which no build that ships enables.
+production server. The app holds no code that files with the BIR itself.
 
 **Revert to Draft as an amendment.** Queued, Submitted and Confirmed returns
 can be reverted to Draft. Paid returns cannot. Reverting a Submitted or

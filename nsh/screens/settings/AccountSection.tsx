@@ -1,9 +1,8 @@
 // Settings > Account (old accountCards): the Buwiz account, the profile on this computer (who unlocked Buwiz Forms here, not a
-// second account), Google, Security; each only where the search keeps its row.
+// second account), Security; each only where the search keeps its row.
 import { deviceCopy } from "../../ui";
 import { BuwizCard } from "./Buwiz";
 import { SettingsMigrationRow } from "../auth/migrationNote";
-import { GoogleBlock } from "./Google";
 import { IdentityBlock } from "./Identity";
 import { Labeled } from "./parts";
 import { SecurityCard } from "./Security";
@@ -26,9 +25,6 @@ export function AccountSection(props: { rows: string[] }) {
         <Labeled label={deviceCopy("Profile on this computer")} testID="settings-profile-heading">
           <IdentityBlock />
         </Labeled>
-      </If>
-      <If when={has("google")}>
-        <GoogleBlock />
       </If>
       <If when={has("security")}>
         <Labeled label="Security">

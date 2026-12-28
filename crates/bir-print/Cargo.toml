@@ -4,7 +4,7 @@ version = "1.0.3"
 edition = "2021"
 license.workspace = true
 description = "Validation and stamping of the PDFs Buwiz Forms prints."
-repository = "https://github.com/eBIRForms/eBIRForms"
+repository = "https://github.com/BuwizForms/BuwizForms"
 
 [dependencies]
 serde.workspace = true

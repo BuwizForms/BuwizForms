@@ -2,7 +2,7 @@
 
 The Android app is the NSH app in `nsh/`, packaged by `nsh package --target android --format aab`. Development runs use
 an emulator (`just nsh-run-agent android`, or `scripts/run-android-windows.ps1` on Windows,
-[devin-environment.md](devin-environment.md)). This page covers the Google Play bundle: what it carries, how it is built
+[machine-setup.md](machine-setup.md)). This page covers the Google Play bundle: what it carries, how it is built
 and signed, and what the Play Console needs.
 
 ## What the bundle carries
@@ -64,11 +64,9 @@ Three steps on the owner's Mac. The first needs no secret; the second is the onl
 1. **Build**: `just play-bundle <n> --allow-dotenv` on the owner's Mac, whose checkout has a `.env` by design (`<n>` is
    the build number; without it the recipe asks App Store Connect for its next one, reading `.env`). `just` loads a
    `.env` into every recipe, so the recipe refuses to build while one is in the checkout or a folder above it unless
-   `--allow-dotenv` says it is meant. **What `--allow-dotenv` lets into the bundle: nothing by default.** The app bakes
+   `--allow-dotenv` says it is meant. **What `--allow-dotenv` lets into the bundle: nothing.** The app bakes
    in only the server addresses (`BUWIZ_SERVER_URL`, `BUWIZ_ACCOUNT_URL`), which the recipe unsets, so a store build
-   uses Buwiz's own; and the Google client (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`), which it also unsets unless
-   `STORE_GMAIL=1`: Gmail Connect asks for Google's restricted mail scope, which needs Google's verification of the
-   app, so store builds ship without it until the owner turns it on. The recipe prints the names it read from `.env`,
+   uses Buwiz's own. The recipe prints the names it read from `.env`,
    never their values (`scripts/play_bundle_guard.py`).
    It builds the bundle, removes the debug signature `nsh package` puts on it and the updater's source, and checks the
    result (`scripts/android_bundle.py check`): package `com.buwiz.forms`, the expected `versionCode`,
@@ -76,8 +74,7 @@ Three steps on the owner's Mac. The first needs no secret; the second is the onl
    listing declares (`STORE_PERMISSIONS`: `INTERNET`, `POST_NOTIFICATIONS`), and, read from the bytes of each ABI's
    `libnsh.so`, the proof of what the build became: the production addresses present; no development server (chosen at compile time), no sentinel of a compiled-in
    development list (`nsh/src/dev_env.rs` `SENTINEL_TEXT`), no standard-library precondition checks (what debug
-   assertions switch on); no Google
-   client id unless `STORE_GMAIL=1` (then one is required); and the library under its size ceiling (190 MB arm64,
+   assertions switch on); and the library under its size ceiling (190 MB arm64,
    170 MB armeabi-v7a: Cargo's default profile makes about 212 MB and 182 MB). Before the half hour of build the recipe also
    refuses early what it can see: a build environment (read with `env` where the build runs) without its release
    profile, or with any other `CARGO_PROFILE_RELEASE_*`, any `RUSTFLAGS` form or a compiler wrapper (`RUSTC_WRAPPER`),
@@ -110,7 +107,7 @@ Mac the shared tool stays as other work needs it, and the pinned store tool live
 ```sh
 export NSH_TOOLS=~/BuwizNsh/store-tools
 scripts/setup-android-macos.sh   # once, and again when the pin moves
-just play-bundle 28 --allow-dotenv   # bakes nothing from .env (the Google client only with STORE_GMAIL=1)
+just play-bundle 28 --allow-dotenv   # bakes nothing from .env
 ```
 
 The app's Rust toolchain (`rust-toolchain.toml`) needs both Android targets; the setup script names the
@@ -132,8 +129,7 @@ that `nsh package` makes on its own, and a Linux machine may build the unsigned 
 
 The same recipe runs on Linux. The pinned `nsh` is built in the Ubuntu 24.04 image (GTK 4), so the recipe runs it
 through the wrapper `scripts/setup-linux-nsh.sh` writes beside the tools folder it serves: `~/BuwizNsh/nsh2404.sh`,
-or `<dir>/nsh2404-<name>.sh` for `NSH_TOOLS=<dir>/<name>` (or `$NSH_WRAPPER`). `STORE_GMAIL=1` is refused there at
-the start: the container gets no Google client.
+or `<dir>/nsh2404-<name>.sh` for `NSH_TOOLS=<dir>/<name>` (or `$NSH_WRAPPER`).
 Before building, it refuses a wrapper written for another checkout and NSH tools the container cannot see, as well as
 the early refusals above, read inside the container. The bundle check at the end is the same proof as on a Mac.
 
@@ -143,7 +139,7 @@ NSH_TOOLS=~/store-tools just play-bundle 1           # a number, so no .env is n
 ```
 
 The setup installs the Android platform `nsh/nsh.json` targets (`android.targetSdk`). By default a Linux bundle and the
-owner's have the same content (no Google client in either); compare the checked facts, not the SHA-256, which differs
+owner's have the same content; compare the checked facts, not the SHA-256, which differs
 with every build and with signing. A run on a Linux machine, 28 November 2026, app `50798351`, NSH `8c78cfd`: package
 `com.buwiz.ebirforms` (the id of that day), versionCode 1, versionName `0.2.1`, minSdk 26, targetSdk 36, not debuggable, `allowBackup`
 false, `INTERNET` and `POST_NOTIFICATIONS` only, `arm64-v8a` and `armeabi-v7a` only, no updater asset, unsigned;

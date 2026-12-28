@@ -1,6 +1,6 @@
 use crate::db::{Database, DbError, Submission};
 use crate::integration::providers::ProviderConfig;
-use crate::private_temp::{PrivateTempDir, unique_name};
+use crate::private_temp::unique_name;
 use crate::profile::{PROFILE_CREDENTIAL_KEYS, ProfileCredentials, TaxpayerProfile};
 use rusqlite::OptionalExtension;
 use std::collections::{BTreeMap, BTreeSet};
@@ -1990,10 +1990,6 @@ fn provider_ids(db: &Database, tin: &str) -> Result<BTreeSet<String>, DbError> {
 pub struct StagedDatabase {
     staged: PathBuf,
     target: PathBuf,
-    /// The private folder the SQLCipher build stages in (the plain build
-    /// stages beside the target and has none). Dropped after the file is
-    /// removed, and removed with whatever SQLite made beside it.
-    folder: Option<PrivateTempDir>,
 }
 
 impl StagedDatabase {
@@ -2007,9 +2003,7 @@ impl StagedDatabase {
     /// The stale `-wal`, `-shm` and `-journal` files of the replaced database
     /// go first (a log left behind would be replayed into the new file), then
     /// one rename puts the new file over the live one, so the live path holds
-    /// the old database or the new one and never a half-written file. The
-    /// SQLCipher build first encrypts the staged file into a temporary file
-    /// beside the live one and checks that it opens with the current key. A
+    /// the old database or the new one and never a half-written file. A
     /// failure at any step leaves the old database where it was.
     pub fn install(self) -> Result<(), DbError> {
         install_staged_database(&self.staged, &self.target)
@@ -2041,25 +2035,6 @@ fn sibling_temporary_path(out_db_path: &Path, what: &str) -> PathBuf {
     out_db_path.with_file_name(format!("{name}.{what}-{}.tmp", unique_name()))
 }
 
-/// Where an archive's database is extracted, unique per call. The SQLCipher
-/// build stages the plain file in a private folder of its own in the temp
-/// folder (see [`PrivateTempDir`]): never with the temp folder's default
-/// permissions. The plain build stages next to the file it will replace (the
-/// live database is plain there too), so the final rename never crosses a
-/// file system.
-fn staging_place(out_db_path: &Path) -> Result<(PathBuf, Option<PrivateTempDir>), DbError> {
-    #[cfg(feature = "sqlcipher")]
-    {
-        let _ = out_db_path;
-        let folder = PrivateTempDir::new("bir_unencrypted_import")?;
-        Ok((folder.path().join("bir_data.db"), Some(folder)))
-    }
-    #[cfg(not(feature = "sqlcipher"))]
-    {
-        Ok((sibling_temporary_path(out_db_path, "import"), None))
-    }
-}
-
 /// Extract the database of the backup archive at `zip_path` and check it,
 /// without touching `out_db_path`. See [`StagedDatabase`].
 pub fn stage_database_zip(zip_path: &Path, out_db_path: &Path) -> Result<StagedDatabase, DbError> {
@@ -2070,23 +2045,17 @@ pub fn stage_database_zip(zip_path: &Path, out_db_path: &Path) -> Result<StagedD
         .by_name("bir_data.db")
         .map_err(|e| DbError::Other(e.to_string()))?;
 
-    // From here on every early return drops the guard, which removes the file
-    // (and the private folder it is in).
-    let (path, folder) = staging_place(out_db_path)?;
+    // From here on every early return drops the guard, which removes the file.
+    // It is made beside the file it will replace, so the final rename never
+    // crosses a file system.
     let staged = StagedDatabase {
-        staged: path,
+        staged: sibling_temporary_path(out_db_path, "import"),
         target: out_db_path.to_path_buf(),
-        folder,
     };
-    let mut temp_file = match &staged.folder {
-        Some(folder) => folder.create_file("bir_data.db")?.1,
-        None => {
-            if let Some(parent) = staged.staged.parent().filter(|p| !p.as_os_str().is_empty()) {
-                fs::create_dir_all(parent)?;
-            }
-            fs::File::create(&staged.staged)?
-        }
-    };
+    if let Some(parent) = staged.staged.parent().filter(|p| !p.as_os_str().is_empty()) {
+        fs::create_dir_all(parent)?;
+    }
+    let mut temp_file = fs::File::create(&staged.staged)?;
     std::io::copy(&mut db_file_in_zip, &mut temp_file)?;
     // The bytes are on disk before anything depends on them.
     temp_file.sync_all()?;
@@ -2216,110 +2185,9 @@ fn check_restorable_database(path: &Path) -> Result<(), DbError> {
     verdict
 }
 
-/// A temporary file that is removed, with the sidecar files SQLite may have
-/// made beside it, when this goes out of scope: after a rename it is already
-/// gone, and on every other way out it must not be left behind.
-#[cfg(feature = "sqlcipher")]
-struct TemporaryDatabase(PathBuf);
-
-#[cfg(feature = "sqlcipher")]
-impl Drop for TemporaryDatabase {
-    fn drop(&mut self) {
-        for suffix in ["", "-wal", "-shm", "-journal"] {
-            let _ = fs::remove_file(with_suffix(&self.0, suffix));
-        }
-    }
-}
-
-/// SQLCipher build: encrypt the staged plain database and put it in place of
-/// `out_db_path`, staged like the plain build does. The archive was checked
-/// when it was staged. The export goes into a temporary file beside the live
-/// one, keyed with the current key, and is checked to open with that key; only
-/// then do the replaced database's sidecar files go and one rename put it
-/// over the live file. A failure at any step leaves the current database as
-/// it was, and no temporary file behind.
-#[cfg(feature = "sqlcipher")]
-fn install_staged_database(temp_db_path: &Path, out_db_path: &Path) -> Result<(), DbError> {
-    let key_hex = zeroize::Zeroizing::new(Database::get_or_create_master_key()?);
-    let encrypted = TemporaryDatabase(sibling_temporary_path(out_db_path, "encrypted"));
-
-    // Open the unencrypted db, attach the new encrypted file and export to it.
-    let conn = rusqlite::Connection::open(temp_db_path)?;
-    let target = encrypted
-        .0
-        .to_str()
-        .ok_or_else(|| DbError::Other("The database path is not valid text.".into()))?;
-    conn.execute(
-        &zeroize::Zeroizing::new(format!(
-            "ATTACH DATABASE ?1 AS encrypted KEY \"x'{}'\";",
-            key_hex.as_str()
-        )),
-        rusqlite::params![target],
-    )?;
-    let mut stmt = conn.prepare("SELECT sqlcipher_export('encrypted');")?;
-    let _ = stmt.query([])?.next()?;
-    drop(stmt);
-    crate::export::copy_schema_version(&conn, "main", "encrypted")?;
-    conn.execute("DETACH DATABASE encrypted;", [])?;
-
-    // Explicitly close the connection to ensure all data is flushed
-    drop(conn);
-
-    // Small delay to ensure file system operations complete
-    std::thread::sleep(std::time::Duration::from_millis(100));
-
-    check_exported_database(&encrypted.0, &key_hex)?;
-    rename_over_live(&encrypted.0, out_db_path)
-}
-
-/// The file [`install_staged_database`] exported opens with the key it was
-/// exported with and holds the app's core tables. The file is only read.
-#[cfg(feature = "sqlcipher")]
-fn check_exported_database(path: &Path, key_hex: &str) -> Result<(), DbError> {
-    fn refuse(why: impl std::fmt::Display) -> DbError {
-        DbError::Other(format!(
-            "The backup's database could not be encrypted again ({why}), so it was not restored. The current database was left as it is."
-        ))
-    }
-    let verdict = (|| -> Result<(), DbError> {
-        let conn =
-            rusqlite::Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
-                .map_err(|error| refuse(format!("it cannot be opened ({error})")))?;
-        conn.execute_batch(&zeroize::Zeroizing::new(format!(
-            "PRAGMA key = \"x'{key_hex}'\";"
-        )))
-        .map_err(|error| refuse(format!("the key was refused ({error})")))?;
-        let mut statement = conn
-            .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
-            .map_err(|error| refuse(format!("it does not open with the key ({error})")))?;
-        let tables: BTreeSet<String> = statement
-            .query_map([], |row| row.get::<_, String>(0))
-            .and_then(|rows| rows.collect())
-            .map_err(|error| refuse(format!("it does not open with the key ({error})")))?;
-        let missing: Vec<&str> = CORE_TABLES
-            .into_iter()
-            .filter(|table| !tables.contains(*table))
-            .collect();
-        if !missing.is_empty() {
-            return Err(refuse(format!(
-                "no {} table came across",
-                missing.join(", ")
-            )));
-        }
-        Ok(())
-    })();
-    // A read-only open of a database in WAL mode may have made these.
-    for suffix in ["-wal", "-shm", "-journal"] {
-        let _ = fs::remove_file(with_suffix(path, suffix));
-    }
-    verdict
-}
-
-/// Plain build: there is no key and no `sqlcipher_export`; the staged file
-/// already is the database. It is renamed over the live one (atomic on the
+/// The staged file already is the database. It is renamed over the live one (atomic on the
 /// same folder), after the replaced database's sidecar files are gone, so a
 /// failure at any step leaves the current database as it was.
-#[cfg(not(feature = "sqlcipher"))]
 fn install_staged_database(staged: &Path, out_db_path: &Path) -> Result<(), DbError> {
     rename_over_live(staged, out_db_path)
 }
@@ -2472,7 +2340,6 @@ mod tests {
             birth_date: None,
             is_archived: false,
             email_tracking_enabled: false,
-            email_auth_method: crate::profile::EmailAuthMethod::AppPassword,
             imap_email: None,
             imap_port: None,
             imap_host: None,
@@ -2481,8 +2348,6 @@ mod tests {
             imap_app_password_credential_id: None,
             imap_app_password_verified_key: None,
             imap_app_password_verified_at: None,
-            oauth_access_token: None,
-            oauth_refresh_token: None,
             profile_versions: vec![],
             compliance_source_mode: Default::default(),
             per_year_forms: Default::default(),
@@ -2597,7 +2462,6 @@ mod tests {
             birth_date: None,
             is_archived: false,
             email_tracking_enabled: false,
-            email_auth_method: crate::profile::EmailAuthMethod::AppPassword,
             imap_email: None,
             imap_port: None,
             imap_host: None,
@@ -2606,8 +2470,6 @@ mod tests {
             imap_app_password_credential_id: None,
             imap_app_password_verified_key: None,
             imap_app_password_verified_at: None,
-            oauth_access_token: None,
-            oauth_refresh_token: None,
             profile_versions: vec![],
             compliance_source_mode: Default::default(),
             per_year_forms: Default::default(),
@@ -2705,7 +2567,6 @@ mod tests {
             birth_date: None,
             is_archived: false,
             email_tracking_enabled: false,
-            email_auth_method: crate::profile::EmailAuthMethod::AppPassword,
             imap_email: None,
             imap_port: None,
             imap_host: None,
@@ -2714,8 +2575,6 @@ mod tests {
             imap_app_password_credential_id: None,
             imap_app_password_verified_key: None,
             imap_app_password_verified_at: None,
-            oauth_access_token: None,
-            oauth_refresh_token: None,
             profile_versions: vec![],
             compliance_source_mode: Default::default(),
             per_year_forms: Default::default(),
@@ -2824,7 +2683,6 @@ mod tests {
             birth_date: None,
             is_archived: false,
             email_tracking_enabled: false,
-            email_auth_method: crate::profile::EmailAuthMethod::AppPassword,
             imap_email: None,
             imap_port: None,
             imap_host: None,
@@ -2833,8 +2691,6 @@ mod tests {
             imap_app_password_credential_id: None,
             imap_app_password_verified_key: None,
             imap_app_password_verified_at: None,
-            oauth_access_token: None,
-            oauth_refresh_token: None,
             profile_versions: vec![],
             compliance_source_mode: Default::default(),
             per_year_forms: Default::default(),
@@ -2911,11 +2767,9 @@ mod tests {
 
     /// Distinctive values this database stores, in `PROFILE_CREDENTIAL_KEYS`
     /// order, so a leak or an overwrite cannot pass unnoticed.
-    const STORED_CREDENTIALS: [&str; 8] = [
+    const STORED_CREDENTIALS: [&str; 6] = [
         "stored-totp-K7Q2",
         "stored-pass-W9X4",
-        "stored-access-M3R8",
-        "stored-refresh-T5V1",
         "stored-pin-hash-H6N3",
         "stored-credential-id-C8D2",
         "stored-verified-key-V4M7",
@@ -2923,11 +2777,9 @@ mod tests {
     ];
 
     /// What a crafted archive carries, in the same order.
-    const FORGED_CREDENTIALS: [&str; 8] = [
+    const FORGED_CREDENTIALS: [&str; 6] = [
         "forged-totp-J4P9",
         "forged-pass-C2L6",
-        "forged-access-Z8D1",
-        "forged-refresh-Y3F7",
         "forged-pin-hash-B5G2",
         "forged-credential-id-K6S3",
         "forged-verified-key-Q8W1",
@@ -2959,12 +2811,10 @@ mod tests {
         .expect("profile fixture")
     }
 
-    fn set_credentials(profile: &mut TaxpayerProfile, values: [&str; 8]) {
+    fn set_credentials(profile: &mut TaxpayerProfile, values: [&str; 6]) {
         let [
             totp,
             password,
-            access,
-            refresh,
             pin_hash,
             credential_id,
             verified_key,
@@ -2972,16 +2822,14 @@ mod tests {
         ] = values.map(|value| Some(value.to_string()));
         profile.totp_secret = totp;
         profile.imap_app_password = password;
-        profile.oauth_access_token = access;
-        profile.oauth_refresh_token = refresh;
         profile.profile_pin_hash = pin_hash;
         profile.imap_app_password_credential_id = credential_id;
         profile.imap_app_password_verified_key = verified_key;
         profile.imap_app_password_verified_at = verified_at;
     }
 
-    /// `tin`'s eight stored credentials, in `PROFILE_CREDENTIAL_KEYS` order.
-    fn stored_credentials(db: &Database, tin: &str) -> [Option<String>; 8] {
+    /// `tin`'s stored credentials, in `PROFILE_CREDENTIAL_KEYS` order.
+    fn stored_credentials(db: &Database, tin: &str) -> [Option<String>; 6] {
         let mut profile = db
             .get_profile_by_tin(tin)
             .unwrap()
@@ -2989,8 +2837,6 @@ mod tests {
         [
             profile.totp_secret.take(),
             profile.imap_app_password.take(),
-            profile.oauth_access_token.take(),
-            profile.oauth_refresh_token.take(),
             profile.profile_pin_hash.take(),
             profile.imap_app_password_credential_id.take(),
             profile.imap_app_password_verified_key.take(),
@@ -3282,7 +3128,7 @@ mod tests {
     #[test]
     fn a_round_trip_keeps_every_profile_field_but_the_id_and_credentials() {
         use crate::profile::{
-            ComplianceSourceMode, EmailAuthMethod, EoptTier, ExciseTaxCategory, IncomeTaxElection,
+            ComplianceSourceMode, EoptTier, ExciseTaxCategory, IncomeTaxElection,
             TaxClassification, TaxElectionHistory,
         };
         let date = |year, month, day| chrono::NaiveDate::from_ymd_opt(year, month, day).unwrap();
@@ -3311,7 +3157,6 @@ mod tests {
             source_form: "2551Q".into(),
         }];
         profile.email_tracking_enabled = true;
-        profile.email_auth_method = EmailAuthMethod::GoogleOAuth;
         profile.imap_email = Some("receipts@example.com".into());
         profile.imap_host = Some("imap.example.com".into());
         profile.test_notification_enabled = true;
@@ -3608,10 +3453,9 @@ mod tests {
         );
     }
 
-    /// Plain build: a backup whose database is not plain SQLite (what an
+    /// A backup whose database is not plain SQLite (what an
     /// encrypted file looks like) is refused, and the current database, its
     /// bytes and its name, is not touched.
-    #[cfg(not(feature = "sqlcipher"))]
     #[test]
     fn a_backup_that_is_not_plain_sqlite_is_refused_and_the_current_database_stays() {
         let dir = tempdir().unwrap();
@@ -3639,9 +3483,7 @@ mod tests {
         assert_eq!(db.get_setting("kept").unwrap(), Some("yes".to_string()));
     }
 
-    /// Plain build: a whole-database backup round-trips with no key and no
-    /// `sqlcipher_export`, and the restored file is plain SQLite.
-    #[cfg(not(feature = "sqlcipher"))]
+    /// A whole-database backup round-trips with no key, and the restored file is plain SQLite.
     #[test]
     fn a_whole_database_backup_round_trips_as_plain_sqlite() {
         let dir = tempdir().unwrap();
@@ -3756,9 +3598,7 @@ mod tests {
 
     /// Every way an archive's database can be unfit to replace the live one is
     /// refused with the reason, before the live database is touched, and
-    /// leaves no temporary file next to it. (Before the check ran first, the
-    /// SQLCipher build deleted the live file and then failed to export; the
-    /// plain build only looked at the header and `count(*)` of `sqlite_master`.)
+    /// leaves no temporary file next to it.
     #[test]
     fn a_database_backup_that_is_unfit_never_costs_the_current_database() {
         let good = good_database_bytes("good");
@@ -3873,9 +3713,7 @@ mod tests {
     }
 
     /// The database in a backup archive, and the database a restore installs,
-    /// say the schema version of the database they were made from. (The
-    /// SQLCipher build's `sqlcipher_export` does not copy it: both said 0, and
-    /// the next open ran every migration again over the person's data.)
+    /// say the schema version of the database they were made from.
     #[test]
     fn a_backup_and_a_restore_keep_the_schema_version() {
         let current_version = crate::db::current_schema_version().unwrap();
@@ -4000,62 +3838,6 @@ mod tests {
         );
     }
 
-    /// The permission bits of `path`.
-    #[cfg(all(unix, feature = "sqlcipher"))]
-    fn mode_of(path: &Path) -> u32 {
-        use std::os::unix::fs::PermissionsExt;
-        fs::metadata(path).unwrap().permissions().mode() & 0o777
-    }
-
-    /// The SQLCipher build stages the backup's plain database in the temp
-    /// folder: in a folder of its own that only this user can open (0700),
-    /// as a file only this user can read (0600), and the folder goes after an
-    /// install and after a refusal. (It was a 0644 file straight in the temp
-    /// folder.)
-    #[cfg(all(unix, feature = "sqlcipher"))]
-    #[test]
-    fn a_restore_stages_the_plain_database_privately_and_leaves_nothing_behind() {
-        let dir = tempdir().unwrap();
-        let temp = dir.path().join("temp");
-        fs::create_dir(&temp).unwrap();
-        let live = dir.path().join("live");
-        fs::create_dir(&live).unwrap();
-        let current = current_database(&live);
-        let archive = dir.path().join("backup.zip");
-        write_database_archive(&archive, &good_database_bytes("private"));
-        let unfit = dir.path().join("unfit.zip");
-        write_database_archive(&unfit, &"not-sqlite-".repeat(512).into_bytes());
-
-        crate::private_temp::with_root(&temp, || {
-            let staged = stage_database_zip(&archive, &current).unwrap();
-            let folder = staged.path().parent().unwrap().to_path_buf();
-            assert_eq!(
-                folder.parent(),
-                Some(temp.as_path()),
-                "staged in the temp folder"
-            );
-            assert_eq!(mode_of(&folder), 0o700, "the staging folder");
-            assert_eq!(mode_of(staged.path()), 0o600, "the staged plain database");
-            staged.install().unwrap();
-            assert!(names(&temp).is_empty(), "nothing left after a restore");
-
-            stage_database_zip(&unfit, &current).expect_err("an unfit backup is refused");
-            assert!(names(&temp).is_empty(), "nothing left after a refusal");
-
-            // Staged and dropped without an install (the caller's safety copy failed).
-            drop(stage_database_zip(&archive, &current).unwrap());
-            assert!(
-                names(&temp).is_empty(),
-                "nothing left after a staging that was dropped"
-            );
-        });
-        let db = Database::open(&current).unwrap();
-        assert_eq!(
-            db.get_setting("marker").unwrap(),
-            Some("private".to_string())
-        );
-    }
-
     /// Staging checks the archive and writes beside the target; it replaces
     /// nothing until `install`, and dropping a staged database removes it.
     #[test]
@@ -4070,7 +3852,6 @@ mod tests {
         let staged = stage_database_zip(&archive, &current).unwrap();
         let temporary = staged.path().to_path_buf();
         assert!(temporary.is_file());
-        #[cfg(not(feature = "sqlcipher"))]
         assert_eq!(
             temporary.parent(),
             current.parent(),
@@ -4094,9 +3875,7 @@ mod tests {
 
     /// When the replace itself fails, here because the old file's write-ahead
     /// log is something that cannot be removed, the current database is still
-    /// there, byte for byte, and the temporary file is gone. (Before, the
-    /// SQLCipher build deleted the live file first and the failure came after;
-    /// it now stages like the plain build, so this runs in both.)
+    /// there, byte for byte, and the temporary file is gone.
     #[test]
     fn a_replace_that_fails_midway_keeps_the_current_database() {
         let dir = tempdir().unwrap();
@@ -4119,55 +3898,6 @@ mod tests {
             ["bir_data.db", "bir_data.db-wal"],
             "no temporary file"
         );
-    }
-
-    /// SQLCipher build: an export that fails (here the staged file is not a
-    /// database at all) never costs the current database: it is still there,
-    /// byte for byte, and nothing is left beside it. (Before, the live file
-    /// was deleted before the export began.)
-    #[cfg(feature = "sqlcipher")]
-    #[test]
-    fn an_export_that_fails_keeps_the_current_database() {
-        let dir = tempdir().unwrap();
-        let current = current_database(dir.path());
-        let before = fs::read(&current).unwrap();
-        let scratch = tempdir().unwrap();
-        let staged = scratch.path().join("staged.db");
-        fs::write(&staged, "\u{1}\u{2}not-sqlite-".repeat(512)).unwrap();
-
-        install_staged_database(&staged, &current).expect_err("not a database: nothing to export");
-
-        assert_current_untouched(&current, &before);
-        assert_eq!(names(dir.path()), ["bir_data.db"], "no temporary file");
-    }
-
-    /// SQLCipher build: the replacement is the encrypted export of the
-    /// staged database, made beside the live file and renamed over it. It
-    /// does not open without the key, it does with it, and no temporary file
-    /// or log stays behind.
-    #[cfg(feature = "sqlcipher")]
-    #[test]
-    fn the_installed_database_is_encrypted_with_the_current_key() {
-        let dir = tempdir().unwrap();
-        let current = current_database(dir.path());
-        let scratch = tempdir().unwrap();
-        let archive = scratch.path().join("backup.zip");
-        write_database_archive(&archive, &good_database_bytes("encrypted"));
-
-        extract_database_zip(&archive, &current).unwrap();
-
-        assert_eq!(names(dir.path()), ["bir_data.db"], "no temporary file");
-        assert_eq!(
-            crate::db::database_file_kind(&current).unwrap(),
-            crate::db::DatabaseFileKind::Other,
-            "not plain SQLite: it is encrypted"
-        );
-        let db = Database::open(&current).unwrap();
-        assert_eq!(
-            db.get_setting("marker").unwrap(),
-            Some("encrypted".to_string())
-        );
-        assert_eq!(db.get_setting("kept").unwrap(), None);
     }
 
     // ---------- Round 3: the matching rule, one test per table row ----------

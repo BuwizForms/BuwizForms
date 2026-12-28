@@ -3843,7 +3843,7 @@ class ProcessControlTests(unittest.TestCase):
     def test_agent_instructions_name_the_mock_bypass_exception(self):
         sentence = ("One exception: the runner's mock-account mode may leave the sign-in bypass off only because "
                     "it pins sign-in to a loopback mock account server; the other safety settings are unchanged.")
-        for file in ("AGENTS.md", "crew/RULES.md", "crew/playbooks/machine-order.md", "nsh/AGENTS.md"):
+        for file in ("AGENTS.md", "nsh/AGENTS.md"):
             with self.subTest(file=file):
                 self.assertIn(sentence, (E2E.ROOT / file).read_text(encoding="utf-8"))
 
@@ -6083,10 +6083,8 @@ class TestAccountsTestMode(unittest.TestCase):
                     status = E2E.main(["macos", "smoke", "--accounts", accounts])
                     self.assertEqual(status, 0)
                     self.assertEqual(seen, [False])
-        child = E2E.child_env({E2E.VERIFICATION_CODE_ENV: "135790", "GOOGLE_CLIENT_ID": "id", "GOOGLE_CLIENT_SECRET": "secret", "PATH": os.environ.get("PATH", "")})
+        child = E2E.child_env({E2E.VERIFICATION_CODE_ENV: "135790", "PATH": os.environ.get("PATH", "")})
         self.assertNotIn(E2E.VERIFICATION_CODE_ENV, child)
-        self.assertNotIn("GOOGLE_CLIENT_ID", child)
-        self.assertNotIn("GOOGLE_CLIENT_SECRET", child)
         self.assertIn("PATH", child)
 
         child_envs = []

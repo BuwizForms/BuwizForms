@@ -87,7 +87,7 @@ describe("settingsView", () => {
     expect(rowsOf(view, "general")).toEqual(["theme", "recent", "compact", "updates", "privacy"]);
   });
   test("a section named by the query keeps all its rows, even ones whose own words do not match", () => {
-    expect(rowsOf(settingsView("account", true), "account")).toEqual(["buwiz", "identity", "google", "security"]);
+    expect(rowsOf(settingsView("account", true), "account")).toEqual(["buwiz", "identity", "security"]);
   });
   test("every word of the query must match: a word that matches nothing leaves nothing", () => {
     expect(settingsView("theme zzz", true)).toEqual([]);
@@ -123,13 +123,13 @@ describe("sectionById and rowShown", () => {
 
 describe("queryWords and hits", () => {
   test("the words of a query are its lower-case pieces, split on spaces", () => {
-    expect(queryWords("  Gmail   CONNECT ")).toEqual(["gmail", "connect"]);
+    expect(queryWords("  Launch   LOGIN ")).toEqual(["launch", "login"]);
     expect(queryWords("")).toEqual([]);
     expect(queryWords(null)).toEqual([]);
   });
   test("every word of the query must occur in the text", () => {
-    expect(hits("gmail connect", "google gmail connect disconnect")).toBe(true);
-    expect(hits("gmail calendar", "google gmail connect")).toBe(false);
+    expect(hits("launch login", "startup launch at login")).toBe(true);
+    expect(hits("launch tray", "startup launch at login")).toBe(false);
   });
   test("an empty query matches everything, even no text", () => {
     expect(hits("", "anything")).toBe(true);

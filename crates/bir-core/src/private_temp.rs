@@ -1,5 +1,5 @@
 //! A private folder in the temp folder, for a plain (unencrypted) copy of the
-//! database while a backup is made or restored.
+//! database while a backup is made.
 //!
 //! The folder is new for each operation (made with `create`, never reused: a
 //! name someone else made first is an error, not a folder we write into), it
@@ -118,12 +118,6 @@ impl PrivateTempDir {
             });
             Ok(Self { path })
         }
-    }
-
-    /// Only the SQLCipher build's restore stages here by path.
-    #[cfg_attr(not(feature = "sqlcipher"), allow(dead_code))]
-    pub(crate) fn path(&self) -> &Path {
-        &self.path
     }
 
     /// Create the new, empty file `name` in the folder (0600 on unix) and
@@ -262,9 +256,9 @@ mod tests {
 
         with_root(root, || {
             let held = PrivateTempDir::new("bir_unencrypted").unwrap();
-            fs::write(held.path().join("bir_data.db"), b"in use").unwrap();
-            age(&held.path().join("bir_data.db"), two_hours);
-            age(held.path(), two_hours);
+            fs::write(held.path.join("bir_data.db"), b"in use").unwrap();
+            age(&held.path.join("bir_data.db"), two_hours);
+            age(&held.path, two_hours);
             assert!(!stale.exists(), "an old leftover is swept");
             for kept in [&recent, &other, &stray, &busy] {
                 assert!(kept.exists(), "{}", kept.display());
@@ -272,10 +266,10 @@ mod tests {
 
             let next = PrivateTempDir::new("bir_unencrypted").unwrap();
             assert!(
-                held.path().exists(),
+                held.path.exists(),
                 "a folder this process holds is never swept"
             );
-            let held_path = held.path().to_path_buf();
+            let held_path = held.path.clone();
             drop(held);
             assert!(!held_path.exists(), "dropping removes it");
             drop(next);

@@ -39,7 +39,7 @@ includes Windows, a manual run, or the nightly run).
 Pull requests run only the quick checks, on Linux. The one required status is `ci-ok`. The test suites run when
 you push the commit to a `test/...` branch (`just ci-test [linux|windows|macos|all]`) and every night on `main`. A
 pull request is ready when `ci-ok` is green and the test suites passed at that exact commit, either from a
-`test/...` push or from a Devin machine. [docs/CI.md](docs/CI.md) covers what runs when, how to ask for tests,
+`test/...` push or from a test machine. [docs/CI.md](docs/CI.md) covers what runs when, how to ask for tests,
 which paths lead to which suites, and the caches.
 
 Branches do not have to be up to date with `main` to merge. A failed run on

@@ -53,10 +53,9 @@ for (const { name, size } of SIZES) {
     expect(app.shows("id:settings-nav-account")).toBe(true);
     for (const gone of ["general", "transfer", "jobs", "logs", "computer"]) expect(app.shows(`id:settings-nav-${gone}`)).toBe(false);
     await goSection(app, "account", "id:settings-security");
-    // Only the security row of Account is kept: no Buwiz, who-is-signed-in or Google cards.
+    // Only the security row of Account is kept: no Buwiz or who-is-signed-in cards.
     expect(app.shows("id:settings-account")).toBe(false);
     expect(app.shows("id:settings-account-card")).toBe(false);
-    expect(app.shows("id:settings-google")).toBe(false);
     expect(app.texts()).toContain("I hand this device to clients");
 
     // The section's name keeps every row of it. (A phone's search sits on the list, so Back first, and the cards on the section's page.)
@@ -66,8 +65,6 @@ for (const { name, size } of SIZES) {
     await app.waitFor("id:settings-nav-account");
     if (name === "phone") await goSection(app, "account", "id:settings-security");
     expect(app.shows("id:settings-account")).toBe(true);
-    // Google (Gmail connect) is desktop only (settings_model.ts).
-    expect(app.shows("id:settings-google")).toBe(name === "desktop");
     expect(app.shows("id:settings-security")).toBe(true);
 
     if (name === "phone") await backToList(app);

@@ -699,8 +699,8 @@ fn masked_tin(token: &str) -> Option<String> {
     }
 }
 
-/// The `EBIR_TEST_ENV` SQLCipher key. It is not a taxpayer secret, but it is
-/// the database key and must not land in a log a person might attach to a report.
+/// The public database key version 0.1 used in its test runs. It is not a
+/// taxpayer secret, but no database key lands in a log a person might attach to a report.
 const TEST_MASTER_KEY: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 
 /// A token that is itself a secret label (`api_key:`): never a value.
