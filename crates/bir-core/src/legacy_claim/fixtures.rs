@@ -1,5 +1,5 @@
-//! Installs made with the app's own code, in a temporary folder of their own, for the claim's tests and the
-//! rehearsal (PLAN "A2 rehearsal"). Nothing here reaches a real data folder.
+//! Installs made with the app's own code, in a temporary folder of their own, for the claim's tests.
+//! Nothing here reaches a real data folder.
 
 use std::path::{Path, PathBuf};
 

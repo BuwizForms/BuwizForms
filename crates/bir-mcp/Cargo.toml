@@ -13,10 +13,6 @@ doctest = false
 name = "bir-mcp"
 path = "src/main.rs"
 
-[features]
-# No default: the shipped NSH app and bir-cli use plain SQLite.
-sqlcipher = ["bir-core/sqlcipher"]
-
 [dependencies]
 serde_json = { workspace = true }
 # Workspace pin shared with bir-app-api's `agent` feature.

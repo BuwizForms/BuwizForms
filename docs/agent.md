@@ -10,7 +10,7 @@ headless mode.
 
 ## Build and install
 
-`bir-cli` is a root workspace member, built on plain SQLite (no SQLCipher), as the NSH app:
+`bir-cli` is a root workspace member, built on plain SQLite, as the NSH app:
 
 ```sh
 cargo build --locked -p bir-cli

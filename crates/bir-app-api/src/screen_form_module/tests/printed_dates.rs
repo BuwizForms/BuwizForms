@@ -123,7 +123,7 @@ fn typed_dates(kind: AgentFormKind, date: [&str; 3]) -> Map<String, Value> {
 
 /// What every box of the form's sheet prints for a print map, by the box's id.
 fn printed(slug: &str, fields: &BTreeMap<String, String>) -> BTreeMap<String, String> {
-    let filled = bir_print::frozen_html::filled_document(slug, fields).expect("prints");
+    let filled = sheet_joins::paper(slug, fields);
     let sheet = bir_sheet::embedded_sheet(slug).expect("a sheet");
     sheet
         .papers
@@ -131,7 +131,7 @@ fn printed(slug: &str, fields: &BTreeMap<String, String>) -> BTreeMap<String, St
         .flat_map(|paper| &paper.pages)
         .flat_map(|page| &page.cells)
         .map(|cell| {
-            let text = bir_print::frozen_html::printed_text(&filled, &cell.id);
+            let text = sheet_joins::on_paper(&filled, &cell.id);
             (cell.id.clone(), text)
         })
         .collect()

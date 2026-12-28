@@ -1157,7 +1157,7 @@ fn active_codes(conn: &Connection, tin: &str, year: u16) -> Result<Vec<String>> 
 
 /// Every table keyed by a full TIN (`column` holds root + branch code).
 /// `profiles` and `taxpayers` are handled separately by the TIN move.
-const TIN_KEYED_TABLES: [(&str, &str); 13] = [
+const TIN_KEYED_TABLES: [(&str, &str); 11] = [
     ("form_drafts", "tin"),
     ("per_year_forms", "tin"),
     ("year_facts", "tin"),
@@ -1169,8 +1169,6 @@ const TIN_KEYED_TABLES: [(&str, &str); 13] = [
     ("penalties_cache", "tin"),
     ("app_alerts", "tin"),
     ("data_providers", "profile_tin"),
-    ("profile_calendar_links", "profile_tin"),
-    ("profile_calendar_events", "profile_tin"),
 ];
 
 fn root_matches(column: &str) -> String {
@@ -1338,7 +1336,6 @@ fn move_keyed_rows(conn: &Connection, mv: &KeyMove) -> Result<()> {
         }
     }
 
-    let prefix = crate::google_calendar::FORM_SELECTION_SETTING_PREFIX;
     match mv {
         KeyMove::Root { .. } => {
             // Templates copied from a branch of this taxpayer keep pointing at it.
@@ -1347,21 +1344,11 @@ fn move_keyed_rows(conn: &Connection, mv: &KeyMove) -> Result<()> {
                  WHERE source LIKE 'copy:%' AND substr(source, 6, 9) = ?1",
                 params![mv.old_key(), mv.new_key()],
             )?;
-            conn.execute(
-                "UPDATE settings SET key = ?3 || ?2 || substr(key, length(?3) + 10)
-                 WHERE substr(key, 1, length(?3)) = ?3
-                   AND substr(key, length(?3) + 1, 9) = ?1",
-                params![mv.old_key(), mv.new_key(), prefix],
-            )?;
         }
         KeyMove::Tin { .. } => {
             conn.execute(
                 "UPDATE form_templates SET source = 'copy:' || ?2 WHERE source = 'copy:' || ?1",
                 params![mv.old_key(), mv.new_key()],
-            )?;
-            conn.execute(
-                "UPDATE settings SET key = ?3 || ?2 WHERE key = ?3 || ?1",
-                params![mv.old_key(), mv.new_key(), prefix],
             )?;
         }
     }
@@ -2567,14 +2554,6 @@ impl Database {
             .into_iter()
             .map(|row| row.tin)
             .collect();
-        for tin in &tins {
-            if self.get_profile_calendar_link(tin)?.is_some() {
-                return Err(TaxProfileError::Conflict(
-                    "Delete or unlink the profile's Google Calendar before deleting the profile"
-                        .to_string(),
-                ));
-            }
-        }
         let tx = self.conn.unchecked_transaction()?;
         for tin in &tins {
             super::profiles::delete_profile_rows(&tx, tin)?;
@@ -2807,7 +2786,7 @@ impl Database {
         let set = replace_yearly_forms(&tx, tin, year, &codes)?;
         record_tax_year(&tx, tin, year)?;
         tx.commit()?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(set)
     }
 
@@ -2884,7 +2863,7 @@ impl Database {
         let forms = active_codes(&tx, tin, year)?;
         tx.commit()?;
         if !forms.is_empty() {
-            let _ = self.request_google_calendar_sync();
+            crate::background_cron::wake();
         }
         Ok(AddedTaxYear {
             year,
@@ -3028,7 +3007,7 @@ impl Database {
     /// in one transaction: the taxpayer row, every branch profile, and every
     /// full-TIN-keyed row (returns, yearly forms, templates, submissions,
     /// receipts, legacy filed returns, amendment snapshots, penalties, alerts,
-    /// data providers, calendar link/events, per-TIN settings keys).
+    /// data providers).
     ///
     /// - Same root: no-op.
     /// - `new_root` held by another taxpayer: `Conflict` naming it.
@@ -3113,7 +3092,7 @@ impl Database {
 
         sync_taxpayer_rows(&tx)?;
         tx.commit()?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         self.get_taxpayer(&new)?
             .ok_or_else(|| TaxProfileError::NotFound(new))
     }
@@ -3173,7 +3152,7 @@ impl Database {
         )?;
         move_keyed_rows(&tx, &mv)?;
         tx.commit()?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         self.get_branch(&new_tin)?
             .ok_or_else(|| TaxProfileError::NotFound(new_tin))
     }
@@ -3410,7 +3389,7 @@ impl Database {
         }
         tx.commit()?;
         if !report.forms_added.is_empty() {
-            let _ = self.request_google_calendar_sync();
+            crate::background_cron::wake();
         }
         Ok(report)
     }
@@ -4422,7 +4401,6 @@ mod tests {
              INSERT INTO legacy_filed_returns (sha256, tin, form_identity, period, encrypted, source_filename, raw_file, fields_json)
                 VALUES ('abc', '{HEAD}', '1601C', '2025-01', 0, 'old.xml', x'00', '{{}}');
              INSERT INTO app_alerts (tin, kind, severity, title, detail) VALUES ('{HEAD}', 'k', 'Warning', 't', 'd');
-             INSERT INTO settings (key, value) VALUES ('google_calendar_form_selection:{HEAD}', '[\"2551Q\"]');
              UPDATE profiles SET data_json = json_set(data_json, '$.profile_versions',
                 json('[{{\"label\":\"COR\",\"cor\":{{\"tin\":\"{HEAD}\"}}}}]')) WHERE tin = '{HEAD}';"
         );
@@ -4501,12 +4479,6 @@ mod tests {
         assert_eq!(
             cor_after, cor_before,
             "COR versions are a read-only archive"
-        );
-        assert_eq!(
-            db.get_setting(&format!("google_calendar_form_selection:{NEW_HEAD}"))
-                .unwrap()
-                .as_deref(),
-            Some("[\"2551Q\"]")
         );
         assert_eq!(
             count(
@@ -4636,11 +4608,6 @@ mod tests {
         assert!(db.get_taxpayer(ROOT).unwrap().is_some());
         assert!(db.get_taxpayer(NEW_ROOT).unwrap().is_none());
         assert_eq!(draft_tin(&db, draft), HEAD);
-        assert!(
-            db.get_setting(&format!("google_calendar_form_selection:{HEAD}"))
-                .unwrap()
-                .is_some()
-        );
     }
 
     #[test]
@@ -4721,8 +4688,7 @@ mod tests {
         );
         db.conn
             .execute_batch(&format!(
-                "INSERT INTO settings (key, value) VALUES ('google_calendar_form_selection:{branch}', '[]');
-                 UPDATE profiles SET data_json = json_set(data_json, '$.profile_versions',
+                "UPDATE profiles SET data_json = json_set(data_json, '$.profile_versions',
                     json('[{{\"label\":\"COR\",\"cor\":{{\"tin\":\"{branch}\"}}}}]')) WHERE tin = '{branch}';"
             ))
             .unwrap();
@@ -4797,11 +4763,6 @@ mod tests {
             .unwrap();
         assert_eq!(email_kind, None);
         assert_eq!(copy_kind, None);
-        assert!(
-            db.get_setting(&format!("google_calendar_form_selection:{new_tin}"))
-                .unwrap()
-                .is_some()
-        );
         // Same code: no-op.
         assert_eq!(db.move_branch_code(new_tin, "00007").unwrap().tin, new_tin);
     }

@@ -24,7 +24,6 @@ there, but nobody has run it on that platform.
 | PIN or authenticator app lock | ✓ |  |
 | In-app notifications drawer and toasts | ✓ | Notifications panel (Ctrl+Shift+N) and in-app toasts. |
 | Background refresh when the database changes | ✓ | The paced watch in `nsh/shell/app.ts` re-reads. |
-| Gmail Connect in 1.0.0 | ✗ | Gmail Connect is not included in 1.0.0; receipt tracking uses a mail-provider app password. |
 | Keyboard shortcuts | ✓ | Ctrl based; also F11. |
 | Packaging | ✓ | `.deb`, `.rpm`, x86_64 Arch package, tarball, installer, and x86_64 AUR build file. |
 | Agent control (gpui-agent) | ✓ | Opt-in build feature. |
@@ -40,19 +39,19 @@ installs it with the distro's package manager. Unknown distributions and
 `--tarball` use a per-user install under `~/.local/share/ebirforms`.
 
 ```bash
-curl -fsSL https://github.com/eBIRForms/eBIRForms/releases/latest/download/install-linux.sh | sh
+curl -fsSL https://github.com/BuwizForms/BuwizForms/releases/latest/download/install-linux.sh | sh
 ```
 
 To install a specific release:
 
 ```bash
-curl -fsSL https://github.com/eBIRForms/eBIRForms/releases/latest/download/install-linux.sh | sh -s -- --version v0.2.0
+curl -fsSL https://github.com/BuwizForms/BuwizForms/releases/latest/download/install-linux.sh | sh -s -- --version v0.2.0
 ```
 
 ### Manual package install
 
 Download the matching package from the
-[Releases](https://github.com/eBIRForms/eBIRForms/releases) page, then use your
+[Releases](https://github.com/BuwizForms/BuwizForms/releases) page, then use your
 distro's package manager:
 
 ```bash
@@ -193,7 +192,7 @@ sudo apt-get install -y \
 ## Security
 
 - The PIN and authenticator-app locks are in Settings → Account → Security.
-- No screen offers calendar export (.ics), Google Calendar, unlock with
+- No screen offers calendar export (.ics), unlock with
   Touch ID/Windows Hello, or printing a receipt as PDF; that code exists
   in the core crates and `nsh/src/auth.rs` but has no control in
   `nsh/screens` or `nsh/shell`.

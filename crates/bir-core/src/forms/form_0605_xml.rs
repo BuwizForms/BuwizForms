@@ -1061,7 +1061,7 @@ mod tests {
         assert!(xml.contains("SOFTWARE%20DEVELOPMENT"));
         let decoded = crate::bir_xml::parse_bir_xml_with_codec_checked(
             &xml,
-            bir_rules::serialization::BodyCodec::Utf8PercentRfc3986Unreserved,
+            crate::bir_xml::BodyCodec::Utf8PercentRfc3986Unreserved,
         )
         .unwrap();
         let draft = Form0605Draft::from_bir_field_map(&decoded).unwrap();
@@ -1069,7 +1069,7 @@ mod tests {
         assert_eq!(
             crate::bir_xml::parse_bir_xml_with_codec_checked(
                 &draft.to_bir_xml_payload(),
-                bir_rules::serialization::BodyCodec::Utf8PercentRfc3986Unreserved,
+                crate::bir_xml::BodyCodec::Utf8PercentRfc3986Unreserved,
             )
             .unwrap(),
             source
@@ -1185,7 +1185,7 @@ mod tests {
             assert_eq!(
                 crate::bir_xml::parse_bir_xml_with_codec_checked(
                     &plain_draft.to_bir_xml_payload(),
-                    bir_rules::serialization::BodyCodec::Utf8PercentRfc3986Unreserved,
+                    crate::bir_xml::BodyCodec::Utf8PercentRfc3986Unreserved,
                 )
                 .unwrap(),
                 plain_fields
@@ -1235,7 +1235,7 @@ mod tests {
             assert_eq!(encrypted_draft.to_bir_field_map(), encrypted_fields);
             let encrypted_reimport_fields = crate::bir_xml::parse_bir_xml_with_codec_checked(
                 &encrypted_draft.to_bir_xml_payload(),
-                bir_rules::serialization::BodyCodec::Utf8PercentRfc3986Unreserved,
+                crate::bir_xml::BodyCodec::Utf8PercentRfc3986Unreserved,
             )
             .expect("canonical encrypted-companion replay must decode as generated UTF-8 XML");
             let encrypted_reimport = Form0605Draft::from_bir_field_map(&encrypted_reimport_fields)

@@ -1160,7 +1160,7 @@ mod tests {
         );
         let replayed_plain_fields = crate::bir_xml::parse_bir_xml_with_codec_checked(
             &plain_draft.to_bir_xml_payload(),
-            bir_rules::serialization::BodyCodec::Utf8PercentRfc3986Unreserved,
+            crate::bir_xml::BodyCodec::Utf8PercentRfc3986Unreserved,
         )
         .expect("canonical plaintext replay must decode as generated UTF-8 XML");
         let replayed_plain = Form0619EDraft::from_bir_field_map(&replayed_plain_fields)
@@ -1227,7 +1227,7 @@ mod tests {
         );
         let replayed_encrypted_fields = crate::bir_xml::parse_bir_xml_with_codec_checked(
             &encrypted_draft.to_bir_xml_payload(),
-            bir_rules::serialization::BodyCodec::Utf8PercentRfc3986Unreserved,
+            crate::bir_xml::BodyCodec::Utf8PercentRfc3986Unreserved,
         )
         .expect("canonical encrypted-companion replay must decode as generated UTF-8 XML");
         let replayed_encrypted = Form0619EDraft::from_bir_field_map(&replayed_encrypted_fields)

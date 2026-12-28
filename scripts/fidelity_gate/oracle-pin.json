@@ -100,7 +100,7 @@
     }
   },
   "media_path": "media/1281",
-  "repository": "eBIRForms/eBIRForms",
+  "repository": "BuwizForms/BuwizForms",
   "schema_version": 1,
   "blank_print_inputs": {
     "0605-1999.print-input.json": "f486b8c1d0f99ba723ef5da6805a30fc2c6f6c3bb0067d9851f3c44923966c18",

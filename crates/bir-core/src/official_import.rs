@@ -73,11 +73,11 @@ impl ImportedSubmissionClient for NetworkSubmissionClient {
     fn submit<'a>(
         &'a self,
         form_type: &'a str,
-        tin: &'a str,
+        _tin: &'a str,
         filename: &'a str,
         payload: &'a [u8],
     ) -> Pin<Box<dyn Future<Output = Result<(), TransportError>> + Send + 'a>> {
-        Box::pin(submit_iaf(form_type, tin, filename, payload))
+        Box::pin(submit_iaf(form_type, filename, payload))
     }
 }
 
@@ -561,7 +561,7 @@ mod tests {
         let plaintext = decrypt_and_decompress(&prepared.encrypted, BIR_IAF_PASSPHRASE).unwrap();
         let parsed = crate::bir_xml::parse_bir_xml_with_codec_checked(
             std::str::from_utf8(&plaintext).unwrap(),
-            bir_rules::serialization::BodyCodec::Utf8PercentRfc3986Unreserved,
+            crate::bir_xml::BodyCodec::Utf8PercentRfc3986Unreserved,
         )
         .unwrap();
 

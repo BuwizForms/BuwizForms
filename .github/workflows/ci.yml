@@ -3,7 +3,7 @@ name: CI
 # The lanes (docs/CI.md):
 # - The quick lane runs when asked: marking a pull request ready for review, or a ci:ok labeled event. It runs the
 #   quick checks on Linux (formatting, clippy, the production-boundary check, the NSH type check, the Python script
-#   tests, legacy-guard); a script-input pull request also runs those Python tests on Windows. About ten minutes;
+#   tests); a script-input pull request also runs those Python tests on Windows. About ten minutes;
 #   this is what `ci-ok`, the one required status, reports. A push plans nothing (PR_SYNC_LANE=none): its run only
 #   takes the pull request's concurrency group, which cancels the stale run; a push to main or codex/** still runs it.
 # - A draft pull request runs nothing until it is marked ready (`ready_for_review` starts the quick lane), except that
@@ -78,7 +78,7 @@ concurrency:
 jobs:
   # One job for both lanes, so the two never drift apart. In the quick lane it
   # runs on Linux alone with `tests: false`: the Python script tests,
-  # formatting, clippy, the direct-bir checks, the frozen HTML inventory and
+  # formatting, clippy, the frozen HTML inventory and
   # the production-boundary check. In the test lane (`tests: true`) it runs on
   # the systems `changes` picked and adds the workspace Rust tests and the
   # page-versus-print audit. Skipping it is safe because the required status
@@ -333,23 +333,6 @@ jobs:
     - name: Clippy
       run: cargo clippy --locked --workspace -- -D warnings
 
-    # `direct-bir` (filing with the BIR itself) is off in every build that ships, so nothing above compiles the
-    # dispatcher client or the sftp_harness binary. This keeps them building.
-    - name: Clippy, bir-core with direct-bir
-      run: cargo clippy --locked -p bir-core --features direct-bir -- -D warnings
-
-    # No package that ships can turn `direct-bir` on, whatever features it is built with: bir-core's own feature
-    # list is the only place that names it. `cargo tree` prints a feature of bir-core only when something enables it.
-    - name: Nothing that ships enables direct-bir
-      shell: bash
-      run: |
-        tree=$(cargo tree --locked -p bir-app-api -p bir-cli -p bir-mcp -p bir-print --all-features -e features -i bir-core)
-        if grep -q 'direct-bir' <<<"$tree"; then
-          echo "$tree" | grep -B2 -A2 'direct-bir'
-          echo "::error::a shipped package enables bir-core's direct-bir feature"
-          exit 1
-        fi
-
     # The agent ships, its fixture actions do not. A shipping feature set (`agent`, without the
     # test-only feature) must never pull bir-core's `test-support` into the dependency tree.
     - name: A shipping agent build has no test fixtures
@@ -473,8 +456,7 @@ jobs:
 
   # The NSH app's type check for the quick lane: `just nsh-check -v`, the
   # crate (`cargo check --all-targets`) and then the TSX types, exactly as the
-  # NSH app jobs run it, plus the cheap check that the app cannot enable
-  # direct-bir. Linux only; nsh.yml builds and tests the app in the test lane.
+  # NSH app jobs run it. Linux only; nsh.yml builds and tests the app in the test lane.
   # It needs the nsh command line and the NSH dependency builds, which it only
   # restores (from main's nsh.yml runs); it never saves a dependency cache.
   nsh-check:
@@ -597,18 +579,6 @@ jobs:
       working-directory: buwiz-forms
       run: just nsh-check -v
 
-    # As nsh.yml's Linux job: with every feature of the app on, on every
-    # target, nothing in its dependency tree enables bir-core's `direct-bir`.
-    - name: The app does not enable direct-bir
-      working-directory: buwiz-forms
-      run: |
-        tree=$(cargo tree --manifest-path nsh/Cargo.toml --all-features --target all -e features -i bir-core)
-        if grep -q 'direct-bir' <<<"$tree"; then
-          echo "$tree" | grep -B2 -A2 'direct-bir'
-          echo "::error::the app enables bir-core's direct-bir feature"
-          exit 1
-        fi
-
     # The NSH feature map must not put the test fixtures in a shipping agent build
     # (`test-support` itself is for the generated e2e host alone).
     - name: The app does not enable test fixtures
@@ -726,8 +696,6 @@ jobs:
     outputs:
       lane: ${{ steps.decide.outputs.lane }}
       docs_only: ${{ steps.decide.outputs.docs_only }}
-      legacy_in_changes: ${{ steps.decide.outputs.legacy_in_changes }}
-      legacy_guard: ${{ steps.decide.outputs.legacy_guard }}
       check: ${{ steps.decide.outputs.check }}
       check_matrix: ${{ steps.decide.outputs.check_matrix }}
       nsh_check: ${{ steps.decide.outputs.nsh_check }}
@@ -775,16 +743,6 @@ jobs:
         IN_SHARD: ${{ inputs.shard }}
         PR_SYNC_LANE: "none"
       run: python3 -I scripts/ci_plan.py
-
-    # A docs-only quick run needs no second runner for the legacy scans: this
-    # job already has the checkout and Python. Any other plan keeps the
-    # separate legacy-guard job below.
-    - name: Check for retired crate references
-      if: steps.decide.outputs.legacy_in_changes == 'true'
-      run: python3 -I scripts/check_no_legacy_desktop.py
-    - name: Check for retired shell references
-      if: steps.decide.outputs.legacy_in_changes == 'true'
-      run: python3 -I scripts/check_no_bir_shell.py
 
   # The Python script tests on their own, for changes `check` does not run for
   # (packaging, setup scripts, release workflows, the tests themselves). When
@@ -1031,29 +989,6 @@ jobs:
     # --workspace` performs.
 
 
-  # Always-on guard: the painted desktop crate, the JS-shell crate and the
-  # legacy app/ tree were retired, and nothing may bring their names or
-  # paths back (not even docs).
-  # It needs only the planner, never one of the checks: a docs-only PR must
-  # still fail if it brings an old name back. For exactly that plan the scans
-  # run inside `changes` instead, so this job plans nothing and `ci-ok` is the
-  # only runner after the planner. A test/** push skips it: the pull request's
-  # run checked the same commit. A run the planner empties (a closed or draft
-  # pull request, or a non-suite label) skips it too.
-  legacy-guard:
-    needs: changes
-    if: ${{ !startsWith(github.ref, 'refs/heads/test/') && needs.changes.outputs.legacy_guard == 'true' && needs.changes.outputs.lane != 'none' && (github.event_name != 'pull_request' || (github.event.pull_request.state != 'closed' && github.event.action != 'closed' && (!github.event.pull_request.draft || github.event.action == 'labeled'))) }}
-    runs-on: ubuntu-22.04
-    permissions:
-      contents: read
-    steps:
-    - uses: actions/checkout@v4
-    - name: Check for retired crate references
-      run: python3 -I scripts/check_no_legacy_desktop.py
-    - name: Check for retired shell references
-      run: python3 -I scripts/check_no_bir_shell.py
-
-
   # A failed run on main - nightly, or the push a merge makes - opens (or
   # comments on) one tracking issue. Pull requests no longer have to be up to
   # date with main before merging, so two PRs that pass alone but break
@@ -1090,9 +1025,9 @@ jobs:
   # The one required status check (ruleset "Main"). Jobs above are skipped on
   # purpose, and a skipped matrix job reports no per-OS check names, so
   # requiring those names would leave such PRs waiting forever. It passes only
-  # when `changes` decided, every job it asked for passed (the validation-rules
-  # audits included: their old summary job is folded in here), and
-  # legacy-guard passed. A job skipped because something it needs failed is a
+  # when `changes` decided and every job it asked for passed (the validation-rules
+  # audits included: their old summary job is folded in here).
+  # A job skipped because something it needs failed is a
   # failure here, not a skip. It cannot hang: `!cancelled()` runs it once
   # every job it needs has finished or been skipped. Not `always()`: that also
   # runs it in a run being cancelled, where it reported red on the commit (a
@@ -1118,7 +1053,7 @@ jobs:
   # tests-ok job below is the suite label's proof.
   ci-ok:
     name: ${{ needs.changes.outputs.lane == 'none' && 'label-ignored' || github.event_name == 'pull_request' && github.event.action == 'closed' && 'closed' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name != 'ci:suite' && github.event.label.name != 'ci:suite-linux' && github.event.label.name != 'ci:suite-windows' && github.event.label.name != 'ci:suite-macos' && github.event.label.name != 'ci:suite-all' && github.event.label.name != 'ci:ok') && 'label-ignored' || (github.event_name == 'pull_request' && github.event.pull_request.draft && github.event.action != 'labeled') && 'not-ready' || ((github.event_name == 'pull_request' || (github.event_name == 'push' && !startsWith(github.ref, 'refs/heads/test/'))) && 'ci-ok' || 'tests-ok') }}
-    needs: [ changes, check, nsh-check, nsh-agent-check, windows-setup, scripts, scripts-windows, validation-rules-v1, validation-rules-v2, legacy-guard ]
+    needs: [ changes, check, nsh-check, nsh-agent-check, windows-setup, scripts, scripts-windows, validation-rules-v1, validation-rules-v2 ]
     if: ${{ !cancelled() && needs.changes.outputs.lane != 'none' && (github.event_name != 'pull_request' || (github.event.pull_request.state != 'closed' && github.event.action != 'closed' && (!github.event.pull_request.draft || github.event.action == 'labeled'))) }}
     runs-on: ubuntu-22.04
     steps:
@@ -1141,11 +1076,9 @@ jobs:
         V1: ${{ needs.validation-rules-v1.result }}
         V2: ${{ needs.validation-rules-v2.result }}
         WANT_VALIDATION: ${{ needs.changes.outputs.validation }}
-        LEGACY_GUARD: ${{ needs.legacy-guard.result }}
-        WANT_LEGACY_GUARD: ${{ needs.changes.outputs.legacy_guard }}
       run: |
         set -euo pipefail
-        echo "changes=$CHANGES check=$CHECK nsh-check=$NSH_CHECK nsh-agent-check=$NSH_AGENT_CHECK windows-setup=$WINDOWS_SETUP scripts=$SCRIPTS scripts-windows=$SCRIPTS_WINDOWS validation-rules-v1=$V1 validation-rules-v2=$V2 legacy-guard=$LEGACY_GUARD"
+        echo "changes=$CHANGES check=$CHECK nsh-check=$NSH_CHECK nsh-agent-check=$NSH_AGENT_CHECK windows-setup=$WINDOWS_SETUP scripts=$SCRIPTS scripts-windows=$SCRIPTS_WINDOWS validation-rules-v1=$V1 validation-rules-v2=$V2"
         fail() { echo "::error::$1"; exit 1; }
         [[ "$CHANGES" == success ]] || fail "could not decide what to test (changes: $CHANGES)"
         expect() {
@@ -1163,14 +1096,13 @@ jobs:
         expect scripts-windows "$SCRIPTS_WINDOWS" "$WANT_SCRIPTS_WINDOWS"
         expect validation-rules-v1 "$V1" "$WANT_VALIDATION"
         expect validation-rules-v2 "$V2" "$WANT_VALIDATION"
-        expect legacy-guard "$LEGACY_GUARD" "$WANT_LEGACY_GUARD"
 
   # The suite-label proof the batch gate reads. Unlike ci-ok it uses always(): tests-ok is not the required status,
   # so a run replaced or cancelled before its suites finished may truthfully report red instead of vanishing. Its
   # skipped job is still named, so the name first reads the plan: only the suite lane may call it `tests-ok`.
   tests-ok:
     name: ${{ needs.changes.outputs.lane != 'suite' && 'tests-not-requested' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && (github.event.label.name == 'ci:suite' || github.event.label.name == 'ci:suite-linux' || github.event.label.name == 'ci:suite-windows' || github.event.label.name == 'ci:suite-macos' || github.event.label.name == 'ci:suite-all')) && 'tests-ok' || 'tests-not-requested' }}
-    needs: [ changes, check, nsh-check, nsh-agent-check, windows-setup, scripts, scripts-windows, validation-rules-v1, validation-rules-v2, legacy-guard ]
+    needs: [ changes, check, nsh-check, nsh-agent-check, windows-setup, scripts, scripts-windows, validation-rules-v1, validation-rules-v2 ]
     if: ${{ always() && github.event_name == 'pull_request' && needs.changes.outputs.lane == 'suite' }}
     runs-on: ubuntu-22.04
     permissions:
@@ -1195,11 +1127,9 @@ jobs:
         V1: ${{ needs.validation-rules-v1.result }}
         V2: ${{ needs.validation-rules-v2.result }}
         WANT_VALIDATION: ${{ needs.changes.outputs.validation }}
-        LEGACY_GUARD: ${{ needs.legacy-guard.result }}
-        WANT_LEGACY_GUARD: ${{ needs.changes.outputs.legacy_guard }}
       run: |
         set -euo pipefail
-        echo "changes=$CHANGES check=$CHECK nsh-check=$NSH_CHECK nsh-agent-check=$NSH_AGENT_CHECK windows-setup=$WINDOWS_SETUP scripts=$SCRIPTS scripts-windows=$SCRIPTS_WINDOWS validation-rules-v1=$V1 validation-rules-v2=$V2 legacy-guard=$LEGACY_GUARD"
+        echo "changes=$CHANGES check=$CHECK nsh-check=$NSH_CHECK nsh-agent-check=$NSH_AGENT_CHECK windows-setup=$WINDOWS_SETUP scripts=$SCRIPTS scripts-windows=$SCRIPTS_WINDOWS validation-rules-v1=$V1 validation-rules-v2=$V2"
         fail() { echo "::error::$1"; exit 1; }
         [[ "$CHANGES" == success ]] || fail "could not decide what to test (changes: $CHANGES)"
         expect() {
@@ -1217,4 +1147,3 @@ jobs:
         expect scripts-windows "$SCRIPTS_WINDOWS" "$WANT_SCRIPTS_WINDOWS"
         expect validation-rules-v1 "$V1" "$WANT_VALIDATION"
         expect validation-rules-v2 "$V2" "$WANT_VALIDATION"
-        expect legacy-guard "$LEGACY_GUARD" "$WANT_LEGACY_GUARD"

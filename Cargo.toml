@@ -20,7 +20,7 @@ members = [
 version = "1.0.3"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/eBIRForms/eBIRForms"
+repository = "https://github.com/BuwizForms/BuwizForms"
 
 [workspace.dependencies]
 # Serialization
@@ -32,7 +32,6 @@ chrono = { version = "0.4", features = ["serde"] }
 
 # Crypto
 aes = "0.8"
-cbc = "0.1"
 sha2 = "0.10"
 flate2 = { version = "1", default-features = false, features = ["zlib"] }
 # Bundle C zlib so IAF compression matches the official Encrypt.exe byte for
@@ -44,13 +43,11 @@ zeroize = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["full"] }
 reqwest = { version = "0.12", features = ["rustls-tls", "blocking"], default-features = false }
 pbkdf2 = { version = "0.12.2", default-features = false, features = ["hmac"] }
-sha1 = "0.10.6"
 russh = { version = "0.63", default-features = false, features = ["flate2", "ring"] }
 russh-sftp = "3.0"
 
 # Database
-# No default features/bundling here: bir-core picks plain SQLite ("bundled") and
-# its `sqlcipher` feature switches to "bundled-sqlcipher".
+# No default features/bundling here: bir-core picks plain SQLite ("bundled").
 rusqlite = { version = "0.32" }
 
 
