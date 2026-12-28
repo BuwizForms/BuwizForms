@@ -42,7 +42,7 @@ on:
         type: string
         default: "linux,windows"
       suites:
-        description: "Suites: all, or a comma list of rust, screens, build, installer, validation"
+        description: "Suites: all, or a comma list of rust, screens, build, installer"
         type: string
         default: "all"
       screens:
