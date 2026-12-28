@@ -266,7 +266,7 @@ mod tests {
         assert_eq!(name, "ebirforms.2026-09-12.log");
         assert_eq!(rotated_log_date(&name), Some(day(2026, 9, 12)));
         assert_eq!(rotated_log_date("ebirforms.log"), None);
-        assert_eq!(rotated_log_date("bir-headless.log"), None);
+        assert_eq!(rotated_log_date("buwiz-forms-host.log"), None);
         assert_eq!(rotated_log_date("ebirforms.2026-9-1.log"), None);
     }
 
@@ -276,7 +276,7 @@ mod tests {
         for d in 1..=12 {
             std::fs::write(dir.path().join(dated_file_name(day(2026, 9, d))), "x\n").unwrap();
         }
-        std::fs::write(dir.path().join("bir-headless.log"), "keep\n").unwrap();
+        std::fs::write(dir.path().join("buwiz-forms-host.log"), "keep\n").unwrap();
 
         let removed = prune_rotated_logs(dir.path(), 7, day(2026, 9, 12));
         assert_eq!(removed.len(), 5, "{removed:?}");
@@ -288,7 +288,7 @@ mod tests {
         assert_eq!(kept.first(), Some(&day(2026, 9, 6)));
         assert_eq!(kept.last(), Some(&day(2026, 9, 12)));
         assert!(
-            dir.path().join("bir-headless.log").exists(),
+            dir.path().join("buwiz-forms-host.log").exists(),
             "other files untouched"
         );
     }

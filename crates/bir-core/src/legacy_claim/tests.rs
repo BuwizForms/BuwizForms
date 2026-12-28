@@ -2441,7 +2441,7 @@ fn a_stale_record_never_finishes_on_the_accounts_own_room() {
 }
 
 /// C2 (review of A2): after a cut between the link and the unlink, another process (an older eBIRForms,
-/// bir-headless) may open bir_data.db before this one starts. The resume unlinks the legacy name only under the
+/// buwiz-forms-host) may open bir_data.db before this one starts. The resume unlinks the legacy name only under the
 /// A reader does not stop the online-backup resume: SQLite copies live sources. A foreign owner
 /// lock still keeps the resume transient, with both the old file and the room copy kept.
 #[test]

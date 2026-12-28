@@ -133,7 +133,7 @@ fn started_insert(device_dir: &std::path::Path) {
 /// The evidence half of the room-open rule (G1): the room does not open while the claim's record names
 /// it and the step is in [Copied, HashChecked) — a migration or a checkpoint would change the bytes the
 /// hash check still needs. The record unreadable is a refusal whenever any rooms exist (failing closed:
-/// an unreadable record can hide exactly the move this rule protects). bir-headless serve calls this
+/// an unreadable record can hide exactly the move this rule protects). buwiz-forms-host serve calls this
 /// directly: its process never runs `start()`, so the started half cannot apply to it.
 pub fn room_move_evidence_clear(
     layout: &crate::rooms::Layout,

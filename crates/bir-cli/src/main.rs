@@ -1,4 +1,4 @@
-//! `bir`: the gpui-agent session with no window (`serve`, `status`, `logs`, `shutdown`).
+//! `buwiz-forms-host`: the gpui-agent session with no window (`serve`, `status`, `logs`, `shutdown`).
 //!
 //! The session, the daemon and the command line live in `bir_app_api::agent`; this crate only installs the
 //! hooks the headless session calls. See `docs/agent.md`.
