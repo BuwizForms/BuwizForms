@@ -2,7 +2,7 @@
 // being edited, Save as a setup, the delete arm, the inbox credentials, the staged forms and the Add year band. Made when
 // the page is made (a move), so leaving the page drops every edit, as the old leaveView did. Data, never signals in rows.
 import { batch, signal } from "nsh";
-import type { BranchFieldName, InboxAuthMethod, Taxpayer } from "../../bir";
+import type { BranchFieldName, Taxpayer } from "../../bir";
 import { errorText } from "../../lib/errors";
 import { FACT_LABELS, type FactName } from "../../lib/facts";
 import { app, back, store, toast } from "../../shell";
@@ -45,7 +45,6 @@ export interface FactEdit {
 
 /** The inbox credentials being edited. */
 export interface InboxEdit {
-  method: InboxAuthMethod;
   provider: string;
   email: string;
   host: string;
@@ -367,13 +366,12 @@ export function createPageState() {
 
   // ------------------------------------------------------------ inbox credentials
 
-  function startInboxEdit(method?: InboxAuthMethod): void {
+  function startInboxEdit(): void {
     const b = app.branch();
     if (!b) return;
     const s = store.inboxState(b.tin);
     const provider = mailProviderFor(s?.imap_host, s?.imap_port);
     inbox.set({
-      method: method ?? (s?.auth_method === "GoogleOAuth" ? "GoogleOAuth" : "AppPassword"),
       provider: provider.key,
       email: s?.imap_login || "",
       host: s?.imap_host || "imap.gmail.com",
@@ -381,13 +379,6 @@ export function createPageState() {
       password: "",
       error: null,
     });
-  }
-
-  /** Stages the method pick without saving; it applies on the next write. */
-  function pickInboxMethod(method: InboxAuthMethod): void {
-    const e = inbox();
-    if (!e) startInboxEdit(method);
-    else inbox.set({ ...e, method });
   }
 
   function pickInboxProvider(key: string): void {
@@ -412,8 +403,7 @@ export function createPageState() {
   function saveInbox(): void {
     const e = inbox();
     const b = app.branch();
-    // Google's "saving" is the Connect button's grant; only an app password has credentials to keep.
-    if (!e || !b || e.method !== "AppPassword") return;
+    if (!e || !b) return;
     const email = e.email.trim();
     const provider = mailProvider(e.provider);
     if (!email) return void inbox.set({ ...e, error: "Type the user name your mail provider gives for IMAP." });
@@ -497,7 +487,7 @@ export function createPageState() {
     edit, factEdit, saveSetup, deleteArmed, inbox, forms, query, freq, addYear, addYearSel, addYearCopy, yearFacts,
     startEdit, focusTaken, cancelEdit, setValue, touch, setType, setInherit, errors, saveSection,
     startFactEdit, pickFact, setAtc, cancelFactEdit, saveFactEdit, openSaveSetup, saveSetupNow,
-    startInboxEdit, pickInboxMethod, pickInboxProvider, setInbox, saveInbox, editForms, toggleForm, toggleAddYear, reset, leaveYear,
+    startInboxEdit, pickInboxProvider, setInbox, saveInbox, editForms, toggleForm, toggleAddYear, reset, leaveYear,
   };
 }
 

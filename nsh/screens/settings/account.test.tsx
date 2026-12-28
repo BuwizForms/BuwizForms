@@ -1,6 +1,6 @@
 // Settings > Account at phone size and at desktop size: the Buwiz account (its one row, Sign out of Buwiz with its question, Sign in
 // showing the gate; the sign-in pages are the gate's only, screens/auth/gate.test.tsx), the profile on this device (who is signed
-// in, its pencils), Google, and Security (PIN, authenticator, recovery key) for the owner, a help desk's admin and a taxpayer. Against a scratch database with the demo taxpayer (SettingsDemo.tsx).
+// in, its pencils), and Security (PIN, authenticator, recovery key) for the owner, a help desk's admin and a taxpayer. Against a scratch database with the demo taxpayer (SettingsDemo.tsx).
 import { type App, expect, test } from "nsh/test";
 import { emptyCells } from "../../ui/emptyCells";
 import { totpCode } from "../auth/testTotp";
@@ -218,83 +218,6 @@ for (const { name, size } of SIZES) {
     await app.press("id:settings-add-account");
     await app.waitFor("text:/view=new_taxpayer/");
   }, 60_000);
-
-  // Gmail is desktop only: its sign-in waits on a local web address a phone cannot answer (taxpayer/Inbox.tsx). On a desktop
-  // it also needs a build with a Google client id.
-  if (name === "phone") {
-    test("phone: Settings > Account has no Google card, so Gmail cannot be connected", async () => {
-      const app = await openSettings(size, { google: true, solo: true }, "account");
-      await app.waitFor(ready);
-      expect(app.shows("id:settings-google")).toBe(false);
-      expect(app.shows("id:settings-google-connect")).toBe(false);
-      expect(app.texts()).not.toContain("Gmail");
-    }, 60_000);
-  } else {
-    test(`${name}: Gmail connects, tracks receipts and disconnects; with no taxpayer it says to add one first`, async () => {
-      const app = await openSettings(size, { google: true, solo: true }, "account");
-      await app.waitFor("id:settings-google-connect");
-      expectTexts(app, ["Google", "Gmail", "Receipt tracking", "Not connected. Reads BIR confirmation mail for Head office."]);
-      expect(app.shows("id:settings-google-disconnect")).toBe(false);
-      await app.press("id:settings-google-tracking-switch");
-      await app.waitFor("text:Automated receipt tracking on.");
-      expect(calls(app)).toContain("set_inbox_tracking true");
-      await app.press("id:settings-google-connect");
-      await app.waitFor("text:Connected as juana.inbox@example.com", { timeout: 15000 });
-      expect(calls(app)).toContain("connect_inbox_oauth");
-      expect(app.texts()).toContain("Reconnect");
-      expect(app.shows("id:settings-google-disconnect")).toBe(true);
-      await app.press("id:settings-google-disconnect");
-      await app.waitFor("text:Not connected. Reads BIR confirmation mail for Head office.");
-      expect(app.shows("id:settings-google-disconnect")).toBe(false);
-      expect(calls(app)).toContain("disconnect_inbox_oauth");
-
-      const none = await openSettings(size, { demo: false }, "account");
-      await none.waitFor("id:settings-google-empty");
-      expectTexts(none, ["No taxpayer yet", "Add a taxpayer before connecting a Gmail account."]);
-    }, 90_000);
-
-    test("desktop: a browser that does not open says so with Try again and Cancel, and both answers act", async () => {
-      const app = await openSettings(size, { google: "browser-fail", solo: true }, "account");
-      await app.waitFor("id:settings-google-connect");
-      await app.press("id:settings-google-connect");
-      await app.waitFor("text:The browser did not open for the Google sign-in");
-      expect(app.shows("id:settings-google-message-try-again")).toBe(true);
-      expect(app.shows("id:settings-google-message-cancel")).toBe(true);
-      expect(app.texts().some((t) => t.includes("https://") || t.includes("state=") || t.includes("code_challenge="))).toBe(false);
-
-      await app.press("id:settings-google-message-cancel");
-      await app.waitFor("text:The browser did not open for the Google sign-in", { state: "gone" });
-      expect(calls(app).filter((c) => c === "connect_inbox_oauth")).toHaveLength(1);
-
-      await app.press("id:settings-google-connect");
-      await app.waitFor("id:settings-google-message-try-again");
-      await app.press("id:settings-google-message-try-again");
-      await app.waitFor("text:The browser did not open for the Google sign-in");
-      expect(calls(app).filter((c) => c === "connect_inbox_oauth")).toHaveLength(3);
-    }, 90_000);
-
-    test("desktop: a build with no Google client id offers no Connect, and says to use an app password", async () => {
-      const app = await openSettings(size, { google: "unavailable", solo: true }, "account");
-      await app.waitFor("id:settings-google");
-      expectTexts(app, ["Gmail", "Google sign-in is not available in this version. Use an app password.", "Receipt tracking"]);
-      expect(app.shows("id:settings-google-connect")).toBe(false);
-      expect(app.texts()).not.toContain("OAuth failed: GOOGLE_CLIENT_ID must be set in .env");
-    }, 60_000);
-
-    test("desktop: a Gmail connection from an earlier build, in a build with no Google client id, says to disconnect and keeps Disconnect", async () => {
-      const app = await openSettings(size, { google: "unavailable-connected", solo: true }, "account");
-      await app.waitFor("id:settings-google");
-      expectTexts(app, ["Gmail", "Google sign-in is not available in this version. Disconnect and use an app password."]);
-      expect(app.texts()).not.toContain("Connected as juana.inbox@example.com");
-      expect(app.shows("id:settings-google-connect")).toBe(false);
-      expect(app.texts()).not.toContain("Reconnect");
-      expect(app.texts().some((t) => t.includes("GOOGLE_CLIENT_ID"))).toBe(false);
-      await app.press("id:settings-google-disconnect");
-      await app.waitFor("text:Google sign-in is not available in this version. Use an app password.");
-      expect(calls(app)).toContain("disconnect_inbox_oauth");
-      expect(app.shows("id:settings-google-disconnect")).toBe(false);
-    }, 60_000);
-  }
 }
 
 for (const { name, size } of SIZES) {
@@ -328,6 +251,8 @@ for (const { name, size } of SIZES) {
     await app.press("id:settings-totp-confirm");
     await app.waitFor("text:Authenticator added.");
     expect(app.texts()).toContain("A code from your authenticator app also signs you in");
+    // The page is short enough that the message lies over the button.
+    await app.waitFor("id:toast", { state: "gone", timeout: 15_000 });
     await app.press("id:settings-totp-btn");
     await app.waitFor("text:Authenticator removed.");
     expect(app.texts()).toContain("Add");

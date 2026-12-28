@@ -7,8 +7,6 @@ description = "Buwiz Forms print and frozen-HTML rendering."
 repository = "https://github.com/BuwizForms/BuwizForms"
 
 [features]
-# No default: the shipped NSH app and bir-cli use plain SQLite.
-sqlcipher = ["bir-core/sqlcipher"]
 # Evidence-only frozen-HTML rendering and WebKit PDF normalization. Shipped binaries leave this off.
 print-oracle = []
 

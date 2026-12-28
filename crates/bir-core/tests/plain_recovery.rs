@@ -1,5 +1,3 @@
-#![cfg(not(feature = "sqlcipher"))]
-
 use std::io::{Seek, SeekFrom, Write};
 
 use bir_core::db::Database;

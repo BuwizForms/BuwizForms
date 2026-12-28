@@ -241,8 +241,7 @@ fn deadline_rows(db: &Database, from: NaiveDate, to: NaiveDate) -> Result<Vec<Va
     let mut rows = Vec::new();
     for branch in branches(db)? {
         // The profile's own deadline overrides apply on top of the stored
-        // global ones, as the Google Calendar sync and the desktop
-        // dashboard apply them. A profile that cannot be read costs that
+        // global ones. A profile that cannot be read costs that
         // branch its profile overrides only, never the other branches' rows.
         let profile = match db.get_profile(&branch.tin) {
             Ok(profile) => profile,
@@ -256,8 +255,8 @@ fn deadline_rows(db: &Database, from: NaiveDate, to: NaiveDate) -> Result<Vec<Va
             }
         };
         // The as-needed rows' overrides: global, then the profile's for
-        // every Forms Set year (one definition with the Google Calendar
-        // sync and the penalty clock, decision P5-9).
+        // every Forms Set year (one definition with the penalty clock,
+        // decision P5-9).
         let event_overrides = match &profile {
             Some(profile) => bir_core::forms::event_trigger::as_needed_overrides(&global, profile),
             None => global.clone(),
@@ -1018,11 +1017,11 @@ mod tests {
     }
 
     /// Round 2, item 5: a deadline override on the taxpayer's own profile
-    /// moves Home's rows exactly as it moves the Google Calendar events:
+    /// moves Home's rows:
     /// the 1600WP withholding of October 5 (due Monday October 26) and
     /// 1601C September (due Monday October 12), both moved by the profile.
     #[test]
-    fn home_and_the_calendar_sync_agree_on_a_profile_overridden_date() {
+    fn home_shows_a_profile_overridden_date() {
         setup_as_needed();
         let profile = with_database(|db| {
             let mut profile = db.get_profile(HEAD).unwrap().unwrap();
@@ -1073,30 +1072,14 @@ mod tests {
                 .unwrap()
                 .to_string()
         };
-        let (events, _) = with_database(|db| {
-            Ok(bir_core::google_calendar::build_desired_events(db, &profile).unwrap())
-        })
-        .unwrap();
-        let synced = |key_part: &str| {
-            events
-                .iter()
-                .find(|event| event.obligation_key.contains(key_part))
-                .unwrap_or_else(|| panic!("{key_part}"))
-                .body["start"]["date"]
-                .as_str()
-                .unwrap()
-                .to_string()
-        };
         assert_eq!(home("1600WP", "Withholding"), "2026-11-03");
-        assert_eq!(synced(":1600WP:return-"), "2026-11-03");
         assert_eq!(home("1601C", "September"), "2026-10-20");
-        assert_eq!(synced("2026:1601C:m09"), "2026-10-20");
     }
 
     /// Decision P4-3: 1606 is as needed. Home lists it under "As needed"
     /// while its sale date is not entered; a return holding its sale date
     /// (Friday September 18, 2026) is a dated row due October 12 (the 10th
-    /// is a Saturday), and syncs to the Google Calendar the same.
+    /// is a Saturday).
     #[test]
     fn form_1606_is_listed_as_needed_and_dated_by_its_sale() {
         setup();
@@ -1145,16 +1128,6 @@ mod tests {
         assert_eq!(dated[0]["frequency"], "As needed");
         assert_eq!(dated[0]["period_label"], "Sale Sep 18, 2026");
         assert_eq!(dated[0]["due_date"], "2026-10-12");
-        let (events, _) = with_database(|db| {
-            Ok(bir_core::google_calendar::build_desired_events(db, &profile).unwrap())
-        })
-        .unwrap();
-        let event = events
-            .iter()
-            .find(|event| event.form_code == "1606")
-            .expect("the 1606 return syncs");
-        assert!(event.obligation_key.contains(":1606:return-"));
-        assert_eq!(event.body["start"]["date"], "2026-10-12");
     }
 
     /// Decision P5-9: the penalty clock uses exactly the Calendar's

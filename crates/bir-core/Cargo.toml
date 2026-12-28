@@ -16,12 +16,6 @@ await_holding_lock = "deny"
 await_holding_invalid_type = "deny"
 
 [features]
-# SQLCipher encryption of the local database. Off = plain SQLite:
-# no PRAGMA key, no master-key lookup, and a file that is not plain SQLite is an
-# error that is never renamed. Nothing enables it today: the NSH app and
-# bir-cli both ship plain SQLite (`default-features = false`), so it is no
-# longer the default.
-sqlcipher = ["rusqlite/bundled-sqlcipher"]
 # Mac App Store build, enabled by `nsh-app-ebirforms/mas_build`. Compiles out the
 # `sh -c` runner for user cron jobs (arbitrary code execution is rejected by
 # App Review 2.5.2 and cannot run under the App Sandbox); such jobs are marked
@@ -43,12 +37,6 @@ mock-relay = []
 mock-account = []
 # Evidence-only print oracle determinism. No production host enables this.
 print-oracle = []
-# Filing with the BIR itself: the dispatcher client in src/transport.rs, SFTP
-# to a host that is not loopback, and the `sftp_harness` binary. Never on in a
-# build that ships: without it the app has nowhere to send a return but a dry
-# run or a local mock, and CI checks that the app's dependency tree does not
-# enable it (.github/workflows/nsh.yml).
-direct-bir = []
 
 [[bin]]
 name = "mock_account"
@@ -64,11 +52,6 @@ required-features = ["mock-bir"]
 name = "mock_relay"
 path = "src/bin/mock_relay.rs"
 required-features = ["mock-relay"]
-
-[[bin]]
-name = "sftp_harness"
-path = "src/bin/sftp_harness.rs"
-required-features = ["direct-bir"]
 
 # The BIR_DEVICE_DIR seam's probe and the legacy-fixture generator: test-support only, so no
 # normal build contains them — the probe stages a sign-in and must never exist in one.
@@ -91,14 +74,12 @@ regex = { workspace = true }
 urlencoding = { workspace = true }
 chrono = { workspace = true }
 aes = { workspace = true }
-cbc = { workspace = true }
 sha2 = { workspace = true }
 flate2 = { workspace = true }
 libz-sys = { workspace = true }
 zeroize = { workspace = true }
 aes-gcm = { workspace = true }
 pbkdf2 = { workspace = true }
-sha1 = { workspace = true }
 russh = { workspace = true }
 russh-sftp = { workspace = true }
 tokio = { workspace = true }
@@ -141,8 +122,7 @@ notify-rust = "4.16.0"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { workspace = true, features = ["apple-native"] }
-# Native keychain access for the SQLCipher master key and Google Calendar
-# credentials (see src/keychain.rs). Already in the graph via keyring.
+# Native keychain access for version 0.1's database key (see src/keychain.rs). Already in the graph via keyring.
 security-framework = "3"
 # Native desktop notifications (UNUserNotificationCenter) for processes that
 # run from an app bundle; see src/notification.rs. All already in the graph
@@ -153,20 +133,17 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 objc2-user-notifications = { version = "0.3.2", default-features = false, features = ["std", "block2", "UNNotificationContent", "UNNotificationRequest", "UNNotificationTrigger", "UNUserNotificationCenter"] }
 
 # windows-native is required: keyring 3.x has no default credential store, so
-# a featureless build silently falls back to an in-memory mock. The SQLCipher
-# master key then never persists and every relaunch regenerates it, which
-# makes the existing database unreadable and gets it quarantined.
+# a featureless build silently falls back to an in-memory mock, and what the
+# app stores (the account sign-in) is lost on every relaunch.
 [target.'cfg(target_os = "windows")'.dependencies]
 keyring = { workspace = true, features = ["windows-native"] }
 # The boot id and time since boot of the PIN wait (boot_clock.rs). Already in the lockfile.
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_Storage_FileSystem"] }
 
 # sync-secret-service is required for the same reason as windows-native above:
-# without a backend feature keyring 3.x uses its in-memory mock and the master
-# key is lost on every relaunch. crypto-rust avoids an OpenSSL dependency; the
-# libdbus it links against ships with every desktop distro. On a headless box
-# with no Secret Service, get_password returns PlatformFailure and
-# db::get_or_create_master_key_keyring falls back to bir_key.txt.
+# without a backend feature keyring 3.x uses its in-memory mock. crypto-rust
+# avoids an OpenSSL dependency; the libdbus it links against ships with every
+# desktop distro.
 [target.'cfg(target_os = "linux")'.dependencies]
 keyring = { workspace = true, features = ["sync-secret-service", "crypto-rust"] }
 

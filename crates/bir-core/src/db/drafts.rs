@@ -760,7 +760,7 @@ impl Database {
             write_settings_in_transaction(&tx, writes)?;
         }
         tx.commit()?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(id)
     }
 
@@ -855,16 +855,6 @@ impl Database {
         &self,
         draft: &Form2551QDraft,
     ) -> Result<i64, DbError> {
-        self.save_queued_2551q_draft_and_election_with_post_commit_status(draft)
-            .map(super::PostCommitWrite::into_committed)
-    }
-
-    /// Atomically persist the queued draft and annual election while exposing
-    /// the independent status of the post-commit calendar/deadline refresh.
-    pub fn save_queued_2551q_draft_and_election_with_post_commit_status(
-        &self,
-        draft: &Form2551QDraft,
-    ) -> Result<super::PostCommitWrite<i64>, DbError> {
         crate::transport::refuse_queue_when_unavailable()?;
         if !matches!(draft.status, FilingStatus::Queued) {
             return Err(DbError::Other(
@@ -1025,7 +1015,8 @@ impl Database {
         };
         tx.commit()?;
 
-        Ok(self.finish_post_commit_write(id, "Queued 2551Q election save"))
+        crate::background_cron::wake();
+        Ok(id)
     }
 
     /// CAS-replace one exact, still-unclaimed 2551Q queue generation with
@@ -1121,7 +1112,7 @@ impl Database {
             return Ok(false);
         }
         tx.commit()?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(true)
     }
 
@@ -1213,7 +1204,7 @@ impl Database {
             ));
         }
         tx.commit()?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(draft)
     }
 
@@ -1316,7 +1307,7 @@ impl Database {
             ));
         }
         tx.commit()?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(AbandonedClaimRelease::Released {
             previous_status: FilingStatus::Queued,
             previous_claim_present: true,
@@ -1392,7 +1383,7 @@ impl Database {
             ));
         }
         tx.commit()?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(draft)
     }
 
@@ -1635,7 +1626,7 @@ impl Database {
             ));
         }
         tx.commit()?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(id)
     }
 
@@ -2126,7 +2117,7 @@ impl Database {
         if let Some(tx) = transaction {
             tx.commit()?;
         }
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(id)
     }
 
@@ -2196,7 +2187,7 @@ impl Database {
             ));
         }
         tx.commit()?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(id)
     }
 
@@ -2401,7 +2392,7 @@ impl Database {
             write_settings_in_transaction(&tx, writes)?;
         }
         tx.commit()?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(id)
     }
 
@@ -2511,7 +2502,7 @@ impl Database {
         };
 
         tx.commit()?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(id)
     }
 
@@ -2609,7 +2600,7 @@ impl Database {
             return Ok(false);
         }
         tx.commit()?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(true)
     }
 
@@ -2777,7 +2768,7 @@ impl Database {
             ));
         }
         tx.commit()?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(AbandonedClaimRelease::Released {
             previous_status: FilingStatus::Queued,
             previous_claim_present: true,
@@ -2853,7 +2844,7 @@ impl Database {
             ));
         }
         tx.commit()?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(draft)
     }
 
@@ -3034,7 +3025,7 @@ impl Database {
             ));
         }
         tx.commit()?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(id)
     }
 
@@ -3518,7 +3509,7 @@ impl Database {
         if let Some(tx) = transaction {
             tx.commit()?;
         }
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(id)
     }
 
@@ -3620,7 +3611,7 @@ impl Database {
             )?;
             let id = tx.last_insert_rowid();
             tx.commit()?;
-            let _ = self.request_google_calendar_sync();
+            crate::background_cron::wake();
             return Ok(id);
         }
 
@@ -3653,7 +3644,7 @@ impl Database {
             params![tin, form_code, year as i64, &period_key],
             |row| row.get::<_, i64>(0),
         )?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(id)
     }
 
@@ -4592,7 +4583,7 @@ mod tests {
         Database {
             conn,
             _owner_lock: None,
-            reader_key: None,
+            may_open_reader: false,
         }
     }
 
@@ -4728,13 +4719,7 @@ mod tests {
             )
             .unwrap();
         let id = db.conn.last_insert_rowid();
-        db.persist_google_oauth_for_inbox(
-            "test@example.com",
-            "access-fixture",
-            "refresh-fixture",
-            None,
-        )
-        .unwrap();
+        db.verify_mailbox_for_tests("test@example.com");
         db.save_receipt_mail_message(id, 123, id as u32, "test@example.com")
             .unwrap();
         id
@@ -5855,67 +5840,6 @@ mod tests {
         assert!(saved_profile.tax_elections.is_empty());
         assert!(db.get_per_year_forms(&draft.tin, 2026).unwrap().is_empty());
         assert!(saved_profile.per_year_forms.is_empty());
-    }
-
-    #[test]
-    fn queued_election_reports_recorded_post_commit_refresh_request() {
-        let db = test_db();
-        let profile = test_profile();
-        insert_test_profile(&db, &profile);
-        let draft = queued_eight_percent_draft(&profile);
-
-        let outcome = db
-            .save_queued_2551q_draft_and_election_with_post_commit_status(&draft)
-            .expect("the queued draft and election transaction should commit");
-
-        assert!(outcome.refresh_status().request_recorded());
-        assert_eq!(
-            db.get_setting("google_calendar_sync_requested").unwrap(),
-            Some("true".to_string())
-        );
-        assert!(db.get_2551q_draft(&draft.tin, 2026, 1).unwrap().is_some());
-    }
-
-    #[test]
-    fn queued_election_refresh_failure_warns_without_rolling_back_committed_data() {
-        let db = test_db();
-        let profile = test_profile();
-        insert_test_profile(&db, &profile);
-        db.conn
-            .execute_batch(
-                "DELETE FROM settings WHERE key = 'google_calendar_sync_requested';
-                 CREATE TRIGGER reject_calendar_refresh_insert
-                 BEFORE INSERT ON settings
-                 WHEN NEW.key = 'google_calendar_sync_requested'
-                 BEGIN
-                   SELECT RAISE(ABORT, 'forced refresh request failure');
-                 END;
-                 CREATE TRIGGER reject_calendar_refresh_update
-                 BEFORE UPDATE ON settings
-                 WHEN NEW.key = 'google_calendar_sync_requested'
-                 BEGIN
-                   SELECT RAISE(ABORT, 'forced refresh request failure');
-                 END;",
-            )
-            .unwrap();
-        let draft = queued_eight_percent_draft(&profile);
-
-        let outcome = db
-            .save_queued_2551q_draft_and_election_with_post_commit_status(&draft)
-            .expect("refresh failure must not misreport the committed transaction as rolled back");
-
-        assert!(matches!(
-            outcome.refresh_status(),
-            super::super::PostCommitRefreshStatus::Failed { warning }
-                if warning.contains("committed")
-                    && warning.contains("forced refresh request failure")
-        ));
-        assert!(
-            year_elections(&db, &draft.tin, 2026)
-                .iter()
-                .any(|entry| entry.election == IncomeTaxElection::EightPercent)
-        );
-        assert!(db.get_2551q_draft(&draft.tin, 2026, 1).unwrap().is_some());
     }
 
     #[test]
