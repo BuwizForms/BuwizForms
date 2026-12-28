@@ -60,6 +60,10 @@ class CargoWrapperTests(unittest.TestCase):
         for folder in ("rust", "rust-describe"):
             self.assertIn(f'if not "!a:.nsh\\{folder}\\Cargo.toml=!"=="!a!" set "hit=!a!"', source)
 
+    def test_the_windows_stand_in_adds_the_agent_features(self):
+        source = (ROOT / "nsh/agent/cargo-with-agent.cmd").read_text()
+        self.assertIn(f'"%real%" %* --features {AGENT}\n', source)
+
 
 if __name__ == "__main__":
     unittest.main()
