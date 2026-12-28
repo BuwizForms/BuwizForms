@@ -35,8 +35,6 @@ mock-bir = []
 # Never on in a build that ships, like `mock-bir`.
 mock-relay = []
 mock-account = []
-# Evidence-only print oracle determinism. No production host enables this.
-print-oracle = []
 
 [[bin]]
 name = "mock_account"

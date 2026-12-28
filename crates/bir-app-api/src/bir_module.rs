@@ -4178,21 +4178,6 @@ pub(crate) fn print_fields(
     }
 }
 
-#[cfg(any(test, feature = "print-oracle"))]
-fn html_receipt_facts(receipt: &bir_sheet::ReceiptPage) -> bir_print::frozen_html::ReceiptPage {
-    bir_print::frozen_html::ReceiptPage {
-        filename: receipt.filename.clone(),
-        subject: receipt.subject.clone(),
-        from: receipt.from.clone(),
-        to: receipt.to.clone(),
-        received_at: receipt.received_at.clone(),
-        email_received_at: receipt.email_received_at.clone(),
-        authentication_line: receipt.authentication_line.clone(),
-        body_text: receipt.body_text.clone(),
-        body_html: receipt.body_html.clone(),
-    }
-}
-
 static NEXT_PRINT_REVISION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
 /// The next process-wide print revision. It never resets when a preview or
@@ -4212,50 +4197,6 @@ pub(crate) fn print_state_for(
     test_send: bool,
 ) -> Result<bir_sheet::PrintState, bir_sheet::PrintStateError> {
     bir_sheet::PrintState::new(slug, revision, fields.clone(), receipt.cloned(), test_send)
-}
-
-/// Transitional HTML for oracle/test paths that still compare against the old
-/// writer. The structured state is the input; this is a downstream rendering
-/// adapter, not the preview transport.
-#[cfg(any(test, feature = "print-oracle"))]
-#[doc(hidden)]
-pub fn html_document_for_print_state(state: &bir_sheet::PrintState) -> Result<String, String> {
-    preview_document(
-        state.slug(),
-        state.print_map(),
-        state.receipt(),
-        state.test_send(),
-    )
-}
-
-/// The static print-preview document for `slug`'s filled sheet. A test send is never confirmed and never carries a
-/// receipt; the sheet itself says nothing reached the BIR.
-#[cfg(any(test, feature = "print-oracle"))]
-pub(crate) fn preview_document_parts(
-    slug: &str,
-    fields: &std::collections::BTreeMap<String, String>,
-    receipt: Option<&bir_sheet::ReceiptPage>,
-    test_send: bool,
-) -> Result<(String, String), String> {
-    let html_receipt = receipt.map(html_receipt_facts);
-    let html = if test_send {
-        bir_print::frozen_html::filled_document_test_send(slug, fields)
-    } else {
-        bir_print::frozen_html::filled_document_with_receipt(slug, fields, html_receipt.as_ref())
-    }?;
-    let editable = crate::print_sheet::prepare_html_for(slug, &html, true);
-    let static_html = crate::static_html::staticize(&editable);
-    Ok((editable, static_html))
-}
-
-#[cfg(any(test, feature = "print-oracle"))]
-pub(crate) fn preview_document(
-    slug: &str,
-    fields: &std::collections::BTreeMap<String, String>,
-    receipt: Option<&bir_sheet::ReceiptPage>,
-    test_send: bool,
-) -> Result<String, String> {
-    preview_document_parts(slug, fields, receipt, test_send).map(|(_, static_html)| static_html)
 }
 
 /// The preview window's whole title: the form number only. A taxpayer's name stays inside the sheet, never in a
