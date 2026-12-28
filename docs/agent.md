@@ -1,8 +1,8 @@
 # gpui-agent integration
 
 The BIR agent control plane is the session in `crates/bir-app-api/src/agent/`, hosted by the
-NSH app and the headless `bir` command (`crates/bir-cli`).
-`bir` runs the same DB-backed `agent::session::Session` without opening a window; UI
+NSH app and the headless `buwiz-forms-host` command (`crates/bir-cli`).
+`buwiz-forms-host` runs the same DB-backed `agent::session::Session` without opening a window; UI
 commands are discarded and screenshots are unavailable. Discovery records use
 app `bir-shell` (the name `bir-mcp` and the NSH tests select on); the headless
 daemon's record names the executable `bir-headless`, so `bir-mcp` reports it as
@@ -17,7 +17,7 @@ cargo build --locked -p bir-cli
 cargo install --path crates/bir-cli --locked
 ```
 
-The development binary is `target/debug/bir`.
+The development binary is `target/debug/buwiz-forms-host`.
 
 ## Start a headless host
 
@@ -27,7 +27,7 @@ Set a non-empty token and opt into the agent before starting the daemon:
 GPUI_AGENT=1 \
 GPUI_AGENT_TOKEN='<local-development-token>' \
 GPUI_AGENT_ADDR=127.0.0.1:17421 \
-target/debug/bir serve
+target/debug/buwiz-forms-host serve
 ```
 
 `GPUI_AGENT_ADDR` defaults to loopback port `17421`. The discovery record
@@ -36,8 +36,8 @@ advertises the actual bound address, including a dynamically assigned port.
 record executable `bir-headless` as headless mode.
 
 When the signed-in account changes on disk — a sign-in or a sign-out in the app, or another
-serve host — `bir serve` stops on its own: it waits up to 30 s for the old account's in-flight
-sends, refuses every request still waiting, prints `the signed-in account changed; bir serve has
+serve host — `buwiz-forms-host serve` stops on its own: it waits up to 30 s for the old account's in-flight
+sends, refuses every request still waiting, prints `the signed-in account changed; buwiz-forms-host serve has
 stopped` and exits with code 3. A wrapper or service manager must not restart it into the same
 data unattended: the serve was reading the OLD account's room, and a blind restart would open
 the NEW account's data without anyone choosing that. Restart only after the operator (or the
@@ -45,10 +45,10 @@ app that owns the account change) decides.
 
 The backstop is a different stop: when the saved sign-in cannot be READ for ten batches in a
 row — the file is corrupt, empty or unreadable, with no sign-in change involved — the daemon
-prints `the saved sign-in cannot be read; bir serve has stopped` and exits with code 4. It is
+prints `the saved sign-in cannot be read; buwiz-forms-host serve has stopped` and exits with code 4. It is
 never reported as an account change: nothing signed in or out, the read itself failed, so the
 wrapper treats it as its own failure (the file needs repairing, not the account re-deciding). The repository ships no systemd/launchd service
-files for `bir serve` for exactly this reason; if you write your own, do not use an automatic
+files for `buwiz-forms-host serve` for exactly this reason; if you write your own, do not use an automatic
 `Restart=always`/`KeepAlive` without a check for exit code 3.
 
 Use `serve --wait` when another BIR host owns the database lock, or
@@ -81,7 +81,7 @@ after the filer answers, read the return again with `form.fields`.
 
 The session (every `invoke`), the UI-command queue, the opt-in rules, the batch drain and the headless daemon with its CLI are UI-free and
 live in `crates/bir-app-api/src/agent/` (cargo features `agent`, and `headless` for the daemon): one copy, used by
-the `bir` command and by the NSH app. Their tests run with `cargo test -p bir-app-api --features headless --lib agent::` (the four safety variables); the daemon end to end (`serve --detach`, `status`, `logs`, `shutdown`) with `cargo test -p bir-cli`.
+the `buwiz-forms-host` command and by the NSH app. Their tests run with `cargo test -p bir-app-api --features headless --lib agent::` (the four safety variables); the daemon end to end (`serve --detach`, `status`, `logs`, `shutdown`) with `cargo test -p bir-cli`.
 
 ## NSH app
 

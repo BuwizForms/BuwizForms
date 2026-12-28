@@ -4,10 +4,10 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "The headless `bir` command: the gpui-agent session of the Buwiz Forms app with no window, on the NSH app's plain SQLite database."
+description = "The headless `buwiz-forms-host` command: the gpui-agent session of the Buwiz Forms app with no window, on the NSH app's plain SQLite database."
 
 [[bin]]
-name = "bir"
+name = "buwiz-forms-host"
 path = "src/main.rs"
 
 [dependencies]

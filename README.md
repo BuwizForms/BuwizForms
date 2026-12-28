@@ -78,32 +78,32 @@ Packaging is described on the platform pages: `just _package-mac` (and
 `packaging/linux/build-packages.sh` on Linux, and on Windows
 `scripts/package_nsh_windows.ps1` (the release workflows build these on every tag).
 
-## Headless command line (`bir`)
+## Headless command line (`buwiz-forms-host`)
 
-The headless agent binary is `bir`, built from `crates/bir-cli` in the root
+The headless agent binary is `buwiz-forms-host`, built from `crates/bir-cli` in the root
 workspace. From a checkout:
 
 ```bash
 cargo install --path crates/bir-cli --locked
 ```
 
-The headless release workflow (`bir-v*` tags) archives the same executable.
+The headless release workflow (`buwiz-forms-host-v*` tags) archives the same executable.
 
 `cargo install` makes a release build, and a release build starts automation
 only with `GPUI_AGENT_ALLOW_RELEASE=1`:
 
 ```bash
-GPUI_AGENT=1 GPUI_AGENT_ALLOW_RELEASE=1 GPUI_AGENT_TOKEN=<token> bir serve --detach
-bir status
-bir shutdown
+GPUI_AGENT=1 GPUI_AGENT_ALLOW_RELEASE=1 GPUI_AGENT_TOKEN=<token> buwiz-forms-host serve --detach
+buwiz-forms-host status
+buwiz-forms-host shutdown
 ```
 
 Environment and the full command list are in
 [docs/agent.md](docs/agent.md).
 
-This `bir` is a command line tool, not the desktop app. The desktop app comes
+This `buwiz-forms-host` is a command line tool, not the desktop app. The desktop app comes
 from the dmg, deb or exe on the Releases page. Publish flow and tags are in
-[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#publishing-the-bir-cli).
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#publishing-the-buwiz-forms-host-cli).
 
 ## Using the app
 

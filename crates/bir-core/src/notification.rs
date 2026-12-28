@@ -1,13 +1,13 @@
 /// Post a desktop notification from a process that has no window of its own.
 ///
-/// This is the `bir-headless` (and Linux) path. Painted `bir` does **not**
+/// This is the `buwiz-forms-host` (and Linux) path. Painted `bir` does **not**
 /// enable delivery here: it watches the same alert rows and posts through
 /// GPUI's `UNUserNotificationCenter` support, which gives the banner the
 /// app's identity, icon, permission prompt and click-to-open.
 ///
 /// On macOS a process with a bundle identifier (a binary inside a `.app`)
 /// posts through `UNUserNotificationCenter` too. `osascript` is only the
-/// fallback for a bare binary (`cargo run`, a loose `bir-headless`): the
+/// fallback for a bare binary (`cargo run`, a loose `buwiz-forms-host`): the
 /// notification center aborts the process when there is no bundle, and the
 /// App Sandbox blocks `osascript`, which only matters for bundled builds.
 fn send_notification(kind: NotificationKind) {
@@ -196,13 +196,13 @@ pub fn notify(kind: NotificationKind) {
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Off until `bir-headless` turns it on. Test suites and one-off tools link
+/// Off until `buwiz-forms-host` turns it on. Test suites and one-off tools link
 /// this crate too, and their cron / alert tests reach `send_notification`
 /// with fixture data — which used to post straight into the developer's
 /// Notification Center as "1601C 05/99 submitted — Queue Guard Taxpayer".
 static DELIVERY_ENABLED: AtomicBool = AtomicBool::new(false);
 
-/// Called once at startup by `bir-headless`.
+/// Called once at startup by `buwiz-forms-host`.
 pub fn enable_desktop_delivery() {
     DELIVERY_ENABLED.store(true, Ordering::SeqCst);
 }

@@ -487,7 +487,7 @@ scripts/impeccable.pin version): build the host with the agent feature and launc
 
     cargo build --locked -p bir-cli
     export GPUI_AGENT=1 GPUI_AGENT_TOKEN=dev-secret
-    ./target/debug/bir serve &        # then, another shell:
+    ./target/debug/buwiz-forms-host serve &        # then, another shell:
     gpui-agent hello            # protocol, app, platform, ready
     gpui-agent keybindings      # {id, chord, scope, dangerous}
 

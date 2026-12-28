@@ -1,4 +1,4 @@
-# The `bir-v*` workflow builds the `bir` command from crates/bir-cli.
+# The `buwiz-forms-host-v*` workflow builds the `buwiz-forms-host` command from crates/bir-cli.
 # Desktop releases stay `just publish` / `just publish 0.2.0` (tag v*).
 set dotenv-load := true
 

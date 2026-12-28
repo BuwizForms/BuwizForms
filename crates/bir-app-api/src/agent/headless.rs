@@ -1,4 +1,4 @@
-//! Long-running headless AgentHost (`bir serve`).
+//! Long-running headless AgentHost (`buwiz-forms-host serve`).
 //!
 //! Mirrors gpui-agent `apps/todo-headless`: clap `serve` (default) / `status` /
 //! `shutdown` / `logs`, `from_env` + `spawn_mailbox_named`, no GPU window. Opens
@@ -6,7 +6,7 @@
 //! the saved account's own claim names it ([`serve_database_path`]; or `BIR_DATABASE_PATH` in a debug or test
 //! run), not `Database::open_ephemeral()`. Starts the same in-process SFTP submission cron as shell GUI.
 //! There is no protocol `Op::Yield`. Exclusivity is TCP bind + live-DB owner
-//! lock. `serve --wait` (also `bir --wait`) polls until both are free.
+//! lock. `serve --wait` (also `buwiz-forms-host --wait`) polls until both are free.
 //! `serve --detach` backgrounds the daemon (Docker `-d`); `logs --follow`
 //! attaches to the logfile.
 
@@ -58,8 +58,8 @@ fn tee_startup_failure(line: &str) {
     }
 }
 
-/// The executable the discovery record names. The binary is `bir`, as is the NSH app's record, so the daemon keeps
-/// the old name here: `bir-mcp` reads it as headless mode and `connect_running` finds the daemon by it.
+/// The executable the discovery record names. It is a protocol name, not the binary's (`buwiz-forms-host`):
+/// `bir-mcp` reads it as headless mode and `connect_running` finds the daemon by it.
 const RECORD_EXECUTABLE: &str = "bir-headless";
 use super::headless_daemon;
 use super::request_log;
@@ -69,7 +69,7 @@ use super::session::Session;
 ///
 /// Bind policy comes from `from_env` (`GPUI_AGENT=1`, loopback default).
 #[derive(Parser, Debug)]
-#[command(name = "bir")]
+#[command(name = "buwiz-forms-host")]
 struct Cli {
     /// Poll until bind and the live-DB owner lock are free, then serve.
     /// Without this flag, a busy bind or lock exits immediately.
@@ -116,7 +116,7 @@ fn test_panic_on_start_armed() -> Option<String> {
 }
 
 pub fn run() -> ExitCode {
-    // First, before any record: without it a real `serve --detach` panic went raw into bir-headless.log, TINs and all.
+    // First, before any record: without it a real `serve --detach` panic went raw into buwiz-forms-host.log, TINs and all.
     bir_core::logging::install(bir_core::logging::InstallOptions {
         stdout: true,
         developer_mode: bir_core::logging::developer_mode_enabled(),
@@ -143,8 +143,12 @@ fn executable_stem(argv0: &str) -> &str {
     let stem = std::path::Path::new(argv0)
         .file_stem()
         .and_then(|name| name.to_str())
-        .unwrap_or("bir");
-    if stem.is_empty() { "bir" } else { stem }
+        .unwrap_or("buwiz-forms-host");
+    if stem.is_empty() {
+        "buwiz-forms-host"
+    } else {
+        stem
+    }
 }
 
 fn parse_cli() -> Cli {
@@ -160,7 +164,9 @@ fn run_cli() -> Result<(), ExitCode> {
     let cli = parse_cli();
     let command = cli.command.unwrap_or(Command::Serve);
     if cli.detach && !matches!(command, Command::Serve) {
-        redacted_eprintln!("--detach is only valid with `serve` (example: bir serve --detach)");
+        redacted_eprintln!(
+            "--detach is only valid with `serve` (example: buwiz-forms-host serve --detach)"
+        );
         return Err(ExitCode::from(2));
     }
     match command {
@@ -172,10 +178,10 @@ fn run_cli() -> Result<(), ExitCode> {
     }
 }
 
-/// What `bir-headless serve` answers when there is no saved sign-in, or no room for it.
+/// What `buwiz-forms-host serve` answers when there is no saved sign-in, or no room for it.
 pub const NOT_SIGNED_IN: &str = "Sign in in the Buwiz Forms app first.";
 
-/// The database `bir-headless serve` opens (accounts-and-lock PLAN §A.2, decided), in
+/// The database `buwiz-forms-host serve` opens (accounts-and-lock PLAN §A.2, decided), in
 /// `db::app_database_path`'s order:
 /// - where single-room mode is allowed (a debug build or a test environment), the file an explicit
 ///   `BIR_DATABASE_PATH` names, as before; a debug build's separate dev database;
@@ -349,7 +355,7 @@ fn format_serve_open_error(path: &std::path::Path, error: db::DbError) -> String
     } else {
         format!(
             "failed to open live database {}: {error} \
-             (bir will not quarantine or recreate this file; \
+             (buwiz-forms-host will not quarantine or recreate this file; \
              shell GUI uses open_or_recreate on the same default path)",
             path.file_name()
                 .map(|name| name.to_string_lossy().into_owned())
@@ -362,9 +368,9 @@ pub fn bind_failure_message(addr: SocketAddr, error: &std::io::Error) -> String 
     if error.kind() == ErrorKind::AddrInUse {
         format!(
             "gpui-agent bind {addr} is in use. Quit shell GUI (in-process mailbox) \
-             or this `bir` instance, or set GPUI_AGENT_ADDR. Two AgentHosts \
+             or this `buwiz-forms-host` instance, or set GPUI_AGENT_ADDR. Two AgentHosts \
              must not share a bind (GUI embed vs headless). \
-             `bir serve --wait` polls until the port and live-DB lock are free."
+             `buwiz-forms-host serve --wait` polls until the port and live-DB lock are free."
         )
     } else {
         format!("gpui-agent failed to bind {addr}: {error}")
@@ -488,7 +494,7 @@ fn load_serve_config() -> Result<gpui_agent::security::AgentConfig, ExitCode> {
     let config = match from_env() {
         Ok(Some(config)) => config,
         Ok(None) => {
-            let message = "bir serve is an automation host. Start it with GPUI_AGENT=1.\n\
+            let message = "buwiz-forms-host serve is an automation host. Start it with GPUI_AGENT=1.\n\
                  Example:\n\
                  export GPUI_AGENT=1\n\
                  export GPUI_AGENT_TOKEN=dev-secret\n\
@@ -539,14 +545,14 @@ fn detach_serve(wait: bool) -> Result<(), ExitCode> {
     }
 
     let exe = std::env::current_exe().map_err(|error| {
-        redacted_eprintln!("failed to resolve the bir executable: {error}");
+        redacted_eprintln!("failed to resolve the buwiz-forms-host executable: {error}");
         ExitCode::from(2)
     })?;
     match headless_daemon::spawn_detached_serve(&exe, wait) {
         Ok(info) => {
             print!("{}", headless_daemon::format_detach_report(&info));
             redacted_eprintln!(
-                "detached. follow with: bir logs --follow   (log {})",
+                "detached. follow with: buwiz-forms-host logs --follow   (log {})",
                 info.log_path.display()
             );
             Ok(())
@@ -602,7 +608,8 @@ fn abandon_deaf_listener(addr: SocketAddr, shutdown: &std::sync::atomic::AtomicB
     }
 }
 
-pub(crate) const ACCOUNT_CHANGED: &str = "the signed-in account changed; start bir serve again";
+pub(crate) const ACCOUNT_CHANGED: &str =
+    "the signed-in account changed; start buwiz-forms-host serve again";
 
 type HeadlessRoomSlot = Arc<Mutex<Option<Arc<Mutex<Database>>>>>;
 
@@ -919,7 +926,7 @@ fn close_for_account_change(
         shutdown,
         mailbox,
         cron_worker,
-        "the signed-in account changed; bir serve has stopped",
+        "the signed-in account changed; buwiz-forms-host serve has stopped",
     );
 }
 
@@ -1109,7 +1116,7 @@ fn serve(wait: bool) -> Result<(), ExitCode> {
                 continue;
             }
             let message = format!(
-                "gpui-agent bind {addr} accepted no connections. Quit shell GUI                  or the previous headless process and retry.                  `bir serve --wait` polls until a handshake succeeds."
+                "gpui-agent bind {addr} accepted no connections. Quit shell GUI                  or the previous headless process and retry.                  `buwiz-forms-host serve --wait` polls until a handshake succeeds."
             );
             redacted_eprintln!("{message}");
             tee_startup_failure(&message);
@@ -1273,7 +1280,7 @@ fn serve(wait: bool) -> Result<(), ExitCode> {
                                 &shutdown,
                                 &mailbox,
                                 &mut cron_worker,
-                                "the saved sign-in cannot be read; bir serve has stopped",
+                                "the saved sign-in cannot be read; buwiz-forms-host serve has stopped",
                             );
                             return Err(ExitCode::from(4));
                         }
@@ -1588,17 +1595,20 @@ mod tests {
 
     #[test]
     fn parses_default_serve_and_subcommands() {
-        assert!(Cli::try_parse_from(["bir"]).is_ok());
+        assert!(Cli::try_parse_from(["buwiz-forms-host"]).is_ok());
         for command in ["serve", "status", "shutdown", "logs"] {
-            assert!(Cli::try_parse_from(["bir", command]).is_ok(), "{command}");
+            assert!(
+                Cli::try_parse_from(["buwiz-forms-host", command]).is_ok(),
+                "{command}"
+            );
         }
     }
 
     #[test]
     fn parses_wait_detach_and_log_options() {
-        assert!(Cli::try_parse_from(["bir", "--wait"]).is_ok());
-        assert!(Cli::try_parse_from(["bir", "serve", "--detach"]).is_ok());
-        assert!(Cli::try_parse_from(["bir", "logs", "--tail", "20"]).is_ok());
+        assert!(Cli::try_parse_from(["buwiz-forms-host", "--wait"]).is_ok());
+        assert!(Cli::try_parse_from(["buwiz-forms-host", "serve", "--detach"]).is_ok());
+        assert!(Cli::try_parse_from(["buwiz-forms-host", "logs", "--tail", "20"]).is_ok());
     }
 
     fn signed_in(server_url: &str, user_id: &str) -> bir_core::cloud_account::StoredAccount {

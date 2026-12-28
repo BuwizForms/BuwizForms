@@ -43,7 +43,7 @@ pub const DEVICE_STORE_LOST_KEY: &str = "device_store_lost";
 pub const ROOM_ID_LEN: usize = 32;
 /// What the room id hash starts with: the id's own version.
 const ROOM_ID_DOMAIN: &str = "buwiz-room-v1";
-/// How long a write waits for another connection (the app and `bir-headless` may both have it open).
+/// How long a write waits for another connection (the app and `buwiz-forms-host` may both have it open).
 const BUSY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
 #[cfg(test)]
@@ -494,7 +494,7 @@ pub struct RoomRecord {
 impl_pii_format!(RoomRecord, user_id, email);
 
 /// `device.db`: plain SQLite, device-wide, `journal_mode = WAL` and `synchronous = FULL` (its rows are markers
-/// and lock counts, which must survive a power loss). No exclusive owner lock: the app and `bir-headless` both
+/// and lock counts, which must survive a power loss). No exclusive owner lock: the app and `buwiz-forms-host` both
 /// read it.
 pub struct DeviceStore {
     pub(crate) conn: Connection,
