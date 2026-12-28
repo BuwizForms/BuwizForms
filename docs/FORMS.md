@@ -16,7 +16,7 @@ samples in total, 0 forms marked `release_ready`.
   app would upload. These files are `crates/bir-core/tests/sample-payloads/*.official.xml`.
   `sample_payloads_test` fails if our plaintext differs by one byte.
 - The official `Encrypt.exe` (sha256 `429337f4...4d2c`, same from 7.9.6.0
-  to 7.9.6.2.1) was run under emulation on each `*.plain.xml`. The test pins the
+  to 7.9.6.2.1) was run under emulation on each `*.official.xml`. The test pins the
   SHA-256 of that output and requires our `compress_and_encrypt` to match it.
   The helper that computes the pin, `handover/tools/official_encrypt_sha.py`
   (a unicorn emulation of `Encrypt.exe`), lives on the `handover/forms-push-2026-10-11`

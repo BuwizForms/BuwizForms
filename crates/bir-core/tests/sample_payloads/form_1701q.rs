@@ -128,7 +128,6 @@ fn form_1701q_sample_payload_is_current() {
     let encrypted = compress_and_encrypt(payload.as_bytes(), BIR_IAF_PASSPHRASE).unwrap();
     let dir = samples_dir();
     if std::env::var_os("UPDATE_SAMPLE_PAYLOADS").is_some() {
-        std::fs::write(dir.join(format!("{STEM}.plain.xml")), &payload).unwrap();
         std::fs::write(dir.join(format!("{STEM}.iaf.xml")), &encrypted).unwrap();
     }
     let official = std::fs::read_to_string(dir.join(format!("{STEM}.official.xml"))).unwrap();
@@ -143,10 +142,6 @@ fn form_1701q_sample_payload_is_current() {
     assert_eq!(
         digest, "7a1baccf54e3c9e98b9e8ce172fc47f8e71deb7ed9a8d0e58fb48dcc8dee7a12",
         "{STEM}: official Encrypt.exe hash"
-    );
-    assert_eq!(
-        std::fs::read_to_string(dir.join(format!("{STEM}.plain.xml"))).unwrap(),
-        payload
     );
     assert_eq!(
         std::fs::read(dir.join(format!("{STEM}.iaf.xml"))).unwrap(),

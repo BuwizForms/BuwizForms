@@ -126,7 +126,6 @@ fn form_1701_joint_sample_matches_the_official_page() {
     let stem = "1701-122025-joint";
     let encrypted = compress_and_encrypt(payload.as_bytes(), BIR_IAF_PASSPHRASE).unwrap();
     if std::env::var_os("UPDATE_SAMPLE_PAYLOADS").is_some() {
-        std::fs::write(dir.join(format!("{stem}.plain.xml")), &payload).unwrap();
         std::fs::write(dir.join(format!("{stem}.iaf.xml")), &encrypted).unwrap();
     }
     let official = std::fs::read_to_string(dir.join(format!("{stem}.official.xml"))).unwrap();
@@ -142,10 +141,6 @@ fn form_1701_joint_sample_matches_the_official_page() {
         digest, "3c5a13146fee709de65020aa6f25c6670aa8e419ed6d850a5fe404f6551d1eeb",
         "{stem}: Encrypt.exe hash"
     );
-    assert_eq!(
-        std::fs::read_to_string(dir.join(format!("{stem}.plain.xml"))).unwrap(),
-        payload
-    );
 }
 
 /// Our plaintext against the official page. The 1701 layout names the RDO
@@ -160,7 +155,6 @@ fn form_1701_sample_payload_matches_the_official_page() {
     let stem = "1701-122025";
     let encrypted = compress_and_encrypt(payload.as_bytes(), BIR_IAF_PASSPHRASE).unwrap();
     if std::env::var_os("UPDATE_SAMPLE_PAYLOADS").is_some() {
-        std::fs::write(dir.join(format!("{stem}.plain.xml")), &payload).unwrap();
         std::fs::write(dir.join(format!("{stem}.iaf.xml")), &encrypted).unwrap();
     }
     let official = std::fs::read_to_string(dir.join(format!("{stem}.official.xml"))).unwrap();
@@ -175,10 +169,6 @@ fn form_1701_sample_payload_matches_the_official_page() {
     assert_eq!(
         digest, "09dc705424c7359b08bf32b77f3eb9fe68443920ac98db2bd24b48b63725cf9a",
         "{stem}: Encrypt.exe hash"
-    );
-    assert_eq!(
-        std::fs::read_to_string(dir.join(format!("{stem}.plain.xml"))).unwrap(),
-        payload
     );
 }
 
