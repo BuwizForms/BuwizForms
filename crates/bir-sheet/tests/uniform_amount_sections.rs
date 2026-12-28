@@ -352,7 +352,7 @@ fn s1701a_items_36_to_46_are_one_group() {
 #[test]
 fn s1701_part_iv_schedule3_is_one_group() {
     let mut map = std::collections::BTreeMap::new();
-    // Schedule 3 items 8..=18 column A from writer-cells.json.
+    // Schedule 3 items 8..=18 column A from the sheet's `writer_cells`.
     let rows: Vec<(String, u8)> = (8u8..=18)
         .map(|item| (format!("frm1701:txtPg2IShed3_{item}A"), item))
         .collect();
