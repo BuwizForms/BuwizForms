@@ -128,12 +128,10 @@ pub(crate) fn check_sample_with_layout(
     );
 
     let dir = samples_dir();
-    let plain_path = dir.join(format!("{stem}.plain.xml"));
     let iaf_path = dir.join(format!("{stem}.iaf.xml"));
     let updating = std::env::var_os("UPDATE_SAMPLE_PAYLOADS").is_some();
     if updating {
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(&plain_path, plaintext).unwrap();
         std::fs::write(&iaf_path, &encrypted).unwrap();
     }
 
@@ -157,12 +155,6 @@ pub(crate) fn check_sample_with_layout(
     if updating {
         return;
     }
-    let committed =
-        std::fs::read_to_string(&plain_path).expect("missing committed sample plaintext");
-    assert_eq!(
-        committed, plaintext,
-        "{stem}: serializer output changed; rerun with UPDATE_SAMPLE_PAYLOADS=1 if intended"
-    );
     assert_eq!(
         std::fs::read(&iaf_path).unwrap(),
         encrypted,

@@ -1,9 +1,8 @@
 //! Form schema engine — JSON-driven form definitions.
 //!
-//! This module is retained as a legacy compatibility prototype while the
-//! reviewed, revision-pinned runtime is introduced in `bir-rules`. Its string
-//! formulas are not the extracted-rules execution format and must not be
-//! extended into one.
+//! This module is retained as a legacy compatibility prototype. Its string
+//! formulas are not how a production form computes and must not be extended
+//! into that; production forms live under `crate::forms`.
 
 use serde::{Deserialize, Serialize};
 

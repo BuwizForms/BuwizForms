@@ -580,18 +580,6 @@ fn row_family_from_canonical_path(value: &str) -> Option<Form2550QRowFamily> {
     }
 }
 
-pub(crate) const fn canonical_path_for_row_family(family: Form2550QRowFamily) -> &'static str {
-    match family {
-        Form2550QRowFamily::Schedule1 => "schedule-1",
-        Form2550QRowFamily::Schedule3 => "schedule-3",
-        Form2550QRowFamily::Schedule4 => "schedule-4",
-        Form2550QRowFamily::Item19Additional => "item-19-additional",
-        Form2550QRowFamily::Item42Additional => "item-42-additional",
-        Form2550QRowFamily::Item47Additional => "item-47-additional",
-        Form2550QRowFamily::Item56Additional => "item-56-additional",
-    }
-}
-
 pub(crate) fn is_fixed_width_row_identity(value: &str) -> bool {
     value.len() == "row-".len() + 20
         && value.starts_with("row-")

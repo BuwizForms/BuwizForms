@@ -23,11 +23,6 @@ LOCKFILE_PATHS = (
     Path("Cargo.lock"),
     Path("nsh/Cargo.lock"),
 )
-# The rules generator stamps its own version (the workspace's) into this manifest, and CI's
-# `bir-rules-codegen check` compares the two. A bump that leaves it behind fails the first
-# pull request that touches the core crates (it happened with 0.2.1).
-RULES_CODEGEN_MANIFEST = Path("crates/bir-rules-codegen/Cargo.toml")
-GENERATED_RULES_MANIFEST = Path("crates/bir-rules/src/generated/manifest.json")
 ROLLBACK_PATHS = (
     Path("Cargo.toml"),
     Path("crates/bir-core/Cargo.toml"),
@@ -35,7 +30,6 @@ ROLLBACK_PATHS = (
     Path("nsh/Cargo.toml"),
     Path("nsh/nsh.json"),
     *LOCKFILE_PATHS,
-    GENERATED_RULES_MANIFEST,
 )
 
 
@@ -74,7 +68,6 @@ def set_version(root: Path, version: str) -> None:
         root / "nsh/nsh.json": NSH_JSON_VERSION_RE,
     }
     required_internal_dep_manifests = {
-        root / "crates/bir-core/Cargo.toml",
         root / "crates/bir-print/Cargo.toml",
     }
 
@@ -160,24 +153,6 @@ def refresh_lockfiles(root: Path) -> None:
             raise RuntimeError(f"cargo metadata failed for {relative}: {detail}")
 
 
-def refresh_generated_rules(root: Path) -> None:
-    """Regenerate the rules crate's manifest so it names the new version, then check it."""
-    if not (root / RULES_CODEGEN_MANIFEST).exists():
-        return
-    for step in ("generate", "check"):
-        result = subprocess.run(
-            ["cargo", "run", "--locked", "-p", "bir-rules-codegen", "--", step],
-            cwd=root,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
-            text=True,
-            check=False,
-        )
-        if result.returncode != 0:
-            detail = (result.stderr or "").strip().splitlines()[-1:] or ["no output"]
-            raise RuntimeError(f"bir-rules-codegen {step} failed: {detail[0]}")
-
-
 def current_version(root: Path) -> str | None:
     match = CARGO_VERSION_RE.search((root / "Cargo.toml").read_bytes().decode("utf-8"))
     return match.group(0).split('"')[1] if match else None
@@ -237,7 +212,6 @@ def update_version(root: Path, version: str) -> None:
             text = path.read_text(encoding="utf-8")
             path.write_text(text.replace(previous, version), encoding="utf-8")
         refresh_lockfiles(root)
-        refresh_generated_rules(root)
     except BaseException as error:
         try:
             restore_files(root, snapshot)

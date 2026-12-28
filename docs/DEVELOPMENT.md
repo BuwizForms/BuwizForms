@@ -251,19 +251,16 @@ Adding a new BIR tax form now crosses two separately gated tracks:
 3. **Promotion evidence** — filing support changes only after the in-app gates
    pass.
 
-Each of these three concerns is machine-checked. `cargo test -p bir-sheet`
-states what a sheet must satisfy, `cargo run -p
-bir-rules-codegen -- status` states the validation-rules boundary conditions,
-and `python3 scripts/audit_no_legacy.py` states what must stay absent. Read those three
-rather than any prose description of them.
+The print and absence rules are machine-checked. `cargo test -p bir-sheet` states what a sheet must satisfy, and
+`python3 scripts/audit_no_legacy.py` states what must stay absent. Read those two rather than any prose description
+of them.
 
 ---
 
-## Reference and Boundary Tooling
+## Reference Tooling
 
-- `rules/agent-boundaries/` — the fail-closed boundary record for the 2550Q
-  candidate rule set. `cargo run -p bir-rules-codegen -- status` asserts on its
-  contents, so it is a safety contract rather than documentation.
+- `rules/forms/` — notes on the official package 7.9.6.0, form by form.
+  `rules/README.md` says what they are and are not.
 
 Narrative design notes, migration research, and agent workflow definitions are
 maintained in a separate private repository and are deliberately not published

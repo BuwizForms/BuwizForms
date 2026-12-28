@@ -168,6 +168,8 @@ forward.
 - [docs/FORMS.md](docs/FORMS.md): the 43 forms, queue support, parity proof
   and printed sheets.
 - [docs/FEATURES.md](docs/FEATURES.md): the feature matrix for all three platforms.
+- [docs/legacy-ebirforms-migration.md](docs/legacy-ebirforms-migration.md): bring taxpayers and filed
+  returns over from the BIR eBIRForms program.
 - Platform pages: [macOS](docs/platforms/macos.md),
   [Windows](docs/platforms/windows.md), [Linux](docs/platforms/linux.md).
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): commands, gpui-agent, versioning,
