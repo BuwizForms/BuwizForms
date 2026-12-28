@@ -10,7 +10,7 @@
 //! 3. Eventual completion is Submitted → Confirmed (IMAP). Dry-run stops
 //!    at Submitted and never pretends to be a BIR confirmation.
 //!
-//! Persistence lives on the `form_drafts` row (SQLCipher JSON). There is no
+//! Persistence lives on the `form_drafts` row (JSON). There is no
 //! second queue table.
 
 use chrono::{DateTime, Duration, FixedOffset, Utc};

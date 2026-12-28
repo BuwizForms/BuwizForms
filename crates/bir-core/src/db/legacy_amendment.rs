@@ -398,7 +398,7 @@ impl Database {
             write_settings_in_transaction(&tx, writes)?;
         }
         tx.commit()?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(RevertedForAmendment {
             draft,
             previous_status,

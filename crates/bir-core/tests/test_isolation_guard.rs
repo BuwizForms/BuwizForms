@@ -261,11 +261,6 @@ const REVIEWED_KEYCHAIN_CALLS: &[(&str, usize, &str)] = &[
         "keyring_load, keyring_save and keyring_delete return first on platform::keychain_disabled()",
     ),
     (
-        "crates/bir-core/src/db/mod.rs",
-        2,
-        "the SQLCipher master key: only with the sqlcipher feature, which no build turns on",
-    ),
-    (
         "crates/bir-core/src/dev_mode.rs",
         2,
         "the test-server password: both return first on platform::keychain_disabled()",
@@ -276,15 +271,10 @@ const REVIEWED_KEYCHAIN_CALLS: &[(&str, usize, &str)] = &[
         "keyring_load, keyring_save and keyring_delete return first on platform::keychain_disabled()",
     ),
     (
-        "crates/bir-core/src/google_calendar.rs",
-        3,
-        "keychain_set, keychain_get and keychain_delete: their callers return first on platform::keychain_disabled()",
-    ),
-    (
         "crates/bir-core/src/keychain.rs",
-        8,
-        "NativeKeychain (Security framework) and SecurityCli (/usr/bin/security): every read, add, upsert and delete \
-         returns first on keychain_off(), which is platform::keychain_disabled(); status_text only formats an error",
+        3,
+        "NativeKeychain (Security framework) and SecurityCli (/usr/bin/security): every read returns first on \
+         keychain_off(), which is platform::keychain_disabled(); status_text only formats an error",
     ),
     (
         "crates/bir-core/src/sqlcipher_import.rs",

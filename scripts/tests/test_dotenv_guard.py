@@ -219,7 +219,7 @@ class EmptiedEnvironmentTests(unittest.TestCase):
     def test_the_real_recipes_show_exactly_passthrough_plus_recipe_sets(self):
         planted = {"BUWIZ_RELAY_SEND": "x", "DEVELOPER_MODE": "1", "BIR_LOG_DIR": "/tmp/x",
                    "BIR_GUARD_KEEP": "BUWIZ_RELAY_SEND", "SOMETHING_NEVER_HEARD_OF": "1",
-                   "BIR_PRINT_BLESS_INVENTORY": "0", "GOOGLE_CLIENT_SECRET": "x", "HOME": "/invented"}
+                   "BIR_PRINT_BLESS_INVENTORY": "0", "HOME": "/invented"}
         # Do not seed this controlled run from the caller's exported names: a pass-through value can
         # itself be broken on a developer machine (for example TMPDIR in a repository .env pointing at
         # a missing folder made all three recipes fail before their first probe). Unix needs only the
@@ -377,7 +377,7 @@ class GuardExecutionTests(unittest.TestCase):
 
     PLANTED = (
         "BIR_SFTP_LIVE", "BUWIZ_RELAY_SEND", "BIR_PRINT_OVERRIDES", "EBIR_RELAXED_VALIDATION",
-        "NSH_DESKTOP_TEST_MODE", "GPUI_AGENT_ALLOW_REMOTE", "GOOGLE_CLIENT_SECRET", "BUWIZ_ACCOUNT_URL",
+        "NSH_DESKTOP_TEST_MODE", "GPUI_AGENT_ALLOW_REMOTE", "BUWIZ_ACCOUNT_URL",
     )
 
     def sh_path(self, path):

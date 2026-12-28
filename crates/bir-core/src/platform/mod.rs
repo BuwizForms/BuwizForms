@@ -4,9 +4,8 @@
 //! Consumers call `crate::platform::data_dir()`, `crate::platform::run_shell_command()`,
 //! etc. without knowing which OS they are on.
 
-/// App id of the NSH app. In the plain-SQLite build (cargo feature `sqlcipher`
-/// off) `data_dir()` is a folder named after it, never the old app's group
-/// container, so the two apps run side by side.
+/// App id of the NSH app. `data_dir()` is a folder named after it, never the
+/// old app's group container, so the two apps run side by side.
 pub const NSH_APP_ID: &str = "dev.goldcoders.bir";
 
 /// Environment switch that turns every OS keychain read and write off.
@@ -49,7 +48,7 @@ pub fn data_dir() -> std::path::PathBuf {
 }
 
 /// The data folder of the SQLCipher app (0.1.x) on this system, not created: the App Group container on macOS,
-/// `%LOCALAPPDATA%\Taxman\eBIRForms` on Windows, `~/.taxman-ebir` on Linux. The plain build keeps its own data
+/// `%LOCALAPPDATA%\Taxman\eBIRForms` on Windows, `~/.taxman-ebir` on Linux. This app keeps its own data
 /// elsewhere ([`data_dir`]); this folder is only where [`crate::sqlcipher_import`] looks for the earlier database.
 /// `None` on a phone (the SQLCipher app never shipped there) or without a home folder.
 pub fn sqlcipher_app_dir() -> Option<std::path::PathBuf> {
