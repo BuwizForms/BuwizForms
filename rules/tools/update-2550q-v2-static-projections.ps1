@@ -8,7 +8,7 @@ $ruleSetPath = Join-Path $RepoRoot 'rules\ir\v2\2550q-v2024-p7.9.6.0\rule-set.js
 $bindingPath = Join-Path $RepoRoot 'rules\forms\2550q-v2024\fixtures\serialization-binding-inventory-v796.json'
 $runtimePath = Join-Path $RepoRoot 'rules\forms\2550q-v2024\fixtures\runtime-control-inventory-v796.json'
 $v1FieldsPath = Join-Path $RepoRoot 'rules\forms\2550q-v2024\fields.json'
-$coreAdapterPath = Join-Path $RepoRoot 'crates\bir-core\src\form_rules\form_2550q.rs'
+$coreAdapterPath = Join-Path $RepoRoot 'crates\bir-core\src\forms\form_2550q_raw.rs'
 
 function Read-Json([string]$Path) {
     Get-Content -Raw -LiteralPath $Path | ConvertFrom-Json

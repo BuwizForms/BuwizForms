@@ -2516,7 +2516,7 @@ fn the_backup_window_resume_copies_live_sources_but_waits_for_the_owner_lock() {
 }
 
 /// B1 (#1040 review): a room with any durable state is not "empty" merely because it has
-/// no profile. Settings, inbox credentials, calendar links and jobs make it non-pristine;
+/// no profile. Settings, inbox mail and jobs make it non-pristine;
 /// the legacy file is offered for the merge path instead of overwriting that room in place.
 #[test]
 fn a_room_with_any_state_is_offered_not_overwritten() {
@@ -2527,11 +2527,7 @@ fn a_room_with_any_state_is_offered_not_overwritten() {
         ),
         (
             "inbox",
-            "INSERT INTO inbox_oauth_tokens (email, imap_user, refresh_token, updated_at) VALUES ('inbox@example.test', 'inbox@example.test', 'fixture-token', '2026-01-01T00:00:00Z')",
-        ),
-        (
-            "calendar",
-            "INSERT INTO profile_calendar_links (profile_tin, google_calendar_id, calendar_name) VALUES ('12345678800000', 'fixture-calendar', 'Fixture calendar')",
+            "INSERT INTO receipt_mail_messages (receipt_id, uidvalidity, uid, mailbox) VALUES (1, 1, 1, 'inbox@example.test')",
         ),
         (
             "jobs",
@@ -2546,18 +2542,8 @@ fn a_room_with_any_state_is_offered_not_overwritten() {
         install.layout.create_room_dir(&room).unwrap();
         let room_file = install.room_file(&room);
         let db = Database::open(&room_file).unwrap();
-        if name != "calendar" {
-            db.conn.execute_batch(write).unwrap();
-        }
+        db.conn.execute_batch(write).unwrap();
         close(db);
-        if name == "calendar" {
-            // A calendar row can outlive the profile it once belonged to when an old or
-            // externally repaired database has foreign keys off. Even that orphan is
-            // durable room state, so the claim must never overwrite it.
-            let conn = Connection::open(&room_file).unwrap();
-            conn.execute_batch("PRAGMA foreign_keys = OFF").unwrap();
-            conn.execute_batch(write).unwrap();
-        }
         let before = std::fs::read(&room_file).unwrap();
         let started = claim.start(&who);
         assert!(

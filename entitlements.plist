@@ -9,8 +9,7 @@
     <!-- Network access (IMAP, SFTP, HTTP) -->
     <key>com.apple.security.network.client</key>
     <true/>
-    <!-- Localhost listener for Google's OAuth redirect (Gmail Connect, crates/bir-core/src/email/oauth_server.rs) and the
-         agent's socket: `just app` leaves it out unless STORE_GMAIL=1 or an agent build (scripts/store_gmail.py entitlements). -->
+    <!-- The agent's socket: `just app` leaves it out of every other build (scripts/store_bundle.py entitlements). -->
     <key>com.apple.security.network.server</key>
     <true/>
 

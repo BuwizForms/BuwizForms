@@ -7,10 +7,6 @@ publish = false
 description = "UI-free host functions (the `bir` module) shared by the gpui shell and the NSH app"
 
 [features]
-# SQLCipher database encryption, passed through to bir-core and bir-print.
-# Nothing enables it (the NSH app and bir-cli ship plain SQLite), so it is
-# no longer the default.
-sqlcipher = ["bir-core/sqlcipher", "bir-print/sqlcipher"]
 # Device filings, the agent's send path and the gpui-agent session both hosts share (`agent/`); enabled by
 # `nsh-app-ebirforms/agent`.
 agent = ["dep:reqwest", "dep:gpui-agent"]
@@ -20,13 +16,6 @@ mas_build = ["bir-core/mas_build"]
 # Test helpers (`account_gate::force_locked`) and fixtures for a host's own tests.
 # Never on in a build that ships.
 test-support = ["bir-core/test-support"]
-# Evidence-only print oracle document construction. No production host enables this.
-print-oracle = ["bir-core/print-oracle", "bir-print/print-oracle"]
-
-[[bin]]
-name = "print_font_probe"
-path = "src/bin/print_font_probe.rs"
-required-features = ["print-oracle"]
 
 [dependencies]
 # The UI-free stand-in, under the name the moved code was written against.
@@ -76,7 +65,6 @@ temp-env = "0.3"
 # The host's email sign-in is also tested against the in-repo mock account server.
 # "mock-relay": the daemon proof test sends through the local mock relay.
 bir-core = { path = "../bir-core", default-features = false, features = ["test-support", "mock-account", "mock-relay"] }
-bir-print = { path = "../bir-print", default-features = false, features = ["print-oracle"] }
 tempfile = "3"
 # Agent tests run a generated recipe with the runner's own parameter binding.
 gpui-agent-recipe = { workspace = true }

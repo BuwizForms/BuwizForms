@@ -33,21 +33,15 @@ pub use checked_serialization::{CheckedSerializationArtifact, CheckedSerializati
 #[cfg(test)]
 pub(crate) use form_2550q::Form2550QFieldValueSource;
 pub use form_2550q::{
-    Form2550QCaptureError, Form2550QCaptureGap, Form2550QGroupBinding,
-    Form2550QLiveValidationFacade, Form2550QMemberBinding, Form2550QRawFieldKey,
+    Form2550QCaptureGap, Form2550QLiveValidationFacade, Form2550QRawFieldKey,
     Form2550QRawFieldKeyError, Form2550QRepoDiagnostic, Form2550QRepoDiagnosticSetupOutcome,
     Form2550QRepoLiveValidationState, Form2550QRepoLiveValidationUnavailableReason,
-    form_2550q_group_bindings, form_2550q_local_print_raw_field_keys,
-    form_2550q_singleton_field_ids, prepare_form_2550q_live_row_identities,
 };
 // UI-safe validated contracts needed by the raw editor/live facade. These are
 // re-exports only; no unchecked constructor or fallback identity is added.
 pub use bir_rules::{
-    ContextValue, FieldInstance, FormRevisionKey, InputRevision, RawValue, StableInstanceId,
-    ValidationPhase, WorkflowAction, WorkflowStateId, WorkflowTransitionResult,
-};
-pub(crate) use form_2550q::{
-    seed_raw_editor_state_from_reviewed_fields, validate_form_2550q_raw_bindings,
+    ContextValue, FieldInstance, FormRevisionKey, InputRevision, ValidationPhase, WorkflowAction,
+    WorkflowStateId, WorkflowTransitionResult,
 };
 // Consumed only by the `db::form_rule_state` coverage tests.
 #[cfg(test)]

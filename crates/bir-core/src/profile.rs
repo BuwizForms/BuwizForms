@@ -54,24 +54,12 @@ pub enum TaxClassification {
     EstateOrTrust,
 }
 
-/// How the app authenticates to the user's mail server.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
-pub enum EmailAuthMethod {
-    /// Standard IMAP LOGIN with an App Password stored in the encrypted DB.
-    #[default]
-    AppPassword,
-    /// Google OAuth2 PKCE flow — refresh tokens stored in the encrypted DB.
-    ///
-    /// One inbox shared across taxpayer profiles is one credential set.
-    GoogleOAuth,
-}
-
-/// Canonical inbox key for matching and the `inbox_oauth_tokens` row.
+/// Canonical inbox key for matching.
 pub fn normalize_inbox_email(email: &str) -> String {
     email.trim().to_ascii_lowercase()
 }
 
-/// Whether two addresses name the same mailbox for OAuth / IMAP polling.
+/// Whether two addresses name the same mailbox for IMAP polling.
 pub fn inbox_emails_match(left: &str, right: &str) -> bool {
     let left = left.trim();
     let right = right.trim();
@@ -556,16 +544,13 @@ pub struct TaxpayerProfile {
     /// Master toggle — whether automatic BIR receipt checking is enabled.
     #[serde(default)]
     pub email_tracking_enabled: bool,
-    /// Which authentication method to use (App Password or Google OAuth2).
-    #[serde(default)]
-    pub email_auth_method: EmailAuthMethod,
     /// Email address used for IMAP login (defaults to profile email if None).
     #[serde(default)]
     pub imap_email: Option<String>,
-    /// IMAP server hostname (only needed for App Password mode; defaults to imap.gmail.com).
+    /// IMAP server hostname (defaults to imap.gmail.com).
     #[serde(default)]
     pub imap_host: Option<String>,
-    /// IMAP SSL/TLS-on-connect port (only needed for App Password mode; defaults to 993).
+    /// IMAP SSL/TLS-on-connect port (defaults to 993).
     #[serde(default)]
     pub imap_port: Option<u16>,
 
@@ -590,14 +575,6 @@ pub struct TaxpayerProfile {
     /// RFC 3339 time when that exact credential was verified.
     #[serde(default)]
     pub imap_app_password_verified_at: Option<String>,
-
-    /// Securely stored OAuth Access Token (encrypted inside DB)
-    #[serde(default)]
-    pub oauth_access_token: Option<String>,
-
-    /// Securely stored OAuth Refresh Token (encrypted inside DB)
-    #[serde(default)]
-    pub oauth_refresh_token: Option<String>,
 
     /// Whether the taxpayer has employees (determines withholding form applicability:
     /// 1601C, 1601E, 1601F, 1602, 1603, 1604CF, 1604E).
@@ -873,7 +850,7 @@ impl TaxpayerProfile {
         })
     }
 
-    /// Inbox used for IMAP / Gmail OAuth login.
+    /// Inbox used for IMAP login.
     ///
     /// Several taxpayer profiles can share one mailbox. Tokens and polling
     /// key off this address (`imap_email`, else the taxpayer `email`), not
@@ -882,22 +859,9 @@ impl TaxpayerProfile {
         self.tracking_mailbox().unwrap_or("")
     }
 
-    /// Whether this profile currently holds a refresh token the poller can try.
-    ///
-    /// An empty string is treated as disconnected. A non-empty value can still
-    /// be revoked at Google; reconnect must replace it rather than keep it.
-    pub fn has_usable_oauth_refresh(&self) -> bool {
-        self.oauth_refresh_token
-            .as_deref()
-            .is_some_and(|token| !token.trim().is_empty())
-    }
-
     /// A fingerprint-free identifier of the current app-password credential tuple. The id is random;
     /// the database save rotates it when mailbox, host, port or password changes.
     pub fn imap_app_password_credential_key(&self) -> Option<String> {
-        if self.email_auth_method != EmailAuthMethod::AppPassword {
-            return None;
-        }
         self.imap_app_password
             .as_deref()
             .filter(|password| !password.is_empty())?;
@@ -910,11 +874,10 @@ impl TaxpayerProfile {
     /// Ensure this profile has a random credential identifier. Used when a profile is first saved
     /// and by tests that exercise the credential before persistence.
     pub fn ensure_imap_app_password_credential_key(&mut self) -> Option<String> {
-        if self.email_auth_method != EmailAuthMethod::AppPassword
-            || self
-                .imap_app_password
-                .as_deref()
-                .is_none_or(|password| password.is_empty())
+        if self
+            .imap_app_password
+            .as_deref()
+            .is_none_or(|password| password.is_empty())
             || normalize_inbox_email(self.inbox_email()).is_empty()
         {
             self.imap_app_password_credential_id = None;
@@ -940,7 +903,6 @@ impl TaxpayerProfile {
                     .to_ascii_lowercase(),
                 profile.imap_port.unwrap_or(993),
                 profile.imap_app_password.clone(),
-                profile.email_auth_method.clone(),
             )
         };
         tuple(self) == tuple(other)
@@ -949,11 +911,10 @@ impl TaxpayerProfile {
     /// Rotate the random credential id when the credential tuple changed. Verification of the
     /// old tuple never carries onto the replacement.
     pub(crate) fn sync_imap_app_password_credential_identity(&mut self, existing: Option<&Self>) {
-        if self.email_auth_method != EmailAuthMethod::AppPassword
-            || self
-                .imap_app_password
-                .as_deref()
-                .is_none_or(|password| password.is_empty())
+        if self
+            .imap_app_password
+            .as_deref()
+            .is_none_or(|password| password.is_empty())
             || normalize_inbox_email(self.inbox_email()).is_empty()
         {
             self.imap_app_password_credential_id = None;
@@ -1551,17 +1512,15 @@ impl TaxProfileVersion {
 
 /// The serialized keys of a profile's host-only credential fields, in the order
 /// [`ProfileCredentials`] holds them: the authenticator secret, the inbox
-/// app password, the Google access and refresh tokens, and the PIN hash.
+/// app password and its verification, and the PIN hash.
 ///
 /// Each is host state with a writer of its own. A profile record that
 /// leaves the host has none of these keys: the shell's page reads profiles
 /// without them, and a profile export writes none of them. A profile import
 /// never stores the file's.
-pub const PROFILE_CREDENTIAL_KEYS: [&str; 8] = [
+pub const PROFILE_CREDENTIAL_KEYS: [&str; 6] = [
     "totp_secret",
     "imap_app_password",
-    "oauth_access_token",
-    "oauth_refresh_token",
     "profile_pin_hash",
     "imap_app_password_credential_id",
     "imap_app_password_verified_key",
@@ -1578,7 +1537,7 @@ pub const PROFILE_CREDENTIAL_KEYS: [&str; 8] = [
 /// drops. There is no `Clone` or `Debug`, so no copy or log line can carry
 /// one.
 #[derive(Default)]
-pub struct ProfileCredentials([Option<String>; 8]);
+pub struct ProfileCredentials([Option<String>; 6]);
 
 impl Drop for ProfileCredentials {
     fn drop(&mut self) {
@@ -1597,12 +1556,10 @@ fn wipe<'a>(values: impl IntoIterator<Item = &'a mut Option<String>>) {
 impl TaxpayerProfile {
     /// The profile's host-only credential fields, in [`PROFILE_CREDENTIAL_KEYS`] order.
     /// Taking, putting and wiping all go through this one list, so none is skipped.
-    fn credential_fields(&mut self) -> [&mut Option<String>; 8] {
+    fn credential_fields(&mut self) -> [&mut Option<String>; 6] {
         [
             &mut self.totp_secret,
             &mut self.imap_app_password,
-            &mut self.oauth_access_token,
-            &mut self.oauth_refresh_token,
             &mut self.profile_pin_hash,
             &mut self.imap_app_password_credential_id,
             &mut self.imap_app_password_verified_key,
@@ -1616,7 +1573,7 @@ impl TaxpayerProfile {
     }
 
     /// Move `credentials` in, in place of the profile's own, which are
-    /// wiped. Putting [`ProfileCredentials::default`] clears all five.
+    /// wiped. Putting [`ProfileCredentials::default`] clears them all.
     pub fn put_credentials(&mut self, mut credentials: ProfileCredentials) {
         for (field, value) in self.credential_fields().into_iter().zip(&mut credentials.0) {
             std::mem::swap(field, value);
@@ -1811,33 +1768,27 @@ mod tests {
         let mut profile = test_profile();
         profile.totp_secret = Some("wipe-totp-K7Q2".into());
         profile.imap_app_password = Some("wipe-pass-W9X4".into());
-        profile.oauth_access_token = Some("wipe-access-M3R8".into());
-        profile.oauth_refresh_token = Some("wipe-refresh-T5V1".into());
         profile.profile_pin_hash = Some("wipe-pin-hash-H6N3".into());
         profile.wipe_credentials();
         for (field, value) in [
             ("totp_secret", &profile.totp_secret),
             ("imap_app_password", &profile.imap_app_password),
-            ("oauth_access_token", &profile.oauth_access_token),
-            ("oauth_refresh_token", &profile.oauth_refresh_token),
             ("profile_pin_hash", &profile.profile_pin_hash),
         ] {
             assert!(value.as_deref() == Some(""), "{field} was not wiped");
         }
     }
 
-    /// `PROFILE_CREDENTIAL_KEYS` names the five fields in the order the
+    /// `PROFILE_CREDENTIAL_KEYS` names the credential fields in the order the
     /// helpers move them; `record_without_credentials` leaves out every key
-    /// and value while the profile keeps all five; `take_credentials` leaves
+    /// and value while the profile keeps them all; `take_credentials` leaves
     /// none behind and `put_credentials` moves them, in order, in place of
     /// another profile's. A failure names the key, never a value.
     #[test]
-    fn the_credential_helpers_move_the_five_named_fields() {
-        const CREDENTIALS: [&str; 8] = [
+    fn the_credential_helpers_move_the_named_fields() {
+        const CREDENTIALS: [&str; 6] = [
             "keys-totp-K7Q2",
             "keys-pass-W9X4",
-            "keys-access-M3R8",
-            "keys-refresh-T5V1",
             "keys-pin-hash-H6N3",
             "keys-credential-id-C1D2",
             "keys-verified-key-V1E2",
@@ -1846,12 +1797,10 @@ mod tests {
         let mut profile = test_profile();
         profile.totp_secret = Some(CREDENTIALS[0].into());
         profile.imap_app_password = Some(CREDENTIALS[1].into());
-        profile.oauth_access_token = Some(CREDENTIALS[2].into());
-        profile.oauth_refresh_token = Some(CREDENTIALS[3].into());
-        profile.profile_pin_hash = Some(CREDENTIALS[4].into());
-        profile.imap_app_password_credential_id = Some(CREDENTIALS[5].into());
-        profile.imap_app_password_verified_key = Some(CREDENTIALS[6].into());
-        profile.imap_app_password_verified_at = Some(CREDENTIALS[7].into());
+        profile.profile_pin_hash = Some(CREDENTIALS[2].into());
+        profile.imap_app_password_credential_id = Some(CREDENTIALS[3].into());
+        profile.imap_app_password_verified_key = Some(CREDENTIALS[4].into());
+        profile.imap_app_password_verified_at = Some(CREDENTIALS[5].into());
         let record = serde_json::to_value(&profile).unwrap();
         for (key, value) in PROFILE_CREDENTIAL_KEYS.into_iter().zip(CREDENTIALS) {
             assert!(record[key] == value, "{key} does not name its credential");
@@ -2421,10 +2370,5 @@ mod tests {
             profile.inbox_email(),
             "Filer@Example.com"
         ));
-        assert!(!profile.has_usable_oauth_refresh());
-        profile.oauth_refresh_token = Some("   ".to_string());
-        assert!(!profile.has_usable_oauth_refresh());
-        profile.oauth_refresh_token = Some("refresh-good".to_string());
-        assert!(profile.has_usable_oauth_refresh());
     }
 }

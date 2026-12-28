@@ -1276,6 +1276,110 @@ mod tests {
         }
     }
 
+    /// What each of the 44 forms may do, read as one table: a change here
+    /// changes which returns can be filed, so it is made on purpose or not at
+    /// all. The bits follow the fields of [`FormCapabilities`] in their order,
+    /// `typed_model` first.
+    #[test]
+    fn the_table_of_forms_changes_only_on_purpose() {
+        const EXPECTED: [(&str, &str, &str, u16, bool); 44] = [
+            ("2551Q", "2018", "2551Qv2018", 1023, false),
+            ("1601C", "2018", "1601Cv2018", 1023, false),
+            ("2553", "1999", "2553", 1023, false),
+            ("1604F", "2018", "1604F", 1023, false),
+            ("1604C", "2018", "1604C", 1023, false),
+            ("1604E", "2018", "1604Ev2018", 1023, false),
+            ("0619E", "2018", "0619E", 1023, false),
+            ("2307", "2018", "2307v2018", 41, false),
+            ("0619F", "2018", "0619F", 1023, false),
+            ("0605", "1999", "0605", 1023, false),
+            ("1701Q", "2018", "1701Qv2018", 1023, false),
+            ("2550Q", "2024", "2550Qv2024", 1023, false),
+            ("1701", "2018", "1701v2018", 1023, false),
+            ("1702RT", "2018C", "1702RTv2018C", 1023, false),
+            ("1702MX", "2018C", "1702MXv2018C", 1023, false),
+            ("1606", "2018", "1606", 1023, false),
+            ("1600VT", "2018", "1600VTv2018", 1023, false),
+            ("1600PT", "2018", "1600PTv2018", 1023, false),
+            ("1600WP", "2010", "1600WP", 1023, false),
+            ("1601EQ", "2018", "1601EQ", 1023, false),
+            ("1601FQ", "2018", "1601FQ", 1023, false),
+            ("1603Q", "2018", "1603Qv2018", 1023, false),
+            ("1602Q", "2018", "1602Qv2018", 1023, false),
+            ("2552", "2018", "2552v2018", 1023, false),
+            ("2550M", "2007", "2550M", 1023, false),
+            ("1706", "2018", "1706", 1023, false),
+            ("1707", "2021", "1707v2021", 1023, false),
+            ("1707A", "2021", "1707Av2021", 1023, false),
+            ("1800", "2018", "1800v2018", 1023, false),
+            ("1801", "2018", "1801v2018", 1023, false),
+            ("2000", "2018", "2000v2018", 1023, false),
+            ("2000OT", "2018", "2000OTv2018", 1023, false),
+            ("2200S", "2018", "2200S", 1023, false),
+            ("2200C", "2018", "2200Cv2018", 1023, false),
+            ("2200AN", "2018", "2200ANv2018", 1007, false),
+            ("2200M", "2018", "2200Mv2018", 1007, false),
+            ("2200P", "2020", "2200Pv2020", 1007, false),
+            ("2200A", "2020", "2200Av2020", 1007, false),
+            ("2200T", "2020", "2200Tv2020", 1023, false),
+            ("1701MS", "2024", "1701MS", 1023, false),
+            ("1702Q", "2018C", "1702Qv2018C", 1023, false),
+            ("1701A", "2018", "1701A", 1023, false),
+            ("1700", "2018", "1700v2018", 1023, false),
+            ("1702EX", "2018C", "1702EXv2018C", 1023, false),
+        ];
+        let actual: Vec<_> = FORM_CAPABILITY_REGISTRY
+            .iter()
+            .map(|record| {
+                let FormCapabilities {
+                    typed_model,
+                    xml_round_trip,
+                    formula_evidence,
+                    persistence,
+                    queue_submission,
+                    editor,
+                    render_contract,
+                    html_component,
+                    html_spec,
+                    pagination,
+                    visual_parity,
+                    native_preview,
+                    native_print,
+                    pdf_export,
+                    packaged_offline,
+                } = record.capabilities;
+                let bits = [
+                    typed_model,
+                    xml_round_trip,
+                    formula_evidence,
+                    persistence,
+                    queue_submission,
+                    editor,
+                    render_contract,
+                    html_component,
+                    html_spec,
+                    pagination,
+                    visual_parity,
+                    native_preview,
+                    native_print,
+                    pdf_export,
+                    packaged_offline,
+                ]
+                .into_iter()
+                .enumerate()
+                .fold(0u16, |bits, (index, on)| bits | (u16::from(on) << index));
+                (
+                    record.code,
+                    record.revision,
+                    record.form_id,
+                    bits,
+                    record.release_ready,
+                )
+            })
+            .collect();
+        assert_eq!(actual, EXPECTED);
+    }
+
     #[test]
     fn payment_form_uses_canonical_1999_identity() {
         let form = find_form_capability("0605").expect("0605 inventory record");

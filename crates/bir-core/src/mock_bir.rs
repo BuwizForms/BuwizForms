@@ -6,7 +6,7 @@
 //! `BIR_SFTP_*` lab host: SSH with password authentication, the `sftp`
 //! subsystem, `OPEN /{form folder}/{IAF basename}` with
 //! `CREATE | TRUNCATE | WRITE`, `WRITE` at increasing offsets, `CLOSE`, then
-//! a disconnect. `REALPATH` answers the `sftp_harness --live-connect` probe.
+//! a disconnect. `REALPATH` answers any SFTP client.
 //! The client lists, stats and renames nothing, so neither does this server;
 //! any other request is logged and refused.
 //!

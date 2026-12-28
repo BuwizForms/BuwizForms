@@ -78,7 +78,7 @@ concurrency:
 jobs:
   # One job for both lanes, so the two never drift apart. In the quick lane it
   # runs on Linux alone with `tests: false`: the Python script tests,
-  # formatting, clippy, the direct-bir checks, the frozen HTML inventory and
+  # formatting, clippy, the frozen HTML inventory and
   # the production-boundary check. In the test lane (`tests: true`) it runs on
   # the systems `changes` picked and adds the workspace Rust tests and the
   # page-versus-print audit. Skipping it is safe because the required status
@@ -333,23 +333,6 @@ jobs:
     - name: Clippy
       run: cargo clippy --locked --workspace -- -D warnings
 
-    # `direct-bir` (filing with the BIR itself) is off in every build that ships, so nothing above compiles the
-    # dispatcher client or the sftp_harness binary. This keeps them building.
-    - name: Clippy, bir-core with direct-bir
-      run: cargo clippy --locked -p bir-core --features direct-bir -- -D warnings
-
-    # No package that ships can turn `direct-bir` on, whatever features it is built with: bir-core's own feature
-    # list is the only place that names it. `cargo tree` prints a feature of bir-core only when something enables it.
-    - name: Nothing that ships enables direct-bir
-      shell: bash
-      run: |
-        tree=$(cargo tree --locked -p bir-app-api -p bir-cli -p bir-mcp -p bir-print --all-features -e features -i bir-core)
-        if grep -q 'direct-bir' <<<"$tree"; then
-          echo "$tree" | grep -B2 -A2 'direct-bir'
-          echo "::error::a shipped package enables bir-core's direct-bir feature"
-          exit 1
-        fi
-
     # The agent ships, its fixture actions do not. A shipping feature set (`agent`, without the
     # test-only feature) must never pull bir-core's `test-support` into the dependency tree.
     - name: A shipping agent build has no test fixtures
@@ -473,8 +456,7 @@ jobs:
 
   # The NSH app's type check for the quick lane: `just nsh-check -v`, the
   # crate (`cargo check --all-targets`) and then the TSX types, exactly as the
-  # NSH app jobs run it, plus the cheap check that the app cannot enable
-  # direct-bir. Linux only; nsh.yml builds and tests the app in the test lane.
+  # NSH app jobs run it. Linux only; nsh.yml builds and tests the app in the test lane.
   # It needs the nsh command line and the NSH dependency builds, which it only
   # restores (from main's nsh.yml runs); it never saves a dependency cache.
   nsh-check:
@@ -596,18 +578,6 @@ jobs:
     - name: nsh check (the crate, then the TSX types)
       working-directory: buwiz-forms
       run: just nsh-check -v
-
-    # As nsh.yml's Linux job: with every feature of the app on, on every
-    # target, nothing in its dependency tree enables bir-core's `direct-bir`.
-    - name: The app does not enable direct-bir
-      working-directory: buwiz-forms
-      run: |
-        tree=$(cargo tree --manifest-path nsh/Cargo.toml --all-features --target all -e features -i bir-core)
-        if grep -q 'direct-bir' <<<"$tree"; then
-          echo "$tree" | grep -B2 -A2 'direct-bir'
-          echo "::error::the app enables bir-core's direct-bir feature"
-          exit 1
-        fi
 
     # The NSH feature map must not put the test fixtures in a shipping agent build
     # (`test-support` itself is for the generated e2e host alone).

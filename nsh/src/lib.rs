@@ -37,11 +37,6 @@ mod print;
 mod print_android;
 #[cfg(any(test, target_os = "android"))]
 mod print_android_policy;
-#[cfg(feature = "print-oracle")]
-pub mod print_oracle;
-// Retained for print-oracle frozen HTML revision metadata and parser tests only.
-#[cfg(any(test, feature = "print-oracle"))]
-mod sheetdoc;
 
 #[cfg(all(target_os = "linux", any(test, debug_assertions)))]
 #[doc(hidden)]
@@ -517,12 +512,10 @@ mod tests {
         );
     }
 
-    /// The NSH app is plain SQLite: no database key, no keychain, its own data folder. Nothing else pins
-    /// that: a `bir-core` dependency that gained the `sqlcipher` feature (here or through another crate of
-    /// the graph) would compile, run, and write encrypted files the app cannot read back. This fails then:
-    /// a new database starts with the plain SQLite header, and the data folder is the NSH app's own.
+    /// The NSH app is plain SQLite: no database key, no keychain, its own data folder. A new database starts
+    /// with the plain SQLite header, and the data folder is the NSH app's own.
     #[test]
-    fn bir_core_is_built_as_plain_sqlite_with_the_nsh_data_folder() {
+    fn bir_core_keeps_plain_sqlite_in_the_nsh_data_folder() {
         let folder = tempfile::tempdir().expect("temp folder");
         let path = folder.path().join("probe.db");
         bir_core::test_env::with_vars_scoped(
@@ -544,7 +537,7 @@ mod tests {
         assert_eq!(
             &head,
             bir_core::db::SQLITE_PLAIN_HEADER,
-            "a new database is encrypted: bir-core was built with the sqlcipher feature"
+            "a new database is not plain SQLite"
         );
 
         let home = tempfile::tempdir().expect("temp home");
@@ -561,7 +554,7 @@ mod tests {
                 let data = bir_core::platform::data_dir();
                 assert!(
                     data.ends_with("dev.goldcoders.bir"),
-                    "the data folder is the old app's group container: bir-core was built with sqlcipher ({})",
+                    "the data folder is not the NSH app's own ({})",
                     data.display()
                 );
                 #[cfg(unix)]

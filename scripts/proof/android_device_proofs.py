@@ -374,7 +374,7 @@ def main():
         record(rows, "owner PIN returns", file="owner-pin-return-home.png", receipt="owner-return/receipt.json", ok=True)
     except Exception as error:
         adb_shot(d531 / "owner-pin-return-missing.png")
-        record(rows, "owner PIN returns", ok=False, file="owner-pin-return-missing.png", receipt="owner-return/receipt.json", reason=scrub(error), issue="https://github.com/eBIRForms/eBIRForms/issues/897")
+        record(rows, "owner PIN returns", ok=False, file="owner-pin-return-missing.png", receipt="owner-return/receipt.json", reason=scrub(error), issue="https://github.com/BuwizForms/BuwizForms/issues/897")
 
     # Screen off/on while unlocked. adb performs the power/lockscreen operations.
     key(26)

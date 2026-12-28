@@ -124,11 +124,6 @@ class MsixStorePackageTests(unittest.TestCase):
         self.assertIn("store: true", store_job.group(1))
         self.assertNotIn("WINDOWS_CERTIFICATE_PFX", store_job.group(1))
 
-        store_step = re.search(r"(?ms)^      - name: Check the Store package against STORE_GMAIL\n(.*?)(?=^      - name:|\Z)", self.release_windows)
-        self.assertIsNotNone(store_step)
-        step = store_step.group(1)
-        self.assertIn("python scripts/audit_google_client.py --self-test", step)
-        self.assertIn("python scripts/audit_google_client.py $expect $msix[0].FullName", step)
         self.assertIn("if: ${{ inputs.store }}", self.release_windows)
 
 

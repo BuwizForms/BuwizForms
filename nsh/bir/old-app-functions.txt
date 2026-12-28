@@ -21,7 +21,6 @@ cloud_account_session_closed
 cloud_account_session_opened
 cloud_account_sign_out
 cloud_account_status
-connect_inbox_oauth
 copy_setup_from
 create_branch
 create_recovery_key
@@ -33,7 +32,6 @@ delete_background_job
 delete_form_template
 delete_setup
 delete_taxpayer
-disconnect_inbox_oauth
 dismiss_update
 export_profile
 forms_catalog
