@@ -7,7 +7,6 @@ scripts:
 |---|---|
 | `524/v0.2.0-release-produced.db` | the migration tests of `bir-core`, `scripts/e2e/runner.py` |
 | `814/mshta-rounding.md` | the rounding tests of `bir-core` and `tools/official-xml` |
-| `print-uniform-amount-sections/GROUPS.md` | a test of `bir-print` |
 
 Pictures, recordings and reports of a proof are posted on its pull request, from a throw-away branch that is
 never merged ([`UI-PROOF.md`](UI-PROOF.md)).

@@ -25585,14 +25585,13 @@ mod tests {
         }
     }
 
-    /// The fidelity gate's blank corpus is not a hand-written parallel map:
+    /// The blank print inputs are not a hand-written parallel map:
     /// every fixture is byte-for-byte the input the production print chain
     /// builds as a `PrintState` today, apart from the process-local revision.
     #[test]
     fn blank_print_input_fixtures_match_production_print_state() {
         use_ephemeral_database();
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../scripts/fidelity_gate/blank-print-input");
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/blank-print-input");
         let mut paths: Vec<_> = std::fs::read_dir(&root)
             .unwrap_or_else(|error| panic!("read {}: {error}", root.display()))
             .map(|entry| entry.expect("fixture entry").path())
@@ -25602,7 +25601,7 @@ mod tests {
             })
             .collect();
         paths.sort();
-        assert_eq!(paths.len(), 44, "the blank fidelity corpus is complete");
+        assert_eq!(paths.len(), 44, "a blank input for every form");
         for path in paths {
             let fixture: Value = serde_json::from_str(
                 &std::fs::read_to_string(&path)

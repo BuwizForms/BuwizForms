@@ -13,7 +13,7 @@ Buwiz Forms is an offline-first app to prepare, validate, print and file Philipp
 ```
 crates/bir-core          forms, validation, filing, the database
 crates/bir-sheet         native committed-sheet layout, canvas PageOps, raster, and PDF painter
-crates/bir-print         native PDF validation/stamping; frozen-HTML reference helpers for its own and `bir-sheet`'s tests
+crates/bir-print         native PDF validation/stamping
 crates/bir-app-api       the API the screens call; native print coordination (native_print.rs)
 nsh/                     the app: TSX screens over a Rust crate. Read nsh/AGENTS.md before changing it.
 forms/, rules/           form definitions; notes on the official package 7.9.6.0 (rules/README.md)

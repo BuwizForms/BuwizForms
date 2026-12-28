@@ -1954,7 +1954,7 @@ struct GlyphBox {
     byte_idx: usize,
     ch: char,
     pen_x_local: f64,
-    #[cfg_attr(not(any(feature = "convert", test)), allow(dead_code))]
+    #[cfg_attr(not(test), allow(dead_code))]
     gx1: f64,
     /// The advance box drawn in by 15% on each side: what the caption pass
     /// keeps clear of lines.
@@ -2041,16 +2041,9 @@ fn glyph_boxes(t: &TextOp) -> Option<(f64, Vec<GlyphBox>)> {
 /// The widest and thickest dark rule that can be a peso sign's strike, in
 /// points.
 const PESO_STRIKE_MAX_PT: [f64; 2] = [12.0, 1.0];
-/// How far a peso strike reaches past each side of its P, in ems.
-#[cfg(feature = "convert")]
-const PESO_STRIKE_OVERHANG_EM: f64 = 0.04;
-/// The least room a peso strike leaves to the next character, in points.
-#[cfg(feature = "convert")]
-const PESO_STRIKE_CLEAR_PT: f64 = 0.15;
-
 /// A capital P that stands for the peso sign: the next printed character is a
 /// digit.
-#[cfg(any(feature = "convert", test))]
+#[cfg(test)]
 fn is_peso_p(glyphs: &[GlyphBox], index: usize) -> bool {
     glyphs[index].ch == 'P'
         && glyphs[index + 1..]
@@ -2061,7 +2054,7 @@ fn is_peso_p(glyphs: &[GlyphBox], index: usize) -> bool {
 
 /// Whether the bar `[x0, y0, x1, y1]` is drawn through the stem of `p`: a
 /// short thin rule between the P's baseline and its top, on or beside it.
-#[cfg(any(feature = "convert", test))]
+#[cfg(test)]
 fn strikes_through(bar: Bounds, p: &GlyphBox) -> bool {
     let [x0, y0, x1, y1] = bar;
     x1 - x0 <= PESO_STRIKE_MAX_PT[0]
@@ -2075,14 +2068,14 @@ fn strikes_through(bar: Bounds, p: &GlyphBox) -> bool {
 
 /// A single line of text that starts at its box's left edge, with the place
 /// of each of its characters on the page.
-#[cfg(any(feature = "convert", test))]
+#[cfg(test)]
 struct PlacedRun {
     run: TextOp,
     baseline: f64,
     glyphs: Vec<GlyphBox>,
 }
 
-#[cfg(any(feature = "convert", test))]
+#[cfg(test)]
 fn placed_runs(runs: impl Iterator<Item = TextOp>) -> Vec<PlacedRun> {
     runs.filter(|run| {
         matches!(run.align, TextAlign::Left | TextAlign::Justify)
@@ -2102,7 +2095,7 @@ fn placed_runs(runs: impl Iterator<Item = TextOp>) -> Vec<PlacedRun> {
 
 /// The left and right edges of the ink of one character between the page
 /// heights `y0` and `y1`; `None` when its outline has no ink on that row.
-#[cfg(any(feature = "convert", test))]
+#[cfg(test)]
 fn row_extent(placed: &PlacedRun, glyph: &GlyphBox, y0: f64, y1: f64) -> Option<(f64, f64)> {
     use skrifa::MetadataProvider;
     use skrifa::instance::Size;
@@ -2211,7 +2204,7 @@ fn row_extent(placed: &PlacedRun, glyph: &GlyphBox, y0: f64, y1: f64) -> Option<
 /// on the row `y0..y1`, among every other character: the right edge of what
 /// lies to its left and the left edge of what lies to its right. `None` when
 /// another character's ink lies across that middle.
-#[cfg(any(feature = "convert", test))]
+#[cfg(test)]
 fn row_neighbours(
     runs: &[PlacedRun],
     run_index: usize,
@@ -2244,77 +2237,6 @@ fn row_neighbours(
         }
     }
     Some(neighbours)
-}
-
-/// The form draws its peso sign as a capital P with a short rule through the
-/// stem. Each such rule is centred on the outline of its P, reaching a little
-/// past both sides and keeping clear of every other character of the page's
-/// captions. A rule with no room to cross the stem that way stays where the
-/// form drew it.
-#[cfg(feature = "convert")]
-pub(crate) fn place_peso_strikes(rules: &mut [RuleData], captions: &[TextData]) {
-    let runs = placed_runs(captions.iter().filter_map(|caption| {
-        match text_op(caption, crate::model::IDENTITY_MATRIX) {
-            Op::Text(run) => Some(run),
-            _ => None,
-        }
-    }));
-    for (run_index, placed) in runs.iter().enumerate() {
-        for index in (0..placed.glyphs.len()).filter(|index| is_peso_p(&placed.glyphs, *index)) {
-            let p = &placed.glyphs[index];
-            for rule in rules.iter_mut() {
-                let RuleData::Rect(rect) = rule else {
-                    continue;
-                };
-                let m = rect.matrix;
-                if rgb(&rect.fill).is_none_or(|[r, g, b]| r >= 128 || g >= 128 || b >= 128)
-                    || paints(&rect.stroke)
-                    || m[1] != 0.0
-                    || m[2] != 0.0
-                    || m[0] <= 0.0
-                    || m[3] <= 0.0
-                {
-                    continue;
-                }
-                let bar = [
-                    m[0] * rect.x + m[4],
-                    m[3] * rect.y + m[5],
-                    m[0] * (rect.x + rect.w) + m[4],
-                    m[3] * (rect.y + rect.h) + m[5],
-                ];
-                if !strikes_through(bar, p) {
-                    continue;
-                }
-                let Some(stem) = row_extent(placed, p, bar[1], bar[3]) else {
-                    continue;
-                };
-                let Some((left, right)) = row_neighbours(
-                    &runs,
-                    run_index,
-                    index,
-                    bar[1] - PESO_STRIKE_CLEAR_PT,
-                    bar[3] + PESO_STRIKE_CLEAR_PT,
-                ) else {
-                    continue;
-                };
-                let centre = (p.outline_x0 + p.outline_x1) / 2.0;
-                let overhang =
-                    PESO_STRIKE_OVERHANG_EM * placed.run.size * placed.run.matrix[0].abs();
-                let half = ((p.outline_x1 - p.outline_x0) / 2.0 + overhang)
-                    .min(centre - left - PESO_STRIKE_CLEAR_PT)
-                    .min(right - centre - PESO_STRIKE_CLEAR_PT);
-                // Both ends of the strike show past the stem it crosses.
-                if centre - half >= stem.0 - PESO_STRIKE_CLEAR_PT
-                    || centre + half <= stem.1 + PESO_STRIKE_CLEAR_PT
-                {
-                    continue;
-                }
-                let round = |v: f64| (v * 100.0).round() / 100.0;
-                rect.x = round((centre - half - m[4]) / m[0]);
-                rect.w = round(2.0 * half / m[0]);
-            }
-        }
-    }
 }
 
 /// The thickest dark rectangle that is a line, in points.
@@ -4873,8 +4795,7 @@ mod peso_strike_tests {
                             bar_left < stem_left && stem_right < bar_right,
                             "{at} does not show on both sides of the stem of its P"
                         );
-                        // What the converter places the strike by agrees with
-                        // the ink: the stem, and the room to the next characters.
+                        // The outline agrees with the ink: the stem, and the room to the next characters.
                         let on_page = |column: usize| (columns[0] + column) as f64 / PX_PER_POINT;
                         let stem = row_extent(placed, p, bar[1], bar[3])
                             .unwrap_or_else(|| panic!("{at} is not on the stem of its P"));

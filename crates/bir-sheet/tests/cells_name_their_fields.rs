@@ -57,7 +57,14 @@ fn page_keys() -> BTreeMap<String, BTreeSet<String>> {
         let text = std::fs::read_to_string(forms.join(name)).expect("a file of forms/");
         serde_json::from_str(&text).expect("JSON")
     };
-    let (schema, overrides) = (read("forms-schema.json"), read("schema-overrides.json"));
+    let (mut schema, overrides) = (read("forms-schema.json"), read("schema-overrides.json"));
+    // The page of the 1700 is that of its 2018 revision, in a file of its own.
+    let page_1700 = read("screen-1700-v2018.json");
+    for form in schema.as_array_mut().expect("the forms") {
+        if form["s"] == page_1700["s"] {
+            *form = page_1700.clone();
+        }
+    }
     let list = |value: &Value| value.as_array().cloned().unwrap_or_default();
     let key_of = |field: &Value| field["k"].as_str().map(str::to_string);
     let mut out = BTreeMap::new();
@@ -95,10 +102,11 @@ fn page_keys() -> BTreeMap<String, BTreeSet<String>> {
 /// the second line of an address, a value the page keeps under another name.
 fn has_no_field_of_its_own(slug: &str, key: &str) -> bool {
     match slug {
-        "1700-2018" => key.starts_with("frm1700:"),
         "1801-2018" => key.starts_with("frm1801v2018:sched"),
         "2200s-2018" => key.starts_with("frm2200S:txtsched1"),
-        "2550m-2007" => true,
+        // The rows of its schedules, filled in a pop-up: `txtAmt3A2`. The
+        // fields of the page itself are `frm2550m:…`.
+        "2550m-2007" => !key.contains(':') && key.ends_with(|last: char| last.is_ascii_digit()),
         "1701q-2018" => key == "frm1701q:txtAddress2",
         "1702q-2018" => key == "frm1702q:txtTelNum",
         // The page lists five items in Schedules A and B and adds the sixth to

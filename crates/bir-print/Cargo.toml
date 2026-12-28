@@ -3,36 +3,8 @@ name = "bir-print"
 version = "1.0.3"
 edition = "2021"
 license.workspace = true
-description = "Buwiz Forms print and frozen-HTML rendering."
+description = "Validation and stamping of the PDFs Buwiz Forms prints."
 repository = "https://github.com/BuwizForms/BuwizForms"
-
-[features]
-# Evidence-only frozen-HTML rendering and WebKit PDF normalization. Shipped binaries leave this off.
-print-oracle = []
-
-[[test]]
-name = "frozen_inventory_digests"
-required-features = ["print-oracle"]
-
-[[test]]
-name = "joined_cells_unstamped"
-required-features = ["print-oracle"]
-
-[[test]]
-name = "official_samples_print_parity"
-required-features = ["print-oracle"]
-
-[[test]]
-name = "print_2307_columns"
-required-features = ["print-oracle"]
-
-[[test]]
-name = "self_contained_print"
-required-features = ["print-oracle"]
-
-[[test]]
-name = "value_cells_on_drawn_boxes"
-required-features = ["print-oracle"]
 
 [dependencies]
 bir-core = { path = "../bir-core", version = "1.0.3", default-features = false }
@@ -42,9 +14,6 @@ serde_json.workspace = true
 thiserror.workspace = true
 lopdf = "0.34"
 sha2.workspace = true
-
-[target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
 
 [dev-dependencies]
 bir-sheet = { path = "../bir-sheet", version = "1.0.3" }

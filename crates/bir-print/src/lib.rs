@@ -1,17 +1,5 @@
 #![recursion_limit = "256"]
 
-//! Validated native PDF output, plus frozen-HTML oracle rendering under `print-oracle` / `test`.
+//! Validated native PDF output.
 
-#[cfg(any(test, feature = "print-oracle"))]
-pub mod band_continuation;
-#[cfg(any(test, feature = "print-oracle"))]
-pub mod continuation;
-#[cfg(any(test, feature = "print-oracle"))]
-pub mod frozen_html;
-#[cfg(any(test, feature = "print-oracle"))]
-pub mod html_output;
 pub mod pdf_output;
-#[cfg(test)]
-mod print_bounds_proof;
-#[cfg(any(test, feature = "print-oracle"))]
-pub mod print_html;

@@ -241,9 +241,9 @@ The **macOS** release job codesigns and notarizes the DMG. Configure these Repos
   Rust host and door in `nsh/src/` (windows, printing and the tray live
   here). See `nsh/AGENTS.md`.
 - `crates/bir-sheet/`: Native committed-sheet layout, canvas `PageOps`, rasterizer, and PDF painter (`write_pdf`).
-- `crates/bir-print/`: Native PDF validation/stamping (`pdf_output`); frozen-HTML oracle helpers (`frozen_html`, `html_output`, `print_html`) compile only under `test` or `feature = "print-oracle"`.
+- `crates/bir-print/`: Native PDF validation/stamping (`pdf_output`).
 - `packages/form-specs/`: Paper/pagination specifications plus migration and release-evidence manifests.
-- `html-frozen/`: Committed reference HTML sheets for the parity tests (not embedded in shipped builds).
+- `html-frozen/`: The HTML pages the sheets were made from. No code of the app reads their layout.
 
 ### Form Engine
 
@@ -251,8 +251,8 @@ Adding a new BIR tax form now crosses two separately gated tracks:
 
 1. **Filing support** — authoritative source evidence, typed domain model,
    formulas, validation, XML, persistence, queue submission, and desktop UI.
-2. **Print presentation** — native committed sheets in `crates/bir-sheet/`,
-   with optional `html-frozen/` reference inputs for the parity tests.
+2. **Print presentation** — the committed sheet `sheets/<form>.json`, drawn by
+   `crates/bir-sheet/`. See "Native sheet printing" in [FORMS.md](FORMS.md).
 3. **Promotion evidence** — filing support changes only after the in-app gates
    pass; the checks of the reference sheets run in CI (`freeze_html.py --verify` /
    `stamp_frozen_names.py --check-all`).
