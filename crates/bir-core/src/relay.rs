@@ -1425,6 +1425,7 @@ mod tests {
             code: code.into(),
             message: "This form is closed for this year.".into(),
             retry_after: None,
+            named: true,
         };
         for error in [
             send_outcome(Err(SendError::Refused(sentence.into()))).unwrap_err(),

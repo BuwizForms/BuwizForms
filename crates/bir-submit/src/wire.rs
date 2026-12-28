@@ -255,12 +255,11 @@ pub fn is_limit_code(code: &str) -> bool {
 }
 
 /// The refusals a new try mends by itself: it asks for a new ticket.
-pub const NEW_TRY_CODES: [&str; 5] = [
+pub const NEW_TRY_CODES: [&str; 4] = [
     "ticket_used",
     "ticket_expired",
     "ticket_invalid",
     "ticket_mismatch",
-    "relay_refused",
 ];
 
 /// The code with which Buwiz says the sealed return does not match its

@@ -205,6 +205,8 @@ pub enum ClientError {
         /// When the server asked not to be asked again before this time
         /// (`Retry-After`, or the error body's `retry_after`/`wait_until`).
         retry_after: Option<DateTime<Utc>>,
+        /// Whether the answer carried Buwiz's own error object with a code.
+        named: bool,
     },
     /// A second registration on this sign-in was refused (`409
     /// device_registered`) while the app holds no registered key: it lost
@@ -263,16 +265,21 @@ impl ClientError {
 
     /// Whether Buwiz refused what was asked, with a code of its own, known to
     /// this app or not: the same return would be refused again. Not an answer
-    /// without such a code (a proxy's page, a network's sign-in page), a
+    /// without such a code (a proxy's page or its `{"error": "Forbidden"}`), a
     /// question about the sign-in or the device's signature (401), a "not
     /// now" (408, 425, 429), or one of [`crate::wire::NEW_TRY_CODES`].
     pub fn is_refusal(&self) -> bool {
-        let Self::Server { status, code, .. } = self else {
+        let Self::Server {
+            status,
+            code,
+            named: true,
+            ..
+        } = self
+        else {
             return false;
         };
         (400..500).contains(status)
             && !matches!(status, 401 | 408 | 425 | 429)
-            && code != NO_CODE
             && !crate::wire::NEW_TRY_CODES.contains(&code.as_str())
     }
 
@@ -1484,6 +1491,7 @@ impl Submitter {
                 code: "relay_refused".into(),
                 message: format!("the server refused the relay ({})", response.status()),
                 retry_after: None,
+                named: false,
             },
             other => ClientError::Network(other.to_string()),
         })?;
@@ -1806,6 +1814,7 @@ fn server_error(
             code,
             message,
             retry_after: retry_at,
+            named: body["error"]["code"].is_string(),
         };
     }
     let wait_until = retry_at;
@@ -1817,16 +1826,13 @@ fn server_error(
     }
 }
 
-/// The code of an answer that carries none.
-const NO_CODE: &str = "error";
-
 fn error_code_and_message(status: u16, body: &Value) -> (String, String) {
     match &body["error"] {
         Value::Object(error) => (
             error
                 .get("code")
                 .and_then(Value::as_str)
-                .unwrap_or(NO_CODE)
+                .unwrap_or("error")
                 .to_owned(),
             error
                 .get("message")
@@ -1841,7 +1847,7 @@ fn error_code_and_message(status: u16, body: &Value) -> (String, String) {
                 .unwrap_or(code)
                 .to_owned(),
         ),
-        _ => (NO_CODE.to_owned(), format!("the server answered {status}")),
+        _ => ("error".to_owned(), format!("the server answered {status}")),
     }
 }
 
@@ -2108,6 +2114,7 @@ mod tests {
                 code: code.into(),
                 message: "Some sentence (with brackets) the server chose.".into(),
                 retry_after: None,
+                named: true,
             };
             let text = error.to_string();
             assert!(text.ends_with(&format!("({code})")), "{text}");
@@ -2122,6 +2129,7 @@ mod tests {
             code: "already_submitted".into(),
             message: "x".into(),
             retry_after: None,
+            named: true,
         };
         assert_eq!(other.tin_refusal(), None);
         assert_eq!(
@@ -3214,6 +3222,7 @@ mod tests {
             (409, coded("idempotency_mismatch"), true),
             (426, coded("update_the_app"), true),
             (403, coded("tin_paused"), true),
+            (403, coded("account_banned"), true),
             (409, coded("ticket_used"), false),
             (403, coded("ticket_expired"), false),
             (401, coded("clock_skew"), false),
@@ -3222,6 +3231,12 @@ mod tests {
             (500, coded("form_closed"), false),
             (503, coded("bir_busy"), false),
             (403, json!({"error": {"message": "No."}}), false),
+            (403, json!({"error": "Forbidden"}), false),
+            (
+                403,
+                json!({"error": "access_denied", "message": "No."}),
+                false,
+            ),
             (403, Value::Null, false),
         ] {
             let error = server_error(status, None, &body, Utc::now());
@@ -3245,14 +3260,19 @@ mod tests {
         );
         assert_eq!(tickets(&seen), 1);
 
-        let page = Answer {
-            status: 403,
-            headers: Vec::new(),
-            body: "<html>Sign in to this network</html>".into(),
-        };
-        let (client, _, _) = filing(page, Answer::hang_up(), Answer::hang_up());
-        let sent = client.send(RETURN, b"<xml/>").await;
-        assert!(matches!(sent, Err(SendError::NotSent(_))), "{sent:?}");
+        for body in [
+            "<html>Sign in to this network</html>",
+            r#"{"error":"Forbidden"}"#,
+        ] {
+            let page = Answer {
+                status: 403,
+                headers: Vec::new(),
+                body: body.into(),
+            };
+            let (client, _, _) = filing(page, Answer::hang_up(), Answer::hang_up());
+            let sent = client.send(RETURN, b"<xml/>").await;
+            assert!(matches!(sent, Err(SendError::NotSent(_))), "{sent:?}");
+        }
     }
 
     // ------------------------------------------- an open submission's floor
