@@ -578,17 +578,16 @@ committed real-path print-input fixtures `1701Q-2025Q2`, `1702RT-122025-more` an
 
 The cross-platform proof emitter is `cargo run -p bir-app-api --locked --bin native_print_proof --
 crates/bir-app-api/tests/v2-print-input <output-dir>`. It writes final native PDFs for the independent real-path
-print-input corpus and a manifest of their hashes, sizes and page geometry. On a proof machine each output is compared
-with the matching oracle PDF through `cargo run -p bir-pdf-compare -- <oracle.pdf> <native.pdf>` at the unchanged
-150 dpi / over16 / mean-diff gate.
+print-input corpus and a manifest of their hashes, sizes and page geometry. Two runs, on two machines or before and after a change,
+are compared by those hashes and sizes.
 
 The semantic tree cannot enter UIKit's print sheet. The proof boundary is therefore explicit: `print-native-preview`
 means UIKit accepted and presented the sheet; `test.assert_native_print_handoff` recomputes the final validated
 native PDF from the same immutable `PrintState` and compares it byte-for-byte with the private PDF file whose URL is
 the sheet's `printingItem`, and passes only while that preview's own sheet is up; `test.cancel_print_panel` dismisses
 the sheet. The print preview's system Share /
-Save-to-Files action shares that same PDF item. The fidelity oracle remains the independent real-path v2 PDF corpus;
-these recipes prove the platform handoff, not a second rendering oracle.
+Save-to-Files action shares that same PDF item. These recipes prove the platform handoff; what a page prints is
+held by the tests of `crates/bir-sheet`.
 
 One sheet is up at a time, and the sheet asks the printer for A4 (`printInteractionController:choosePaper:`); an iPad
 shows it as a popover. The `ios-native-print-double-present-*` recipes open a second preview over a shown sheet and a

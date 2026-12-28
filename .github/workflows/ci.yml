@@ -78,7 +78,7 @@ concurrency:
 jobs:
   # One job for both lanes, so the two never drift apart. In the quick lane it
   # runs on Linux alone with `tests: false`: the Python script tests,
-  # formatting, clippy and the frozen HTML inventory. In the test lane (`tests: true`) it runs on
+  # formatting and clippy. In the test lane (`tests: true`) it runs on
   # the systems `changes` picked and adds the workspace Rust tests and the
   # page-versus-print audit. Skipping it is safe because the required status
   # is `ci-ok`, not these per-OS names.
