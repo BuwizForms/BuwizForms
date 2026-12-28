@@ -121,11 +121,9 @@ pub(crate) fn check_sample_with_layout(
 
     let dir = crate::samples_dir();
     let encrypted = compress_and_encrypt(plaintext.as_bytes(), BIR_IAF_PASSPHRASE).unwrap();
-    let plain_path = dir.join(format!("{stem}.plain.xml"));
     let iaf_path = dir.join(format!("{stem}.iaf.xml"));
     let updating = std::env::var_os("UPDATE_SAMPLE_PAYLOADS").is_some();
     if updating {
-        std::fs::write(&plain_path, plaintext).unwrap();
         std::fs::write(&iaf_path, &encrypted).unwrap();
     }
     let official = std::fs::read_to_string(dir.join(format!("{stem}.official.xml"))).unwrap();
@@ -144,7 +142,6 @@ pub(crate) fn check_sample_with_layout(
     if updating {
         return;
     }
-    assert_eq!(std::fs::read_to_string(&plain_path).unwrap(), plaintext);
     assert_eq!(std::fs::read(&iaf_path).unwrap(), encrypted);
 }
 

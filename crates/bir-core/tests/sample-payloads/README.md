@@ -7,7 +7,7 @@ with `crypto::compress_and_encrypt`.
 
 | File | Contents |
 |---|---|
-| `*.plain.xml` | Plaintext BIR pseudo-XML: `<div>key=valuekey=</div>` per field |
+| `*.official.xml` | Plaintext BIR pseudo-XML: `<div>key=valuekey=</div>` per field |
 | `*.iaf.xml` | The same payload encrypted, as uploaded (AES + zlib, `BIR_IAF_PASSPHRASE`) |
 
 Decrypt an IAF file with:
@@ -28,9 +28,9 @@ Both steps are byte-identical to the official eBIRForms app:
 - `*.official.xml` is what the official eBIRForms page submits when a filer
   enters `*.steps.json` (`tools/official-xml/runtime.js` runs the official HTA
   with its own scripts in jsdom, so the official code computes and formats
-  every amount, e.g. `250,000.00`). The test requires `*.plain.xml` to equal
+  every amount, e.g. `250,000.00`). The test requires our plaintext to equal
   it, which checks calculations, formatting and serialization together.
-- Running the official `Encrypt.exe` under emulation on `*.plain.xml` gives
+- Running the official `Encrypt.exe` under emulation on `*.official.xml` gives
   exactly the `*.iaf.xml` bytes; the test pins those hashes.
 
 The plaintext follows each form's official layout

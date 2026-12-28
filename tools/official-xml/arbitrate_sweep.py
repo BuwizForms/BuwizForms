@@ -103,7 +103,8 @@ def main():
         rt = dict(parse(r.stdout))
         mshta_path = f'{W}/crates/bir-core/tests/mshta-oracle/{stem}.mshta.xml'
         oracle = dict(parse(open(mshta_path, 'rb').read())) if os.path.exists(mshta_path) else {}
-        buwiz = dict(parse(open(f'{W}/crates/bir-core/tests/sample-payloads/{stem}.plain.xml', 'rb').read()))
+        # sample_payloads_test pins our plaintext to <stem>.official.xml byte for byte, so that file is our output too.
+        buwiz = dict(parse(open(f'{W}/crates/bir-core/tests/sample-payloads/{stem}.official.xml', 'rb').read()))
         counts, detail = classify(rt, oracle, buwiz)
         print(f'{stem}: {counts}')
         for line in detail:
