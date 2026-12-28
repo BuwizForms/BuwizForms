@@ -505,7 +505,7 @@ dependencies = [
  "anyhow",
  "argon2",
  "bir-core",
- "bir-print",
+ "bir-sheet",
  "bir-submit",
  "block2",
  "chrono",
