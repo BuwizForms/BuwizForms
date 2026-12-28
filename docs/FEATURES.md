@@ -26,7 +26,7 @@ there, but nobody has run it on that platform.
 | In-app notifications drawer and toasts | ✓ | ✓ | ✓ |
 | Mail: the BIR's letters for a verified TIN as plain text (shown only while the account server has it on) | untested | untested | untested |
 | Background refresh when the database changes | ✓ | ✓ | ✓ |
-| Gmail Connect is not included in 1.0.0; receipt tracking uses a mail-provider app password. | n/a | n/a | n/a |
+| Receipt tracking reads the mailbox with a mail-provider app password. | n/a | n/a | n/a |
 | Keyboard shortcuts | ✓ | ✓ | ✓ |
 | Store builds never self-update (Mac App Store, Microsoft Store) | ✓ | ✓ | n/a |
 | Packaging | ✓ | untested | ✓ |
@@ -58,9 +58,8 @@ there, but nobody has run it on that platform.
 - The table was re-derived from `main`: the retired JS desktop shell and
   its crate were deleted; the app is the NSH app in `nsh/`.
 - Features whose code exists but which no screen offers were removed from
-  this table: Google Calendar credentials storage, and printing an
-  email receipt as PDF (the receipt code in `crates/bir-core/src/email/` is
-  not reached from a screen). Unlocking with the OS owner proof is offered
+  this table: printing an email receipt as PDF (the receipt code in
+  `crates/bir-core/src/email/` is not reached from a screen). Unlocking with the OS owner proof is offered
   where the platform and enrollment support it, with PIN fallback.
 
 ## Features that are the same everywhere
@@ -73,9 +72,9 @@ TypeScript code:
 - Profiles, the PIN and authenticator-app lock, the calendar and the
   notifications drawer.
 - The light and dark theme (Cmd/Ctrl+T).
-- Dry-run mode for development (`BIR_SFTP_DRY_RUN`). Live filing is not in
-  any shipped build: the `direct-bir` cargo feature that would send to the
-  BIR itself is never enabled in them.
+- Dry-run mode for development (`BIR_SFTP_DRY_RUN`). The app
+  holds no code that files with the BIR itself; a release sends through the
+  Buwiz relay.
 - The frozen printed sheets.
 
 ## Security and privacy

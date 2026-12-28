@@ -61,7 +61,6 @@ fn create_test_profile(tin_str: &str) -> TaxpayerProfile {
         profile_pin_hash: None,
         totp_secret: None,
         email_tracking_enabled: false,
-        email_auth_method: Default::default(),
         imap_email: None,
         imap_port: None,
         imap_host: None,
@@ -70,8 +69,6 @@ fn create_test_profile(tin_str: &str) -> TaxpayerProfile {
         imap_app_password_credential_id: None,
         imap_app_password_verified_key: None,
         imap_app_password_verified_at: None,
-        oauth_access_token: None,
-        oauth_refresh_token: None,
         profile_versions: vec![],
         compliance_source_mode: ComplianceSourceMode::CorVersioned,
         per_year_forms: Default::default(),
@@ -358,25 +355,16 @@ fn a_reviewed_profile_save_writes_no_forms_set_row() {
         assert!(submitted.apply_profile_version_confirmation_plan(&plan));
         submitted.per_year_forms.clear();
 
-        // The SQLCipher build keys the second connection; the plain build has no key.
-        #[cfg(feature = "sqlcipher")]
-        let key_pragma = format!(
-            "PRAGMA key = \"x'{}'\";",
-            Database::get_or_create_master_key().expect("test database key")
-        );
-        #[cfg(not(feature = "sqlcipher"))]
-        let key_pragma = String::new();
         let trigger_connection =
             rusqlite::Connection::open(temp_file.path()).expect("trigger connection");
         trigger_connection
-            .execute_batch(&format!(
-                "{key_pragma}
-                 CREATE TRIGGER fail_any_forms_set_write
+            .execute_batch(
+                "CREATE TRIGGER fail_any_forms_set_write
                  BEFORE INSERT ON per_year_forms
                  BEGIN
                      SELECT RAISE(ABORT, 'forced Forms Set write');
-                 END;"
-            ))
+                 END;",
+            )
             .expect("install Forms Set write trigger");
 
         db.save_profile_with_confirmation_plan(submitted, &plan)

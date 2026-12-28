@@ -13,8 +13,8 @@
 #
 #   NSH_TOOLS=~/BuwizNsh/store-tools scripts/setup-android-macos.sh
 #   NSH_TOOLS=~/BuwizNsh/store-tools just play-bundle <n> --allow-dotenv
-#   (--allow-dotenv: the checkout's .env is meant; the bundle bakes nothing from it, and the Google client only with
-#   STORE_GMAIL=1: docs/platforms/android.md)
+#   (--allow-dotenv: the checkout's .env is meant; the bundle bakes nothing from it:
+#   docs/platforms/android.md)
 #
 # Usage:
 #   scripts/setup-android-macos.sh           # check, then build what is missing

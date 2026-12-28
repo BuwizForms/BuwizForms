@@ -497,7 +497,7 @@ pub(super) fn sweep_scratch(layout: &Layout) {
 }
 
 /// Whether the room file at `path` is pristine: schema only, with no row a person,
-/// a sign-in, an inbox, a calendar, a job or a cache could lose. `schema_feature_gates`
+/// a sign-in, an inbox, a job or a cache could lose. `schema_feature_gates`
 /// is the migration's own schema mark, not room content; SQLite's internal tables are
 /// likewise not content. Opened with no create; a file that cannot be read is never
 /// empty, so it is never overwritten by the claim.

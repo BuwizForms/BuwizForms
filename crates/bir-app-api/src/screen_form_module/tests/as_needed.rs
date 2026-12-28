@@ -4043,8 +4043,7 @@ fn a_bir_mail_two_returns_share_is_answered_on_the_page() {
             let id = receipt.id.unwrap();
             let profile = db.get_profile(TIN).unwrap().unwrap();
             let inbox = profile.inbox_email();
-            db.persist_google_oauth_for_inbox(inbox, "access-fixture", "refresh-fixture", None)
-                .unwrap();
+            db.verify_mailbox_for_tests(inbox);
             db.save_receipt_mail_message_with_id(id, 1, id as u32, inbox, Some(code))
                 .unwrap();
             db.confirm_submission_from_receipt(&receipt).unwrap();

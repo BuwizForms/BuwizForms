@@ -81,7 +81,7 @@ just nsh-test                         # cargo test, then every *.test.ts(x) head
 just nsh-test shell/frame.test.tsx    # one file
 just nsh-run ~/BuwizNsh/agents/<track>.db    # a window with hot TSX edits (macOS: passes --target macos)
 just nsh-shots base                   # real windows, PNGs into ~/BuwizNsh/evidence/base/
-just core-plain-test                  # bir-core and bir-app-api tests, plain SQLite (no sqlcipher)
+just core-plain-test                  # bir-core and bir-app-api tests on their own
 ```
 
 Without just: `export PATH="$HOME/BuwizNsh/tools/bin:$PATH"; cd nsh; nsh check; nsh build; nsh test`, and `cargo test --manifest-path nsh/Cargo.toml` for the Rust crate.
