@@ -8,7 +8,7 @@ manual run asks for Windows ([CI.md](../CI.md)): the `NSH app
 on `windows-2025`, and `check` in
 [.github/workflows/ci.yml](../../.github/workflows/ci.yml) runs
 `cargo test --locked --workspace` on `windows-latest`. Tracked in
-[#90](https://github.com/eBIRForms/eBIRForms/issues/90). Back to the
+[#90](https://github.com/BuwizForms/BuwizForms/issues/90). Back to the
 [README](../../README.md). The same matrix for all platforms is in
 [FEATURES.md](../FEATURES.md).
 
@@ -40,7 +40,6 @@ there, but nobody has run it on that platform.
 | PIN or authenticator app lock | ✓ | Shared code. |
 | In-app notifications drawer and toasts | ✓ | Shared code. |
 | Background refresh when the database changes | ✓ | Shared code. |
-| Gmail Connect in 1.0.0 | ✗ | Gmail Connect is not included in 1.0.0; receipt tracking uses a mail-provider app password. |
 | Keyboard shortcuts | ✓ | Shared code; Ctrl based; the menu keymap is covered by `nsh/shell/desktop/menu_model.test.ts` in CI. |
 | Store build never self-updates (Microsoft Store) | ✓ | `ebirforms-store-package` marker (`store_managed()` in `nsh/src/desktop.rs`). |
 | Packaging | untested | `Setup.exe`, `.msi` and `.msix` from CI, or locally with `scripts\package_nsh_windows.ps1`. |
@@ -57,9 +56,7 @@ there, but nobody has run it on that platform.
   adds a Start menu entry and offers an optional desktop icon.
 - The `.msix` is the package for the Microsoft Store. A test run puts it in `windows-release`. A release builds it
   in its own job, `build-windows-store`, as the `windows-store` artifact with `SHA256SUMS-windows-store-x64.txt`
-  (`package_nsh_windows.ps1 -MsixOnly`). The direct job then leaves it out (`-NoMsix`). Neither job gets the Google
-  OAuth client unless the repository variable `STORE_GMAIL` is `1` (1.0.0 ships none). Otherwise each checks its package, the `.msix` or
-  the updater ZIP, holds no client id or secret (`scripts/audit_google_client.py --absent`, after its `--self-test` finds planted ones). Built without a
+  (`package_nsh_windows.ps1 -MsixOnly`). The direct job then leaves it out (`-NoMsix`). Built without a
   signing certificate it is unsigned and keeps the Store identity from `assets\windows\AppxManifest.xml`, which is what Partner Center takes (the
   Store signs it). A run with `WINDOWS_CERTIFICATE_PFX` puts the certificate's subject in as publisher, which makes a
   sideload package that the Store refuses. The package carries `ebirforms-store-package` beside the executable, so the
@@ -140,7 +137,7 @@ there, but nobody has run it on that platform.
   uses backslashes, to avoid the Windows security prompt.
 - Export dialogs use the native Windows dialogs: Settings → Transfer →
   Export (profile) and the print preview's Save as PDF.
-- No screen offers calendar export (.ics), Google Calendar, unlock with
+- No screen offers calendar export (.ics), unlock with
   Windows Hello, or printing a receipt as PDF; that code exists in the
   core crates and `nsh/src/auth.rs` but has no control in `nsh/screens` or
   `nsh/shell`.
@@ -160,8 +157,7 @@ there, but nobody has run it on that platform.
   `.github/workflows/release-windows.yml`. Release runs require
   `WINDOWS_CERTIFICATE_PFX` (base64-encoded `.pfx`) and
   `WINDOWS_CERTIFICATE_PASSWORD`; pull-request and manually dispatched builds
-  may be unsigned. `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are used only when the repository variable
-  `STORE_GMAIL` is `1`; 1.0.0 leaves it unset, so no build carries them.
+  may be unsigned.
 - `windows-release` contains only the Setup program and MSI for public GitHub
   releases. The MSIX packages are CI artifacts for testers and Store upload,
   not public release attachments.
@@ -175,7 +171,7 @@ there, but nobody has run it on that platform.
 ## What needs testing
 
 The test steps are collected in the Windows verification issue
-([#90](https://github.com/eBIRForms/eBIRForms/issues/90)).
+([#90](https://github.com/BuwizForms/BuwizForms/issues/90)).
 
 ## Unverified
 

@@ -330,7 +330,6 @@ mod tests {
         assert!(!error.contains(&live.to_string_lossy().as_ref()), "{error}");
     }
 
-    #[cfg(not(feature = "sqlcipher"))]
     #[test]
     fn a_newer_database_is_refused_with_the_update_sentence() {
         let _turn = room_test_turn();
@@ -362,7 +361,6 @@ mod tests {
         );
     }
 
-    #[cfg(not(feature = "sqlcipher"))]
     #[test]
     fn a_failed_restore_reopen_is_an_error_and_never_quarantines() {
         let _turn = room_test_turn();

@@ -17,9 +17,7 @@ nsh-extra = { path = "../../nsh/crates/nsh-extra", features = ["camera", "share"
 nsh-global-menu = { path = "modules/global-menu" }
 nsh-core = { path = "../../nsh/crates/nsh-core" }
 
-# The door: the UI-free host functions of the Rust brain, in plain SQLite (no sqlcipher, no database key).
-# default-features = false is what keeps SQLCipher out; the gate is
-# `cargo tree -e features -i libsqlite3-sys --manifest-path nsh/Cargo.toml` (no bundled-sqlcipher).
+# The door: the UI-free host functions of the Rust brain, in plain SQLite.
 bir-app-api = { path = "../crates/bir-app-api", default-features = false }
 bir-core = { path = "../crates/bir-core", default-features = false }
 # Object keys keep their order (the host functions rely on it); bir-app-api turns it on, this states it.

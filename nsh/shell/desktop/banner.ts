@@ -9,7 +9,7 @@ export interface Prompt {
   releasePage?: string;
 }
 
-const RELEASE_PAGE = "https://github.com/eBIRForms/eBIRForms/releases/latest";
+const RELEASE_PAGE = "https://github.com/BuwizForms/BuwizForms/releases/latest";
 
 /**
  * The banner for a status: a failed update says so (Later), a downloaded release offers Install now and Later, a manual check that

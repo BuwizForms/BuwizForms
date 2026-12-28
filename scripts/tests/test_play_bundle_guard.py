@@ -157,32 +157,6 @@ class ArgsTests(unittest.TestCase):
         self.assertNotIn("{{quote(args)}}", body)
 
 
-class GmailEnvTests(unittest.TestCase):
-    def run_guard(self, env):
-        with mock.patch.dict(os.environ, env, clear=True):
-            with contextlib.redirect_stderr(io.StringIO()) as err:
-                code = guard.main(["gmail-env"])
-        return code, err.getvalue()
-
-    def test_store_gmail_without_the_secret_is_refused_before_the_build(self):
-        code, err = self.run_guard({"STORE_GMAIL": "1", "GOOGLE_CLIENT_ID": "id"})
-        self.assertEqual(code, 1)
-        self.assertIn("GOOGLE_CLIENT_SECRET", err)
-        self.assertNotIn("id", err or "")
-
-    def test_store_gmail_with_an_empty_secret_is_refused(self):
-        code, _ = self.run_guard({"STORE_GMAIL": "1", "GOOGLE_CLIENT_ID": "x", "GOOGLE_CLIENT_SECRET": ""})
-        self.assertEqual(code, 1)
-
-    def test_store_gmail_with_both_passes(self):
-        code, _ = self.run_guard({"STORE_GMAIL": "1", "GOOGLE_CLIENT_ID": "x", "GOOGLE_CLIENT_SECRET": "y"})
-        self.assertEqual(code, 0)
-
-    def test_without_store_gmail_nothing_is_asked(self):
-        code, _ = self.run_guard({})
-        self.assertEqual(code, 0)
-
-
 class TargetDirTests(unittest.TestCase):
     def test_a_target_dir_outside_home_and_the_mounts_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -233,12 +207,6 @@ class RecipeWiringTests(unittest.TestCase):
         rest = text[match.start():]
         end = re.search(r"(?m)^\n(?=\S)", rest)
         return rest[:end.start() + 1] if end else rest
-
-    def test_the_build_refuses_store_gmail_without_its_secret_before_building(self):
-        body = self.recipe("play-bundle")
-        self.assertIn("play_bundle_guard.py gmail-env", body)
-        # before the build itself
-        self.assertLess(body.index("play_bundle_guard.py gmail-env"), body.index("nsh package"))
 
     def test_the_strict_check_runs_inside_the_container_on_linux(self):
         body = self.recipe("play-bundle")
@@ -296,19 +264,13 @@ class NshRunDeclarationTests(unittest.TestCase):
 
 
 class DotenvReportTests(unittest.TestCase):
-    def test_names_only_and_the_google_client_only_with_store_gmail(self):
+    def test_names_only_and_nothing_is_baked(self):
         with tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / ".env").write_text("GOOGLE_CLIENT_ID=secret-id\nexport GOOGLE_CLIENT_SECRET=value-of-the-secret\n"
-                                            "BUWIZ_SERVER_URL=http://x\nOTHER=1\n")
-            with mock.patch.dict(os.environ, {"STORE_GMAIL": ""}):
-                report = guard.dotenv_report(Path(tmp))
-            self.assertIn("bakes in: nothing", report)
-            self.assertIn("GOOGLE_CLIENT_ID", report)
-            self.assertNotIn("secret-id", report)
-            with mock.patch.dict(os.environ, {"STORE_GMAIL": "1"}):
-                report = guard.dotenv_report(Path(tmp))
-            self.assertIn("bakes in: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET", report)
-            self.assertNotIn("value-of-the-secret", report)
+            (Path(tmp) / ".env").write_text("BUWIZ_SERVER_URL=http://x\nOTHER=value\n")
+            report = guard.dotenv_report(Path(tmp))
+        self.assertIn("bakes in: nothing; kept out (unset): BUWIZ_SERVER_URL", report)
+        self.assertNotIn("http://x", report)
+        self.assertNotIn("OTHER", report)
 
 
 class MoreContainerEnvTests(unittest.TestCase):
@@ -330,13 +292,6 @@ class MoreContainerEnvTests(unittest.TestCase):
         self.assertEqual(guard.container_env_refusals("", PROFILE),
                          ["the build environment could not be read (see the error above)"])
 
-    def test_the_google_client_only_with_store_gmail(self):
-        values = dump({**PROFILE, "GOOGLE_CLIENT_ID": "x", "GOOGLE_CLIENT_SECRET": "y"})
-        with mock.patch.dict(os.environ, {"STORE_GMAIL": ""}):
-            self.assertEqual(len(guard.container_env_refusals(values, PROFILE)), 2)
-        with mock.patch.dict(os.environ, {"STORE_GMAIL": "1"}):
-            self.assertEqual(guard.container_env_refusals(values, PROFILE), [])
-
 
 @UNIX_ONLY
 class CargoConfigTests(unittest.TestCase):
@@ -353,7 +308,7 @@ class CargoConfigTests(unittest.TestCase):
                      "[target.'cfg(target_os = \"android\")']\nrustflags = [\"-Cdebug-assertions\"]\n",
                      '[target.aarch64-linux-android]\nrustflags = ["-Cdebug-assertions"]\n',
                      '[env]\nBUWIZ_SERVER_URL = "http://localhost:3008"\n',
-                     '[env]\nGOOGLE_CLIENT_ID = { value = "x", force = true }\n',
+                     '[env]\nBUWIZ_ACCOUNT_URL = { value = "x", force = true }\n',
                      'env.BUWIZ_ANDROID_DEV = "1"\n',
                      'include = ["other.toml"]\n',
                      '[build]\nrustc-wrapper = "sccache"\n',

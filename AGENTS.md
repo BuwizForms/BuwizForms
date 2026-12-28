@@ -2,7 +2,7 @@
 
 For any agent that opens this repository. Read it first.
 
-If a file named `AGENTS.local.md` sits next to this one in a checkout you are working in for a person, read it too, right after this file: it holds that person's own notes for this checkout, is ignored by git, and is never committed here. A crew role session (one started by `crew run` or `crew start`) does not read `AGENTS.local.md` or `CLAUDE.local.md`: `crew/RULES.md` and its task file govern it.
+If a file named `AGENTS.local.md` sits next to this one in a checkout you are working in for a person, read it too, right after this file: it holds that person's own notes for this checkout, is ignored by git, and is never committed here.
 
 ## The project
 
@@ -23,7 +23,6 @@ agent-recipes/           gpui-agent recipes; agent-recipes/e2e/ holds the e2e su
 scripts/                 setup, CI planning, the batch tool, the e2e runner; scripts/tests/ tests them
 docs/                    platform pages, CI (docs/CI.md), proof (docs/proof/E2E.md), versioning
 packaging/, assets/      installers and store assets
-crew/                    the AI crew that ships the app
 ```
 
 ## Safe commands (they build nothing)
@@ -56,8 +55,4 @@ One change per pull request, from `main`. Pull requests run quick checks only (`
 
 ## Commit identity
 
-Commit with your own identity, as any contributor does. A session that was started as a crew role uses the identity its `crew.local.ini` sets instead (`crew/RULES.md`).
-
-## The crew
-
-The files in `crew/` and the crew settings apply only when you were started as a crew role (by `/crew`, `just crew start` or `crew run`). Any other session works as an ordinary contributor: it does not take a crew role, merge, tag, or follow the crew's playbooks unless the person asks for that. To run or continue the crew, read `crew/README.md`.
+Commit with your own identity, as any contributor does. An agent's session works as an ordinary contributor: it does not merge or tag unless the person it works for asks for that.
