@@ -664,6 +664,7 @@ pub(crate) mod tests {
                 code: "x".into(),
                 message: "x".into(),
                 retry_after: None,
+                named: true,
             })
         };
         let limited = NoMail::Refused(ClientError::NotATry {

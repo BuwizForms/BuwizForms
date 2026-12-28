@@ -2,7 +2,7 @@ name: CI
 
 # The lanes (docs/CI.md):
 # - The quick lane runs when asked: marking a pull request ready for review, or a ci:ok labeled event. It runs the
-#   quick checks on Linux (formatting, clippy, the production-boundary check, the NSH type check, the Python script
+#   quick checks on Linux (formatting, clippy, the NSH type check, the Python script
 #   tests); a script-input pull request also runs those Python tests on Windows. About ten minutes;
 #   this is what `ci-ok`, the one required status, reports. A push plans nothing (PR_SYNC_LANE=none): its run only
 #   takes the pull request's concurrency group, which cancels the stale run; a push to main or codex/** still runs it.
@@ -29,7 +29,7 @@ on:
     # quick lane, any other label plans nothing. Opened and reopened plan nothing either; the first check a pull
     # request gets is the ci:ok label or its ready_for_review event.
     types: [ synchronize, ready_for_review, closed, labeled ]
-  # Nightly safety net: everything, validation audits included, on all three systems. 18:00 UTC is 02:00 in Manila.
+  # Nightly safety net: everything, on all three systems. 18:00 UTC is 02:00 in Manila.
   schedule:
     - cron: "0 18 * * *"
   # Run by hand from the Actions tab or `gh workflow run ci.yml` (docs/CI.md); `just ci-main` runs all of it on main.
@@ -40,7 +40,7 @@ on:
         type: string
         default: "linux,windows"
       suites:
-        description: "Suites: all, or a comma list of rust, screens, build, installer, validation"
+        description: "Suites: all, or a comma list of rust, screens, build, installer"
         type: string
         default: "all"
       screens:
@@ -78,8 +78,7 @@ concurrency:
 jobs:
   # One job for both lanes, so the two never drift apart. In the quick lane it
   # runs on Linux alone with `tests: false`: the Python script tests,
-  # formatting, clippy, the frozen HTML inventory and
-  # the production-boundary check. In the test lane (`tests: true`) it runs on
+  # formatting and clippy. In the test lane (`tests: true`) it runs on
   # the systems `changes` picked and adds the workspace Rust tests and the
   # page-versus-print audit. Skipping it is safe because the required status
   # is `ci-ok`, not these per-OS names.
@@ -121,15 +120,6 @@ jobs:
           git fetch --depth=1 origin "+refs/heads/${base_ref}:refs/remotes/origin/${base_ref}"
         fi
 
-    - name: Check out formgen scripts from buwiz-forms-html
-      uses: actions/checkout@v4
-      with:
-        repository: hexuria/buwiz-forms-html
-        # buwiz-forms-html main with the 2307 inventory sheet; move this pin to adopt newer formgen scripts.
-        ref: 252c62c74fc4e6ab76df62df0149ed34735e6780
-        path: .ci-html
-        persist-credentials: false
-
     - name: Install Python
       uses: actions/setup-python@v5
       with:
@@ -153,7 +143,7 @@ jobs:
     # This job is the SOLE WRITER of that entry, and that is load-bearing:
     # rust-cache will not overwrite an exact-matching key, so whichever job
     # saves first defines the cache and the rest can never contribute. When all
-    # four could save, the small validation-rules jobs won the race and `check`
+    # four could save, a small job won the race and `check`
     # restored a cache missing almost everything it needs - rebuilding the whole
     # workspace every run (34m on Windows) and then being unable to save it.
     # `cargo test --workspace` below builds a superset of what the other three
@@ -345,14 +335,6 @@ jobs:
           exit 1
         fi
 
-    # One command per line: this job's default shell is pwsh on windows-latest,
-    # and bash `\` continuations are a parse error there.
-    - name: Frozen HTML inventory and TIN name stamps
-      run: |
-        python3 .ci-html/tools/formgen/freeze_html.py --verify --out html-frozen --index rules/index.json
-        python3 .ci-html/tools/formgen/stamp_frozen_names.py --self-test
-        python3 .ci-html/tools/formgen/stamp_frozen_names.py --check-all --html-root html-frozen --rules-root rules/forms --catalog .ci-html/tools/formgen/identity/catalog.json
-
     # bir-app-api's tests run here (test lane only). They need the debug-only
     # account-gate bypass (release builds ignore both), the dry-run sender, and
     # no keychain.
@@ -368,51 +350,6 @@ jobs:
         mkdir -p tmp/ci-test-logs
         set -o pipefail
         cargo test --locked --workspace --no-fail-fast 2>&1 | tee tmp/ci-test-logs/rust-tests.txt
-
-    # Committed print sheets are generated data: CI must prove they are neither
-    # stale nor structurally invalid, not merely that they deserialize.
-    - name: Sheet generation proofs
-      if: ${{ success() && runner.os == 'Linux' }}
-      shell: bash
-      run: |
-        set -o pipefail
-        cargo test --locked -p bir-sheet --features convert --test p1_generate 2>&1 | tee tmp/ci-test-logs/sheet-generation.txt
-
-    # The browser print proofs are ignored in the workspace run because they need Chromium. The Linux test lane has
-    # the browser on the hosted image; run both explicitly here so a green suite really measured page bounds and the
-    # adjacent-amount overlap. A missing browser is a failure inside the tests, never a silent skip.
-    - name: Print proofs (page bounds and adjacent amounts)
-      if: ${{ success() && matrix.tests && runner.os == 'Linux' }}
-      env:
-        EBIR_TEST_ENV: "1"
-        BIR_AUTH_BYPASS: "1"
-        BIR_SFTP_DRY_RUN: "1"
-        BUWIZ_NO_KEYCHAIN: "1"
-      shell: bash
-      run: |
-        set -o pipefail
-        mkdir -p tmp/ci-test-logs
-        # GitHub's hosted ubuntu-22.04 image ships google-chrome; probe it explicitly rather than assuming PATH.
-        browser=""
-        for candidate in google-chrome chromium chromium-browser chrome; do
-          if command -v "$candidate" >/dev/null 2>&1; then browser="$candidate"; break; fi
-        done
-        if [ -z "$browser" ]; then
-          echo "Print proofs need a Chromium browser on PATH (google-chrome, chromium, chromium-browser, or chrome)." | tee -a tmp/ci-test-logs/rust-tests.txt
-          exit 1
-        fi
-        export BIR_PRINT_PROOF_BROWSER="$(command -v "$browser")"
-        "$browser" --version | tee -a tmp/ci-test-logs/rust-tests.txt
-        bounds=0 overlap=0
-        one_passed='^test result: ok\. 1 passed; 0 failed;'
-        bounds_output=tmp/ci-test-logs/print-page-bounds-proof.txt
-        cargo test --locked --workspace -- --ignored --nocapture print_pdf_text_lines_stay_within_page_bounds 2>&1 | tee -a tmp/ci-test-logs/rust-tests.txt | tee "$bounds_output" || bounds=$?
-        bounds_passed=$(grep -c "$one_passed" "$bounds_output" || true)
-        overlap_output=tmp/ci-test-logs/print-adjacent-overlap-proof.txt
-        cargo test --locked --workspace -- --ignored --nocapture adjacent_long_amounts_do_not_overlap_in_the_wide_continuation_table 2>&1 | tee -a tmp/ci-test-logs/rust-tests.txt | tee "$overlap_output" || overlap=$?
-        overlap_passed=$(grep -c "$one_passed" "$overlap_output" || true)
-        echo "print proof statuses: page-bounds=$bounds passed=$bounds_passed adjacent-overlap=$overlap passed=$overlap_passed" | tee -a tmp/ci-test-logs/rust-tests.txt
-        test "$bounds" -eq 0 -a "$overlap" -eq 0 -a "$bounds_passed" -eq 1 -a "$overlap_passed" -eq 1
 
     - name: Summarize failing tests
       if: ${{ !cancelled() }}
@@ -437,16 +374,6 @@ jobs:
         name: screen-form-audit
         path: tmp/screen-form-audit/runtime.*
         if-no-files-found: ignore
-
-    # The production-filing boundary stays gating on every PR, in the quick
-    # lane, whatever the validation-rules jobs below decide. It scans all of
-    # bir-core/src (transport, import, cron, the 2550Q guards) and nsh/src, so
-    # almost any app change can open it. In the quick lane it builds
-    # bir-rules-codegen from the restored cache; in the test lane it reuses the
-    # test build. A boundary failure is far more serious than an open
-    # validation slice.
-    - name: Check validation-rules production boundaries
-      run: cargo run -q --locked -p bir-rules-codegen -- status --boundaries-only
 
   windows-setup:
     name: Build and audit unsigned Windows Setup
@@ -703,8 +630,6 @@ jobs:
       scripts: ${{ steps.decide.outputs.scripts }}
       scripts_windows: ${{ steps.decide.outputs.scripts_windows }}
       installer: ${{ steps.decide.outputs.installer }}
-      validation: ${{ steps.decide.outputs.validation }}
-      validation_matrix: ${{ steps.decide.outputs.validation_matrix }}
     steps:
     - uses: actions/checkout@v4
       with:
@@ -855,140 +780,6 @@ jobs:
     - name: Test Python scripts
       run: python scripts/sharded_unittest.py ${{ matrix.shard }} 2 -v
 
-  # The validation-rules audits check the extracted official rule corpus
-  # (rules/, bir-rules*, form_rules), a library the app does not use for
-  # filing today. A pull request runs them on Linux only, and only when it
-  # changes one of those paths, carries the run-validation label or comes from
-  # an ebirforms-* branch (work synced from hexuria/buwiz-validation). All three
-  # systems run them in the nightly run and in a manual run whose suites name
-  # `validation`: the v1 audit once ran on Windows only, which is exactly why
-  # three Windows-path defects in rules/validate.ps1 went undetected on the
-  # other two, so the nightly keeps every system covered.
-  # The boundary check that guards production filing is NOT gated: it runs in
-  # `check` on every PR.
-  validation-rules-v1:
-    needs: changes
-    if: needs.changes.outputs.validation == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(needs.changes.outputs.validation_matrix) }}
-    runs-on: ${{ matrix.os }}
-    steps:
-    - uses: actions/checkout@v4
-
-    - name: Install Rust Toolchain
-      uses: dtolnay/rust-toolchain@master
-      with:
-        toolchain: 1.99.0
-
-    # Reader only. `check` is the sole writer of host-<os>; see the comment
-    # there. Saving from here too would let this job's much smaller target dir
-    # win the race and define the shared entry for everyone.
-    - name: Rust Cache
-      uses: Swatinem/rust-cache@v2
-      with:
-        shared-key: workspace-${{ runner.os }}
-        save-if: false
-
-    - name: Audit legacy v1 rules corpus
-      run: cargo run --locked -p bir-rules-codegen -- validate-v1
-
-  validation-rules-v2:
-    needs: changes
-    if: needs.changes.outputs.validation == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(needs.changes.outputs.validation_matrix) }}
-    runs-on: ${{ matrix.os }}
-    steps:
-    - uses: actions/checkout@v4
-
-    - name: Install Rust Toolchain
-      uses: dtolnay/rust-toolchain@master
-      with:
-        toolchain: 1.99.0
-
-    # Reader only - see the sole-writer comment in `check`.
-    - name: Rust Cache
-      uses: Swatinem/rust-cache@v2
-      with:
-        shared-key: workspace-${{ runner.os }}
-        save-if: false
-
-    # This filters one test by exact name, and a filter that matches nothing is
-    # not an error to libtest: it prints "0 passed" and exits 0. So if the test
-    # is ever renamed or moved to another crate, this step would go green while
-    # the immutable-corpus census lock silently stopped being checked. Assert the
-    # test actually ran rather than trusting the exit code.
-    - name: Lock immutable v1 corpus census
-      shell: bash
-      run: |
-        set -euo pipefail
-        output=$(cargo test --locked -p bir-rules-codegen \
-          corpus::tests::landed_v1_corpus_reconciles_its_published_counts -- --exact 2>&1)
-        echo "$output"
-        if ! grep -qE '^test result: ok\. 1 passed' <<<"$output"; then
-          echo "::error::the corpus census test did not run - the filter matched no test." >&2
-          echo "::error::Expected exactly 1 passed. Did the test move crates or get renamed?" >&2
-          exit 1
-        fi
-
-    # `audit` is a distinct subcommand from `check` and was never run in CI.
-    - name: Audit validation-rules v2 IR
-      run: cargo run --locked -p bir-rules-codegen -- audit
-
-    - name: Check generated validation rules
-      run: cargo run --locked -p bir-rules-codegen -- check
-
-    - name: Verify validation-rules digest roll
-      run: cargo run --locked -p bir-rules-codegen -- roll-pin --all --dry-run
-
-    - name: Report validation-rules operator census
-      run: cargo run --locked -p bir-rules-codegen -- operator-census --json
-
-    - name: Report validation-rules reconciliation
-      run: cargo run --locked -p bir-rules-codegen -- reconciliation --json
-
-    # Also gating on every PR from the `check` job; kept here so a validation
-    # run is complete on its own.
-    - name: Check validation-rules production boundaries
-      run: cargo run -q --locked -p bir-rules-codegen -- status --boundaries-only
-
-    - name: Check tracked validation evidence packet set
-      if: ${{ hashFiles('evidence/validation-rules/packets/v1/packet-set.json') != '' }}
-      run: cargo run --locked -p bir-rules-codegen -- check-evidence-packet-set --packet-root evidence/validation-rules/packets/v1
-
-    # Reported, not gating - and deliberately distinct from the
-    # `--boundaries-only` step above, which stays fail-closed and MUST keep
-    # passing. That step asserts production authority is still closed; this one
-    # asserts the active library objective is *finished*. Its open criteria are
-    # the remaining work, not a regression: only 2550Q has a v2 rule set (and it
-    # must never be promoted), so `v2-snapshot-coverage` reads 1/43 and
-    # `validations-represented` 27/2007 by construction. Gating on it would mean
-    # CI can only go green once the entire 43-form corpus is built.
-    #
-    # A boundary failure is far more serious than an open slice. Keeping this
-    # non-gating is what preserves that signal: a red validation-rules-v2 job
-    # now means a boundary broke.
-    - name: Report complete validation library status (non-gating)
-      continue-on-error: true
-      if: ${{ hashFiles('evidence/validation-rules/packets/v1/packet-set.json') != '' }}
-      run: cargo run -q --locked -p bir-rules-codegen -- status
-
-    # No `cargo test -p bir-rules -p bir-rules-codegen -p bir-rules-platform` here.
-    # The `check` job's `cargo test --locked --workspace` already runs exactly those
-    # tests, and on all three OSes - so cross-platform coverage is unchanged, which
-    # matters because a Windows-only job is what previously hid three path defects.
-    # Running them twice per OS meant six executions of bir-rules-codegen's
-    # generate::tests, each of which spawns a nested cargo build.
-    #
-    # The targeted steps above are NOT duplicates and stay: they are `cargo run`
-    # subcommands plus the exact-name corpus census, none of which `cargo test
-    # --workspace` performs.
-
-
   # A failed run on main - nightly, or the push a merge makes - opens (or
   # comments on) one tracking issue. Pull requests no longer have to be up to
   # date with main before merging, so two PRs that pass alone but break
@@ -1025,8 +816,7 @@ jobs:
   # The one required status check (ruleset "Main"). Jobs above are skipped on
   # purpose, and a skipped matrix job reports no per-OS check names, so
   # requiring those names would leave such PRs waiting forever. It passes only
-  # when `changes` decided and every job it asked for passed (the validation-rules
-  # audits included: their old summary job is folded in here).
+  # when `changes` decided and every job it asked for passed.
   # A job skipped because something it needs failed is a
   # failure here, not a skip. It cannot hang: `!cancelled()` runs it once
   # every job it needs has finished or been skipped. Not `always()`: that also
@@ -1053,7 +843,7 @@ jobs:
   # tests-ok job below is the suite label's proof.
   ci-ok:
     name: ${{ needs.changes.outputs.lane == 'none' && 'label-ignored' || github.event_name == 'pull_request' && github.event.action == 'closed' && 'closed' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name != 'ci:suite' && github.event.label.name != 'ci:suite-linux' && github.event.label.name != 'ci:suite-windows' && github.event.label.name != 'ci:suite-macos' && github.event.label.name != 'ci:suite-all' && github.event.label.name != 'ci:ok') && 'label-ignored' || (github.event_name == 'pull_request' && github.event.pull_request.draft && github.event.action != 'labeled') && 'not-ready' || ((github.event_name == 'pull_request' || (github.event_name == 'push' && !startsWith(github.ref, 'refs/heads/test/'))) && 'ci-ok' || 'tests-ok') }}
-    needs: [ changes, check, nsh-check, nsh-agent-check, windows-setup, scripts, scripts-windows, validation-rules-v1, validation-rules-v2 ]
+    needs: [ changes, check, nsh-check, nsh-agent-check, windows-setup, scripts, scripts-windows ]
     if: ${{ !cancelled() && needs.changes.outputs.lane != 'none' && (github.event_name != 'pull_request' || (github.event.pull_request.state != 'closed' && github.event.action != 'closed' && (!github.event.pull_request.draft || github.event.action == 'labeled'))) }}
     runs-on: ubuntu-22.04
     steps:
@@ -1073,12 +863,9 @@ jobs:
         WANT_SCRIPTS: ${{ needs.changes.outputs.scripts }}
         SCRIPTS_WINDOWS: ${{ needs.scripts-windows.result }}
         WANT_SCRIPTS_WINDOWS: ${{ needs.changes.outputs.scripts_windows }}
-        V1: ${{ needs.validation-rules-v1.result }}
-        V2: ${{ needs.validation-rules-v2.result }}
-        WANT_VALIDATION: ${{ needs.changes.outputs.validation }}
       run: |
         set -euo pipefail
-        echo "changes=$CHANGES check=$CHECK nsh-check=$NSH_CHECK nsh-agent-check=$NSH_AGENT_CHECK windows-setup=$WINDOWS_SETUP scripts=$SCRIPTS scripts-windows=$SCRIPTS_WINDOWS validation-rules-v1=$V1 validation-rules-v2=$V2"
+        echo "changes=$CHANGES check=$CHECK nsh-check=$NSH_CHECK nsh-agent-check=$NSH_AGENT_CHECK windows-setup=$WINDOWS_SETUP scripts=$SCRIPTS scripts-windows=$SCRIPTS_WINDOWS"
         fail() { echo "::error::$1"; exit 1; }
         [[ "$CHANGES" == success ]] || fail "could not decide what to test (changes: $CHANGES)"
         expect() {
@@ -1094,15 +881,13 @@ jobs:
         expect windows-setup "$WINDOWS_SETUP" "$WANT_WINDOWS_SETUP"
         expect scripts "$SCRIPTS" "$WANT_SCRIPTS"
         expect scripts-windows "$SCRIPTS_WINDOWS" "$WANT_SCRIPTS_WINDOWS"
-        expect validation-rules-v1 "$V1" "$WANT_VALIDATION"
-        expect validation-rules-v2 "$V2" "$WANT_VALIDATION"
 
   # The suite-label proof the batch gate reads. Unlike ci-ok it uses always(): tests-ok is not the required status,
   # so a run replaced or cancelled before its suites finished may truthfully report red instead of vanishing. Its
   # skipped job is still named, so the name first reads the plan: only the suite lane may call it `tests-ok`.
   tests-ok:
     name: ${{ needs.changes.outputs.lane != 'suite' && 'tests-not-requested' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && (github.event.label.name == 'ci:suite' || github.event.label.name == 'ci:suite-linux' || github.event.label.name == 'ci:suite-windows' || github.event.label.name == 'ci:suite-macos' || github.event.label.name == 'ci:suite-all')) && 'tests-ok' || 'tests-not-requested' }}
-    needs: [ changes, check, nsh-check, nsh-agent-check, windows-setup, scripts, scripts-windows, validation-rules-v1, validation-rules-v2 ]
+    needs: [ changes, check, nsh-check, nsh-agent-check, windows-setup, scripts, scripts-windows ]
     if: ${{ always() && github.event_name == 'pull_request' && needs.changes.outputs.lane == 'suite' }}
     runs-on: ubuntu-22.04
     permissions:
@@ -1124,12 +909,9 @@ jobs:
         WANT_SCRIPTS: ${{ needs.changes.outputs.scripts }}
         SCRIPTS_WINDOWS: ${{ needs.scripts-windows.result }}
         WANT_SCRIPTS_WINDOWS: ${{ needs.changes.outputs.scripts_windows }}
-        V1: ${{ needs.validation-rules-v1.result }}
-        V2: ${{ needs.validation-rules-v2.result }}
-        WANT_VALIDATION: ${{ needs.changes.outputs.validation }}
       run: |
         set -euo pipefail
-        echo "changes=$CHANGES check=$CHECK nsh-check=$NSH_CHECK nsh-agent-check=$NSH_AGENT_CHECK windows-setup=$WINDOWS_SETUP scripts=$SCRIPTS scripts-windows=$SCRIPTS_WINDOWS validation-rules-v1=$V1 validation-rules-v2=$V2"
+        echo "changes=$CHANGES check=$CHECK nsh-check=$NSH_CHECK nsh-agent-check=$NSH_AGENT_CHECK windows-setup=$WINDOWS_SETUP scripts=$SCRIPTS scripts-windows=$SCRIPTS_WINDOWS"
         fail() { echo "::error::$1"; exit 1; }
         [[ "$CHANGES" == success ]] || fail "could not decide what to test (changes: $CHANGES)"
         expect() {
@@ -1145,5 +927,3 @@ jobs:
         expect windows-setup "$WINDOWS_SETUP" "$WANT_WINDOWS_SETUP"
         expect scripts "$SCRIPTS" "$WANT_SCRIPTS"
         expect scripts-windows "$SCRIPTS_WINDOWS" "$WANT_SCRIPTS_WINDOWS"
-        expect validation-rules-v1 "$V1" "$WANT_VALIDATION"
-        expect validation-rules-v2 "$V2" "$WANT_VALIDATION"

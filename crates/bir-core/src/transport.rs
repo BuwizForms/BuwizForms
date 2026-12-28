@@ -139,12 +139,13 @@ impl TransportError {
         }
     }
 
-    /// How a failure to open the session, before any claim, leaves the queued return: a hold is not a try; anything
-    /// else is a failed try, as it always was.
+    /// How a failure to open the session, before any claim, leaves the queued return: a hold is not a try, a refusal
+    /// goes back to Draft; anything else is a failed try.
     pub(crate) fn before_claim(&self) -> crate::forms::queueable::NoReceipt {
         use crate::forms::queueable::NoReceipt;
         match self {
             Self::RelayHeld { wait_until, .. } => NoReceipt::Held { until: *wait_until },
+            Self::Refused(_) => NoReceipt::Refused,
             _ => NoReceipt::Failed,
         }
     }

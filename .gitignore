@@ -79,10 +79,6 @@ test_errors.txt
 *.py[cod]
 /.ruff_cache/
 
-# Validation codegen transaction leftovers
-/crates/bir-rules/src/generated.bir-rules-codegen-backup-*/
-/crates/bir-rules/src/generated.bir-rules-codegen-staging-*/
-
 # One-off scratch files
 scratch*.js
 scratch*.rs
@@ -110,18 +106,12 @@ node_modules/
 
 # Private agent configuration and internal research: stowed, not published.
 # These stay on disk so local tooling keeps working; they are tracked in the
-# stow repository instead. Build-critical files formerly under docs/ and
-# .codex/ now live in schemas/validation-rules/, scripts/reference/ and
-# rules/agent-boundaries/ (see .stow-README.md).
+# stow repository instead.
 #
-# Published on purpose: the root AGENTS.md and CLAUDE.md, and the skill
-# .claude/skills/nsh-form-port. A person's own additions go in
+# Published on purpose: the root AGENTS.md and CLAUDE.md. A person's own additions go in
 # AGENTS.local.md / CLAUDE.local.md, never committed here; the .crew/ and
 # crew.local.ini a checkout may still hold are private too.
 /.claude/*
-!/.claude/skills/
-/.claude/skills/*
-!/.claude/skills/nsh-form-port/
 /.devin/
 /.codex/
 /.crew/
@@ -143,14 +133,7 @@ node_modules/
 *.p8
 .archives
 
-# Regenerable intermediates from a local formgen run. Generated/corrected HTML
-# and tools/formgen live in hexuria/buwiz-forms-html. This product repo keeps
-# only html-frozen/ for fill/print.
 /build/
-/forms/
-/forms-corrected/
-/forms-corrected.manifest.json
-.ci-html/
 
 # NSH app (nsh/): its own cargo workspace keeps its lockfile; generated files stay out.
 !/nsh/Cargo.lock

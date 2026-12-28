@@ -1479,6 +1479,7 @@ mod tests {
             code: "too_many_feed_reads".into(),
             message: "wait".into(),
             retry_after: Some(now + chrono::Duration::seconds(42)),
+            named: true,
         };
         let reader = FakeFeed::new(true, vec![Err(limited)]);
         let outcome = sync(&reader, db.clone(), AccountConfirmationSyncCause::Open).await;
@@ -1536,6 +1537,7 @@ mod tests {
             code: "server_error".into(),
             message: "try later".into(),
             retry_after: None,
+            named: true,
         }
     }
 

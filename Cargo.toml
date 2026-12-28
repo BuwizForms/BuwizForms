@@ -6,11 +6,7 @@ members = [
     "crates/bir-core",
     "crates/bir-host-shim",
     "crates/bir-mcp",
-    "crates/bir-pdf-compare",
     "crates/bir-print",
-    "crates/bir-rules",
-    "crates/bir-rules-codegen",
-    "crates/bir-rules-platform",
     "crates/bir-sheet",
     "crates/bir-sheet-test-fixtures",
     "crates/bir-submit",
@@ -38,12 +34,10 @@ flate2 = { version = "1", default-features = false, features = ["zlib"] }
 # byte on every platform (system zlib versions differ).
 libz-sys = { version = "1", default-features = false, features = ["static", "libc"] }
 zeroize = { version = "1", features = ["derive"] }
-aes-gcm = "0.10"
 
 # Network
 tokio = { version = "1", features = ["full"] }
 reqwest = { version = "0.12", features = ["rustls-tls", "blocking"], default-features = false }
-rss = "2.0"
 pbkdf2 = { version = "0.12.2", default-features = false, features = ["hmac"] }
 russh = { version = "0.63", default-features = false, features = ["flate2", "ring"] }
 russh-sftp = "3.0"

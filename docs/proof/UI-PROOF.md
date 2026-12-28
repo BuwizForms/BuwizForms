@@ -27,7 +27,7 @@ Never record the maintainer's own screen: a system recording captures whatever e
 
 ## Print proofs
 
-Render print proofs through the app's own print path (`crates/bir-app-api/src/native_print.rs`), never from the reference sheets in `html-frozen/`: they are not what the filer prints. Use the demo taxpayer and invented values only.
+Render print proofs through the app's own print path (`crates/bir-app-api/src/native_print.rs`): it is what the filer prints. Use the demo taxpayer and invented values only.
 
 ## The acceptance rule for a proof
 

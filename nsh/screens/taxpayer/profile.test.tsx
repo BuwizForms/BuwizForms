@@ -164,6 +164,40 @@ test("desktop: a branch follows the head office until switched off, and its code
   expect(app.texts()).toContain("081");
 });
 
+const merged = (dropped: string, kept: string) => ({ kind: "merge", dropped, kept, reason: null });
+const NOTICES = {
+  "00000": {
+    phone: merged("0281110000", "0282220000"),
+    email: merged("typed@example.com", "kept@example.com"),
+    zip_code: { kind: "refused", dropped: null, kept: null, reason: "Type a ZIP code of 4 digits." },
+  },
+  "00001": { phone: merged("0321110000", "0322220000"), email: merged("cebu-typed@example.com", "cebu-kept@example.com") },
+};
+
+test("desktop: Use what you typed answers its own notice only, and the other notices stay", async () => {
+  const app = await desk({ detailsNotices: NOTICES });
+  await app.waitFor("id:tp-account-merge-phone");
+  await app.press("id:tp-account-merge-use-mine-phone");
+  await app.waitFor("id:tp-account-merge-phone", { state: "gone" });
+  expect(app.shows("id:tp-account-merge-email")).toBe(true);
+  expect(app.shows("id:tp-account-merge-use-mine-email")).toBe(true);
+  expect(app.shows("id:tp-account-refused-zip_code")).toBe(true);
+  expect(app.texts().filter((t) => t.startsWith("details "))).toEqual(["details put back 00012345300000 phone"]);
+});
+
+test("desktop: after a change of branch the notice buttons write to the branch that is shown", async () => {
+  const app = await desk({ branch: true, detailsNotices: NOTICES });
+  await app.waitFor("text:Your account kept Phone as 0282220000. You typed 0281110000.");
+  await app.press("id:context-pill");
+  await app.press("id:panel-branch-00001");
+  await app.waitFor("text:Your account kept Phone as 0322220000. You typed 0321110000.");
+  await app.press("id:tp-account-merge-use-mine-phone");
+  await app.waitFor("id:tp-account-merge-phone", { state: "gone" });
+  await app.press("id:tp-account-notice-dismiss");
+  await app.waitFor("id:tp-account-merge-email", { state: "gone" });
+  expect(app.texts().filter((t) => t.startsWith("details "))).toEqual(["details put back 00012345300001 phone", "details seen 00012345300001"]);
+});
+
 test("desktop: a fact row sets the year's EOPT tier, and Save as a setup asks for a name", async () => {
   const app = await desk();
   await app.waitFor("id:tp-fact-eopt_tier");

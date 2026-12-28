@@ -45,9 +45,7 @@ That one command:
 
 1. writes the version into every manifest listed above, or into none of them if one is not as expected;
 2. refreshes both lock files;
-3. regenerates `crates/bir-rules/src/generated/manifest.json`, which carries the generator's version, and runs the
-   rules check (CI's `validation-rules-v2` job fails on a stale manifest);
-4. lists the tests that still spell out the old version, so they can be changed in the same commit. The app's own
+3. lists the tests that still spell out the old version, so they can be changed in the same commit. The app's own
    tests compare the running version with a written one in a few places.
 
 If any step fails, every file is put back as it was.

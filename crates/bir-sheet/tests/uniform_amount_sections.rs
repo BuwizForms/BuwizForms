@@ -29,7 +29,7 @@ fn demo_profile() -> TaxpayerProfile {
 }
 
 /// The cells of 1701 Part VII column A (items 1..=10) and column B, in item
-/// order, from html-frozen/1701-2018/writer-cells.json peso_joins.
+/// order, from the peso joins of sheets/1701-2018.json.
 const PART7_A: [&str; 10] = [
     "p4c66", "p4c69", "p4c72", "p4c75", "p4c78", "p4c81", "p4c84", "p4c87", "p4c90", "p4c93",
 ];

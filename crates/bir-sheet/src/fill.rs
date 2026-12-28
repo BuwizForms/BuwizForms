@@ -1,4 +1,4 @@
-//! SheetData -> FilledSheet print fill, ported from the frozen-HTML oracle.
+//! SheetData -> FilledSheet print fill.
 //!
 //! The fill consumes only committed sheet data and the writer map. Overflow
 //! continuation and band rows are generated through the flow-strip seam;
@@ -4852,7 +4852,7 @@ fn raw_cell_id_key(key: &str) -> bool {
     key.as_bytes().first() == Some(&b'p') && key[1..].contains('c')
 }
 
-// Helpers mechanically ported from the frozen-HTML oracle.
+// Helpers of the fill.
 
 fn group_thousands(digits: &str) -> String {
     let trimmed = digits.trim_start_matches('0');
@@ -9549,3 +9549,6 @@ mod one_line_tests {
         assert!(texts_seen > 100_000, "{texts_seen} texts");
     }
 }
+
+#[cfg(test)]
+mod names_tests;

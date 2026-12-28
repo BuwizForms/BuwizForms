@@ -28,7 +28,7 @@ class SetReleaseVersionTests(unittest.TestCase):
             encoding="utf-8",
         )
         (root / "crates/bir-core/Cargo.toml").write_text(
-            '[dependencies]\nbir-rules = { path = "../bir-rules", version = "0.2.0" }\n',
+            '[dependencies]\nbir-submit = { path = "../bir-submit" }\n',
             encoding="utf-8",
         )
         (root / "crates/bir-print/Cargo.toml").write_text(
@@ -58,7 +58,7 @@ class SetReleaseVersionTests(unittest.TestCase):
             )
             self.assertEqual(
                 (root / "crates/bir-core/Cargo.toml").read_text(encoding="utf-8"),
-                '[dependencies]\nbir-rules = { path = "../bir-rules", version = "1.2.3" }\n',
+                '[dependencies]\nbir-submit = { path = "../bir-submit" }\n',
             )
             self.assertEqual(
                 (root / "crates/bir-print/Cargo.toml").read_text(encoding="utf-8"),
@@ -175,61 +175,6 @@ class SetReleaseVersionTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError) as failure:
                     update_version(root, "1.2.3")
             self.assertIn("../nsh checked out", str(failure.exception))
-            for path, content in before.items():
-                self.assertEqual(path.read_bytes(), content, str(path))
-
-    def test_the_rules_manifest_is_regenerated_and_checked_after_the_lockfiles(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            self.write_tree(root)
-            (root / "crates/bir-rules-codegen").mkdir(parents=True)
-            (root / "crates/bir-rules-codegen/Cargo.toml").write_text("[package]\n", encoding="utf-8")
-            with mock.patch.object(_MODULE.subprocess, "run") as run:
-                run.return_value = subprocess.CompletedProcess([], 0)
-                update_version(root, "1.2.3")
-            commands = [call.args[0] for call in run.call_args_list]
-            self.assertEqual(
-                commands[-2:],
-                [
-                    ["cargo", "run", "--locked", "-p", "bir-rules-codegen", "--", "generate"],
-                    ["cargo", "run", "--locked", "-p", "bir-rules-codegen", "--", "check"],
-                ],
-            )
-            self.assertTrue(all(command[1] == "metadata" for command in commands[:-2]))
-
-    def test_a_tree_without_the_rules_generator_runs_no_generator(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            self.write_tree(root)
-            with mock.patch.object(_MODULE.subprocess, "run") as run:
-                run.return_value = subprocess.CompletedProcess([], 0)
-                update_version(root, "1.2.3")
-            self.assertTrue(all(call.args[0][1] == "metadata" for call in run.call_args_list))
-
-    def test_a_failed_rules_check_rolls_everything_back(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            self.write_tree(root)
-            (root / "crates/bir-rules-codegen").mkdir(parents=True)
-            (root / "crates/bir-rules-codegen/Cargo.toml").write_text("[package]\n", encoding="utf-8")
-            manifest = root / "crates/bir-rules/src/generated/manifest.json"
-            manifest.parent.mkdir(parents=True)
-            manifest.write_bytes(b'{"generator":{"version":"0.2.0"}}')
-            tracked = [root / "Cargo.toml", root / "nsh/nsh.json", manifest]
-            before = {path: path.read_bytes() for path in tracked}
-
-            def fail_on_check(command, **_kwargs):
-                if command[:2] == ["cargo", "run"] and command[-1] == "generate":
-                    manifest.write_bytes(b'{"generator":{"version":"1.2.3"}}')
-                if command[:2] == ["cargo", "run"] and command[-1] == "check":
-                    return subprocess.CompletedProcess([], 1, stderr="noise\nrules check failed: digest")
-                return subprocess.CompletedProcess([], 0)
-
-            with mock.patch.object(_MODULE.subprocess, "run") as run:
-                run.side_effect = fail_on_check
-                with self.assertRaises(RuntimeError) as failure:
-                    update_version(root, "1.2.3")
-            self.assertIn("bir-rules-codegen check failed: rules check failed: digest", str(failure.exception))
             for path, content in before.items():
                 self.assertEqual(path.read_bytes(), content, str(path))
 

@@ -1,9 +1,9 @@
 # TIN and ATC cells: the text joins (sheet, writer key) that print as identifiers,
-# never shortened on the page (frozen_html.rs is_identifier_cell): every
-# writer-cells.json join (268 on 41 sheets) plus the print's own SHEET_JOINS
+# never shortened on the page (bir-sheet fill.rs): every
+# join of the sheets (268 on 41 sheets) plus the print's own SHEET_JOINS
 # (2550M's four TIN parts), 272 in all. The rendered parity test reads these
-# whole from the page; bir-print's identifier_classing_matches_the_pinned_list
-# fails if the print classes any other set.
+# whole from the page; bir-sheet's fill/names_tests.rs fails
+# if the print classes any other set.
 0605-1999	txtATCCode
 1600-pt-2018	frm1600PT:txtPg1TIN1
 1600-pt-2018	frm1600PT:txtPg1TIN2

@@ -16,7 +16,7 @@ samples in total, 0 forms marked `release_ready`.
   app would upload. These files are `crates/bir-core/tests/sample-payloads/*.official.xml`.
   `sample_payloads_test` fails if our plaintext differs by one byte.
 - The official `Encrypt.exe` (sha256 `429337f4...4d2c`, same from 7.9.6.0
-  to 7.9.6.2.1) was run under emulation on each `*.plain.xml`. The test pins the
+  to 7.9.6.2.1) was run under emulation on each `*.official.xml`. The test pins the
   SHA-256 of that output and requires our `compress_and_encrypt` to match it.
   The helper that computes the pin, `handover/tools/official_encrypt_sha.py`
   (a unicorn emulation of `Encrypt.exe`), lives on the `handover/forms-push-2026-10-11`
@@ -35,7 +35,7 @@ Columns:
   The form type is the official `formType` and PROD SFTP folder name.
 - **Queue** is the registry's `queue_submission` flag. "no" means the form
   cannot be queued (see below).
-- **Printed sheet** is the form slug (also the folder name under `html-frozen/` for reference comparisons in tests).
+- **Printed sheet** is the form slug, the name of its file in `sheets/`.
 
 | Code | Name | Revision | Form type | Queue | Official samples | Printed sheet |
 |---|---|---|---|---|---|---|
@@ -124,30 +124,44 @@ commit `fe86f57d`).
   flags.
 - There is no fallback renderer. A form that cannot print stays blocked with a
   diagnostic instead of switching to another document engine.
-- `packages/form-specs/form-migration-status.json` and
-  `form-release-evidence.json` are older than the registry. The migration file
-  lists 10 forms and was last changed on 19 July 2026. Do not read them as the
-  current list.
 
-## Native sheet printing and the reference sheets
+## Native sheet printing
 
-Shipped builds render print preview, PDF export, and system printing natively
-through `crates/bir-sheet/` (`PrintState -> filled_for -> layout -> PageOps /
+Print preview, PDF export and system printing are drawn natively by
+`crates/bir-sheet/` (`PrintState -> filled_for -> layout -> PageOps /
 write_pdf / raster`), validated and stamped by `crates/bir-print::pdf_output`.
-Shipped binaries do not embed `html-frozen/`.
 
-The committed reference sheets in `html-frozen/` (one folder per form, listed in
-`html-frozen/inventory.json`) remain in the repository for tests:
+### Correcting a form's layout
 
-- Under `test` or `feature = "print-oracle"`, `bir-print` fills catalog-stamped
-  TIN/branch `name=` inputs and `writer-cells.json` cells from
-  `to_bir_field_map()` (upper-casing letter combs on the fill path only;
-  profile and database values stay as stored).
-- CI runs `freeze_html.py --verify` and `stamp_frozen_names.py --check-all`
-  against `hexuria/buwiz-forms-html` to keep the oracle inputs valid.
-- Official PDFs are calibration evidence only. They are not used to print.
-- Platform print details are in [macOS](platforms/macos.md),
-  [Windows](platforms/windows.md) and [Linux](platforms/linux.md).
+1. Change `sheets/<form>.json`. It holds each page's lines, captions and boxes
+   in points, and which key prints in which box. The crate's build and
+   `validate_sheet` refuse a sheet that does not hold together.
+2. Run `BIR_SHEET_DIGEST_UPDATE=1 cargo test -p bir-sheet --test
+   sheet_inventory`: it writes the sheet's new digest, and names a box, key or
+   band that was lost.
+3. Run `cargo test -p bir-sheet`. `golden_fill.rs` compares what 325 sample
+   returns print with `tests/golden/` and names each box that differs;
+   `ops.rs` and its tests hold line weights, comb marks, corners and text
+   inside its box on every page of all 44 forms.
+4. Official PDFs are used to compare by eye. They are not used to print.
+
+### Rules every sheet keeps
+
+- One drawing for all forms: preview, PDF and printer paint the same `PageOps`.
+  A form that needs something new gets it in `crates/bir-sheet`, for every
+  form; a form's own wording or rounding belongs in its fill, never in
+  `SheetCanvas.tsx`.
+- Everything is measured in points (1/72 inch). Only `SheetCanvas.tsx` turns
+  points into screen units (`SHEET_PT`).
+- The paper stays white and the print keeps its colours in both app themes.
+- The boxes of a comb are places for characters inside one field, not fields.
+- Rows come from the form and are checked there. The sheet prints the rows it
+  is given and never adds, drops or shortens one by itself.
+- A printed box takes part in the form guide only when its key leads to a row
+  of the form page. `focusBridge.ts` says how boxes light up together.
+
+Platform print details are in [macOS](platforms/macos.md),
+[Windows](platforms/windows.md) and [Linux](platforms/linux.md).
 
 ## Unverified
 
