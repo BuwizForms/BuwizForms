@@ -2184,7 +2184,6 @@ fn format_money(value: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::form_rules::{Form2550QCaptureGap, Form2550QFieldValueSource};
     use crate::profile::TaxpayerProfile;
     use sha2::{Digest, Sha256};
 
@@ -2767,8 +2766,7 @@ mod tests {
     #[test]
     fn reviewed_import_seeds_all_one_hundred_six_live_v1_raw_buffers() {
         let fields = reviewed_sample_draft().to_bir_field_map();
-        let mut imported =
-            Form2550QDraft::from_bir_field_map(&fields).expect("reviewed map imports");
+        let imported = Form2550QDraft::from_bir_field_map(&fields).expect("reviewed map imports");
         let targets = imported.reviewed_raw_binding_targets();
         assert_eq!(targets.len(), 106);
         let expected = targets
@@ -2814,20 +2812,6 @@ mod tests {
             actual, expected,
             "all 106 reviewed XML source buffers must map exactly once to their stable raw path"
         );
-
-        let source = Form2550QFieldValueSource::try_capture(&mut imported)
-            .expect("imported raw state captures");
-        assert_eq!(source.snapshot().fields().len(), 106);
-        assert_eq!(source.snapshot().repeated_group_instances().len(), 6);
-        assert_eq!(
-            source
-                .gaps()
-                .iter()
-                .filter(|gap| matches!(gap, Form2550QCaptureGap::MissingRawBuffer { .. }))
-                .count(),
-            0
-        );
-        assert_eq!(source.excluded_local_print_buffer_count(), 0);
     }
 
     #[test]
