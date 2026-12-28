@@ -35,7 +35,7 @@ Columns:
   The form type is the official `formType` and PROD SFTP folder name.
 - **Queue** is the registry's `queue_submission` flag. "no" means the form
   cannot be queued (see below).
-- **Printed sheet** is the form slug (also the folder name under `html-frozen/` for `print-oracle` reference comparisons).
+- **Printed sheet** is the form slug (also the folder name under `html-frozen/` for reference comparisons in tests).
 
 | Code | Name | Revision | Form type | Queue | Official samples | Printed sheet |
 |---|---|---|---|---|---|---|
@@ -129,7 +129,7 @@ commit `fe86f57d`).
   lists 10 forms and was last changed on 19 July 2026. Do not read them as the
   current list.
 
-## Native sheet printing and the `print-oracle` reference
+## Native sheet printing and the reference sheets
 
 Shipped builds render print preview, PDF export, and system printing natively
 through `crates/bir-sheet/` (`PrintState -> filled_for -> layout -> PageOps /
@@ -137,8 +137,7 @@ write_pdf / raster`), validated and stamped by `crates/bir-print::pdf_output`.
 Shipped binaries do not embed `html-frozen/`.
 
 The committed reference sheets in `html-frozen/` (one folder per form, listed in
-`html-frozen/inventory.json`) remain in the repository for tests and the
-`--features print-oracle` dev comparison tool:
+`html-frozen/inventory.json`) remain in the repository for tests:
 
 - Under `test` or `feature = "print-oracle"`, `bir-print` fills catalog-stamped
   TIN/branch `name=` inputs and `writer-cells.json` cells from
