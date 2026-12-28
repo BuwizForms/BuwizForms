@@ -103,7 +103,11 @@ impl Check<'_> {
                 .collect();
             feed.next = page.next.or(feed.next);
             changed |= self.with_db(|db| {
-                db.store_filings(self.server_url, self.account_key, &feed, &filings)
+                if page.from_start {
+                    db.replace_filings(self.server_url, self.account_key, &feed, &filings)
+                } else {
+                    db.store_filings(self.server_url, self.account_key, &feed, &filings)
+                }
             })?;
             if !page.more || stuck {
                 break;
@@ -191,6 +195,7 @@ mod tests {
             filings: filings.collect(),
             next: Some(next.into()),
             more,
+            from_start: false,
         }
     }
 
@@ -302,6 +307,33 @@ mod tests {
         check(&server, &db).await;
         assert_eq!(server.asked(), ["filings c1", "tins", "filings -"]);
         assert_eq!(kept(&db).len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_page_from_the_start_replaces_what_was_held_and_the_next_ones_add_to_it() {
+        let (filed, row) = (FilingState::Filed, "profile-1");
+        let server = Server::new(vec![Ok(Some(page(
+            row,
+            &[("f-1", filed), ("f-2", filed)],
+            "c1",
+            false,
+        )))]);
+        let db = device();
+        check(&server, &db).await;
+        assert_eq!(kept(&db).len(), 2);
+
+        let whole = FilingPage {
+            from_start: true,
+            ..page(row, &[("f-2", filed)], "d1", true)
+        };
+        server.answer(vec![
+            Ok(Some(whole)),
+            Ok(Some(page(row, &[("f-3", filed)], "d2", false))),
+        ]);
+        server.asked();
+        check(&server, &db).await;
+        assert_eq!(server.asked(), ["filings c1", "tins", "filings d1"]);
+        assert_eq!(kept(&db), [("f-2".into(), filed), ("f-3".into(), filed)]);
     }
 
     #[tokio::test]

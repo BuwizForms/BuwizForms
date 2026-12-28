@@ -2618,7 +2618,8 @@ fn filings(r: &Request, state: &mut State, query: &HashMap<String, String>) -> R
     let next = from + page.len();
     json_response(
         200,
-        json!({"filings": page, "next": next.to_string(), "more": next < own.len()}),
+        json!({"filings": page, "next": next.to_string(), "more": next < own.len(),
+               "from_start": from == 0}),
     )
 }
 

@@ -109,6 +109,9 @@ pub struct FilingPage {
     /// Where the next read begins.
     pub next: Option<String>,
     pub more: bool,
+    /// This page and the ones after it are the whole record: they replace
+    /// what was held before.
+    pub from_start: bool,
 }
 
 #[derive(Deserialize)]
@@ -201,6 +204,7 @@ fn parse_page(body: Value) -> Option<FilingPage> {
         filings,
         next: body["next"].as_str().map(str::to_owned),
         more: body["more"].as_bool().unwrap_or(false),
+        from_start: body["from_start"].as_bool().unwrap_or(false),
     })
 }
 
@@ -218,13 +222,14 @@ mod tests {
     #[test]
     fn a_page_is_read_and_a_new_state_is_never_not_filed() {
         let page = parse_page(json!({
-            "filings": [entry("filed"), entry("looked_at"), {"id": 5}], "next": "c-1", "more": true
+            "filings": [entry("filed"), entry("looked_at"), {"id": 5}], "next": "c-1", "more": true,
+            "from_start": true
         }))
         .unwrap();
         let states: Vec<FilingState> = page.filings.iter().map(|filing| filing.state).collect();
         assert_eq!(states, [FilingState::Filed, FilingState::Unknown]);
         assert_eq!(page.next.as_deref(), Some("c-1"));
-        assert!(page.more);
+        assert!(page.more && page.from_start);
         assert_eq!(page.filings[0].by, FiledBy::You);
     }
 

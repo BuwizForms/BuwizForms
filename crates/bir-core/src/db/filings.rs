@@ -88,8 +88,38 @@ impl Database {
         feed: &FilingFeed,
         filings: &[AccountFiling],
     ) -> Result<bool, DbError> {
+        self.keep_filings(server_url, account_key, feed, filings, false)
+    }
+
+    /// The first page of the whole record: what was held of the account before
+    /// it leaves this device in the same commit. The pages after it go to
+    /// [`Self::store_filings`].
+    pub fn replace_filings(
+        &self,
+        server_url: &str,
+        account_key: &str,
+        feed: &FilingFeed,
+        filings: &[AccountFiling],
+    ) -> Result<bool, DbError> {
+        self.keep_filings(server_url, account_key, feed, filings, true)
+    }
+
+    fn keep_filings(
+        &self,
+        server_url: &str,
+        account_key: &str,
+        feed: &FilingFeed,
+        filings: &[AccountFiling],
+        replace: bool,
+    ) -> Result<bool, DbError> {
         let tx = self.conn.unchecked_transaction()?;
         let mut changed = false;
+        if replace {
+            changed |= tx.execute(
+                "DELETE FROM account_filings WHERE server_url = ?1 AND account_key = ?2",
+                params![server_url, account_key],
+            )? > 0;
+        }
         for AccountFiling { tin, filing } in filings {
             changed |= tx.execute(
                 &format!(
