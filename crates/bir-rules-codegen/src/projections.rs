@@ -78,7 +78,7 @@ const RUNTIME_CONTROL_INVENTORY_PATH: &str =
 const V1_FIELDS_PATH: &str = "rules/forms/2550q-v2024/fields.json";
 /// Read as text, not as structure: the projector's raw/derived split is exactly
 /// "does the core adapter mention this control id as a quoted string literal".
-const CORE_ADAPTER_PATH: &str = "crates/bir-core/src/form_rules/form_2550q.rs";
+const CORE_ADAPTER_PATH: &str = "crates/bir-core/src/forms/form_2550q_raw.rs";
 
 const PROJECTION_SOURCE_ID: &str = "candidate-static-surface-projection-review";
 const RAW_LEXICAL_LOCATOR: &str = "#raw-lexical-controls";
