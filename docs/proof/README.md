@@ -9,7 +9,7 @@ scripts:
 | `814/mshta-rounding.md` | the rounding tests of `bir-core` and `tools/official-xml` |
 
 Pictures, recordings and reports of a proof are posted on its pull request, from a throw-away branch that is
-never merged (`crew/playbooks/ui-proof.md`).
+never merged ([`UI-PROOF.md`](UI-PROOF.md)).
 
 ## Earlier proof media and reports, in git history
 

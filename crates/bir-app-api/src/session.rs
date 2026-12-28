@@ -433,7 +433,7 @@ fn wait_for_closing_worker_waiter() {
 
 /// close_phase_locked: the always-half of the close, under SESSION (F2) — the epoch, the gate
 /// locked, practice off, the room out, the room path None, the phase SignedOut. The OWNER-ENDING
-/// half — the OAuth listeners and the TIN cache invalidated under SESSION, the worker taken, and
+/// half — the TIN cache invalidated under SESSION, the worker taken, and
 /// forget_device owing a run outside it — is decided by the kind and the previous owner.
 fn close_locked(
     session: &mut Session,
@@ -470,7 +470,7 @@ fn close_locked(
     crate::agent::clear_installed_command_queue();
     // The owner-ending steps run when the owner really ends. When the phase never left
     // SignedOut, the cache the close just cleared is the evidence the owner existed at all;
-    // without it the forget, the TIN invalidate and the listeners would never run on a real
+    // without it the forget, and the TIN invalidate would never run on a real
     // sign-out: the F2 safety regression.
     let owner_ended = match (&previous, kind) {
         (None, CloseKind::OwnerEnds) => cache_key.is_some(),
@@ -479,7 +479,6 @@ fn close_locked(
         (Some(previous), CloseKind::ReplacedBy(new)) => owner_key_of(previous) != owner_key_of(new),
     };
     if owner_ended {
-        bir_core::email::cancel_oauth_listeners();
         // N3: invalidate only an EXISTING submitter — constructing one here, under SESSION,
         // would read the install id, the platform store and the device-key gate inside the
         // machine's lock. No submitter built means no TIN cache exists to invalidate.

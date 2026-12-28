@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "Committed sheet data, filled sheets and print geometry for eBIRForms."
-repository = "https://github.com/eBIRForms/eBIRForms"
+repository = "https://github.com/BuwizForms/BuwizForms"
 build = "build.rs"
 
 [dependencies]

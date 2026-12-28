@@ -4,11 +4,7 @@ version = "1.0.3"
 edition = "2021"
 license.workspace = true
 description = "Validation and stamping of the PDFs Buwiz Forms prints."
-repository = "https://github.com/eBIRForms/eBIRForms"
-
-[features]
-# No default: the shipped NSH app and bir-cli use plain SQLite.
-sqlcipher = ["bir-core/sqlcipher"]
+repository = "https://github.com/BuwizForms/BuwizForms"
 
 [dependencies]
 bir-core = { path = "../bir-core", version = "1.0.3", default-features = false }

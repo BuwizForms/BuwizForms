@@ -176,7 +176,7 @@ impl Database {
         let tx = self.conn.unchecked_transaction()?;
         execute_replace_per_year_forms(&tx, tin, year, set)?;
         tx.commit()?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(())
     }
 
@@ -216,7 +216,7 @@ impl Database {
             "DELETE FROM per_year_forms WHERE tin = ?1 AND taxable_year = ?2",
             params![tin, year],
         )?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(())
     }
 }

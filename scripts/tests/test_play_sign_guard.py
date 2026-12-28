@@ -66,17 +66,10 @@ class GuardTests(unittest.TestCase):
             problems = sign.guard(bundle, env={})
             self.assertTrue(any("versionCode" in p or "version" in p for p in problems))
 
-    def test_the_gmail_rule_is_the_bundles_own(self):
+    def test_the_bundle_play_bundle_wrote_may_be_signed(self):
         with tempfile.TemporaryDirectory() as tmp:
             bundle = Path(tmp) / "eBIRForms-Android-1.0.0-27.aab"
-            # A bundle without the client signs without STORE_GMAIL in the caller's environment.
             write_unsigned_ready_bundle(bundle)
-            self.assertEqual(sign.guard(bundle), [])
-            self.assertFalse(sign.carries_gmail(bundle))
-            # A bundle carrying the client signs too: the check reads the Gmail half from the bundle itself,
-            # so plain `just play-sign` after `STORE_GMAIL=1 just play-bundle` does not refuse it.
-            write_unsigned_ready_bundle(bundle, library=RELEASE_LIBRARY + b"x.apps.googleusercontent.com\0")
-            self.assertTrue(sign.carries_gmail(bundle))
             self.assertEqual(sign.guard(bundle), [])
 
 

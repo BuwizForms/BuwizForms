@@ -306,8 +306,8 @@ pub fn held_trigger_date(form_code: &str, draft: &Value) -> Option<NaiveDate> {
 }
 
 /// The deadline overrides a return's Calendar row is resolved with
-/// (decision P5-9: one definition for the Home and Calendar feed, the
-/// Google Calendar sync and the penalty clock): the stored global ones,
+/// (decision P5-9: one definition for the Home and Calendar feed and the
+/// penalty clock): the stored global ones,
 /// then the profile's own, for every year of its Forms Set when the form is
 /// as needed (its event can fall in any of them), else for the return's
 /// taxable year.
@@ -364,8 +364,7 @@ pub struct DatedEventReturn {
 /// Every saved as-needed return of `tin`, whatever its taxable year, that
 /// holds an entered trigger date, with its due date
 /// ([`DeadlineResolver::event_deadline`]: `overrides` applied, banking days
-/// counted on `working`). What Home, the Calendar and the Google Calendar
-/// sync list as dated as-needed rows.
+/// counted on `working`). What Home and the Calendar list as dated as-needed rows.
 pub fn dated_event_returns(
     db: &crate::db::Database,
     tin: &str,

@@ -1,85 +1,27 @@
-//! SFTP transport for submitting encrypted returns to BIR servers.
+//! Where a queued return is sent, and the SFTP transport for the local mocks.
 //!
-//! Official Offline eBIRForms 7.9.6.x no longer uses the historical FTP
-//! gateway. The current client:
-//!
-//! 1. Asks `tinDispatcherSFTP.php` for encrypted SFTP connection fields.
-//! 2. Decrypts those fields with AES-256-CBC / PBKDF2-HMAC-SHA1.
-//! 3. Uploads the already-encrypted IAF file through WinSCP.NET SFTP.
-//!
-//! This module reproduces that protocol with credentials supplied at runtime.
-//! It does not embed live BIR passwords.
-//!
-//! **No build that ships can file this way.** The dispatcher client is compiled
-//! only with the `direct-bir` cargo feature, which the app never enables, and
-//! without it an SFTP session opens only to a loopback address (the local mock
-//! BIR). Such a build answers [`sending_unavailable`] where it would have gone
-//! to the dispatcher: the queue leaves its returns alone and the app refuses to
-//! queue new ones.
+//! A release build sends through the Buwiz relay ([`crate::relay`]). Everything
+//! else here is for development: a dry run, the local mock relay, and an SFTP
+//! session to the local mock BIR (`just mock-bir`), which opens only to a
+//! loopback address. A development build with none of these has nowhere to send
+//! and answers [`sending_unavailable`]: the queue leaves its returns alone.
 
-#[cfg(any(test, feature = "direct-bir"))]
-use aes::Aes256;
-#[cfg(any(test, feature = "direct-bir"))]
-use aes::cipher::block_padding::Pkcs7;
-#[cfg(any(test, feature = "direct-bir"))]
-use cbc::cipher::{BlockDecryptMut, BlockEncryptMut, KeyIvInit};
-#[cfg(any(test, feature = "direct-bir"))]
-use pbkdf2::pbkdf2_hmac;
-#[cfg(any(test, feature = "direct-bir"))]
-use rand::RngExt;
-#[cfg(feature = "direct-bir")]
-use reqwest::Client;
 use russh::Disconnect;
 use russh::client::{self, Handle};
 use russh::keys::PublicKeyOrCertificate;
 use russh_sftp::client::SftpSession;
 use russh_sftp::protocol::OpenFlags;
-#[cfg(any(test, feature = "direct-bir"))]
-use serde::Deserialize;
-#[cfg(any(test, feature = "direct-bir"))]
-use sha1::Sha1;
 use sha2::{Digest, Sha256};
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-#[cfg(feature = "direct-bir")]
-use std::time::Duration;
 use tokio::io::AsyncWriteExt;
 use tracing::{info, warn};
 use zeroize::Zeroizing;
 
-#[cfg(any(test, feature = "direct-bir"))]
-const DISPATCHER_PRIMARY: &str = "http://birgovph.com/tinDispatcherSFTP.php";
-#[cfg(any(test, feature = "direct-bir"))]
-const DISPATCHER_BACKUP: &str = "http://ws2.birgovph.com/tinDispatcherSFTP.php";
-#[cfg(feature = "direct-bir")]
-const DISPATCHER_HTTPS_TIMEOUT: Duration = Duration::from_secs(4);
-#[cfg(feature = "direct-bir")]
-const DISPATCHER_CLIENT_VERSION: &str = "7.9.6.0";
-/// Passphrase used by official `ebfSFTP.exe` to unwrap dispatcher ciphertext.
-/// This is a protocol constant present in every 7.9.6 install, not a taxpayer secret.
-/// It stays in this file: buwiz-com's `deploy/ec2/bir-env-from-forms.sh` reads it from here.
-#[cfg(any(test, feature = "direct-bir"))]
-const DISPATCHER_WRAP_PASSPHRASE: &str = "Carlo*TSSD2!018";
-#[cfg(any(test, feature = "direct-bir"))]
-const PBKDF2_ROUNDS: u32 = 100_000;
-#[cfg(any(test, feature = "direct-bir"))]
-const SALT_LEN: usize = 32;
-#[cfg(any(test, feature = "direct-bir"))]
-const IV_LEN: usize = 16;
-#[cfg(any(test, feature = "direct-bir"))]
-const KEY_LEN: usize = 32;
-
-#[cfg(any(test, feature = "direct-bir"))]
-type Aes256CbcEnc = cbc::Encryptor<Aes256>;
-#[cfg(any(test, feature = "direct-bir"))]
-type Aes256CbcDec = cbc::Decryptor<Aes256>;
-
 #[derive(Debug)]
 pub enum TransportError {
     Sftp(String),
-    Dispatcher(String),
-    Crypto(String),
     Io(std::io::Error),
     Http(String),
     Ssh(String),
@@ -132,8 +74,6 @@ impl TransportError {
     pub(crate) fn unmasked_text(&self) -> String {
         match self {
             Self::Sftp(detail) => format!("SFTP error: {detail}"),
-            Self::Dispatcher(detail) => format!("dispatcher error: {detail}"),
-            Self::Crypto(detail) => format!("credential unwrap failed: {detail}"),
             Self::Io(error) => format!("IO error: {error}"),
             Self::Http(detail) => format!("HTTP error: {detail}"),
             Self::Ssh(detail) => format!("SSH error: {detail}"),
@@ -214,8 +154,6 @@ impl TransportError {
         match self {
             Self::Sftp(_) => "sftp",
             Self::Ssh(_) => "ssh",
-            Self::Dispatcher(_) => "dispatcher",
-            Self::Crypto(_) => "crypto",
             Self::Http(_) => "http",
             Self::Io(_) => "io",
             Self::Config(_) => "config",
@@ -242,7 +180,7 @@ impl From<russh_sftp::client::error::Error> for TransportError {
     }
 }
 
-/// Runtime SFTP endpoint. Live BIR values come from the dispatcher; tests use placeholders.
+/// Runtime SFTP endpoint: `BIR_SFTP_*`, or the Dev Mode panel's test server.
 #[derive(Debug, Clone)]
 pub struct SftpEndpoint {
     pub host: String,
@@ -260,12 +198,10 @@ impl SftpEndpoint {
     }
 }
 
-/// SSH host-key policy. Official dispatcher matches ebfSFTP's accept-any.
-/// Lab `BIR_SFTP_*` must pin a SHA-256 fingerprint or set
+/// SSH host-key policy. `BIR_SFTP_*` must pin a SHA-256 fingerprint or set
 /// `BIR_SFTP_ACCEPT_ANY_HOST_KEY=1`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HostKeyPolicy {
-    AcceptAnyOfficial,
     AcceptAnyLab,
     PinnedSha256(String),
 }
@@ -275,7 +211,6 @@ pub enum HostKeyPolicy {
 pub enum SftpEndpointSource {
     DryRun,
     Env,
-    Dispatcher,
     /// The local mock relay ([`RELAY_URL_ENV`], loopback only; docs/relay.md).
     Relay,
     /// The Buwiz relay ([`crate::relay`]): the return goes to the BIR through Buwiz's server.
@@ -287,7 +222,6 @@ impl SftpEndpointSource {
         match self {
             Self::DryRun => "dry-run",
             Self::Env => "env",
-            Self::Dispatcher => "dispatcher",
             Self::Relay => "relay",
             Self::Buwiz => "buwiz",
         }
@@ -525,7 +459,7 @@ pub(crate) struct SftpDryRunInputs {
 
 /// Dry run when a test/dry flag forces it, including over a lab host.
 /// An explicit live ack or a lab host stays live. With no flags, a debug
-/// build is dry and a release build proceeds to the dispatcher. A practice
+/// build is dry and a release build sends through the Buwiz relay. A practice
 /// account is dry over every live flag.
 pub(crate) fn dry_run_from_inputs(inputs: SftpDryRunInputs) -> bool {
     if inputs.test_env || inputs.dry_run || inputs.live_disabled || inputs.practice {
@@ -547,17 +481,6 @@ fn sftp_dry_run_requested() -> bool {
         debug: cfg!(debug_assertions),
         practice: practice_account(),
     })
-}
-
-/// `BIR_SFTP_LIVE=1` was set. Release builds no longer require this ack.
-#[cfg_attr(not(test), allow(dead_code))]
-fn dispatcher_live_ack_requested() -> bool {
-    env_flag_enabled("BIR_SFTP_LIVE")
-}
-
-#[cfg(any(test, feature = "direct-bir"))]
-fn https_dispatcher_url(http_base: &str) -> String {
-    http_base.replacen("http://", "https://", 1)
 }
 
 fn parse_port(raw: &str, name: &str) -> Result<u16, TransportError> {
@@ -619,13 +542,7 @@ fn lab_host_key_policy_from_env() -> Result<HostKeyPolicy, TransportError> {
     }
 }
 
-/// Whether this build can file with the BIR itself: the `direct-bir` cargo
-/// feature. No build that ships has it.
-pub const fn direct_filing_built_in() -> bool {
-    cfg!(feature = "direct-bir")
-}
-
-/// What a build without `direct-bir` says where it would have filed with the BIR.
+/// What a build with nowhere to send says ([`sending_unavailable`]).
 pub const SENDING_UNAVAILABLE: &str =
     "This version of Buwiz Forms cannot send returns to the BIR yet.";
 
@@ -647,13 +564,13 @@ enum Route {
     LabHost,
     /// The Buwiz relay ([`buwiz_relay_requested`]).
     Buwiz,
-    /// None of the above: the BIR's own dispatcher.
-    Bir,
+    /// None of the above: this build has nowhere to send.
+    Nowhere,
 }
 
 fn route() -> Route {
     // Dev Mode panel (debug builds, no env override). Its only modes are dry
-    // run and a test server; it can never reach the production dispatcher.
+    // run and a test server on this computer.
     match crate::dev_mode::panel_submission_mode() {
         Some(crate::dev_mode::SubmissionMode::DryRun) => return Route::PanelDryRun,
         // A practice account falls through to the dry run below instead.
@@ -677,20 +594,19 @@ fn route() -> Route {
     if env_nonempty("BIR_SFTP_HOST").is_some() {
         return Route::LabHost;
     }
-    default_route(direct_filing_built_in(), cfg!(debug_assertions))
+    default_route(cfg!(debug_assertions))
 }
 
 /// Where a send goes when nothing asked for anything else (no dry run, no mock, no lab host).
 ///
 /// A release build files through the Buwiz relay, on every system (macOS, Windows, Linux, iPhone, iPad, Android):
 /// that is the only way a build that ships sends a return. A development build has nowhere to send by default (with
-/// no flag it is a dry run and never gets here). `direct-bir`, which no build that ships has, keeps the BIR's own
-/// dispatcher.
-fn default_route(direct: bool, development: bool) -> Route {
-    if !direct && !development {
-        Route::Buwiz
+/// no flag it is a dry run and never gets here).
+fn default_route(development: bool) -> Route {
+    if development {
+        Route::Nowhere
     } else {
-        Route::Bir
+        Route::Buwiz
     }
 }
 
@@ -711,16 +627,12 @@ pub fn sends_through_buwiz() -> bool {
     matches!(route(), Route::Buwiz)
 }
 
-/// This build has nowhere to send a return: nothing selects a dry run, the
-/// mock relay or a lab host, and filing with the BIR itself is not built in
-/// ([`direct_filing_built_in`]). The queue leaves its returns alone while this
-/// holds, and the app refuses to queue new ones, with [`SENDING_UNAVAILABLE`].
+/// This build has nowhere to send a return: it is a development build and
+/// nothing selects a dry run, the mock relay, a lab host or the Buwiz relay.
+/// The queue leaves its returns alone while this holds, and a release build
+/// would refuse to queue new ones, with [`SENDING_UNAVAILABLE`].
 pub fn sending_unavailable() -> bool {
-    unavailable_for(&route(), direct_filing_built_in())
-}
-
-fn unavailable_for(route: &Route, direct: bool) -> bool {
-    matches!(route, Route::Bir) && !direct
+    matches!(route(), Route::Nowhere)
 }
 
 /// A release build stores no return as Queued while [`sending_unavailable`]
@@ -747,18 +659,17 @@ fn queue_refused(development: bool, unavailable: impl FnOnce() -> bool) -> bool 
     !development && unavailable()
 }
 
-/// A build without `direct-bir` opens SFTP only to a loopback address (the
-/// local mock BIR): whatever `BIR_SFTP_HOST` or the Dev Mode panel names, it
+/// SFTP opens only to a loopback address (the local mock BIR): whatever `BIR_SFTP_HOST` or the Dev Mode panel names, it
 /// cannot reach a BIR server. `host` must be an IP literal; a name is refused
 /// rather than resolved.
-fn require_loopback_unless_direct(host: &str, direct: bool) -> Result<(), TransportError> {
+fn require_loopback(host: &str) -> Result<(), TransportError> {
     let loopback = host
         .trim()
         .trim_start_matches('[')
         .trim_end_matches(']')
         .parse::<std::net::IpAddr>()
         .is_ok_and(|ip| ip.is_loopback());
-    if direct || loopback {
+    if loopback {
         Ok(())
     } else {
         Err(TransportError::Config(
@@ -767,12 +678,9 @@ fn require_loopback_unless_direct(host: &str, direct: bool) -> Result<(), Transp
     }
 }
 
-/// Pick dry-run, a complete `BIR_SFTP_*` lab override, or the official dispatcher
-/// (`direct-bir` builds only; any other build answers [`SENDING_UNAVAILABLE`]).
-pub async fn resolve_sftp_endpoint(
-    form_type: &str,
-    #[cfg_attr(not(feature = "direct-bir"), allow(unused_variables))] tin: &str,
-) -> Result<ResolvedSftpTarget, TransportError> {
+/// Pick a dry run, the local mock relay or a complete `BIR_SFTP_*` lab override;
+/// with none of them, answer [`SENDING_UNAVAILABLE`].
+pub async fn resolve_sftp_endpoint(form_type: &str) -> Result<ResolvedSftpTarget, TransportError> {
     match route() {
         Route::PanelDryRun => {
             let folder = env_nonempty("BIR_SFTP_FOLDER").unwrap_or_else(|| form_type.to_string());
@@ -836,242 +744,14 @@ pub async fn resolve_sftp_endpoint(
                 source: SftpEndpointSource::Env,
             })
         }
-        // Debug with no flags already resolved to a dry run. A release build with
-        // no flags, and any build with `BIR_SFTP_LIVE=1`, reaches this arm.
-        #[cfg(feature = "direct-bir")]
-        Route::Bir => {
-            let endpoint = fetch_sftp_endpoint(tin, form_type).await?;
-            info!(
-                source = "dispatcher",
-                host = endpoint.host.as_str(),
-                port = endpoint.port,
-                folder = endpoint.remote_folder.as_str(),
-                username_len = endpoint.username.len(),
-                password_len = endpoint.password.len(),
-                "Using tinDispatcherSFTP.php"
-            );
-            Ok(ResolvedSftpTarget::Live {
-                endpoint,
-                source: SftpEndpointSource::Dispatcher,
-            })
-        }
-        #[cfg(not(feature = "direct-bir"))]
-        Route::Bir => Err(TransportError::Config(SENDING_UNAVAILABLE.into())),
+        // A development build with no flags already resolved to a dry run; one with
+        // `BIR_SFTP_LIVE=1` and nothing else reaches this arm.
+        Route::Nowhere => Err(TransportError::Config(SENDING_UNAVAILABLE.into())),
         // The queue asks `sends_through_buwiz` first and never resolves an SFTP target for this route.
         Route::Buwiz => Err(TransportError::Config(
             "This send goes through the Buwiz relay, not over SFTP.".into(),
         )),
     }
-}
-
-#[cfg(any(test, feature = "direct-bir"))]
-#[cfg_attr(not(feature = "direct-bir"), allow(dead_code))]
-#[derive(Debug, Deserialize)]
-struct DispatcherResponse {
-    mode: String,
-    server: String,
-    /// Present in the official body; the SFTP path never uses it.
-    #[serde(rename = "SSLPort")]
-    #[allow(dead_code)]
-    ssl_port: Option<String>,
-    port: String,
-    username: String,
-    password: String,
-}
-
-/// Decrypt dispatcher ciphertext using the official ebfSFTP algorithm.
-///
-/// Layout: `Base64(salt[32] || iv[16] || AES-256-CBC(PKCS7(UTF-8 plaintext)))`
-/// Key: PBKDF2-HMAC-SHA1(password=`Carlo*TSSD2!018`, salt, rounds=100000, dkLen=32).
-/// StreamWriter in the official helper prepends a UTF-8 BOM.
-#[cfg(any(test, feature = "direct-bir"))]
-pub fn unwrap_dispatcher_field(cipher_text: &str) -> Result<String, TransportError> {
-    let raw = data_encoding::BASE64
-        .decode(cipher_text.trim().as_bytes())
-        .map_err(|error| {
-            TransportError::Crypto(format!("invalid dispatcher ciphertext: {error}"))
-        })?;
-    if raw.len() < SALT_LEN + IV_LEN + 16 {
-        return Err(TransportError::Crypto(
-            "dispatcher ciphertext is shorter than salt+iv+one block".into(),
-        ));
-    }
-    let (salt, rest) = raw.split_at(SALT_LEN);
-    let (iv, cipher) = rest.split_at(IV_LEN);
-    let mut key = [0u8; KEY_LEN];
-    pbkdf2_hmac::<Sha1>(
-        DISPATCHER_WRAP_PASSPHRASE.as_bytes(),
-        salt,
-        PBKDF2_ROUNDS,
-        &mut key,
-    );
-    let mut buf = cipher.to_vec();
-    let plain = Aes256CbcDec::new((&key).into(), iv.into())
-        .decrypt_padded_mut::<Pkcs7>(&mut buf)
-        .map_err(|error| TransportError::Crypto(format!("dispatcher decrypt failed: {error}")))?;
-    let text = std::str::from_utf8(plain).map_err(|error| {
-        TransportError::Crypto(format!("dispatcher plaintext was not UTF-8: {error}"))
-    })?;
-    Ok(text.trim_start_matches('\u{feff}').to_string())
-}
-
-/// Encrypt a dispatcher field for local harness round-trips. Not used against BIR.
-#[cfg(any(test, feature = "direct-bir"))]
-pub fn wrap_dispatcher_field(plain_text: &str) -> Result<String, TransportError> {
-    let mut salt = [0u8; SALT_LEN];
-    let mut iv = [0u8; IV_LEN];
-    let mut rng = rand::rng();
-    rng.fill(&mut salt);
-    rng.fill(&mut iv);
-    let mut key = [0u8; KEY_LEN];
-    pbkdf2_hmac::<Sha1>(
-        DISPATCHER_WRAP_PASSPHRASE.as_bytes(),
-        &salt,
-        PBKDF2_ROUNDS,
-        &mut key,
-    );
-    let mut payload = Vec::from("\u{feff}");
-    payload.extend_from_slice(plain_text.as_bytes());
-    let mut buf = vec![0u8; payload.len() + 16];
-    buf[..payload.len()].copy_from_slice(&payload);
-    let cipher_len = Aes256CbcEnc::new((&key).into(), (&iv).into())
-        .encrypt_padded_mut::<Pkcs7>(&mut buf, payload.len())
-        .map_err(|error| TransportError::Crypto(format!("dispatcher encrypt failed: {error}")))?
-        .len();
-    let mut out = Vec::with_capacity(SALT_LEN + IV_LEN + cipher_len);
-    out.extend_from_slice(&salt);
-    out.extend_from_slice(&iv);
-    out.extend_from_slice(&buf[..cipher_len]);
-    Ok(data_encoding::BASE64.encode(&out))
-}
-
-#[cfg(any(test, feature = "direct-bir"))]
-fn parse_dispatcher_json(body: &str) -> Result<DispatcherResponse, TransportError> {
-    let normalized = body.trim().replace('\'', "\"");
-    serde_json::from_str(&normalized).map_err(|error| {
-        TransportError::Dispatcher(format!("could not parse dispatcher JSON: {error}"))
-    })
-}
-
-#[cfg(feature = "direct-bir")]
-async fn fetch_dispatcher(
-    client: &Client,
-    base: &str,
-    tin: &str,
-    form_type: &str,
-) -> Result<DispatcherResponse, TransportError> {
-    fetch_dispatcher_timed(client, base, tin, form_type, Duration::from_secs(8)).await
-}
-
-#[cfg(feature = "direct-bir")]
-async fn fetch_dispatcher_timed(
-    client: &Client,
-    base: &str,
-    tin: &str,
-    form_type: &str,
-    timeout: Duration,
-) -> Result<DispatcherResponse, TransportError> {
-    let url = format!("{base}?t={tin}&f={form_type}&v={DISPATCHER_CLIENT_VERSION}");
-    let response = client.get(&url).timeout(timeout).send().await?;
-    if !response.status().is_success() {
-        return Err(TransportError::Dispatcher(format!(
-            "{base} returned HTTP {}",
-            response.status()
-        )));
-    }
-    let body = response.text().await?;
-    if !body.contains("mode") {
-        return Err(TransportError::Dispatcher(format!(
-            "{base} returned no mode field"
-        )));
-    }
-    parse_dispatcher_json(&body)
-}
-
-/// Prefer HTTPS; official ebfSFTP still uses HTTP, so fall back.
-#[cfg(feature = "direct-bir")]
-async fn fetch_dispatcher_prefer_https(
-    client: &Client,
-    http_base: &str,
-    tin: &str,
-    form_type: &str,
-) -> Result<DispatcherResponse, TransportError> {
-    let https_base = https_dispatcher_url(http_base);
-    match fetch_dispatcher_timed(
-        client,
-        &https_base,
-        tin,
-        form_type,
-        DISPATCHER_HTTPS_TIMEOUT,
-    )
-    .await
-    {
-        Ok(parsed) => {
-            info!(
-                scheme = "https",
-                base = https_base.as_str(),
-                "dispatcher HTTPS ok"
-            );
-            Ok(parsed)
-        }
-        Err(error) => {
-            tracing::warn!(
-                scheme = "https",
-                base = https_base.as_str(),
-                error = error.to_string(),
-                "HTTPS dispatcher failed; falling back to official plaintext HTTP (dispatcher fields are MITM-recoverable on this path)"
-            );
-            fetch_dispatcher(client, http_base, tin, form_type).await
-        }
-    }
-}
-
-/// Ask the official dispatcher for SFTP connection fields and unwrap them.
-#[cfg(feature = "direct-bir")]
-pub async fn fetch_sftp_endpoint(
-    tin: &str,
-    form_type: &str,
-) -> Result<SftpEndpoint, TransportError> {
-    let digits: String = tin.chars().filter(|c| c.is_ascii_digit()).collect();
-    if digits.len() < 9 {
-        return Err(TransportError::Dispatcher(
-            "dispatcher TIN must include at least the 9-digit prefix".into(),
-        ));
-    }
-    let dispatcher_tin = &digits[..9];
-    let client = Client::builder()
-        .danger_accept_invalid_certs(false)
-        .build()?;
-    let parsed =
-        match fetch_dispatcher_prefer_https(&client, DISPATCHER_PRIMARY, dispatcher_tin, form_type)
-            .await
-        {
-            Ok(parsed) if parsed.mode != "0" => parsed,
-            Ok(_) | Err(_) => {
-                fetch_dispatcher_prefer_https(&client, DISPATCHER_BACKUP, dispatcher_tin, form_type)
-                    .await?
-            }
-        };
-    if parsed.mode == "0" {
-        return Err(TransportError::Dispatcher(
-            "dispatcher returned mode 0 (no web service)".into(),
-        ));
-    }
-    let host = unwrap_dispatcher_field(&parsed.server)?;
-    let username = unwrap_dispatcher_field(&parsed.username)?;
-    let password = unwrap_dispatcher_field(&parsed.password)?;
-    let port = parsed
-        .port
-        .parse::<u16>()
-        .map_err(|error| TransportError::Dispatcher(format!("invalid SFTP port: {error}")))?;
-    Ok(SftpEndpoint {
-        host,
-        port,
-        username,
-        password: Zeroizing::new(password),
-        remote_folder: form_type.to_string(),
-        host_key_policy: HostKeyPolicy::AcceptAnyOfficial,
-    })
 }
 
 /// Basename for an IAF remote path. Splits on `/` and `\\` so a Windows
@@ -1113,7 +793,7 @@ impl client::Handler for ConfiguredHostKey {
         server_public_key: &PublicKeyOrCertificate,
     ) -> Result<bool, Self::Error> {
         match &self.policy {
-            HostKeyPolicy::AcceptAnyOfficial | HostKeyPolicy::AcceptAnyLab => Ok(true),
+            HostKeyPolicy::AcceptAnyLab => Ok(true),
             HostKeyPolicy::PinnedSha256(expected) => {
                 Ok(host_key_fingerprint_sha256(server_public_key)
                     .is_some_and(|actual| actual.eq_ignore_ascii_case(expected.trim())))
@@ -1208,35 +888,6 @@ impl IafSftpSession {
         info!("Transmission complete: {}", path_for_log);
         Ok(())
     }
-
-    /// Authenticate and open SFTP without uploading. Used by the live-connect probe.
-    pub async fn probe(mut self) -> Result<String, TransportError> {
-        if self.source.is_dry_run() || self.relay.is_some() {
-            return Ok("/".to_string());
-        }
-        let handle = self
-            .handle
-            .take()
-            .ok_or_else(|| TransportError::Sftp("SFTP session was already consumed".into()))?;
-        let channel = handle
-            .channel_open_session()
-            .await
-            .map_err(|error| TransportError::Ssh(error.to_string()))?;
-        channel
-            .request_subsystem(true, "sftp")
-            .await
-            .map_err(|error| TransportError::Ssh(error.to_string()))?;
-        let sftp = SftpSession::new(channel.into_stream())
-            .await
-            .map_err(|error| TransportError::Sftp(error.to_string()))?;
-        let cwd = sftp
-            .canonicalize(".")
-            .await
-            .map_err(|error| TransportError::Sftp(error.to_string()))?;
-        let _ = sftp.close().await;
-        let _ = handle.disconnect(Disconnect::ByApplication, "", "en").await;
-        Ok(cwd)
-    }
 }
 
 impl Drop for IafSftpSession {
@@ -1246,11 +897,8 @@ impl Drop for IafSftpSession {
 }
 
 /// Open SFTP through authentication and folder resolution. Connect / login does not upload.
-pub(crate) async fn open_iaf_session(
-    form_type: &str,
-    tin: &str,
-) -> Result<IafSftpSession, TransportError> {
-    match resolve_sftp_endpoint(form_type, tin).await? {
+pub(crate) async fn open_iaf_session(form_type: &str) -> Result<IafSftpSession, TransportError> {
+    match resolve_sftp_endpoint(form_type).await? {
         ResolvedSftpTarget::DryRun { folder } => Ok(IafSftpSession {
             handle: None,
             remote_folder: folder,
@@ -1345,9 +993,9 @@ async fn open_iaf_session_with_source(
     endpoint: SftpEndpoint,
     source: SftpEndpointSource,
 ) -> Result<IafSftpSession, TransportError> {
-    require_loopback_unless_direct(&endpoint.host, direct_filing_built_in())?;
+    require_loopback(&endpoint.host)?;
     info!(
-        "Connecting to BIR SFTP gateway {}:{} folder={}",
+        "Connecting to the SFTP server {}:{} folder={}",
         endpoint.host, endpoint.port, form_type
     );
     let config = client::Config {
@@ -1396,46 +1044,15 @@ async fn open_iaf_session_with_source(
 /// [`IafSftpSession::store`] so a connect timeout does not freeze a claim.
 pub(crate) async fn submit_iaf(
     form_type: &str,
-    tin: &str,
     filename: &str,
     payload: &[u8],
 ) -> Result<(), TransportError> {
-    let session = open_iaf_session(form_type, tin).await?;
+    let session = open_iaf_session(form_type).await?;
     session.store(filename, payload).await
 }
 
-/// Probe using an already-resolved target, including in-process dry-run.
-///
-/// Public only for the `sftp_harness` binary. It authenticates and lists the
-/// working directory; it never uploads. Application code must go through the
-/// queue worker, never call this.
-pub async fn probe_sftp_target(
-    form_type: &str,
-    target: ResolvedSftpTarget,
-) -> Result<String, TransportError> {
-    match target {
-        ResolvedSftpTarget::DryRun { folder } => {
-            let folder = folder.trim_matches('/');
-            if folder.is_empty() {
-                Ok("/".to_string())
-            } else {
-                Ok(format!("/{folder}"))
-            }
-        }
-        ResolvedSftpTarget::Relay { url, .. } => {
-            relay_health(&url).await?;
-            Ok(format!("relay {url}"))
-        }
-        ResolvedSftpTarget::Live { endpoint, source } => {
-            let session = open_iaf_session_with_source(form_type, endpoint, source).await?;
-            session.probe().await
-        }
-    }
-}
-
 /// Direct upload against a caller-supplied endpoint. Crate-internal: only the
-/// loopback test exercises it. The logged provenance follows the host-key
-/// policy, so a dispatcher endpoint is never mislabelled as `env`.
+/// loopback test exercises it.
 #[cfg(test)]
 pub(crate) async fn submit_iaf_with_endpoint(
     form_type: &str,
@@ -1443,18 +1060,14 @@ pub(crate) async fn submit_iaf_with_endpoint(
     payload: &[u8],
     endpoint: SftpEndpoint,
 ) -> Result<(), TransportError> {
-    let source = match endpoint.host_key_policy {
-        HostKeyPolicy::AcceptAnyOfficial => SftpEndpointSource::Dispatcher,
-        HostKeyPolicy::AcceptAnyLab | HostKeyPolicy::PinnedSha256(_) => SftpEndpointSource::Env,
-    };
-    let session = open_iaf_session_with_source(form_type, endpoint, source).await?;
+    let session =
+        open_iaf_session_with_source(form_type, endpoint, SftpEndpointSource::Env).await?;
     session.store(filename, payload).await
 }
 
 /// Upload using an already-resolved target, including in-process dry-run.
 ///
-/// Public only for the `sftp_harness` binary. This is the same irreversible
-/// boundary as [`submit_iaf`]: it bypasses Final Copy, queue admission, claim
+/// Public only for the `mock_relay` binary and its tests. It bypasses Final Copy, queue admission, claim
 /// and lease. Never call it from application, agent, or cron code.
 pub async fn submit_sftp_target(
     form_type: &str,
@@ -1549,15 +1162,7 @@ mod tests {
             true
         });
         let result = if probe {
-            probe_sftp_target(
-                "1601C",
-                ResolvedSftpTarget::Relay {
-                    url,
-                    folder: "1601C".into(),
-                },
-            )
-            .await
-            .map(|_| ())
+            relay_health(&url).await
         } else {
             relay_store(
                 &url,
@@ -1681,14 +1286,7 @@ mod tests {
         let url = format!("http://{}", listener.local_addr().unwrap());
         drop(listener);
         assert!(matches!(
-            probe_sftp_target(
-                "1601C",
-                ResolvedSftpTarget::Relay {
-                    url,
-                    folder: "1601C".into()
-                }
-            )
-            .await,
+            relay_health(&url).await,
             Err(TransportError::RelayUnavailable(_))
         ));
     }
@@ -1753,22 +1351,6 @@ mod tests {
     }
 
     use super::*;
-
-    #[test]
-    fn dispatcher_wrap_roundtrip_strips_bom() {
-        let wrapped = wrap_dispatcher_field("ebf2.bir.gov.ph").expect("wrap");
-        let plain = unwrap_dispatcher_field(&wrapped).expect("unwrap");
-        assert_eq!(plain, "ebf2.bir.gov.ph");
-    }
-
-    #[test]
-    fn dispatcher_json_accepts_single_quoted_official_body() {
-        let body = "{'mode':'2', 'server':'abc', 'SSLPort':'990', 'port':'22', 'username':'u', 'password':'p'}";
-        let parsed = parse_dispatcher_json(body).expect("parse");
-        assert_eq!(parsed.mode, "2");
-        assert_eq!(parsed.port, "22");
-        assert_eq!(parsed.ssl_port.as_deref(), Some("990"));
-    }
 
     #[test]
     fn remote_path_joins_form_folder_and_basename() {
@@ -1906,31 +1488,16 @@ mod tests {
     fn bir_sftp_live_zero_is_dry_run() {
         isolated_sftp_env([("BIR_SFTP_LIVE", Some("0"))], || {
             assert!(sftp_dry_run_requested());
-            assert!(!dispatcher_live_ack_requested());
         });
     }
 
-    #[test]
-    fn https_dispatcher_url_flips_scheme_only() {
-        assert_eq!(
-            https_dispatcher_url(DISPATCHER_PRIMARY),
-            "https://birgovph.com/tinDispatcherSFTP.php"
-        );
-        assert_eq!(
-            https_dispatcher_url(DISPATCHER_BACKUP),
-            "https://ws2.birgovph.com/tinDispatcherSFTP.php"
-        );
-    }
-
     #[tokio::test]
-    async fn dispatcher_without_live_ack_is_dry_run_in_debug() {
+    async fn no_flags_is_a_dry_run_in_debug() {
         // This test binary is a debug build. Empty env is a dry run.
         // A release build with the same empty env is live (see
         // `release_default_without_flags_is_live`).
         isolated_sftp_env_async([], async {
-            let target = resolve_sftp_endpoint("1601Cv2018", "000000000")
-                .await
-                .unwrap();
+            let target = resolve_sftp_endpoint("1601Cv2018").await.unwrap();
             assert_eq!(target.source(), SftpEndpointSource::DryRun);
         })
         .await;
@@ -2020,9 +1587,7 @@ mod tests {
                 set_practice_account(true);
                 assert!(practice_account());
                 assert!(is_sftp_dry_run());
-                let target = resolve_sftp_endpoint("1601Cv2018", "000000000")
-                    .await
-                    .unwrap();
+                let target = resolve_sftp_endpoint("1601Cv2018").await.unwrap();
                 assert_eq!(target.source(), SftpEndpointSource::DryRun);
                 set_practice_account(false);
                 assert!(!is_sftp_dry_run());
@@ -2058,38 +1623,12 @@ mod tests {
         assert_eq!(puts[0].payload_sha256, hex::encode(Sha256::digest(payload)));
     }
 
-    #[test]
-    fn only_the_bir_route_without_direct_filing_has_nowhere_to_send() {
-        for route in [
-            Route::PanelDryRun,
-            Route::PanelTestServer,
-            Route::MockRelay(Ok("http://127.0.0.1:8787".into())),
-            Route::MockRelay(Err(TransportError::Config("refused".into()))),
-            Route::DryRun,
-            Route::LabHost,
-            Route::Buwiz,
-        ] {
-            assert!(!unavailable_for(&route, false));
-            assert!(!unavailable_for(&route, true));
-        }
-        assert!(unavailable_for(&Route::Bir, false));
-        assert!(!unavailable_for(&Route::Bir, true));
-    }
-
     /// The switch-on: with nothing else asked for, a release build goes through the Buwiz relay on every system,
-    /// phones included. A development build has nowhere to send, and `direct-bir` keeps the dispatcher.
+    /// phones included. A development build has nowhere to send.
     #[test]
     fn a_release_build_files_through_buwiz_by_default_on_every_system() {
-        assert!(matches!(default_route(false, false), Route::Buwiz));
-        for (direct, development) in [(false, true), (true, false), (true, true)] {
-            assert!(
-                matches!(default_route(direct, development), Route::Bir),
-                "{direct} {development}"
-            );
-        }
-        // So a release desktop build has somewhere to send, and every other default build has not.
-        assert!(!unavailable_for(&default_route(false, false), false));
-        assert!(unavailable_for(&default_route(false, true), false));
+        assert!(matches!(default_route(false), Route::Buwiz));
+        assert!(matches!(default_route(true), Route::Nowhere));
     }
 
     /// In a release build the relay is the fall-through, not an override: every dry-run flag, a test environment
@@ -2125,12 +1664,9 @@ mod tests {
     }
 
     #[test]
-    fn sftp_without_direct_filing_is_loopback_only() {
+    fn sftp_is_loopback_only() {
         for host in ["127.0.0.1", "::1", "[::1]", " 127.0.0.1 ", "127.8.9.10"] {
-            assert!(
-                require_loopback_unless_direct(host, false).is_ok(),
-                "{host}"
-            );
+            assert!(require_loopback(host).is_ok(), "{host}");
         }
         for host in [
             "192.0.2.1",
@@ -2142,19 +1678,14 @@ mod tests {
             "",
         ] {
             assert!(
-                matches!(
-                    require_loopback_unless_direct(host, false),
-                    Err(TransportError::Config(_))
-                ),
+                matches!(require_loopback(host), Err(TransportError::Config(_))),
                 "{host}"
             );
-            assert!(require_loopback_unless_direct(host, true).is_ok(), "{host}");
         }
     }
 
     /// A lab host that is not this computer resolves (the settings are complete)
     /// but the session never connects: refused before any socket opens.
-    #[cfg(not(feature = "direct-bir"))]
     #[tokio::test]
     async fn a_lab_host_off_this_computer_is_refused_before_connecting() {
         let endpoint = SftpEndpoint {
@@ -2170,19 +1701,17 @@ mod tests {
         assert!(matches!(refused, Err(TransportError::Config(_))));
     }
 
-    /// The careless launch of a build that ships: not a test environment, a live
+    /// A careless launch of a development build: not a test environment, a live
     /// acknowledgement, nothing else. It has nowhere to send, says so without
-    /// touching the network, and refuses to queue.
-    #[cfg(not(feature = "direct-bir"))]
+    /// touching the network, and the queue rule of a release build would refuse.
     #[tokio::test]
-    async fn a_live_ack_without_direct_filing_sends_nowhere() {
+    async fn a_live_ack_alone_sends_nowhere() {
         isolated_sftp_env_async(
             [("EBIR_TEST_ENV", None), ("BIR_SFTP_LIVE", Some("1"))],
             async {
                 assert!(!is_sftp_dry_run(), "the setup must ask for a live send");
-                assert!(!direct_filing_built_in());
                 assert!(sending_unavailable());
-                let refused = resolve_sftp_endpoint("1601Cv2018", "000000000").await;
+                let refused = resolve_sftp_endpoint("1601Cv2018").await;
                 assert!(
                     matches!(&refused, Err(TransportError::Config(why)) if why == SENDING_UNAVAILABLE),
                     "{refused:?}"
@@ -2263,7 +1792,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn dry_run_wins_over_env_and_skips_dispatcher() {
+    async fn dry_run_wins_over_env() {
         isolated_sftp_env_async(
             [
                 ("BIR_SFTP_DRY_RUN", Some("1")),
@@ -2272,9 +1801,7 @@ mod tests {
                 ("BIR_SFTP_PASSWORD", Some("secret")),
             ],
             async {
-                let target = resolve_sftp_endpoint("1601Cv2018", "000000000")
-                    .await
-                    .unwrap();
+                let target = resolve_sftp_endpoint("1601Cv2018").await.unwrap();
                 assert!(matches!(target, ResolvedSftpTarget::DryRun { .. }));
                 assert_eq!(target.source(), SftpEndpointSource::DryRun);
             },
@@ -2283,11 +1810,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn bir_sftp_live_zero_skips_dispatcher() {
+    async fn bir_sftp_live_zero_resolves_a_dry_run() {
         isolated_sftp_env_async([("BIR_SFTP_LIVE", Some("0"))], async {
-            let target = resolve_sftp_endpoint("1601Cv2018", "000000000")
-                .await
-                .unwrap();
+            let target = resolve_sftp_endpoint("1601Cv2018").await.unwrap();
             assert_eq!(target.source(), SftpEndpointSource::DryRun);
         })
         .await;
@@ -2304,9 +1829,7 @@ mod tests {
                 ("BIR_SFTP_ACCEPT_ANY_HOST_KEY", Some("1")),
             ],
             async {
-                let target = resolve_sftp_endpoint("1601Cv2018", "000000000")
-                    .await
-                    .unwrap();
+                let target = resolve_sftp_endpoint("1601Cv2018").await.unwrap();
                 assert_eq!(target.source(), SftpEndpointSource::DryRun);
             },
         )
@@ -2323,9 +1846,7 @@ mod tests {
                 ("BIR_SFTP_ACCEPT_ANY_HOST_KEY", Some("1")),
             ],
             async {
-                let target = resolve_sftp_endpoint("1601Cv2018", "000000000")
-                    .await
-                    .unwrap();
+                let target = resolve_sftp_endpoint("1601Cv2018").await.unwrap();
                 match target {
                     ResolvedSftpTarget::Live { endpoint, source } => {
                         assert_eq!(source, SftpEndpointSource::Env);
@@ -2393,20 +1914,5 @@ mod tests {
             assert!(text.contains("***-***-789-0000"), "{text}");
             assert!(text.contains("pa•••@example.com"), "{text}");
         }
-    }
-
-    /// Dispatcher errors are external HTTP text too, including the HTTPS fallback warning.
-    #[test]
-    fn dispatcher_error_text_is_masked_in_the_log_file() {
-        let error = TransportError::Dispatcher(
-            "dispatcher refused TIN 1234567890000; write payroll.team@example.com".into(),
-        );
-        let text = crate::logging::log_text_after(|| {
-            tracing::warn!("dispatcher failure: {error}");
-        });
-        assert!(!text.contains("1234567890000"), "{text}");
-        assert!(!text.contains("payroll.team@example.com"), "{text}");
-        assert!(text.contains("***-***-789-0000"), "{text}");
-        assert!(text.contains("pa•••@example.com"), "{text}");
     }
 }

@@ -11,7 +11,6 @@ name = "bir"
 path = "src/main.rs"
 
 [dependencies]
-# Plain SQLite, as the NSH app: default-features = false keeps SQLCipher out.
 bir-app-api = { path = "../bir-app-api", default-features = false, features = ["agent", "headless"] }
 bir-core = { path = "../bir-core", default-features = false }
 serde_json = { workspace = true }

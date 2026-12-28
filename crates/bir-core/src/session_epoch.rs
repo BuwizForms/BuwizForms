@@ -1,4 +1,4 @@
-//! The session epoch, mirrored here so bir-core code — the cron, the OAuth server, the account
+//! The session epoch, mirrored here so bir-core code — the cron, the account
 //! session — can compare a captured epoch without taking the app's session lock (the design page,
 //! §1). A captured epoch means "I act for the session that existed when I started"; a mismatch
 //! means that session is gone and the action must not happen.

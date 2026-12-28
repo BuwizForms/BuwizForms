@@ -29,7 +29,7 @@ test("Android returning from any non-active state locks because background can b
 test("a transient Android return while the app's own system proof sheet is pending does not lock", () => {
   // The OS proof sheet the app itself raised (owner/biometric) is what made the app inactive: its completion edge is
   // not a return from a hostile background, and locking there wipes the proof's own in-flight PIN so a correct PIN
-  // comes back "Wrong PIN" (eBIRForms/eBIRForms#1056). A background return still locks, proof or not.
+  // comes back "Wrong PIN" (BuwizForms/BuwizForms#1056). A background return still locks, proof or not.
   expect(lifecycleReturnLocks("inactive", "active", "android", true)).toBe(false);
   expect(lifecycleReturnLocks("inactive", "active", "android", false)).toBe(true);
   expect(lifecycleReturnLocks("background", "active", "android", true)).toBe(true);
