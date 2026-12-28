@@ -38,7 +38,7 @@ artifacts; publishing is `release.yml`'s job.
 The quick checks are:
 
 - `quick checks (ubuntu-22.04)`: the Python script tests, `just --summary`, `cargo fmt --all -- --check`,
-  `cargo clippy --locked --workspace -- -D warnings`, and the frozen HTML inventory and TIN stamps.
+  and `cargo clippy --locked --workspace -- -D warnings`.
 - `NSH app type check (Linux)`: `just nsh-check -v`, which checks the app's crate and then its TSX types.
 - `NSH app agent compile check (Linux)`: on a pull request that moves `nsh/Cargo.toml`, `nsh/Cargo.lock` or an
   agent-only app file, compiles the app and Linux plug with `--features agent --no-run`; skipped otherwise.
@@ -309,7 +309,7 @@ and `docs/stores/apple/privacy-answers.md`.
 | The crates the app is built on (`crates/bir-app-api`, `bir-core`, `bir-host-shim`, `bir-print`), `forms/`, `Cargo.toml`, `Cargo.lock`, `justfile`, `rust-toolchain.toml`, `scripts/ci_plan.py`, `scripts/nsh_screen_tests.sh`, `scripts/nsh_screen_shards.py`, `scripts/nsh_screen_test_times.json` | quick checks, NSH type check | everything above, plus the plain-SQLite core tests (Linux) |
 | Windows installer: `assets/windows/`, `packaging/windows/`, `scripts/{audit_final_setup,package_msix,package_nsh_windows,smoke_msix,smoke_windows_release}.ps1`, `scripts/audit_installer_sources.py`, `release-windows.yml` | Python script tests | installer build and audit (Windows only) |
 | `.github/workflows/nsh.yml` | Python script tests, NSH type check | installer, app build, app Rust tests, screen tests, core tests |
-| `nsh/nsh.json`, `print-overrides/`, `assets/icon*.png`, `scripts/audit_no_legacy.py` | as their class above | the installer too |
+| `nsh/nsh.json`, `assets/icon*.png`, `scripts/audit_no_legacy.py` | as their class above | the installer too |
 | macOS packaging (`assets/macos/`, `*entitlements*.plist`, the two macOS release scripts), `packaging/linux/`, setup scripts, release workflows, `scripts/tests/` | Python script tests | nothing |
 | Anything else (app code, `ci.yml` included) | quick checks | workspace tests |
 

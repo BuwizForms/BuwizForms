@@ -65,7 +65,7 @@ pub fn fit_scale_for_paper(
         .min(1.0))
 }
 
-/// The A4 form of the print_html folio fit.
+/// [`fit_scale_for_paper`] on A4.
 pub fn fit_scale(native_width: f64, native_height: f64) -> Result<f64, SheetDataError> {
     fit_scale_for_paper(PAPER_WIDTH_PT, PAPER_HEIGHT_PT, native_width, native_height)
 }
@@ -167,15 +167,15 @@ pub fn page_fit_transform(
             "page fit geometry must be finite in the writer's f32 arithmetic",
         ));
     }
-    // Mirror bir-print/src/print_html.rs::fit_scale exactly: the writer does
-    // this arithmetic in f32 before serialising the CSS number.
+    // The sheets' positions were measured with a scale computed in f32 and
+    // written with four decimals; the same arithmetic keeps them exact.
     let safety32 = SAFETY_PT as f32;
     let raw_scale = ((paper_width32 - 2.0 * safety32) / native_width32)
         .min((paper_height32 - 2.0 * safety32) / native_height32)
         .min(1.0);
     let scale = round_css_rule4(f64::from(raw_scale));
-    // print_html.rs centres with the unrounded f32 scale, then serialises the
-    // margin itself to the same four CSS decimals as the scale.
+    // The page is centred with the unrounded f32 scale; the margin itself is
+    // then rounded to the same four decimals.
     let raw_left = ((paper_width32 - native_width32 * raw_scale) / 2.0).max(0.0);
     let left = snap_device_px(round_css_rule4(f64::from(raw_left)));
     Ok([scale, 0.0, 0.0, scale, left, snap_device_px(SAFETY_PT)])

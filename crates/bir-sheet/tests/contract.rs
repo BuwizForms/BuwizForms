@@ -416,9 +416,9 @@ fn page_rule_scale_and_placement_match_the_writer_css() {
 }
 
 fn writer_reference_page_fit(native_width: f64, native_height: f64) -> [f64; 6] {
-    // Reference copy of bir-print/src/print_html.rs's private fit_scale and
-    // WebKit page_scale_rule margin arithmetic. Keep this f32: the exactness
-    // being pinned is the writer's precision before its `{:.4}` CSS output.
+    // The page fit the sheets were measured with, written out on its own.
+    // Keep this f32: what is pinned is that precision before the four
+    // decimals.
     let paper_width = 595.28f32;
     let paper_height = 841.89f32;
     let safety = 10.0f32;

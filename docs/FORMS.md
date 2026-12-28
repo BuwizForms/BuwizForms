@@ -35,7 +35,7 @@ Columns:
   The form type is the official `formType` and PROD SFTP folder name.
 - **Queue** is the registry's `queue_submission` flag. "no" means the form
   cannot be queued (see below).
-- **Printed sheet** is the form slug (also the folder name under `html-frozen/` for reference comparisons in tests).
+- **Printed sheet** is the form slug, the name of its file in `sheets/`.
 
 | Code | Name | Revision | Form type | Queue | Official samples | Printed sheet |
 |---|---|---|---|---|---|---|
@@ -124,10 +124,6 @@ commit `fe86f57d`).
   flags.
 - There is no fallback renderer. A form that cannot print stays blocked with a
   diagnostic instead of switching to another document engine.
-- `packages/form-specs/form-migration-status.json` and
-  `form-release-evidence.json` are older than the registry. The migration file
-  lists 10 forms and was last changed on 19 July 2026. Do not read them as the
-  current list.
 
 ## Native sheet printing
 
@@ -149,10 +145,23 @@ write_pdf / raster`), validated and stamped by `crates/bir-print::pdf_output`.
    inside its box on every page of all 44 forms.
 4. Official PDFs are used to compare by eye. They are not used to print.
 
+### Rules every sheet keeps
+
+- One drawing for all forms: preview, PDF and printer paint the same `PageOps`.
+  A form that needs something new gets it in `crates/bir-sheet`, for every
+  form; a form's own wording or rounding belongs in its fill, never in
+  `SheetCanvas.tsx`.
+- Everything is measured in points (1/72 inch). Only `SheetCanvas.tsx` turns
+  points into screen units (`SHEET_PT`).
+- The paper stays white and the print keeps its colours in both app themes.
+- The boxes of a comb are places for characters inside one field, not fields.
+- Rows come from the form and are checked there. The sheet prints the rows it
+  is given and never adds, drops or shortens one by itself.
+- A printed box takes part in the form guide only when its key leads to a row
+  of the form page. `focusBridge.ts` says how boxes light up together.
+
 Platform print details are in [macOS](platforms/macos.md),
-[Windows](platforms/windows.md) and [Linux](platforms/linux.md). The HTML pages
-in `html-frozen/` are what the sheets were first made from; printing and the
-print tests do not read them.
+[Windows](platforms/windows.md) and [Linux](platforms/linux.md).
 
 ## Unverified
 

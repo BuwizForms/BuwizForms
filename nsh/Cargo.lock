@@ -539,12 +539,9 @@ version = "1.0.3"
 name = "bir-print"
 version = "1.0.3"
 dependencies = [
- "bir-core",
  "lopdf",
  "serde",
- "serde_json",
  "sha2 0.10.9",
- "tempfile",
  "thiserror 2.0.21",
 ]
 

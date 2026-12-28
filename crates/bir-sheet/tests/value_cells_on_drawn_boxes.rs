@@ -1,7 +1,6 @@
 //! Every value cell of every committed sheet lies on the box the sheet
-//! draws for it. This is the sheet-data equivalent of the frozen-HTML SVG
-//! test: black rectangles are structural rules; grey and white fills outline
-//! boxes and hand-corrected comb slots.
+//! draws for it: black rectangles are structural rules; grey and white fills
+//! outline boxes and hand-corrected comb slots.
 
 mod support;
 

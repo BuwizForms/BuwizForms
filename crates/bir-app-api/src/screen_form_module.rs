@@ -24728,7 +24728,7 @@ mod tests {
         .expect("get_form_draft");
         assert_eq!(stored[check.0].as_f64(), Some(check.1), "{code}: {stored}");
 
-        // form_print_html's own steps, short of launching a browser.
+        // The steps of the print preview, short of drawing it.
         let kind = AgentFormKind::from_code(code).unwrap();
         let fields = match kind {
             AgentFormKind::Form1601C => {

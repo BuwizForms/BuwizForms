@@ -1,9 +1,0 @@
-{
-  "name": "ebirforms-web",
-  "private": true,
-  "workspaces": ["packages/*"],
-  "scripts": {
-    "audit:no-legacy": "node scripts/run_python.mjs scripts/audit_no_legacy.py",
-    "capabilities:rust": "cargo run -q --locked -p bir-print --bin generate_form_capabilities"
-  }
-}

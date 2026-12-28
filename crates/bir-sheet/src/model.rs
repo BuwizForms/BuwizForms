@@ -1038,8 +1038,8 @@ pub struct TextData {
     /// box dimensions are zero.
     pub clip: bool,
     /// Whether this run needs font fallback beyond its nominal embedded face:
-    /// the frozen HTML marked the family unresolved, or the text carries a
-    /// glyph the embedded face does not cover.
+    /// the sheet marks the family unresolved, or the text carries a glyph the
+    /// embedded face does not cover.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub font_fallback: bool,
 }
