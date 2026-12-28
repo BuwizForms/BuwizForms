@@ -7045,6 +7045,23 @@ mod tests {
         fn session_ended(&self) {}
     }
 
+    /// Waits at most twenty seconds for the drain to end: the account has seen a
+    /// write before its answer is kept here, and the row leaves the outbox last.
+    fn outbox_empties() -> bool {
+        (0..200).any(|_| {
+            let empty = with_database(|db| {
+                Ok(bir_core::account_details::outbox_list(db.connection())
+                    .unwrap()
+                    .is_empty())
+            })
+            .unwrap();
+            if !empty {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            empty
+        })
+    }
+
     /// The in-repo mock account on a runtime of its own, its rows linking to
     /// the app's account site, and a client for it installed on this thread
     /// for the account verbs.
@@ -7598,13 +7615,8 @@ mod tests {
                 puts = mock.details_puts();
             }
             assert_eq!(puts, 1, "the drain writes the edit to the account");
+            assert!(outbox_empties(), "the answered write leaves the outbox");
             with_database(|db| {
-                assert!(
-                    bir_core::account_details::outbox_list(db.connection())
-                        .unwrap()
-                        .is_empty(),
-                    "the answered write leaves the outbox"
-                );
                 let memory =
                     bir_core::account_details::memory_read(db.connection(), "12345678800000")
                         .unwrap()
@@ -7664,15 +7676,9 @@ mod tests {
                     puts = mock.details_puts();
                 }
                 assert!(puts > 0, "the blank write drains");
-                let settled = puts;
-                std::thread::sleep(std::time::Duration::from_millis(500));
+                assert!(outbox_empties(), "the answered write leaves the outbox");
+                let settled = mock.details_puts();
                 with_database(|db| {
-                    assert!(
-                        bir_core::account_details::outbox_list(db.connection())
-                            .unwrap()
-                            .is_empty(),
-                        "the answered write leaves the outbox"
-                    );
                     let memory = bir_core::account_details::memory_read(db.connection(), branch)
                         .unwrap()
                         .unwrap();
@@ -7740,14 +7746,9 @@ mod tests {
                 puts = mock.details_puts();
             }
             assert!(puts > 0, "the blank write drains");
-            let settled = puts;
-            std::thread::sleep(std::time::Duration::from_millis(500));
+            assert!(outbox_empties(), "the answered write leaves the outbox");
+            let settled = mock.details_puts();
             with_database(|db| {
-                assert!(
-                    bir_core::account_details::outbox_list(db.connection())
-                        .unwrap()
-                        .is_empty()
-                );
                 let memory = bir_core::account_details::memory_read(db.connection(), branch)
                     .unwrap()
                     .unwrap();
@@ -7813,14 +7814,8 @@ mod tests {
                 puts = mock.details_puts();
             }
             assert!(puts > 0, "the refused write drains with its fallback");
-            std::thread::sleep(std::time::Duration::from_millis(500));
+            assert!(outbox_empties(), "the answered write leaves the outbox");
             with_database(|db| {
-                assert!(
-                    bir_core::account_details::outbox_list(db.connection())
-                        .unwrap()
-                        .is_empty(),
-                    "the answered write leaves the outbox"
-                );
                 let memory =
                     bir_core::account_details::memory_read(db.connection(), "12345678800000")
                         .unwrap()
@@ -7942,20 +7937,8 @@ mod tests {
                 puts = mock.details_puts();
             }
             assert!(puts > puts_before, "the carried write drains its fallback");
-            for _ in 0..100 {
-                let done =
-                    with_database(|db| Ok(ad::outbox_list(db.connection()).unwrap().is_empty()))
-                        .unwrap();
-                if done {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(100));
-            }
+            assert!(outbox_empties(), "the answered retry leaves the outbox");
             with_database(|db| {
-                assert!(
-                    ad::outbox_list(db.connection()).unwrap().is_empty(),
-                    "the answered retry leaves the outbox"
-                );
                 let memory = ad::memory_read(db.connection(), "12345678800000")
                     .unwrap()
                     .unwrap();
@@ -8006,7 +7989,6 @@ mod tests {
     #[test]
     fn a_newer_edit_survives_the_bad_field_answer_of_the_write_it_interrupted() {
         let _turn = crate::session::test_turn();
-        use bir_core::account_details as ad;
         use bir_core::mock_account::TinState;
         setup();
         against_the_account(|mock| {
@@ -8051,23 +8033,7 @@ mod tests {
             );
             // The refusal arrives, the rewrite runs, the retry drains. Wait
             // for the outbox to empty.
-            for _ in 0..200 {
-                let done =
-                    with_database(|db| Ok(ad::outbox_list(db.connection()).unwrap().is_empty()))
-                        .unwrap();
-                if done {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(100));
-            }
-            with_database(|db| {
-                assert!(
-                    ad::outbox_list(db.connection()).unwrap().is_empty(),
-                    "the writes drain"
-                );
-                Ok(())
-            })
-            .unwrap();
+            assert!(outbox_empties(), "the writes drain");
             // The server end state proves the rewrite kept the newer edit:
             // the email the person typed during the flight is what the
             // account now holds. The ZIP the server refused is the fallback
@@ -8227,28 +8193,8 @@ mod tests {
                 puts >= 2,
                 "the conflicted write must retry after the merge (puts {puts})"
             );
-            let mut drained = false;
-            for _ in 0..100 {
-                with_database(|db| {
-                    drained = bir_core::account_details::outbox_list(db.connection())
-                        .unwrap()
-                        .is_empty();
-                    Ok(())
-                })
-                .unwrap();
-                if drained {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(100));
-            }
-            assert!(drained, "the retried write reaches the account");
+            assert!(outbox_empties(), "the retried write reaches the account");
             with_database(|db| {
-                assert!(
-                    bir_core::account_details::outbox_list(db.connection())
-                        .unwrap()
-                        .is_empty(),
-                    "the retried write reaches the account"
-                );
                 let memory =
                     bir_core::account_details::memory_read(db.connection(), "12345678800000")
                         .unwrap()
@@ -8310,21 +8256,7 @@ mod tests {
                 puts >= 2,
                 "the conflicted rename must be rebased and retried (puts {puts})"
             );
-            let mut drained = false;
-            for _ in 0..100 {
-                with_database(|db| {
-                    drained = bir_core::account_details::outbox_list(db.connection())
-                        .unwrap()
-                        .is_empty();
-                    Ok(())
-                })
-                .unwrap();
-                if drained {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(100));
-            }
-            assert!(drained, "the rebased rename reaches the account");
+            assert!(outbox_empties(), "the rebased rename reaches the account");
             let rows = mock.tins_of("filer@example.test");
             let row = rows
                 .iter()
