@@ -80,7 +80,7 @@ export function ElsewhereGroup() {
           <Chip testID="filings-elsewhere-count" label={String(lines().length)} />
         </View>
         <Text testID="filings-elsewhere-note" variant="meta" tone="fg2" class="mt-1 mb-3">
-          {`What Buwiz has on record for ${app.taxpayer()?.name ?? ""}. The returns themselves are on the device that sent them.`}
+          {`What Buwiz has on record for ${app.taxpayer()?.name ?? ""}. These returns are not kept on this device.`}
         </Text>
         <ListGroup testID="filings-elsewhere-list">
           <Each of={lines()} key={(l) => l.id}>
