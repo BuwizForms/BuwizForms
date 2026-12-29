@@ -3,6 +3,7 @@
 //! itself, and what was sent once it is filed. What belongs to one device (its
 //! queue, tickets, receipts, how a send stands) never goes along.
 
+pub use bir_submit::KeptState;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -11,10 +12,10 @@ use crate::forms::queueable::QueueableForm;
 use crate::forms::{FilingStatus, Form1601CDraft, Form2551QDraft};
 
 /// The row's own: every device has another.
-const ROW_FIELDS: [&str; 2] = ["id", "status"];
+pub(crate) const ROW_FIELDS: [&str; 2] = ["id", "status"];
 
 /// What a return says of itself, beside its boxes.
-const RECORD_FIELDS: [&str; 10] = [
+pub(crate) const RECORD_FIELDS: [&str; 10] = [
     "created_at",
     "updated_at",
     "filing_generation",
@@ -28,7 +29,7 @@ const RECORD_FIELDS: [&str; 10] = [
 ];
 
 /// What was sent, once the return is filed.
-const FILED_FIELDS: [&str; 4] = [
+pub(crate) const FILED_FIELDS: [&str; 4] = [
     "submitted_at",
     "confirmed_at",
     "submission_filename",
@@ -36,7 +37,7 @@ const FILED_FIELDS: [&str; 4] = [
 ];
 
 /// Names that stay on the device, wherever they stand in a return.
-const DEVICE_FIELDS: [&str; 24] = [
+pub(crate) const DEVICE_FIELDS: [&str; 24] = [
     "submitted_dry_run",
     "submitted_via_relay",
     "confirmation_owner_only",
@@ -65,25 +66,6 @@ const DEVICE_FIELDS: [&str; 24] = [
 
 /// A return imported as a row without its boxes.
 const PLACEHOLDER: &str = "imported_placeholder";
-
-/// How a kept return stands, for the lists of other devices. Nothing is ever
-/// sent because of it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum KeptState {
-    Draft,
-    Queued,
-    Filed,
-}
-
-impl KeptState {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Draft => "draft",
-            Self::Queued => "queued",
-            Self::Filed => "filed",
-        }
-    }
-}
 
 /// The person's own word that the tax was paid. It proves no payment.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

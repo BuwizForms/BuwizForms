@@ -30,6 +30,7 @@ pub(crate) mod logging;
 pub mod mail;
 pub mod pipe;
 pub mod receipt;
+pub mod returns;
 pub mod seal;
 pub mod secrets;
 pub mod sharing;
@@ -49,6 +50,10 @@ pub use client::{
 pub use confirmations::{BirConfirmation, BirConfirmationPage, RAW_CONFIRMATION_LIMIT};
 pub use filings::{FiledBy, Filing, FilingPage, FilingState};
 pub use mail::{MAIL_READ_LIMIT, MailAccess, MailBox, MailBoxes, MailBranch};
+pub use returns::{
+    HereOnline, KeptState, OnlineCopy, OnlineReturn, ReturnPage, ReturnsError, SaveReturn,
+    SavedReturn,
+};
 pub use sharing::{
     AccountAccessRequest, AccountInvite, AccountInvites, ShareAnswer, ShareError, ShareRequest,
 };

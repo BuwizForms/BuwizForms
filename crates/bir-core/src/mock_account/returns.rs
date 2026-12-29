@@ -1,0 +1,447 @@
+//! The returns an account keeps online (relay-protocol.md, section 5.6), as the server answers them: its checks in its
+//! order, its codes and limits. Kept in plaintext and in memory alone.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::time::{Duration, Instant};
+
+use serde_json::{Map, Value, json};
+use uuid::Uuid;
+
+use super::{
+    Request, Response, State, TinState, api_error, confirmation_account, is_practice,
+    json_response, per_sign_in, unix_now,
+};
+use crate::returns::{DEVICE_FIELDS, FILED_FIELDS, KeptState, PaidMark, RECORD_FIELDS, ROW_FIELDS};
+
+const PATH: &str = "/api/returns";
+const MAX_BYTES: usize = 512 * 1024;
+/// Few, so that a test sees more than one page.
+const PAGE: usize = 2;
+const HOUR: Duration = Duration::from_secs(3600);
+
+/// How much one TIN and one account may keep, and how often an account saves.
+#[derive(Clone, Copy, Debug)]
+pub struct ReturnLimits {
+    pub per_tin: usize,
+    pub bytes: usize,
+    pub saves: usize,
+}
+
+impl Default for ReturnLimits {
+    fn default() -> Self {
+        Self {
+            per_tin: 2000,
+            bytes: 256 * 1024 * 1024,
+            saves: 2000,
+        }
+    }
+}
+
+/// What the server holds of all accounts.
+#[derive(Default)]
+pub(super) struct Returns {
+    on: HashSet<String>,
+    /// By account and id.
+    kept: BTreeMap<(String, String), Kept>,
+    /// Counts the changes: the order of the list.
+    changes: usize,
+    saves: HashMap<String, Vec<Instant>>,
+}
+
+struct Kept {
+    profile_id: String,
+    form: String,
+    period: String,
+    state: String,
+    version: i64,
+    /// None: a mark. It says whether the person stopped (`true`) or deleted the return.
+    content: Result<Value, bool>,
+    change: usize,
+    changed_at: i64,
+}
+
+impl Kept {
+    fn json(&self, id: &str, whole: bool) -> Value {
+        let content = match &self.content {
+            Err(stopped) => {
+                return json!({"id": id, "deleted": true, "stopped": stopped, "version": self.version,
+                              "changed_at": self.changed_at});
+            }
+            Ok(content) => content,
+        };
+        let mut answer = json!({"id": id, "deleted": false, "tax_profile_id": self.profile_id, "form": self.form,
+            "period": self.period, "state": self.state, "version": self.version, "size": content.to_string().len(),
+            "handed_over": false, "changed_at": self.changed_at});
+        if whole {
+            answer["content"] = content.clone();
+        }
+        answer
+    }
+}
+
+/// `1701Qv2018` and `1701Q` are one form.
+fn family(form: &str) -> &str {
+    form.split('v').next().unwrap_or(form)
+}
+
+fn bad(code: &str, message: &str) -> Response {
+    api_error(400, code, message)
+}
+
+fn not_found() -> Response {
+    api_error(404, "not_found", "Not found.")
+}
+
+fn with(status: u16, code: &str, message: &str, name: &str, value: Value) -> Response {
+    json_response(
+        status,
+        json!({"error": {"code": code, "message": message}, name: value}),
+    )
+}
+
+/// Every call under `/api/returns`; `None` for another path.
+pub(super) fn answer(
+    r: &Request,
+    state: &mut State,
+    path: &str,
+    query: &HashMap<String, String>,
+) -> Option<Response> {
+    let rest = path.strip_prefix(PATH)?;
+    let id = rest.strip_prefix('/');
+    if id.is_none() && !rest.is_empty() {
+        return None;
+    }
+    Some(answered(r, state, id, query).unwrap_or_else(|refused| refused))
+}
+
+fn answered(
+    r: &Request,
+    state: &mut State,
+    id: Option<&str>,
+    query: &HashMap<String, String>,
+) -> Result<Response, Response> {
+    let (_, account, email) = confirmation_account(r, state)?;
+    let asked: Value = serde_json::from_slice(&r.body).unwrap_or(Value::Null);
+    let stops = r.method == "DELETE" || asked == json!({"on": false});
+    if !stops && (!state.options.returns_online || is_practice(state, &email)) {
+        return Err(api_error(
+            403,
+            "returns_off",
+            "Returns are not kept online for this account.",
+        ));
+    }
+    if r.method != "GET" && state.options.returns_busy {
+        return Err(api_error(
+            503,
+            "busy",
+            "Other changes of this account are still being saved.",
+        ));
+    }
+    let id = match id {
+        None => None,
+        Some(id) => Some(Uuid::parse_str(id).map_err(|_| not_found())?.to_string()),
+    };
+    let all = &mut state.returns;
+    match (r.method.as_str(), id) {
+        ("PUT", None) => {
+            let on = asked["on"]
+                .as_bool()
+                .filter(|_| asked.as_object().is_some_and(|asked| asked.len() == 1));
+            let on =
+                on.ok_or_else(|| bad("bad_request", "Send a JSON object with on, true or false."))?;
+            match on {
+                true => all.on.insert(account),
+                false => all.on.remove(&account),
+            };
+            Ok(json_response(200, json!({"on": on})))
+        }
+        ("GET", None) => {
+            let since = query
+                .get("since")
+                .map_or(Ok(0), |since| since.parse::<usize>());
+            let since =
+                since.map_err(|_| bad("bad_request", "This page marker is not one Buwiz gave."))?;
+            let mut news: Vec<(&str, &Kept)> = (all.kept.iter())
+                .filter(|((owner, _), kept)| *owner == account && kept.change > since)
+                .map(|((_, id), kept)| (id.as_str(), kept))
+                .collect();
+            news.sort_by_key(|(_, kept)| kept.change);
+            let more = news.len() > PAGE;
+            news.truncate(PAGE);
+            let next = news.last().map_or(since, |(_, kept)| kept.change);
+            let returns: Vec<Value> = news.iter().map(|(id, kept)| kept.json(id, false)).collect();
+            let on = all.on.contains(&account);
+            Ok(json_response(
+                200,
+                json!({"returns": returns, "next": next.to_string(), "more": more, "on": on}),
+            ))
+        }
+        ("DELETE", None) => {
+            all.on.remove(&account);
+            let mut deleted = 0;
+            for ((owner, _), kept) in &mut all.kept {
+                if *owner == account && kept.content.is_ok() {
+                    deleted += 1;
+                    all.changes += 1;
+                    (kept.content, kept.version, kept.change) =
+                        (Err(true), kept.version + 1, all.changes);
+                }
+            }
+            Ok(json_response(200, json!({"deleted": deleted})))
+        }
+        ("GET", Some(id)) => {
+            let kept = all.kept.get(&(account, id.clone())).ok_or_else(not_found)?;
+            Ok(json_response(200, json!({"return": kept.json(&id, true)})))
+        }
+        ("PUT", Some(id)) => save(state, account, id, &r.body),
+        ("DELETE", Some(id)) => {
+            let version = query
+                .get("version")
+                .and_then(|version| version.parse::<i64>().ok());
+            let version = version.ok_or_else(|| bad("bad_request", "Say which version."))?;
+            let kept = all
+                .kept
+                .get_mut(&(account, id.clone()))
+                .ok_or_else(not_found)?;
+            if kept.content.is_ok() && kept.version != version {
+                return Err(changed(Some(kept.json(&id, true))));
+            }
+            if kept.content != Err(false) {
+                all.changes += 1;
+                (kept.content, kept.version, kept.change) =
+                    (Err(false), kept.version + 1, all.changes);
+            }
+            Ok(json_response(200, json!({"return": kept.json(&id, false)})))
+        }
+        _ => Err(api_error(405, "method_not_allowed", "Not here.")),
+    }
+}
+
+fn changed(current: Option<Value>) -> Response {
+    let message = "This return changed on another device. Read it again before saving.";
+    with(409, "version_conflict", message, "current", json!(current))
+}
+
+fn save(state: &mut State, account: String, id: String, body: &[u8]) -> Result<Response, Response> {
+    let limits = state.options.returns_limits;
+    if let Some(refused) = per_sign_in(&mut state.returns.saves, &account, limits.saves, HOUR) {
+        return Err(refused);
+    }
+    let asked: Map<String, Value> = serde_json::from_slice(body).unwrap_or_default();
+    let names = [
+        "content",
+        "form",
+        "period",
+        "state",
+        "tax_profile_id",
+        "version",
+    ];
+    let text = |name: &str| asked.get(name).and_then(Value::as_str);
+    let (true, Some(profile_id), Some(form), Some(period), Some(kept_state), Some(version)) = (
+        names.iter().all(|name| asked.contains_key(*name)) && asked.len() == names.len(),
+        text("tax_profile_id"),
+        text("form"),
+        text("period"),
+        text("state"),
+        asked.get("version").and_then(Value::as_i64),
+    ) else {
+        return Err(bad(
+            "bad_request",
+            "Send tax_profile_id, form, period, state, version and content.",
+        ));
+    };
+    if KeptState::from_wire(kept_state).is_none() {
+        return Err(bad("bad_state", "state must be draft, queued or filed"));
+    }
+    let plain = |text: &str, most: usize, more: &str| {
+        !text.is_empty()
+            && text.len() <= most
+            && text
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || more.contains(c))
+    };
+    if !plain(form, 20, "")
+        || !form.starts_with(|c: char| c.is_ascii_digit())
+        || !plain(period, 60, "_-")
+    {
+        return Err(bad("bad_return", "form or period is not valid"));
+    }
+    if version < 0 {
+        return Err(bad(
+            "bad_version",
+            "version must be a whole number from 0 up",
+        ));
+    }
+    let content = &asked["content"];
+    check(content, kept_state)?;
+    if !state.returns.on.contains(&account) {
+        return Err(api_error(
+            403,
+            "returns_not_on",
+            "Returns are kept online once you turn that on.",
+        ));
+    }
+    let claim = state
+        .claims
+        .iter()
+        .find(|claim| claim.account == account && claim.id == profile_id);
+    if claim.ok_or_else(not_found)?.state != TinState::Approved {
+        return Err(api_error(
+            403,
+            "tin_not_verified",
+            "Returns are kept online once their TIN is verified.",
+        ));
+    }
+    let all = &mut state.returns;
+    let key = (account.clone(), id.clone());
+    let stored = all.kept.get(&key);
+    if stored
+        .is_some_and(|kept| kept.profile_id != profile_id || family(&kept.form) != family(form))
+    {
+        return Err(api_error(
+            409,
+            "another_return",
+            "A saved return keeps its TIN and form; save this one as new.",
+        ));
+    }
+    if stored.is_none() && version > 0 {
+        return Err(api_error(
+            409,
+            "not_stored",
+            "This return is not kept online any more.",
+        ));
+    }
+    if stored.map_or(0, |kept| kept.version) != version {
+        return Err(changed(stored.map(|kept| kept.json(&id, true))));
+    }
+    let others = || {
+        (all.kept.iter())
+            .filter(|((owner, other), _)| *owner == account && *other != id)
+            .filter_map(|((_, other), kept)| Some((other, kept, kept.content.as_ref().ok()?)))
+    };
+    if others()
+        .filter(|(_, kept, _)| kept.profile_id == profile_id)
+        .count()
+        >= limits.per_tin
+    {
+        return Err(api_error(
+            409,
+            "too_many_returns",
+            "This TIN has as many returns as Buwiz keeps online.",
+        ));
+    }
+    let size = |content: &Value| content.to_string().len();
+    if others().map(|(.., other)| size(other)).sum::<usize>() + size(content) > limits.bytes {
+        return Err(api_error(
+            409,
+            "storage_full",
+            "This account keeps as much online as Buwiz allows.",
+        ));
+    }
+    let same: Vec<String> = others()
+        .filter(|(_, kept, _)| {
+            kept.profile_id == profile_id
+                && family(&kept.form) == family(form)
+                && kept.period == period
+        })
+        .map(|(other, ..)| other.clone())
+        .collect();
+    all.changes += 1;
+    let kept = Kept {
+        profile_id: profile_id.to_owned(),
+        form: form.to_owned(),
+        period: period.to_owned(),
+        state: kept_state.to_owned(),
+        version: version + 1,
+        content: Ok(content.clone()),
+        change: all.changes,
+        changed_at: unix_now(),
+    };
+    let answer = json!({"return": kept.json(&id, false), "same_return": same});
+    all.kept.insert(key, kept);
+    Ok(json_response(200, answer))
+}
+
+/// What a return may hold: `record` and `form`, `filed` once it is, and no field of a device anywhere.
+fn check(content: &Value, state: &str) -> Result<(), Response> {
+    if content.to_string().len() > MAX_BYTES {
+        let message = "This return is too large to keep online.";
+        return Err(with(
+            413,
+            "return_too_large",
+            message,
+            "limit",
+            json!(MAX_BYTES),
+        ));
+    }
+    let shape = || {
+        bad(
+            "bad_request",
+            "content must hold record and form, and filed once filed.",
+        )
+    };
+    let parts = content.as_object().ok_or_else(shape)?;
+    let part = |name: &str| parts.get(name).and_then(Value::as_object);
+    let (Some(record), Some(form)) = (part("record"), part("form")) else {
+        return Err(shape());
+    };
+    let filed = part("filed");
+    let known = |name: &String| ["record", "form", "filed"].contains(&name.as_str());
+    let stray = (parts.keys()).find(|name| !known(name)).cloned();
+    let unknown = |part: &str, fields: &Map<String, Value>, names: &[&str]| {
+        let stray = fields.keys().find(|name| !names.contains(&name.as_str()));
+        stray.map(|name| format!("{part}.{name}"))
+    };
+    let no_box = || {
+        let name = form.keys().find(|name| {
+            ROW_FIELDS
+                .iter()
+                .chain(&FILED_FIELDS)
+                .any(|other| name == other)
+        });
+        name.map(|name| format!("form.{name}"))
+    };
+    let of_a_device = || {
+        let within = [
+            ("record", Some(record)),
+            ("form", Some(form)),
+            ("filed", filed),
+        ];
+        within
+            .into_iter()
+            .find_map(|(part, fields)| Some(format!("{part}.{}", device_name(fields?)?)))
+    };
+    let field = stray
+        .or_else(|| (parts.contains_key("filed") && state != "filed").then(|| "filed".to_owned()))
+        .or_else(|| unknown("record", record, &RECORD_FIELDS))
+        .or_else(|| unknown("filed", filed?, &[&FILED_FIELDS[..], &["paid"]].concat()))
+        .or_else(no_box)
+        .or_else(of_a_device);
+    if let Some(field) = field {
+        let message = "This belongs to one device and is not kept online.";
+        return Err(with(400, "device_field", message, "field", json!(field)));
+    }
+    let paid = filed.and_then(|filed| filed.get("paid"));
+    let marked = |paid: &Value| {
+        let mark = serde_json::from_value::<PaidMark>(paid.clone());
+        mark.is_ok_and(|mark| (1..=40).contains(&mark.changed_at.len()))
+    };
+    match paid {
+        Some(paid) if !marked(paid) => {
+            Err(bad("bad_paid", "filed.paid must hold paid and changed_at."))
+        }
+        _ => Ok(()),
+    }
+}
+
+fn device_name(fields: &Map<String, Value>) -> Option<String> {
+    fields.iter().find_map(|(name, value)| match value {
+        _ if DEVICE_FIELDS.contains(&name.as_str()) => Some(name.clone()),
+        Value::Object(fields) => device_name(fields),
+        Value::Array(items) => items
+            .iter()
+            .filter_map(Value::as_object)
+            .find_map(device_name),
+        _ => None,
+    })
+}
