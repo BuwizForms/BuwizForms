@@ -5,9 +5,9 @@ manual run asks for Windows ([CI.md](../CI.md)): the `NSH app
 (Windows)` job in
 [.github/workflows/nsh.yml](../../.github/workflows/nsh.yml) runs
 `nsh check`, `nsh build`, the Rust crate tests and the headless TSX tests
-on `windows-2025`, and `check` in
+on Windows Server 2025, and `check` in
 [.github/workflows/ci.yml](../../.github/workflows/ci.yml) runs
-`cargo test --locked --workspace` on `windows-latest`. Tracked in
+`cargo test --locked --workspace` there. Tracked in
 [#90](https://github.com/BuwizForms/BuwizForms/issues/90). Back to the
 [README](../../README.md). The same matrix for all platforms is in
 [FEATURES.md](../FEATURES.md).
