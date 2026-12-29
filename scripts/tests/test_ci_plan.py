@@ -1274,16 +1274,17 @@ class ScreenShardTests(unittest.TestCase):
                 shutil.copy2(ROOT / "scripts" / name, scripts / name)
             stub = root / "bin" / "nsh"
             stub.parent.mkdir()
-            stub.write_text('#!/bin/sh\n[ "$1" = test ] && [ -d "$HOME" ] || exit 9\necho "$2" >> "$RAN"\n'
-                            'echo "$HOME|$XDG_DATA_HOME|$CARGO_HOME|$RUSTUP_HOME" >> "$RAN.homes"\n')
+            # The prologue empties the environment, so the stub knows its files by name.
+            ran = root / "ran"
+            stub.write_text(f'#!/bin/sh\n[ "$1" = test ] && [ -d "$HOME" ] || exit 9\necho "$2" >> "{ran}"\n'
+                            f'env | tr "\\n" "\\t" >> "{ran}.env"; echo >> "{ran}.env"\n')
             stub.chmod(0o755)
             # The recipe's cargo reads no restored build: the script must not go through it.
             recipe = stub.parent / "just"
             recipe.write_text('#!/bin/sh\necho "just was called" >&2\nexit 9\n')
             recipe.chmod(0o755)
-            ran = root / "ran"
             ran.write_text("")
-            env = dict(os.environ, PATH=f"{stub.parent}{os.pathsep}{os.environ['PATH']}", RAN=str(ran),
+            env = dict(os.environ, PATH=f"{stub.parent}{os.pathsep}{os.environ['PATH']}",
                        SHARD=str(shard), SHARDS=str(shards), SCREENS_FILTER=screens_filter, HOME="/real/home",
                        TMPDIR=str(root), **self.SAFETY)
             for name in ("CARGO_HOME", "RUSTUP_HOME", "BIR_SFTP_LIVE", "BIR_DATABASE_PATH"):
@@ -1295,21 +1296,32 @@ class ScreenShardTests(unittest.TestCase):
                     env[name] = value
             result = subprocess.run(["bash", str(ROOT / "scripts/nsh_screen_tests.sh")], cwd=app, env=env,
                                     capture_output=True, text=True, check=False)
-            homes = root / "ran.homes"
-            self.homes = [line.split("|") for line in homes.read_text().splitlines()] if homes.exists() else []
-            self.homes_left = [home for home, *_ in self.homes if Path(home).exists()]
+            seen = root / "ran.env"
+            self.runs = [dict(pair.split("=", 1) for pair in line.split("\t") if "=" in pair)
+                         for line in seen.read_text().splitlines()] if seen.exists() else []
+            self.homes_left = [run["HOME"] for run in self.runs if Path(run["HOME"]).exists()]
             return result, [line.removeprefix("./") for line in ran.read_text().splitlines()]
 
-    def test_every_file_gets_a_new_home_and_cargo_keeps_its_own(self):
-        result, ran = self.run_shard(0, 1)
+    def test_every_file_runs_behind_the_recipes_guard(self):
+        result, ran = self.run_shard(0, 1, extra={
+            "BIR_RELAY_URL": "https://example.invalid", "SOME_JOB_TOKEN": "x", "CARGO_TARGET_DIR": None,
+            "RUSTUP_TOOLCHAIN": "1.99.0", "CARGO_INCREMENTAL": "1"})
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(len(ran), len(self.FILES))
-        self.assertEqual(len({home for home, *_ in self.homes}), len(self.FILES))
-        for home, data, cargo, rustup in self.homes:
-            self.assertNotEqual(home, "/real/home")
-            self.assertEqual(data, f"{home}/.local/share")
-            self.assertEqual((cargo, rustup), ("/real/home/.cargo", "/real/home/.rustup"))
+        self.assertEqual((len(ran), len(self.runs)), (len(self.FILES), len(self.FILES)))
+        self.assertEqual(len({run["HOME"] for run in self.runs}), len(self.FILES))
         self.assertEqual(self.homes_left, [])
+        for run in self.runs:
+            self.assertNotEqual(run["HOME"], "/real/home")
+            self.assertEqual(run["XDG_DATA_HOME"], f"{run['HOME']}/.local/share")
+            self.assertLessEqual(self.SAFETY.items(), run.items())
+            self.assertIn("BIR_SFTP_LIVE", run["BIR_DOTENV_SKIP"].split(","))
+            for name in ("BIR_RELAY_URL", "SOME_JOB_TOKEN", "SCREENS_FILTER", "CARGO_TARGET_DIR"):
+                self.assertNotIn(name, run)
+            # What finds the restored builds and the compiler they were made with.
+            self.assertEqual((run["CARGO_HOME"], run["RUSTUP_HOME"], run["RUSTUP_TOOLCHAIN"]),
+                             ("/real/home/.cargo", "/real/home/.rustup", "1.99.0"))
+            self.assertEqual((run["CARGO_INCREMENTAL"], run["CARGO_PROFILE_DEV_DEBUG"]), ("0", "0"))
+            self.assertTrue(run["PATH"].split(os.pathsep)[0].endswith("/bin"))
 
     def test_nothing_runs_without_the_four_safety_settings(self):
         for name in self.SAFETY:

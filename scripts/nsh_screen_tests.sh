@@ -5,8 +5,9 @@
 #
 # CI only. It calls `nsh test` itself, so the build uses the cargo first on PATH: huacnlee/cargo, whose dependency
 # builds the job restores. `just nsh-test`, the recipe for a person's machine, builds with the pinned toolchain's own
-# cargo in a folder of its own, which no cache holds. What that recipe sets, the job and this script set here: the four
-# safety variables come from the job (checked below), and every file gets a new home and data folder.
+# cargo in a folder of its own, which no cache holds. The recipe's guard is the same here: every file runs after
+# scripts/test-env-prologue.sh, which removes every variable that is not on test-env-passthrough.txt, sets the four
+# safety variables and gives the run a new home and data folder. Before that, the job's own settings are checked below.
 #
 # SHARD and SHARDS: scripts/nsh_screen_shards.py cuts the sorted list by the measured times in
 # scripts/nsh_screen_test_times.json, so every selected file is in exactly one shard. LC_ALL=C makes the sort order
@@ -64,19 +65,25 @@ if [ -n "$shard_list" ]; then
   done <<< "$shard_list"
 fi
 
-# Cargo and rustup keep their real folders when the home changes.
-export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
-homes=$(mktemp -d)
-trap 'rm -rf "$homes"' EXIT
+# One file, in a subshell of its own: what the prologue removes and sets ends with it, and its new home goes after it.
+# The two cargo settings are the workflow's, as constants: the prologue removes the job's, and the Windows shards and
+# the other build steps have them.
+run_file() (
+  # shellcheck source=scripts/test-env-prologue.sh
+  source "$scripts/test-env-prologue.sh" || exit 1
+  [ -d "$HOME" ] && [ "$HOME" != "$BIR_TEST_REAL_HOME" ] || { echo "::error::the test run has no home of its own"; exit 1; }
+  trap 'rm -rf "$HOME"' EXIT
+  export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
+  nsh test "$1" </dev/null
+)
+scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 failed=()
 ran=0
 if [ "${#mine[@]}" -gt 0 ]; then
   for file in "${mine[@]}"; do
     ran=$((ran + 1))
-    home="$homes/$ran"
-    mkdir "$home"
-    HOME="$home" XDG_DATA_HOME="$home/.local/share" nsh test "$file" </dev/null || failed+=("$file")
+    run_file "$file" || failed+=("$file")
   done
 fi
 echo "shard $shard of $shards ran $ran of ${#files[@]} test files${filter:+ matching $filter}"

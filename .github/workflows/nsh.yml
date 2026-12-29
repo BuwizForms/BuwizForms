@@ -312,8 +312,9 @@ jobs:
 
       # Every *.test.ts and *.test.tsx, one headless run per file (nsh/verify holds real-window verifiers that need the
       # owner's data copy, so it is left out). The script calls `nsh test` itself, so the test runner is built with the
-      # cargo installed above and takes the dependency builds restored there. It also holds the measured-time shard rule
-      # and the manual run's file filter.
+      # cargo installed above and takes the dependency builds restored there. Every file runs behind the guard of
+      # `just nsh-test` (scripts/test-env-prologue.sh). The script also holds the measured-time shard rule and the manual
+      # run's file filter.
       - name: Headless TSX tests, file by file
         if: env.SUITE_SCREENS == 'true'
         working-directory: buwiz-forms/nsh
