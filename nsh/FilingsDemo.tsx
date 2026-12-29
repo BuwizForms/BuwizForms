@@ -38,6 +38,8 @@ interface Params {
   dry?: boolean;
   differs?: boolean;
   opens?: boolean;
+  /** With `opens`: another account filed the confirmed return for the owner. */
+  forYou?: boolean;
   confirmation?: boolean;
   taxpayerScope?: string;
 }
@@ -135,6 +137,19 @@ function answerElsewhere(): void {
   };
 }
 
+/** The confirmed return as the host answers one that another account filed for the owner. */
+function answerForYou(): void {
+  const [list, open] = [bir.list_returns, bir.screen_form_open];
+  const table = bir as unknown as Record<string, unknown>;
+  table.list_returns = (which: Parameters<typeof list>[0]): ReturnRow[] =>
+    list(which).map((row) => (row.id === IDS.confirmed ? { ...row, filed_elsewhere: "account" } : row));
+  table.screen_form_open = async (...args: Parameters<typeof open>) => {
+    const opened = await open(...args);
+    const not_in_file = ["the payment details", "who signed", "the tax agent"];
+    return opened.status === "Confirmed" ? { ...opened, filed_for_you: { not_in_file } } : opened;
+  };
+}
+
 function answerDiffers(): void {
   let differ: ReturnDiffers[] = [
     { return_id: "changed", why: "choose", draft_id: IDS.draft, total: 1500, online: { changed_at: 1796011200, filed: true, total: 1750.5 } },
@@ -160,6 +175,7 @@ function Demo() {
   if (p.send) answerSends();
   if (p.dry) answerDryRun();
   if (p.differs) answerDiffers();
+  if (p.forYou) answerForYou();
   if (p.confirmation) answerConfirmation();
   const ready = signal(!p.opens);
   if (p.opens) {

@@ -40,3 +40,11 @@ test("nothing is drawn when Buwiz has nothing on record", async () => {
   await app.waitFor("id:filings-board", { timeout: 20000 });
   expect(app.shows("id:filings-elsewhere")).toBe(false);
 });
+
+test("the card and the page of a return that another account filed say so", async () => {
+  const app = await open(ENTRY, { ...WIDE, host: { params: { opens: true, forYou: true } } });
+  await app.waitFor("text:Filed for you by another account", { timeout: 30000 });
+  await app.press("id:return-4");
+  await app.waitFor("id:fp-filed-for-you", { timeout: 30000 });
+  expect(app.texts().some((text) => text.includes("does not hold the payment details, who signed and the tax agent"))).toBe(true);
+}, 90000);
