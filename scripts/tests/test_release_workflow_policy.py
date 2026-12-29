@@ -177,6 +177,21 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
         self.assertNotIn("contents: write", without_publish)
         self.assertIn("contents: read", self.macos_workflow)
 
+    def test_a_manual_macos_run_signs_and_checks_but_keeps_no_file(self) -> None:
+        steps = self.job("build-macos", self.macos_workflow).split("\n      - name: ")[1:]
+        uploads = [step for step in steps if "actions/upload-artifact" in step]
+        self.assertEqual(self.macos_workflow.count("actions/upload-artifact"), 1)
+        self.assertEqual(len(uploads), 1)
+        self.assertIn("\n        if: needs.preflight.outputs.publish == 'true'\n", uploads[0])
+        # What a manual run is for: these have no condition.
+        for name in ("Package signed and notarized DMG", "Check the update archive passes"):
+            step = next(step for step in steps if step.startswith(name))
+            self.assertNotIn("\n        if:", step)
+        preflight = self.job("preflight", self.macos_workflow)
+        tag, manual = preflight.split('"publish=true"', 1)
+        self.assertIn('"$GITHUB_EVENT_NAME" = "push"', tag)
+        self.assertIn('"publish=false"', manual)
+
     def test_macos_public_artifact_is_signed_notarized_and_verified(self) -> None:
         macos = self.job("build-macos", self.macos_workflow)
         script = self.macos_package_script

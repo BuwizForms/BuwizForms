@@ -30,7 +30,8 @@ words.
 | Nightly, 18:00 UTC, on `main` | everything | everything, the Linux release packages included | all three |
 
 The release workflows no longer run on pull requests. A `v*` tag still builds, signs and publishes as before.
-`release-macos.yml` runs only for a tag or a manual run, and a manual run never publishes. `release-linux.yml` runs when `release.yml` calls it for a tag, when someone runs it by
+`release-macos.yml` runs only for a tag or a manual run. A manual run signs, notarizes and checks the app, but
+publishes nothing and keeps no file on the run. `release-linux.yml` runs when `release.yml` calls it for a tag, when someone runs it by
 hand, or when `nsh.yml` calls it (nightly, or a manual run whose suites include `build` on Linux). The `nsh.yml` call
 passes an empty tag (version `<app>-pr`) and no secrets. That workflow only builds, smoke-tests and keeps workflow
 artifacts; publishing is `release.yml`'s job.
