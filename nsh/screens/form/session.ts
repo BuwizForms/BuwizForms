@@ -3088,7 +3088,9 @@ export class FormSession {
   /** Bind each validation message to an item (bindError). */
   private setErrors(errors: ScreenFormError[] | undefined) {
     const s = this.st;
-    s.errors = [...(errors || []), ...(s.factErrors || [])].filter((e) => !(s.quiet && e.field === s.quiet.field));
+    // What the owner still has to fill in is nothing to do here.
+    const said = s.target.mode === "owner_return" ? [] : [...(errors || []), ...(s.factErrors || [])];
+    s.errors = said.filter((e) => !(s.quiet && e.field === s.quiet.field));
     s.messages = {};
     s.messageKeys = {};
     s.messageCounts = {};

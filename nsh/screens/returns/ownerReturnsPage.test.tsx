@@ -29,6 +29,8 @@ for (const { name, size } of SIZES) {
     await app.waitFor("id:owner-return-o-2", { timeout: 30_000 });
     await app.press("id:owner-return-o-2");
     await app.waitFor("id:fp-owner-draft", { timeout: 30_000 });
+    // Nothing is asked of the reader.
+    expect(app.texts().filter((text) => /to do|attention|^Fix/.test(text))).toEqual([]);
     expect(["fp-check", "fp-queue", "fp-delete"].filter((id) => app.shows(`id:${id}`))).toEqual([]);
   }, 90_000);
 
