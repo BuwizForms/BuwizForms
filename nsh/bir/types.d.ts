@@ -794,7 +794,7 @@ export interface TinStatusRow {
     /** Another account holds this TIN verified, as the row says. */
     owned_elsewhere: boolean;
     /** The live share on this row, or null. */
-    shared: { role: string; since: number | null } | null;
+    shared: { role: string; since: number | null; /** The owner lets this account open and print returns (owner_returns). */ shows_returns: boolean } | null;
     /** The row's latest Ask-to-file request, or null. */
     access_request: { state: string; asked_at: number | null; answered_at: number | null } | null;
     /** The sharing state the gate and screens use. `full` is role file with can_send true; `held` is role file with can_send false. */
@@ -1031,6 +1031,8 @@ export interface ScreenFormOpened {
     filed_original?: { id: number; status: string; filed_on: string | null } | null;
     /** Set on the read-only view of a filed original. */
     filed_original_view?: { status: string; filed_on: string | null };
+    /** The return is another account's, shown by the owner of a shared TIN (owner_return_open). */
+    owner_return_view?: boolean;
     /** When a return was sent to BIR and confirmed (a read-only view says so). */
     submitted_at: string | null;
     /** The send `submitted_at` names was a dry run: the worker only simulated it and nothing reached BIR. False for a real send and for every return sent before this was recorded. */
@@ -1512,6 +1514,22 @@ export type ReturnsView = "none" | "forms" | "all";
 export function tin_shares(profile_id: string): Promise<{ shares: TinShare[]; forms: string[] }>;
 /** The owner chooses what one of them may view. Answers the share as it stands then. */
 export function show_returns(profile_id: string, share_id: string, view: ReturnsView, forms: string[]): Promise<TinShare>;
+
+/** A return that the owner of a shared TIN shows to this account. */
+export interface OwnerReturn {
+    id: string;
+    /** The form without its version: "1701Q". */
+    form: string;
+    /** As a file name writes it: "2026Q1", "062026", "2025", "03152026". */
+    period: string;
+    state: "draft" | "queued" | "filed";
+    /** Unix seconds. */
+    changed_at: number;
+}
+/** What the owner of a shared TIN shows. `profile_id` is the row's of account_tins. Read from the account; nothing of it stays on this device. */
+export function owner_returns(profile_id: string): Promise<OwnerReturn[]>;
+/** One of them, for the form page: it can be printed and nothing in it can be changed. */
+export function owner_return_open(profile_id: string, tin: string, return_id: string): Promise<ScreenFormOpened>;
 
 export interface OwnerLockState {
     /** An account's room is open on this device. */

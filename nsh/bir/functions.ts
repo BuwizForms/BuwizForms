@@ -332,6 +332,12 @@ export const owner_biometric_state = (...args: Parameters<typeof Host.owner_biom
 export const owner_lock_state = (...args: Parameters<typeof Host.owner_lock_state>): ReturnType<typeof Host.owner_lock_state> =>
   Door.call("owner_lock_state", args) as ReturnType<typeof Host.owner_lock_state>;
 
+export const owner_return_open = (...args: Parameters<typeof Host.owner_return_open>): ReturnType<typeof Host.owner_return_open> =>
+  Door.callAsync("owner_return_open", args) as unknown as ReturnType<typeof Host.owner_return_open>;
+
+export const owner_returns = (...args: Parameters<typeof Host.owner_returns>): ReturnType<typeof Host.owner_returns> =>
+  Door.callAsync("owner_returns", args) as unknown as ReturnType<typeof Host.owner_returns>;
+
 export const poll_verification_handoff = (...args: Parameters<typeof Host.poll_verification_handoff>): ReturnType<typeof Host.poll_verification_handoff> =>
   Door.callAsync("poll_verification_handoff", args) as unknown as ReturnType<typeof Host.poll_verification_handoff>;
 
@@ -742,6 +748,7 @@ export type {
   ReturnDiffers,
   TinShare,
   ReturnsView,
+  OwnerReturn,
   OwnerLockState,
   BiometricKind,
   OwnerProof,
@@ -862,6 +869,8 @@ export const bir = {
   open_taxpayer_with_admin_totp,
   owner_biometric_state,
   owner_lock_state,
+  owner_return_open,
+  owner_returns,
   poll_verification_handoff,
   profile_details_merge_apply,
   profile_details_notice_seen,
@@ -1074,6 +1083,8 @@ export const WRAPPED: readonly { name: string; kind: "sync" | "async" }[] = [
   { name: "open_taxpayer_with_admin_totp", kind: "sync" },
   { name: "owner_biometric_state", kind: "async" },
   { name: "owner_lock_state", kind: "sync" },
+  { name: "owner_return_open", kind: "async" },
+  { name: "owner_returns", kind: "async" },
   { name: "poll_verification_handoff", kind: "async" },
   { name: "profile_details_merge_apply", kind: "sync" },
   { name: "profile_details_notice_seen", kind: "sync" },
