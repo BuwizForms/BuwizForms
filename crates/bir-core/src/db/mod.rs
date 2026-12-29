@@ -24,6 +24,8 @@ pub use drafts::{
     ABANDONED_CLAIM_RELEASE_REASON, AbandonedClaimRelease, Claim1601CSubmissionResult,
     Claim2551QSubmissionResult, abandoned_claim_audit,
 };
+mod filings;
+pub use filings::{AccountFiling, FilingFeed};
 mod forms_set;
 mod jobs;
 mod legacy_amendment;

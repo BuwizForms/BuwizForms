@@ -57,6 +57,7 @@ pub mod email_sign_in;
 pub mod env_file;
 pub mod export;
 pub mod filing_queue;
+pub mod filings;
 pub mod form;
 pub mod forms;
 pub mod http_timeouts;

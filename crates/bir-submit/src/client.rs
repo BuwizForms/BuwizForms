@@ -387,6 +387,16 @@ pub struct PendingSend {
 /// error stops the send before anything more leaves this computer.
 pub type Note<'a> = &'a (dyn Fn(&PendingSend) -> Result<(), String> + Send + Sync);
 
+/// What a send tells the server of the return that its file name does not say.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ReturnMark {
+    /// "Amended Return?", on a form that asks it.
+    pub amended: Option<bool>,
+    /// The person knows that the return is on the filing record and sends it
+    /// all the same. Without it a send stops at the server's warning.
+    pub known: bool,
+}
+
 /// What the server says of a [`PendingSend`] ([`Submitter::settle`]).
 #[derive(Clone, Debug)]
 pub enum Settled {
@@ -1143,7 +1153,21 @@ impl Submitter {
         xml: &[u8],
         note: Note<'_>,
     ) -> Result<Sent, SendError> {
-        let sent = self.send_return(filename, xml, note).await;
+        self.send_marked(filename, xml, ReturnMark::default(), note)
+            .await
+    }
+
+    /// [`Self::send_noting`] of a return whose mark is known. A warning that
+    /// the return is on the filing record ends it before anything is sealed,
+    /// unless the mark says that the person knows.
+    pub async fn send_marked(
+        &self,
+        filename: &str,
+        xml: &[u8],
+        mark: ReturnMark,
+        note: Note<'_>,
+    ) -> Result<Sent, SendError> {
+        let sent = self.send_return(filename, xml, mark, note).await;
         if let Err(error) = &sent
             && error.refusal().is_some()
         {
@@ -1156,6 +1180,7 @@ impl Submitter {
         &self,
         filename: &str,
         xml: &[u8],
+        mark: ReturnMark,
         note: Note<'_>,
     ) -> Result<Sent, SendError> {
         let name =
@@ -1178,7 +1203,15 @@ impl Submitter {
         }
         let mut open = OpenTry::default();
         let sent = self
-            .send_open(&name, xml, &xml_sha256, &idempotency_key, &mut open, note)
+            .send_open(
+                &name,
+                xml,
+                &xml_sha256,
+                &idempotency_key,
+                mark,
+                &mut open,
+                note,
+            )
             .await;
         self.keep_floor(&idempotency_key, sent, open)
     }
@@ -1260,12 +1293,14 @@ impl Submitter {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn send_open(
         &self,
         name: &FileName,
         xml: &[u8],
         xml_sha256: &str,
         idempotency_key: &str,
+        mark: ReturnMark,
         open: &mut OpenTry,
         note: Note<'_>,
     ) -> Result<Sent, SendError> {
@@ -1289,17 +1324,14 @@ impl Submitter {
         let confirmation_owner_only = matches!(share_standing, FeedShareStanding::Known(true));
         let confirmation_owner_unknown = matches!(share_standing, FeedShareStanding::Unknown);
 
-        let ticket = match self
-            .signed(
-                "POST",
-                "/api/tickets",
-                &json!({
-                    "tin": name.tin, "form": name.form, "period": name.period,
-                    "payload_sha256": xml_sha256, "email": name.email, "idempotency_key": idempotency_key,
-                }),
-            )
-            .await
-        {
+        let mut asked = json!({
+            "tin": name.tin, "form": name.form, "period": name.period,
+            "payload_sha256": xml_sha256, "email": name.email, "idempotency_key": idempotency_key,
+        });
+        if let Some(amended) = mark.amended {
+            asked["amended"] = json!(amended);
+        }
+        let ticket = match self.signed("POST", "/api/tickets", &asked).await {
             Ok(ticket) => ticket,
             Err(ClientError::Server { code, message, .. }) if code == "already_submitted" => {
                 return Err(SendError::MaybeSent(message));
@@ -1311,6 +1343,11 @@ impl Submitter {
                 "the server answered without a ticket".into(),
             ));
         };
+        if let Some(reason) = on_record_warning(&ticket)
+            && !mark.known
+        {
+            return Err(SendError::NotSent(reason));
+        }
         open.until = Some(open_floor(&ticket, Utc::now()));
         let envelope = seal::seal(&sealing_key, jti, xml)
             .map_err(|error| SendError::NotSent(error.to_string()))?;
@@ -1695,6 +1732,21 @@ pub fn no_service_reason(reason: &str) -> bool {
 /// ("SFTP login was refused"), not any text that mentions a login.
 fn login_refused(reason: &str) -> bool {
     reason.to_ascii_lowercase().contains("login was refused")
+}
+
+/// The warning beside a ticket, as a reason: the server's sentence with a code
+/// of [`crate::wire::ON_RECORD_CODES`], or [`crate::wire::ON_RECORD`] for one
+/// this app does not know. `None` when the ticket carries none.
+fn on_record_warning(ticket: &Value) -> Option<String> {
+    let warning = ticket.get("warning").filter(|warning| !warning.is_null())?;
+    let code = (warning["code"].as_str())
+        .filter(|code| crate::wire::ON_RECORD_CODES.contains(code))
+        .unwrap_or(crate::wire::ON_RECORD);
+    let message = (warning["message"].as_str())
+        .map(str::trim)
+        .filter(|message| !message.is_empty())
+        .unwrap_or("Buwiz has this return on record already.");
+    Some(format!("{message} ({code})"))
 }
 
 /// What a relay that ended without a receipt means for the queue.
@@ -3327,6 +3379,25 @@ mod tests {
         relay: Answer,
         read_back: Answer,
     ) -> (Submitter, std::sync::Arc<Mutex<Vec<Seen>>>, i64) {
+        filing_to_with_warning(
+            hosts,
+            tins_answer,
+            Value::Null,
+            submission,
+            relay,
+            read_back,
+        )
+    }
+
+    /// `warning` is the ticket's; null leaves it out, as a server without a filing record does.
+    fn filing_to_with_warning(
+        hosts: &[&str],
+        tins_answer: Answer,
+        warning: Value,
+        submission: Answer,
+        relay: Answer,
+        read_back: Answer,
+    ) -> (Submitter, std::sync::Arc<Mutex<Vec<Seen>>>, i64) {
         let (public, jws, sealing) = trust_documents(hosts);
         let expires_at = Utc::now().timestamp() + 300;
         let (url, seen) = serve(move |request| match request.path.as_str() {
@@ -3341,10 +3412,14 @@ mod tests {
                 body: sealing.clone(),
             },
             path if path.starts_with("/api/tax-profiles") => tins_answer.clone(),
-            "/api/tickets" => Answer::json(
-                200,
-                &json!({"ticket": "a.b.c", "jti": "jti-1", "expires_at": expires_at}),
-            ),
+            "/api/tickets" => {
+                let mut ticket =
+                    json!({"ticket": "a.b.c", "jti": "jti-1", "expires_at": expires_at});
+                if !warning.is_null() {
+                    ticket["warning"] = warning.clone();
+                }
+                Answer::json(200, &ticket)
+            }
             "/api/v2/submissions" => submission.clone(),
             "/relay/s1" => relay.clone(),
             "/api/submissions/s1" => read_back.clone(),
@@ -3818,6 +3893,63 @@ mod tests {
                 .iter()
                 .any(|request| request.path == "/relay/s1")
         );
+    }
+
+    #[tokio::test]
+    async fn a_return_on_record_is_not_sent_until_the_person_knows_of_it() {
+        let mark = |known| ReturnMark {
+            amended: Some(false),
+            known,
+        };
+        for (warning, reason) in [
+            (
+                json!({"code": "already_filed", "message": "Buwiz filed this return on Mar 3."}),
+                "Buwiz filed this return on Mar 3. (already_filed)",
+            ),
+            (
+                json!({"code": "a_later_code", "message": "Look at this first."}),
+                "Look at this first. (on_record)",
+            ),
+        ] {
+            let (host, listener) = bir_host();
+            let profiles = json!({"include": "all", "profiles": [file_share_tin_row()]});
+            let (client, seen, _) = filing_to_with_warning(
+                &[&host],
+                Answer::json(200, &profiles),
+                warning,
+                created(),
+                relay_to(&host),
+                Answer::hang_up(),
+            );
+            let (_, note) = notes(None);
+            let held = (client.send_marked(RETURN, b"<xml/>", mark(false), &note)).await;
+            let Err(SendError::NotSent(said)) = &held else {
+                panic!("{held:?}")
+            };
+            assert_eq!(said, reason);
+            assert!(crate::wire::is_final_reason(said), "the queue stops there");
+            assert_eq!(connections(&listener), 0);
+
+            let sent = (client.send_marked(RETURN, b"<xml/>", mark(true), &note)).await;
+            assert!(sent.is_ok(), "{sent:?}");
+            let seen = seen.lock().unwrap();
+            let asked = seen.iter().find(|request| request.path == "/api/tickets");
+            let asked: Value = serde_json::from_str(&asked.unwrap().body).unwrap();
+            assert_eq!(asked["amended"], false);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_return_without_an_answer_to_amended_asks_for_its_ticket_without_one() {
+        let (host, _listener) = bir_host();
+        let (client, seen, _) = filing_to(&[&host], created(), relay_to(&host), Answer::hang_up());
+        let (_, note) = notes(None);
+        let sent = client.send_noting(RETURN, b"<xml/>", &note).await;
+        assert!(sent.is_ok(), "{sent:?}");
+        let seen = seen.lock().unwrap();
+        let asked = seen.iter().find(|request| request.path == "/api/tickets");
+        let asked: Value = serde_json::from_str(&asked.unwrap().body).unwrap();
+        assert_eq!(asked.get("amended"), None);
     }
 
     #[tokio::test]

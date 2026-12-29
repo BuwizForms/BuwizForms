@@ -1,0 +1,98 @@
+{
+ "v": 1,
+ "name": "e2e-filings-elsewhere-list",
+ "app": "bir-shell",
+ "params": [],
+ "steps": [
+  {
+   "id": "group",
+   "op": "wait_until",
+   "target": "filings-elsewhere-list",
+   "timeout_ms": 60000
+  },
+  {
+   "id": "filed",
+   "op": "wait_until",
+   "target": "elsewhere-f-1-title",
+   "timeout_ms": 10000,
+   "screenshot": true,
+   "needs": [
+    "group"
+   ]
+  },
+  {
+   "id": "down",
+   "op": "scroll",
+   "target": "main-scroll",
+   "dy": 700,
+   "needs": [
+    "filed"
+   ]
+  },
+  {
+   "id": "broken-off",
+   "op": "wait_until",
+   "target": "elsewhere-f-2-note",
+   "timeout_ms": 10000,
+   "screenshot": true,
+   "needs": [
+    "down"
+   ]
+  },
+  {
+   "id": "unknown-state",
+   "op": "wait_until",
+   "target": "elsewhere-f-4-note",
+   "timeout_ms": 10000,
+   "needs": [
+    "broken-off"
+   ]
+  },
+  {
+   "id": "not-arrived",
+   "op": "click",
+   "target": "elsewhere-f-2-clear",
+   "needs": [
+    "unknown-state"
+   ]
+  },
+  {
+   "id": "ask",
+   "op": "wait_until",
+   "target": "elsewhere-ask-title",
+   "timeout_ms": 10000,
+   "screenshot": true,
+   "needs": [
+    "not-arrived"
+   ]
+  },
+  {
+   "id": "yes",
+   "op": "click",
+   "target": "elsewhere-ask-yes",
+   "needs": [
+    "ask"
+   ]
+  },
+  {
+   "id": "gone",
+   "op": "wait_until",
+   "target": "elsewhere-f-2",
+   "timeout_ms": 20000,
+   "exists": false,
+   "needs": [
+    "yes"
+   ]
+  },
+  {
+   "id": "rest",
+   "op": "wait_until",
+   "target": "elsewhere-f-3-title",
+   "timeout_ms": 10000,
+   "screenshot": true,
+   "needs": [
+    "gone"
+   ]
+  }
+ ]
+}

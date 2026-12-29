@@ -3269,7 +3269,10 @@ fn queue_question(
         return Ok(None);
     }
     let same = agent::same_sale(kind, db, draft)?;
-    Ok(same.filter(|same| !same.certain).map(|same| same.message))
+    Ok(same
+        .filter(|same| !same.certain)
+        .map(|same| same.message)
+        .or_else(|| crate::filing_record_module::question(db, kind, draft)))
 }
 
 /// Queue `draft` after the page's Validate has already passed.
@@ -3389,6 +3392,19 @@ pub fn send_draft(db: &Database, kind: AgentFormKind, draft: &mut Value) -> Resu
             "field_errors": field_errors(&[(same.field.to_string(), same.message.clone())]),
             "question": same.message,
             "message": "This return needs an answer: press Queue in the app. Nothing was queued.",
+        }));
+    }
+    if let Some(question) = crate::filing_record_module::question(db, kind, draft) {
+        agent::save_draft(kind, db, draft)?;
+        return Ok(json!({
+            "ok": false,
+            "status": "invalid",
+            "queued": false,
+            "filed": false,
+            "form": code,
+            "field_errors": [],
+            "question": question,
+            "message": "Buwiz has this return on record. Only the person can answer: press Queue in the app. Nothing was queued.",
         }));
     }
     let id = queue_validated(kind, db, draft)?;

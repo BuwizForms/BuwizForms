@@ -760,6 +760,14 @@ fn a_locked_legacy_room_refuses_every_filing_path_until_the_admin_check() {
                     .call("list_legacy_filed_returns", &args(vec![text(TIN)])),
                 "legacy list_legacy_filed_returns",
             );
+            for (name, answer) in [
+                ("list_account_filings", vec![text(TIN)]),
+                ("queue_although_on_record", vec![text("1601C"), text("")]),
+            ] {
+                let module = gpui_shell::HostModule::new("filings");
+                let module = crate::filing_record_module::register(module);
+                locked(module.call(name, &args(answer)), name);
+            }
             let export = room.folder.path().join("locked-export.zip");
             locked(export_profile_to(TIN, Some("0817"), &export), "export");
             assert!(!export.exists(), "the locked export wrote nothing");

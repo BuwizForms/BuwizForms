@@ -25,6 +25,7 @@ pub(crate) fn send_notice(kind: crate::notification::NotificationKind) {
 
 use crate::confirmation_sync::AccountConfirmationSyncCause;
 use crate::db::{Claim1601CSubmissionResult, Claim2551QSubmissionResult, Database};
+use crate::filings::{BeforeSend, ReturnName};
 use crate::forms::form_1601c::Form1601CDraft;
 use crate::forms::form_2551q::Form2551QDraft;
 use crate::forms::queueable::{NoReceipt, QueueableForm, QueueableKind};
@@ -673,6 +674,7 @@ trait SubmissionTransport {
         filename: &'a str,
         payload: &'a [u8],
         xml: &'a [u8],
+        mark: bir_submit::ReturnMark,
         note: bir_submit::Note<'a>,
     ) -> Pin<
         Box<
@@ -763,6 +765,7 @@ impl SubmissionTransport for NetworkSubmissionTransport {
         filename: &'a str,
         payload: &'a [u8],
         xml: &'a [u8],
+        mark: bir_submit::ReturnMark,
         note: bir_submit::Note<'a>,
     ) -> Pin<
         Box<
@@ -786,7 +789,7 @@ impl SubmissionTransport for NetworkSubmissionTransport {
                     .store(filename, payload)
                     .await
                     .map(|()| crate::transport::StoreReport::default()),
-                NetworkSession::Buwiz(session) => session.store(filename, xml, note).await,
+                NetworkSession::Buwiz(session) => session.store(filename, xml, mark, note).await,
             }
         })
     }
@@ -862,6 +865,7 @@ impl SubmissionTransport for TokenFetchingTransport {
         _filename: &'a str,
         _payload: &'a [u8],
         _xml: &'a [u8],
+        _mark: bir_submit::ReturnMark,
         _note: bir_submit::Note<'a>,
     ) -> Pin<
         Box<
@@ -1180,6 +1184,20 @@ async fn process_queued_1601c_with_transport<T: SubmissionTransport>(
         crate::ipc::post_db_changed();
         return;
     }
+    let mark = match before_send_of(&db, &filename, Some(draft.is_amended)) {
+        BeforeSend::Send(mark) => mark,
+        BeforeSend::Ask(reason) => {
+            settle_draft_1601c(
+                &mut draft,
+                &queue_revision,
+                db.clone(),
+                reason,
+                NoReceipt::Refused,
+            );
+            crate::ipc::post_db_changed();
+            return;
+        }
+    };
     let encrypted = match crate::crypto::compress_and_encrypt(
         xml_payload.as_bytes(),
         crate::crypto::BIR_IAF_PASSPHRASE,
@@ -1297,6 +1315,7 @@ async fn process_queued_1601c_with_transport<T: SubmissionTransport>(
             &filename,
             &encrypted,
             xml_payload.as_bytes(),
+            mark,
             &note,
         )
         .await
@@ -1312,6 +1331,7 @@ async fn process_queued_1601c_with_transport<T: SubmissionTransport>(
             report,
         ),
         Err(error) => {
+            keep_filing_stop(&db, &filename, &error);
             release_unaccepted(
                 "1601C",
                 &draft.period_code(),
@@ -1333,6 +1353,47 @@ async fn process_queued_1601c_with_transport<T: SubmissionTransport>(
 }
 
 // ===== Generic queued submission for every `QueueableForm` =====
+
+/// Whether a queued return goes, or waits for the person because Buwiz said
+/// that it is on record. A stop that cannot be read holds nothing back: the
+/// server says it again.
+fn before_send_of(db: &Arc<Mutex<Database>>, filename: &str, amended: Option<bool>) -> BeforeSend {
+    let stop = ReturnName::of_file(filename).and_then(|name| {
+        let guard = lock_timing::lock(db).ok()?;
+        guard.filing_stop(&name).ok().flatten()
+    });
+    crate::filings::before_send(stop, amended)
+}
+
+/// Remember that Buwiz has the return on record. Its next ticket may come
+/// without the warning, so only what is kept here makes the queue wait.
+fn keep_filing_stop(
+    db: &Arc<Mutex<Database>>,
+    filename: &str,
+    error: &crate::transport::TransportError,
+) {
+    let crate::transport::TransportError::Refused(reason) = error else {
+        return;
+    };
+    if bir_submit::wire::on_record_code(reason).is_none() {
+        return;
+    }
+    let (Some(name), Ok(guard)) = (ReturnName::of_file(filename), lock_timing::lock(db)) else {
+        return;
+    };
+    if let Err(error) = guard.keep_filing_stop(&name, reason) {
+        warn!("Cron: could not keep that a return is on record: {error}");
+    }
+}
+
+/// The return went: the next one of its form and period is asked about anew.
+fn forget_filing_stop(db: &Database, filename: &str) {
+    if let Some(name) = ReturnName::of_file(filename)
+        && let Err(error) = db.forget_filing_stop(&name)
+    {
+        warn!("Cron: could not forget that a return was on record: {error}");
+    }
+}
 
 /// The queue generation a worker loaded; every CAS names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1577,6 +1638,14 @@ async fn process_queued_queueable<F: QueueableForm, T: SubmissionTransport>(
         crate::ipc::post_db_changed();
         return;
     }
+    let mark = match before_send_of(&db, &filename, draft.amended_on_record()) {
+        BeforeSend::Send(mark) => mark,
+        BeforeSend::Ask(reason) => {
+            settle_queueable(&mut draft, &generation, &db, reason, NoReceipt::Refused);
+            crate::ipc::post_db_changed();
+            return;
+        }
+    };
     let encrypted = match crate::crypto::compress_and_encrypt(
         payload.as_bytes(),
         crate::crypto::BIR_IAF_PASSPHRASE,
@@ -1702,7 +1771,14 @@ async fn process_queued_queueable<F: QueueableForm, T: SubmissionTransport>(
         )
     });
     match transport
-        .store_session(session, &filename, &encrypted, payload.as_bytes(), &note)
+        .store_session(
+            session,
+            &filename,
+            &encrypted,
+            payload.as_bytes(),
+            mark,
+            &note,
+        )
         .await
     {
         Ok(report) => finish_sent_queueable(
@@ -1716,6 +1792,7 @@ async fn process_queued_queueable<F: QueueableForm, T: SubmissionTransport>(
             report,
         ),
         Err(error) => {
+            keep_filing_stop(&db, &filename, &error);
             release_unaccepted(
                 F::FORM_CODE,
                 &draft.period_code(),
@@ -1795,6 +1872,7 @@ fn finish_sent_queueable<F: QueueableForm>(
     if let Ok(db_guard) = lock_timing::lock(db) {
         match db_guard.finish_claimed_queueable_submission(&draft, claim_token) {
             Ok(_) => {
+                forget_filing_stop(&db_guard, &submitted_file);
                 record_submission_alert(
                     &db_guard,
                     profile,
@@ -2187,6 +2265,20 @@ async fn process_queued_2551q_with_transport<T: SubmissionTransport>(
         crate::ipc::post_db_changed();
         return;
     }
+    let mark = match before_send_of(&db_clone, &filename, Some(draft.is_amended)) {
+        BeforeSend::Send(mark) => mark,
+        BeforeSend::Ask(reason) => {
+            settle_draft_2551q(
+                &mut draft,
+                &queue_revision,
+                db_clone.clone(),
+                reason,
+                NoReceipt::Refused,
+            );
+            crate::ipc::post_db_changed();
+            return;
+        }
+    };
     let encrypted = match crate::crypto::compress_and_encrypt(
         xml_payload.as_bytes(),
         crate::crypto::BIR_IAF_PASSPHRASE,
@@ -2311,6 +2403,7 @@ async fn process_queued_2551q_with_transport<T: SubmissionTransport>(
             &filename,
             &encrypted,
             xml_payload.as_bytes(),
+            mark,
             &note,
         )
         .await
@@ -2326,6 +2419,7 @@ async fn process_queued_2551q_with_transport<T: SubmissionTransport>(
             report,
         ),
         Err(error) => {
+            keep_filing_stop(&db_clone, &filename, &error);
             release_unaccepted(
                 "2551Q",
                 &draft.period_code(),
@@ -2400,6 +2494,7 @@ fn finish_sent_2551q(
     if let Ok(db_guard) = lock_timing::lock(db) {
         match db_guard.finish_claimed_2551q_submission(&draft, claim_token) {
             Ok(_) => {
+                forget_filing_stop(&db_guard, &filename);
                 record_submission_alert(
                     &db_guard,
                     current_profile,
@@ -3256,6 +3351,7 @@ fn finish_sent_1601c(
     if let Ok(db_guard) = lock_timing::lock(db) {
         match db_guard.finish_claimed_1601c_submission(&draft, claim_token) {
             Ok(_) => {
+                forget_filing_stop(&db_guard, &submitted_file);
                 record_submission_alert(
                     &db_guard,
                     profile,
@@ -6997,6 +7093,7 @@ mod tests {
             filename: &'a str,
             payload: &'a [u8],
             xml: &'a [u8],
+            _mark: bir_submit::ReturnMark,
             note: bir_submit::Note<'a>,
         ) -> Pin<
             Box<
@@ -9294,6 +9391,42 @@ mod tests {
             assert_eq!(state.error.as_deref(), Some(BUWIZ_REFUSAL), "{path}");
             assert_eq!(state.attempts, 0, "{path}");
             assert_eq!(state.relay_receipt, None, "{path}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_return_on_record_waits_for_the_person_and_then_goes() {
+        const REASON: &str = "Buwiz filed this return on Mar 3. (already_filed)";
+        for answered in [false, true] {
+            let profile = test_profile();
+            let (db, queued, summary) = stored_queued_1601c(&profile);
+            let name = ReturnName::of_file(&queued.default_submission_filename()).unwrap();
+            {
+                let db = db.lock().unwrap();
+                db.keep_filing_stop(&name, REASON).unwrap();
+                if answered {
+                    db.send_although_on_record(&name).unwrap();
+                }
+            }
+            let transport = RecordingSubmissionTransport::buwiz(TestTransportOutcome::BuwizSent);
+            process_queued_1601c_with_transport(&summary, &profile, db.clone(), &transport).await;
+            let db = db.lock().unwrap();
+            let draft = db
+                .get_1601c_draft(&queued.tin, queued.taxable_year, queued.month)
+                .unwrap()
+                .unwrap();
+            if answered {
+                assert_eq!(draft.status, FilingStatus::Submitted);
+                assert_eq!(
+                    db.filing_stop(&name).unwrap(),
+                    None,
+                    "the next one is asked anew"
+                );
+            } else {
+                assert_eq!(draft.status, FilingStatus::Draft);
+                assert_eq!(draft.submission_error.as_deref(), Some(REASON));
+                assert!(transport.calls().is_empty());
+            }
         }
     }
 
@@ -11733,6 +11866,7 @@ mod tests {
             _filename: &'a str,
             _payload: &'a [u8],
             _xml: &'a [u8],
+            _mark: bir_submit::ReturnMark,
             _note: bir_submit::Note<'a>,
         ) -> Pin<
             Box<

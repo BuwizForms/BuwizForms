@@ -270,7 +270,31 @@ pub const RETURN_MISMATCH: &str = "return_mismatch";
 /// (`tin_*`, `account_banned`) or [`RETURN_MISMATCH`]. Such a reason sends
 /// the return back to Draft whatever class the server gave it.
 pub fn is_final_reason(reason: &str) -> bool {
-    TinRefusal::from_reason(reason).is_some() || is_mismatch_reason(reason)
+    TinRefusal::from_reason(reason).is_some()
+        || is_mismatch_reason(reason)
+        || on_record_code(reason).is_some()
+}
+
+/// The codes with which Buwiz says that the return is on the TIN's filing
+/// record already. Nothing was sent: the return goes back to Draft, and only
+/// the person decides whether it is sent all the same.
+pub const ON_RECORD_CODES: [&str; 4] = [
+    "already_filed",
+    "maybe_filed",
+    "being_filed",
+    "other_form_filed",
+];
+
+/// What the app calls a warning whose code it does not know.
+pub const ON_RECORD: &str = "on_record";
+
+/// The code of [`ON_RECORD_CODES`], or [`ON_RECORD`], that a reason ends in.
+pub fn on_record_code(reason: &str) -> Option<&'static str> {
+    let (_, code) = trailing_code(reason)?;
+    ON_RECORD_CODES
+        .into_iter()
+        .chain([ON_RECORD])
+        .find(|known| *known == code)
 }
 
 /// The reason ends in `(return_mismatch)`.

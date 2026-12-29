@@ -19,6 +19,7 @@ pub mod cloud_account;
 pub mod cloud_email;
 pub mod cloud_pin_reset;
 pub mod dashboard_module;
+pub mod filing_record_module;
 pub mod hooks;
 pub mod host_lock;
 pub mod hotkey_combo;

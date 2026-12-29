@@ -122,11 +122,14 @@ impl Check<'_> {
         outcome
     }
 
-    fn signed_out(&self) -> bool {
+    pub(super) fn signed_out(&self) -> bool {
         self.session.is_some_and(|session| !session.valid())
     }
 
-    fn with_db<T>(&self, work: impl FnOnce(&Database) -> Result<T, DbError>) -> Result<T, DbError> {
+    pub(super) fn with_db<T>(
+        &self,
+        work: impl FnOnce(&Database) -> Result<T, DbError>,
+    ) -> Result<T, DbError> {
         lock_database(self.db).and_then(|guard| work(&guard))
     }
 

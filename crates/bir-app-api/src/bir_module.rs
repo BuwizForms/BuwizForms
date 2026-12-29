@@ -6056,13 +6056,14 @@ pub fn module() -> HostModule {
     let module = crate::screen_form_module::register(module);
     let module = crate::dashboard_module::register(module);
     let module = crate::legacy_import_module::register(module);
+    let module = crate::filing_record_module::register(module);
     let module = crate::owner_lock_module::register(module);
     let module = crate::room_session::register(module);
     // bir-shell appends its scroll exports (GPUI elements) after these.
     module
         .hook_functions(crate::client_scope::before, crate::client_scope::after)
         .declarations(format!(
-            "{BASE_DECLARATIONS}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "{BASE_DECLARATIONS}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             crate::account_confirmations_module::DECLARATIONS,
             crate::mail_module::DECLARATIONS,
             crate::cloud_account::DECLARATIONS,
@@ -6074,6 +6075,7 @@ pub fn module() -> HostModule {
             crate::screen_form_module::DECLARATIONS,
             crate::dashboard_module::DECLARATIONS,
             crate::legacy_import_module::DECLARATIONS,
+            crate::filing_record_module::DECLARATIONS,
             crate::owner_lock_module::DECLARATIONS,
             crate::room_session::DECLARATIONS,
         ))

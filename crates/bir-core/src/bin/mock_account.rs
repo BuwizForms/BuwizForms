@@ -25,6 +25,8 @@ const USAGE: &str = "mock_account: local development accounts (no passwords, no 
   --copy off|on|waiting      the copy state eligible rows carry (default off)
   --staff EMAIL              that address's account holds a staff role (repeatable)
   --share EMAIL ROOT BRANCH ROLE EMAIL  a live TIN share (owner root branch file|view grantee)
+  --filings FILE       a filing record to start with: a JSON list of [email, TIN of --seed-tin, entry], the entry as
+                       GET /api/filings writes it, without tax_profile_id (without it the record answers 404)
   --html               the email sign-in answers a challenge page (HTML), as a rule in front of a server can
   --html-429           the email sign-in answers the outer rate limit's HTML 429
   --busy-verify        the code check answers 503 busy (the server's waiting places are full)
@@ -86,6 +88,13 @@ fn args() -> Result<Option<(SocketAddr, MockOptions)>, String> {
                 let tin = args.next().ok_or("--seed-tin needs a TIN")?;
                 let name = args.next().ok_or("--seed-tin needs a registered name")?;
                 options.seed_tins.push((email, tin, name));
+            }
+            "--filings" => {
+                let path = args.next().ok_or("--filings needs a file")?;
+                let text = std::fs::read_to_string(&path)
+                    .map_err(|error| format!("--filings {path}: {error}"))?;
+                options.seed_filings = serde_json::from_str(&text)
+                    .map_err(|error| format!("--filings {path}: {error}"))?;
             }
             "--html" => options.html = true,
             "--html-429" => options.html_429 = true,

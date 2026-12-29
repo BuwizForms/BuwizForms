@@ -53,13 +53,13 @@ export const MAIL_KEYS = /^mail:/;
 export const MAIL_OFF: MailState = { on: false, ready: false, new_count: 0, revision: 0, boxes: [], checked_at: null, stale: false };
 
 /** What the worker changes behind the app's back: the returns lists, their deadlines and yearly form rows, the jobs, the drafts count, the as-needed forms, the mail. */
-export const WORKER_KEYS = /^(returns:|deadlines|forms:|jobs$|saved_returns$|as_needed:|account_confirmations$|mail:)/;
+export const WORKER_KEYS = /^(returns:|deadlines|forms:|jobs$|saved_returns$|as_needed:|account_confirmations$|mail:|filed_elsewhere:)/;
 /**
  * What the plain 30 s events poll drops: WORKER_KEYS less the drafts count and the as-needed forms. The drafts count (SAVED_RETURNS_KEY) is
  * kept past this poll on purpose, so a visit to Home finds it held and draws at once (Home reads it again in the background after it is
  * up). The Queued watch and the queue actions use the wider WORKER_KEYS: a return that leaves the queue changes both.
  */
-export const POLL_KEYS = /^(returns:|deadlines|forms:|jobs$|account_confirmations$|mail:)/;
+export const POLL_KEYS = /^(returns:|deadlines|forms:|jobs$|account_confirmations$|mail:|filed_elsewhere:)/;
 
 type Bir = typeof bir;
 type BirName = keyof Bir;
@@ -501,6 +501,10 @@ export const store = {
    */
   legacyFiled(tin: string | null | undefined) {
     return tin && store.canSee(tin.slice(0, 9)) ? read(`legacy_filed:${tin}`, () => bir.list_legacy_filed_returns(tin), []) : [];
+  },
+  /** What Buwiz has on record of one branch that this device did not send; empty while it keeps no record. The worker brings news of it. */
+  filedElsewhere(tin: string | null | undefined) {
+    return tin && store.canSee(tin.slice(0, 9)) ? read(`filed_elsewhere:${tin}`, () => bir.list_account_filings(tin), []) : [];
   },
   authState() {
     return read("auth_state", () => bir.auth_state(), {

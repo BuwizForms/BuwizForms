@@ -200,6 +200,7 @@ fn polled_reads() -> Vec<(&'static str, Vec<Value>)> {
         ("list_background_jobs", vec![]),
         ("list_taxpayers", vec![]),
         ("list_legacy_filed_returns", vec![json!(HEAD)]),
+        ("list_account_filings", vec![json!(HEAD)]),
     ]
 }
 
@@ -226,6 +227,50 @@ fn import_legacy_return() {
     .unwrap();
 }
 
+/// A signed-in account with one return on the server's record, for the same taxpayer. Marked as a
+/// test for the scan in `session.rs` that lets only the machine write the stored sign-in.
+#[cfg(test)]
+fn sign_in_with_a_filing() {
+    const SERVER: &str = "https://example.test";
+    bir_core::account_session::save_stored(&bir_core::cloud_account::StoredAccount {
+        server_url: SERVER.into(),
+        access_token: "test-access".into(),
+        refresh_token: "test-refresh".into(),
+        access_expires_at_unix: 4_000_000_000,
+        user_id: "user-a".into(),
+        email: None,
+        offline: false,
+        last_refresh_unix: 0,
+        practice_confirmed_at_unix: 0,
+        practice: false,
+    })
+    .unwrap();
+    let filing = bir_core::db::AccountFiling {
+        tin: HEAD.into(),
+        filing: bir_core::bir_submit::Filing {
+            id: "f-1".into(),
+            profile_id: "row-1".into(),
+            form: "1701Q".into(),
+            period: "2025Q1".into(),
+            amended: Some(false),
+            state: bir_core::bir_submit::FilingState::Filed,
+            by: bir_core::bir_submit::FiledBy::You,
+            until: None,
+            filed_at: None,
+            changed_at: 1,
+        },
+    };
+    let feed = bir_core::db::FilingFeed {
+        rows: ["row-1".to_owned()].into(),
+        ..Default::default()
+    };
+    with_database(|db| {
+        db.store_filings(SERVER, "user-a", &feed, &[filing])
+            .map_err(db_error)
+    })
+    .unwrap();
+}
+
 /// T2: each polled read answers in bounded time, with the rows it answers
 /// uncontended, while the worker holds the writer's mutex and while it
 /// holds an open write transaction.
@@ -243,6 +288,7 @@ fn polled_reads_answer_while_the_worker_holds_the_writer() {
             );
             save_2551q();
             import_legacy_return();
+            sign_in_with_a_filing();
             ok(
                 &bir,
                 "create_template_from_latest",
