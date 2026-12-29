@@ -69,6 +69,7 @@ import {
 } from "../../ui";
 import { app, store } from "../../shell";
 import { DRY_RUN_WORD } from "../../lib/statusWord";
+import { DeleteReturn } from "./DeleteReturn";
 import { ItemRow, ProfileFold } from "./rows";
 import { ACCOUNT_FIX, existingOfferFor, filedOriginalStrip, FILED_KEPT, NEW_RETURN_NOTE, PERIOD_PART_LABELS, profileChangedNote, partName, profileDiffersNote, profileUpdatesNote, SAMPLE_NOTE, sectionNames } from "./schema";
 import { formUi } from "./formUi";
@@ -563,6 +564,7 @@ export function FormPage(props: FormPageProps) {
                 ))}
               </View>
             </If>
+            <DeleteReturn s={s} onDeleted={() => app.returnDeleted(s.target())} />
             <If when={s.header().loading && schema}>
               <View class="items-center py-10">
                 <Text tone="fg3">{`Opening ${props.formCode}…`}</Text>

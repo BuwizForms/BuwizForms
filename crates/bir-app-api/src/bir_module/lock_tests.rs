@@ -768,6 +768,15 @@ fn a_locked_legacy_room_refuses_every_filing_path_until_the_admin_check() {
                 let module = crate::filing_record_module::register(module);
                 locked(module.call(name, &args(answer)), name);
             }
+            for (name, answer) in [
+                ("returns_online", vec![]),
+                ("returns_online_not_now", vec![]),
+                ("delete_return", vec![HostValue::Number(1.0)]),
+            ] {
+                let module = gpui_shell::HostModule::new("returns");
+                let module = crate::returns_online_module::register(module);
+                locked(module.call(name, &args(answer)), name);
+            }
             let export = room.folder.path().join("locked-export.zip");
             locked(export_profile_to(TIN, Some("0817"), &export), "export");
             assert!(!export.exists(), "the locked export wrote nothing");

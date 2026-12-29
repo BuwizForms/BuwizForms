@@ -4,6 +4,7 @@ import { deviceCopy } from "../../ui";
 import { BuwizCard } from "./Buwiz";
 import { SettingsMigrationRow } from "../auth/migrationNote";
 import { IdentityBlock } from "./Identity";
+import { ReturnsBlock } from "./Returns";
 import { Labeled } from "./parts";
 import { SecurityCard } from "./Security";
 import { ImportUndoRow } from "./ImportUndo";
@@ -20,6 +21,7 @@ export function AccountSection(props: { rows: string[] }) {
           {/* #523: the import safety copy's Undo, while a copy is kept. */}
           <ImportUndoRow />
         </Labeled>
+        <ReturnsBlock />
       </If>
       <If when={has("identity")}>
         <Labeled label={deviceCopy("Profile on this computer")} testID="settings-profile-heading">

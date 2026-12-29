@@ -26,7 +26,7 @@ import { loadMigrationNoteShown } from "../screens/auth/migrationNote";
 import { errorText } from "../lib/errors";
 import { DRY_RUN_WORD, isDryRun } from "../lib/statusWord";
 import { POLL, startPolls } from "../lib/poll";
-import { addRecent, bumpRecent, loadRecent, moveRecent, recentEntry, recentOpenOptions, type RecentEntry, type RecentInput } from "../lib/recent";
+import { addRecent, bumpRecent, loadRecent, moveRecent, recentEntry, recentOpenOptions, sameReturn, type RecentEntry, type RecentInput } from "../lib/recent";
 import type { FormTarget } from "../screens/form/FormPage";
 import { bumpRoomGeneration, saveNowDetailed } from "../screens/form/session";
 import { formUi } from "../screens/form/formUi";
@@ -1211,6 +1211,16 @@ function bumpRecentReturn(opts: RecentInput): void {
   const next = bumpRecent(recent(), opts);
   recent.set(next);
   writeLocal(KEYS.recent, next);
+}
+
+/** The return on the form page was deleted: it leaves Recent, and Filings takes the page's place. */
+function returnDeleted(t: FormTarget): void {
+  const gone = { tin: String(t.tin), code: t.formCode, year: t.year, period: t.period, returnKey: t.key ?? null };
+  const next = recent().filter((r) => !sameReturn(r, gone));
+  recent.set(next);
+  writeLocal(KEYS.recent, next);
+  replace("filings");
+  toast("Return deleted.", "trash");
 }
 
 /** A route that names a return (the form page) with its TIN moved by `map`; the same route when it names none or the TIN stays. */
@@ -2486,6 +2496,7 @@ export const app = {
   setPref,
   pushRecent,
   bumpRecent: bumpRecentReturn,
+  returnDeleted,
   remapRecent,
   markAllRead,
   openNotification,

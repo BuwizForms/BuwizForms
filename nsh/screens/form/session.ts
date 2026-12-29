@@ -1454,6 +1454,7 @@ export class FormSession {
     s.profilePrerequisites = r.profile_prerequisites || [];
     s.notes = (r.notes || []).map((n) => ({ key: n.key, text: n.text, recorded: false }));
     s.saved = Boolean(r.draft && (r.draft as { id?: number }).id);
+    this.holdStored();
     s.quiet = r.quiet || null;
     s.kept = r.kept && typeof r.kept === "object" ? { ...r.kept } : {};
     s.autoStops = Array.isArray(r.auto_stops) ? r.auto_stops : [];
@@ -4709,6 +4710,7 @@ export class FormSession {
       if (r.status) s.status = r.status;
       s.dirty = false;
       s.saved = true;
+      this.holdStored();
       // B19: a refused edit was never in the draft; the return still has it unsaved. An unfixable
       // one (shut/locked) put the stored value back, so it does not count (R7).
       // A refusal whose text is no longer there (the row was cleared, the drawer discarded it, the
@@ -6026,6 +6028,49 @@ export class FormSession {
   }
 
   /** The page goes: what is typed is flushed and, where autosave may, saved (a refusal is toasted); Undo and timers stop. */
+  /** The stored return this page holds: a newer version from another device waits until the page has gone. */
+  private held: number | null = null;
+  private hold(id: number | null): void {
+    if (id === this.held) return;
+    const before = this.held;
+    this.held = id;
+    try {
+      if (before !== null) bir.return_on_screen(before, false);
+      if (id !== null) bir.return_on_screen(id, true);
+    } catch {
+      // A locked room: nothing of the account is written while it is.
+    }
+  }
+  private holdStored(): void {
+    const s = this.st;
+    this.hold(!s.sample && s.target.mode === "return" ? ((s.draft as { id?: number | null } | null)?.id ?? null) : null);
+  }
+
+  /** Whether the page shows a stored return that nothing is about to send. */
+  canDelete(): boolean {
+    const h = this.header();
+    return this.held !== null && !h.loading && !h.error && !h.sample && h.status !== "Queued";
+  }
+  /** Delete the stored return. What is typed goes with it: the page saves nothing more. */
+  deleteReturn(): boolean {
+    const s = this.st;
+    const id = this.held;
+    if (id === null || this.disposed) return false;
+    this.cancelAutosave();
+    try {
+      bir.delete_return(id);
+    } catch (e) {
+      this.toast(errorText(e), "triangle-alert");
+      return false;
+    }
+    s.pending = {};
+    s.dirty = false;
+    s.editable = false;
+    this.hold(null);
+    this.wrote("delete_return");
+    return true;
+  }
+
   dispose() {
     if (this.disposed) return;
     // Only this page's bridge goes: a page beneath, or one made before this one went, keeps its own.
@@ -6039,6 +6084,7 @@ export class FormSession {
     if (failed && failed !== this.leaveSaid) this.toast(failed, "triangle-alert");
     live.delete(this);
     this.disposed = true;
+    this.hold(null);
     for (const id of this.timers) clearTimeout(id);
     this.timers.clear();
     this.token++;

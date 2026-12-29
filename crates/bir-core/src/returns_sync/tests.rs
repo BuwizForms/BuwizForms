@@ -3,6 +3,7 @@
 use serde_json::json;
 
 use super::*;
+use crate::db::{ReturnDeleted, ReturnsOnline};
 use crate::forms::{FilingStatus, Form2551QDraft};
 use crate::mock_account::{MockAccount, MockOptions, ReturnLimits, TinState};
 use crate::returns::PaidMark;
@@ -505,6 +506,74 @@ async fn a_list_that_repeats_or_begins_again_changes_nothing() {
     assert_eq!(seen(&two).next, None);
     two.sync().await;
     assert_eq!(two.says(2).as_deref(), Some("3"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_return_deleted_here_goes_from_every_device() {
+    let (server, one, two) = two_devices().await;
+    for quarter in 1..=3 {
+        one.write(quarter, 1.0);
+    }
+    one.sync().await;
+    two.sync().await;
+    let delete = |device: &Device, quarter: u8| {
+        let id = device.id(quarter);
+        device.with(|db| db.delete_return(Some(SCOPE), id))
+    };
+    one.set(1, &[("status", json!("Queued"))]);
+    assert_eq!(delete(&one, 1), ReturnDeleted::Queued);
+    one.set(1, &[("status", json!("Draft"))]);
+    assert!(!one.with(|db| db.returns_are_due(0)));
+    assert_eq!(delete(&one, 1), ReturnDeleted::Yes);
+    assert_eq!(one.says(1), None);
+    assert!(
+        one.with(|db| db.returns_are_due(i64::MAX)),
+        "with or without a wait"
+    );
+    one.sync().await;
+    two.sync().await;
+    assert_eq!((two.says(1), two.says(2).as_deref()), (None, Some("1")));
+    assert!(one.with(|db| db.returns_to_delete(SCOPE)).is_empty());
+
+    // Changed on the other device since: it comes back.
+    two.write(2, 2.0);
+    two.sync().await;
+    delete(&one, 2);
+    one.sync().await;
+    assert_eq!(one.says(2).as_deref(), Some("2"));
+    assert_eq!(two.says(2).as_deref(), Some("2"));
+
+    // One that was never online is gone, and nothing is asked of the server.
+    let own = Device::new(&server);
+    own.write(4, 1.0);
+    assert_eq!(delete(&own, 4), ReturnDeleted::Yes);
+    assert!(own.with(|db| db.returns_to_delete(SCOPE)).is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn settings_say_how_many_are_kept_and_what_waits() {
+    let server = server(ReturnLimits {
+        count: 1,
+        ..ReturnLimits::default()
+    })
+    .await;
+    let one = Device::new(&server);
+    one.write(1, 1.0);
+    one.write(2, 1.0);
+    let state = || one.with(|db| db.returns_online(SCOPE));
+    assert_eq!(state(), ReturnsOnline::default());
+    one.sync().await;
+    assert_eq!((state().on, state().answered), (Some(false), false));
+    one.with(|db| db.returns_question_answered(SCOPE));
+    one.account.keep_returns_online(true).await.unwrap();
+    one.with(|db| db.returns_are_kept(SCOPE, true));
+    assert_eq!(
+        (state().answered, state().kept, state().to_save),
+        (true, 0, 2)
+    );
+    one.sync().await;
+    assert_eq!((state().kept, state().to_save), (1, 0));
+    assert_eq!(state().waiting, [Waiting::TooMany]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
