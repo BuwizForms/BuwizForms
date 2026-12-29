@@ -54,9 +54,11 @@
   },
   {
    "name": "saved",
-   "file": "returns-online-saved.wants",
    "required": true,
-   "accounts": "mock"
+   "accounts": "mock",
+   "desktop": "returns-online-saved.wants",
+   "phone": "returns-online-saved-phone.wants",
+   "linux": "returns-online-saved-linux.wants"
   },
   {
    "name": "fresh-device",
