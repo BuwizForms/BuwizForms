@@ -7,7 +7,7 @@ import { formatTin } from "../../lib/format";
 import { app, go, store } from "../../shell";
 import { AppButton, Card, CheckRow, Code, ListGroup, MetaLine, NameCell, PageHeader, RadioGroup, Sheet, Text } from "../../ui";
 import { openAction } from "../taxpayer/TinChip";
-import { formsInOrder, NOT_KEPT_LINE, roleLine, SHARING_LINE, toggled, VIEWS } from "./sharing";
+import { formsInOrder, NOT_KEPT_LINE, roleLine, SHARING_LINE, toggled, VIEWS } from "./sharingWords";
 import { loadShares, saveView, sharesError, sharesOf, sharesSaving, sharingRow } from "./sharingState";
 
 export function Sharing() {

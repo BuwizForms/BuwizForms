@@ -2,7 +2,7 @@
 // nothing can be chosen while returns are not kept online. The account is the fixture's (TaxpayerDemo.tsx, param "sharing").
 import { type App, expect, open, test } from "nsh/test";
 import { SIZES } from "../settings/testing";
-import { NOT_KEPT_LINE } from "./sharing";
+import { NOT_KEPT_LINE } from "./sharingWords";
 
 const show = (size: object, params: Record<string, unknown>): Promise<App> =>
   open("../../TaxpayerDemo.tsx", { ...size, host: { params: { tins: "activated", start: "view=sharing", ...params } } });

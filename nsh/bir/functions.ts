@@ -737,6 +737,7 @@ export type {
   ReturnsOnline,
   ReturnWaits,
   ReturnDiffers,
+  TinShare,
   ReturnsView,
   OwnerLockState,
   BiometricKind,
