@@ -1,76 +1,23 @@
-//! Every form's samples from one device to another of the same account, by the
+//! Returns of every form from one device to another of the same account, by the
 //! app's own check: as a draft and as the filed return, on each the same.
 //!
-//! It runs against the stand-in server. Against another one, name it:
-//! `RETURNS_SERVER` is its address and `RETURNS_TOKENS` two app tokens of one
-//! account, with a space between them. The account has the TIN of the samples,
-//! keeps returns online, and has no return that anyone needs: all are deleted.
+//! The tests of the account server take this file in as it is, so it uses
+//! nothing of the tests around it.
 
 use std::sync::{Arc, Mutex};
 
 use bir_core::db::{AccountScope, Database};
 use bir_core::forms::agent::AgentFormKind;
 use bir_core::forms::{Form1601CDraft, Form2551QDraft};
-use bir_core::mock_account::{MockAccount, MockOptions, TinState};
 use bir_core::returns::kept_return;
 use bir_core::returns_sync::check_for_tests;
-use bir_submit::{SubmitConfig, Submitter};
+use bir_submit::Submitter;
 use serde_json::{Value, json};
 
-const TIN: &str = "123-456-788-00000";
-const EMAIL: &str = "juana@example.com";
 const SCOPE: AccountScope<'static> = AccountScope {
     server_url: "https://account.example",
     account_key: "user-1",
 };
-
-struct SignedIn(String);
-
-impl bir_submit::TokenSource for SignedIn {
-    fn access_token(
-        &self,
-        _force_refresh: bool,
-    ) -> std::pin::Pin<
-        Box<dyn std::future::Future<Output = Result<String, bir_submit::ClientError>> + Send + '_>,
-    > {
-        let token = self.0.clone();
-        Box::pin(async move { Ok(token) })
-    }
-
-    fn login(&self) -> Option<String> {
-        Some(EMAIL.into())
-    }
-
-    fn session_ended(&self) {}
-}
-
-fn account(url: &str, token: &str) -> Submitter {
-    Submitter::new(
-        SubmitConfig::new(url).unwrap(),
-        Box::new(bir_submit::secrets::MemoryStore::default()),
-        Arc::new(SignedIn(token.to_owned())),
-    )
-}
-
-/// The two devices' accounts. The stand-in lives as long as what is returned.
-async fn accounts() -> (Option<MockAccount>, [Submitter; 2]) {
-    if let Ok(url) = std::env::var("RETURNS_SERVER") {
-        let tokens = std::env::var("RETURNS_TOKENS").expect("two app tokens");
-        let (one, two) = tokens.split_once(' ').expect("two app tokens");
-        return (None, [account(&url, one), account(&url, two)]);
-    }
-    let options = MockOptions {
-        returns_online: true,
-        account_origin: Some(bir_submit::tins::account_site()),
-        ..MockOptions::default()
-    };
-    let server = MockAccount::start_with("127.0.0.1:0".parse().unwrap(), options)
-        .await
-        .unwrap();
-    server.add_tin(EMAIL, TIN, TinState::Approved);
-    let accounts = [(); 2].map(|()| account(&server.url(), &server.app_token(EMAIL)));
-    (Some(server), accounts)
-}
 
 struct Device {
     db: Arc<Mutex<Database>>,
@@ -91,7 +38,15 @@ impl Device {
     /// A new database for each round, with the taxpayer of the samples.
     fn start_over(&mut self) {
         let db = Database::open_ephemeral().unwrap();
-        db.save_profile(crate::dummy_profile("2551Qv2018", "Individual"))
+        let taxpayer = json!({
+            "id": null, "full_name": "Sample Dummy Taxpayer", "rdo_code": "040",
+            "tin": {"segment1": "123", "segment2": "456", "segment3": "788", "branch": "00000"},
+            "line_of_business": "Retail", "registered_address": "1 Example Street, Pasig",
+            "zip_code": "1600", "phone": "0280000000", "email": "juana@example.com",
+            "default_form_type": "2551Qv2018", "taxpayer_type": "Individual",
+            "business_start_date": "2010-01-01",
+        });
+        db.save_profile(serde_json::from_value(taxpayer).unwrap())
             .unwrap();
         self.db = Arc::new(Mutex::new(db));
     }
@@ -180,13 +135,20 @@ fn assert_the_same(one: &Device, two: &Device, returns: usize, when: &str) {
     assert_eq!((one.waits(), two.waits()), (0, 0), "{when}");
 }
 
-async fn go() {
-    let (_server, accounts) = accounts().await;
+/// One sample of every form, as devices keep them, for a server's own tests.
+#[allow(dead_code)]
+pub fn one_of_every_form() -> Vec<(String, Vec<Value>)> {
+    serde_json::from_str(include_str!("fixtures/one-of-every-form.json")).unwrap()
+}
+
+/// `accounts` are two devices of one account that has the TIN of the samples,
+/// 123-456-788-00000. Its returns online are deleted. The largest forms need a
+/// thread with a stack of 64 MB.
+pub async fn every_form_goes_over(accounts: [Submitter; 2], seeds: &[(String, Vec<Value>)]) {
     let [mut one, mut two] = accounts.map(|account| Device {
         db: Arc::new(Mutex::new(Database::open_ephemeral().unwrap())),
         account,
     });
-    let seeds = super::agent_seeds();
     let rounds = seeds.iter().map(|(_, samples)| samples.len()).max().unwrap();
     let mut forms = 0;
     for round in 0..rounds {
@@ -196,8 +158,9 @@ async fn go() {
         one.start_over();
         two.start_over();
         let mut rows = Vec::new();
-        for (form, samples) in &seeds {
-            let Some(sample) = samples.get(round).filter(|_| *form != "2307") else {
+        for (form, samples) in seeds {
+            // 2307 is never filed, so it stays on its device.
+            let Some(sample) = samples.get(round).filter(|_| form != "2307") else {
                 continue;
             };
             let kind = AgentFormKind::from_code(form).unwrap();
@@ -221,15 +184,4 @@ async fn go() {
     }
     assert_eq!(forms, 43, "every form that is filed");
     one.account.delete_all_returns_online().await.unwrap();
-}
-
-#[test]
-fn every_form_is_the_same_on_the_other_device() {
-    // The largest forms need more than a test thread has.
-    let run = std::thread::Builder::new().stack_size(64 << 20).spawn(|| {
-        let runtime = tokio::runtime::Builder::new_current_thread();
-        let runtime = { runtime }.enable_all().build().unwrap();
-        runtime.block_on(go());
-    });
-    run.unwrap().join().unwrap();
 }
