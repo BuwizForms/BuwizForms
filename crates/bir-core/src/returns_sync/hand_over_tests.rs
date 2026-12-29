@@ -18,7 +18,8 @@ async fn a_firm(role: &str) -> (MockAccount, Device, Device) {
     firm.write(1, 1.0);
     firm.file(1);
     let tins = firm.account.account_tins(0).await.unwrap();
-    server.set_filings(FIRM, vec![filing(&tins.rows[0].id, "filed")]);
+    let row = tins.rows.iter().find(|row| row.key.root() == TIN).unwrap();
+    server.set_filings(FIRM, vec![filing(&row.id, "filed")]);
     (server, owner, firm)
 }
 
@@ -55,7 +56,10 @@ async fn a_filed_return_goes_to_its_owner_whole_and_once() {
         panic!("it is there");
     };
     assert!(here.handed_over);
-    assert_eq!((here.form.as_str(), here.period.as_str()), ("2551Qv2018", "2026Q1"));
+    assert_eq!(
+        (here.form.as_str(), here.period.as_str()),
+        ("2551Qv2018", "2026Q1")
+    );
     let content = here.content.as_ref().unwrap();
     assert_eq!(content["form"]["contact_number"], "1");
     // Whether the tax was paid stays the owner's to say.
@@ -70,7 +74,10 @@ async fn a_filed_return_goes_to_its_owner_whole_and_once() {
     assert_eq!(server.hand_over_reads(), 1);
     restart(&firm);
     firm.sync().await;
-    assert_eq!((server.hand_over_reads(), owners(&owner).await.len()), (2, 1));
+    assert_eq!(
+        (server.hand_over_reads(), owners(&owner).await.len()),
+        (2, 1)
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

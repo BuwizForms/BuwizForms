@@ -11,8 +11,9 @@ use super::{Database, DbError};
 use crate::forms::agent::AgentFormKind;
 use crate::returns::kept_return;
 
-/// A return that went to the BIR from here, as it stands now.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// A return that went to the BIR from here, as it stands now. No `Debug`: it
+/// holds the TIN.
+#[derive(Clone, PartialEq, Eq)]
 pub struct SentReturn {
     /// The original of an amended one, as it was kept then.
     kept_original: bool,
