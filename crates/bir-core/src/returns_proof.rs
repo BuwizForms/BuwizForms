@@ -32,7 +32,6 @@ pub fn proved(kind: AgentFormKind, saved: &Value) -> Option<Value> {
         let of = |name: &str| ReturnName::of_file(name).zip(version(name));
         of(name).is_some() && of(name) == of(&named)
     });
-    eprintln!("DEBUG name {same_name} {name:?} {named:?} file {}", written == file);
     if !same_name || written != file {
         return None;
     }
