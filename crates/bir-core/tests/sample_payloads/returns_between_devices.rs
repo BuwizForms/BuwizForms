@@ -149,7 +149,11 @@ pub async fn every_form_goes_over(accounts: [Submitter; 2], seeds: &[(String, Ve
         db: Arc::new(Mutex::new(Database::open_ephemeral().unwrap())),
         account,
     });
-    let rounds = seeds.iter().map(|(_, samples)| samples.len()).max().unwrap();
+    let rounds = seeds
+        .iter()
+        .map(|(_, samples)| samples.len())
+        .max()
+        .unwrap();
     let mut forms = 0;
     for round in 0..rounds {
         // Samples of one form are often of one period: each round has its own.
@@ -180,7 +184,10 @@ pub async fn every_form_goes_over(accounts: [Submitter; 2], seeds: &[(String, Ve
         two.check().await;
         let when = format!("filed returns of round {round}");
         assert_the_same(&one, &two, rows.len(), &when);
-        assert!(two.rows().iter().all(|row| row.status == "Confirmed"), "{when}");
+        assert!(
+            two.rows().iter().all(|row| row.status == "Confirmed"),
+            "{when}"
+        );
     }
     assert_eq!(forms, 43, "every form that is filed");
     one.account.delete_all_returns_online().await.unwrap();

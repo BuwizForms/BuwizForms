@@ -79,11 +79,13 @@ fn every_form_is_the_same_on_the_other_device() {
         return;
     }
     // The largest forms need more than a test thread has.
-    let run = std::thread::Builder::new().stack_size(64 << 20).spawn(move || {
-        let mut runtime = tokio::runtime::Builder::new_current_thread();
-        let runtime = runtime.enable_all().build().unwrap();
-        runtime.block_on(go(&samples));
-        runtime.block_on(go(&one_of_every_form()));
-    });
+    let run = std::thread::Builder::new()
+        .stack_size(64 << 20)
+        .spawn(move || {
+            let mut runtime = tokio::runtime::Builder::new_current_thread();
+            let runtime = runtime.enable_all().build().unwrap();
+            runtime.block_on(go(&samples));
+            runtime.block_on(go(&one_of_every_form()));
+        });
     run.unwrap().join().unwrap();
 }
