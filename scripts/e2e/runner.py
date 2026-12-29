@@ -1563,6 +1563,13 @@ def check_suite(suite, feature_check="static", indexed_entries=None, extra_param
             return len(digits) not in (9, 12, 14) or any(ch.isspace() for ch in row[2])
         if not isinstance(seeds, list) or any(bad_seed(row) for row in seeds):
             problems.append('suite "mock_seed_tins" is a list of [email, 9/12/14-digit TIN, registered name without whitespace]')
+    filings = suite.get("mock_filings")
+    if filings is not None:
+        seeded = [row[:2] for row in seeds or [] if isinstance(row, list)]
+        if not isinstance(filings, list) or not filings or any(
+                not isinstance(row, list) or len(row) != 3 or not isinstance(row[2], dict) or row[:2] not in seeded
+                for row in filings):
+            problems.append('suite "mock_filings" is a list of [email, TIN, entry], each of a row in "mock_seed_tins"')
     seed_details = suite.get("mock_seed_details")
     if seed_details is not None:
         def bad_detail_seed(row):
@@ -3503,7 +3510,7 @@ def mock_count_problems(path, expected):
 
 
 
-def start_mock_account(just, env, out, log, timeout_s, popen=None, answers=None, sleep=None, state_dir=None, practice=None, seed_tins=None, tin_mail=None, copy_state=None, seed_shares=None, approve_added_tins=False):
+def start_mock_account(just, env, out, log, timeout_s, popen=None, answers=None, sleep=None, state_dir=None, practice=None, seed_tins=None, tin_mail=None, copy_state=None, seed_shares=None, approve_added_tins=False, filings=None):
     """Start the repository's own in-memory account mock on its fixed loopback port and wait for it.
 
     The command is the same one the Android development scripts use (`just mock-account --auto-approve`), with the
@@ -3531,6 +3538,11 @@ def start_mock_account(just, env, out, log, timeout_s, popen=None, answers=None,
         command += ["--copy", copy_state]
     for owner, root, branch, role, grantee in seed_shares or []:
         command += ["--share", owner, root, branch, role, grantee]
+    if filings:
+        # In a file: `just mock-account` splits its arguments again, which would break JSON.
+        record = Path(out) / "mock-filings.json"
+        record.write_text(json.dumps(filings), encoding="utf-8")
+        command += ["--filings", str(record)]
     kwargs = {"cwd": ROOT, "env": env, "stderr": subprocess.STDOUT}
     if os.name == "nt":
         kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
@@ -4406,7 +4418,8 @@ def run(args):
                                            tin_mail=suite.get("mock_tin_mail"),
                                            copy_state=suite.get("mock_copy"),
                                            seed_shares=suite.get("mock_seed_shares"),
-                                           approve_added_tins=suite.get("mock_approve_added_tins") is True)
+                                           approve_added_tins=suite.get("mock_approve_added_tins") is True,
+                                           filings=suite.get("mock_filings"))
             for seed in suite.get("mock_seed_details") or []:
                 error = seed_mock_details_now(seed, log)
                 if error:

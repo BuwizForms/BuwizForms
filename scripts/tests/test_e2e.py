@@ -702,6 +702,23 @@ class RealSuitesTests(unittest.TestCase):
             problems = "\n".join(E2E.check_suite(bad))
             self.assertIn('suite "mock_seed_tins" is a list', problems)
 
+    def test_mock_filings_name_a_seeded_tin(self):
+        seed = ["account-a@example.com", "000-222-333-00000"]
+        entry = {"id": "f-1", "form": "2551Q", "period": "122026Q2", "state": "filed", "changed_at": 1}
+        with tempfile.TemporaryDirectory() as folder:
+            write(folder, "here.wants", "wait_until frame\n")
+            path = write(folder, "s.json", json.dumps({
+                "v": 1,
+                "mock_seed_tins": [seed + ["AlphaServices"]],
+                "mock_filings": [seed + [entry]],
+                "recipes": [{"name": "a", "file": "here.wants", "accounts": "mock"}],
+            }))
+            suite = E2E.load_suite(str(path))
+            self.assertEqual(E2E.check_suite(suite), [])
+            for filings in ([], [seed], [seed + ["text"]], [["account-b@example.com", seed[1], entry]]):
+                problems = "\n".join(E2E.check_suite({**suite, "mock_filings": filings}))
+                self.assertIn('suite "mock_filings" is a list', problems, filings)
+
     def test_mock_approve_added_tins_validates_as_true_only(self):
         with tempfile.TemporaryDirectory() as folder:
             write(folder, "here.wants", "wait_until frame\n")
@@ -1517,6 +1534,31 @@ class AccountsMockTests(unittest.TestCase):
                                    approve_added_tins=True)
         self.assertEqual(calls[0][0][-5:], ["--approve-added-tins", "--seed-tin", "account-a@example.com",
                                             "000-222-333-00000", "AlphaServices"])
+
+    def test_the_mock_start_hands_the_filing_record_over_in_a_file(self):
+        class FakeProcess:
+            pid = 4321
+            returncode = None
+
+            def poll(self):
+                return None
+
+        calls = []
+        record = [["account-a@example.com", "000-222-333-00000", {"id": "f-1", "form": "2551Q"}]]
+        with tempfile.TemporaryDirectory() as folder:
+            def answers(addr):
+                if not calls:
+                    return False
+                (Path(folder) / "mock-account.log").write_text(
+                    "[mock-account] listening on http://127.0.0.1:3008 (auto-approve: true)\n", encoding="utf-8")
+                return True
+
+            E2E.start_mock_account("just", {"PATH": "/bin"}, Path(folder), E2E.RunLog(None, echo=False), timeout_s=5,
+                                   popen=lambda command, **kwargs: calls.append(command) or FakeProcess(),
+                                   answers=answers, sleep=lambda seconds: None, filings=record)
+            path = Path(folder) / "mock-filings.json"
+            self.assertEqual(calls[0][-2:], ["--filings", str(path)])
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8")), record)
 
     def test_a_mock_that_ends_before_listening_is_loud(self):
         class Ended:

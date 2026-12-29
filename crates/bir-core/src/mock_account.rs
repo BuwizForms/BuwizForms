@@ -150,6 +150,9 @@ pub struct MockOptions {
     /// `(owner email, TIN root, branch, role, grantee email)` shares live when
     /// the server starts: a file grant and a view grant are the tests' fixtures.
     pub seed_shares: Vec<(String, String, String, String, String)>,
+    /// `(email, TIN, entry)` filings on record when the server starts, each of a TIN in `seed_tins`; the entry is as
+    /// `GET /api/filings` writes it, without `tax_profile_id`. None: the server keeps no record (404).
+    pub seed_filings: Vec<(String, String, Value)>,
     /// Drop empty strings for the five branch facts instead of keeping them,
     /// as the account server does before buwiz-com#127. A head-office row's
     /// empty string drops either way: only branch rows keep a deliberate blank.
@@ -191,6 +194,7 @@ impl Default for MockOptions {
             copy: ConfirmationCopy::Off,
             staff: Vec::new(),
             seed_shares: Vec::new(),
+            seed_filings: Vec::new(),
             strip_empty_branch_facts: false,
         }
     }
@@ -775,7 +779,14 @@ impl MockAccount {
         }
         let seeded = initial.options.seed_tins.clone();
         for (email, tin, name) in seeded {
-            upsert_claim(&mut initial, &email, &tin, &name, TinState::Approved);
+            let claim = upsert_claim(&mut initial, &email, &tin, &name, TinState::Approved);
+            let account = user(&mut initial, &email.to_ascii_lowercase()).id;
+            for (owner, of, mut entry) in initial.options.seed_filings.clone() {
+                if owner == email && of == tin {
+                    entry["tax_profile_id"] = json!(claim);
+                    (initial.filings.get_or_insert_default()).push((account.clone(), entry));
+                }
+            }
         }
         let shares = initial.options.seed_shares.clone();
         for (owner, root, branch, role, grantee) in shares {
