@@ -193,21 +193,27 @@ fn write_profile_to_zip<W: Write + std::io::Seek>(
     // 3. Drafts JSON
     let mut drafts_stmt = db
         .conn
-        .prepare("SELECT form_code, taxable_year, quarter, status, data_json, updated_at, period_key FROM form_drafts WHERE tin = ?1")?;
+        .prepare("SELECT form_code, taxable_year, quarter, status, data_json, updated_at, period_key, id FROM form_drafts WHERE tin = ?1")?;
     let drafts_iter = drafts_stmt.query_map([tin], |row| {
-        Ok(serde_json::json!({
-            "form_code": row.get::<_, String>(0)?,
-            "taxable_year": row.get::<_, i64>(1)?,
-            "quarter": row.get::<_, Option<i64>>(2)?,
-            "status": row.get::<_, String>(3)?,
-            "data_json": row.get::<_, String>(4)?,
-            "updated_at": row.get::<_, String>(5)?,
-            "period_key": row.get::<_, Option<String>>(6)?,
-        }))
+        Ok((
+            row.get::<_, i64>(7)?,
+            serde_json::json!({
+                "form_code": row.get::<_, String>(0)?,
+                "taxable_year": row.get::<_, i64>(1)?,
+                "quarter": row.get::<_, Option<i64>>(2)?,
+                "status": row.get::<_, String>(3)?,
+                "data_json": row.get::<_, String>(4)?,
+                "updated_at": row.get::<_, String>(5)?,
+                "period_key": row.get::<_, Option<String>>(6)?,
+            }),
+        ))
     })?;
     let mut drafts = Vec::new();
-    for d in drafts_iter.flatten() {
-        drafts.push(d);
+    for (id, mut draft) in drafts_iter.flatten() {
+        // What the return is on every device goes along with it.
+        draft["return_id"] = db.return_id(id)?.into();
+        draft["paid"] = serde_json::to_value(db.paid_mark(id)?)?;
+        drafts.push(draft);
     }
     let drafts_json = serde_json::to_string_pretty(&drafts)?;
     zip.start_file(format!("{}drafts.json", base_dir), options)?;

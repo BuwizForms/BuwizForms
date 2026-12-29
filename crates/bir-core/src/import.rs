@@ -656,6 +656,15 @@ fn merge_duplicate_form_drafts(db: &Database, tin: &str) -> Result<(u32, u32), D
     Ok((merged, kept_mid_send))
 }
 
+/// The word on the payment that a file has for the return now in row `id`.
+fn keep_paid_mark_of(db: &Database, id: i64, draft: &serde_json::Value) -> Result<(), DbError> {
+    let mark = draft.get("paid").cloned().map(serde_json::from_value);
+    if let Some(Ok(mark)) = mark {
+        db.keep_paid_mark(id, &mark)?;
+    }
+    Ok(())
+}
+
 /// What an import did, counted in rows and records: `restored` written
 /// (inserted or replaced), `kept_newer` left as they are because this
 /// device's version is the newer or further-along one, `unmatched` the file
@@ -1414,7 +1423,14 @@ fn import_profile_data_with_creation_policy(
                                 );
                                 match inserted {
                                     Ok(_) => {
-                                        inserted_row_ids.push(db.conn.last_insert_rowid());
+                                        let id = db.conn.last_insert_rowid();
+                                        inserted_row_ids.push(id);
+                                        if let Some(name) =
+                                            draft.get("return_id").and_then(|v| v.as_str())
+                                        {
+                                            db.adopt_return_id(id, name)?;
+                                        }
+                                        keep_paid_mark_of(db, id, &draft)?;
                                         counts.restored += 1;
                                         if was_queued {
                                             counts.queued_as_draft += 1;
@@ -1525,6 +1541,7 @@ fn import_profile_data_with_creation_policy(
                                             },
                                         ],
                                     )?;
+                                    keep_paid_mark_of(db, id, &draft)?;
                                     counts.restored += 1;
                                     if was_queued {
                                         counts.queued_as_draft += 1;
@@ -3997,6 +4014,44 @@ mod tests {
         let rows = rows_of(&fresh, TIN_X, "1701", 2024);
         assert_eq!(rows.len(), 1, "exactly one row, never a duplicate");
         assert_eq!(rows[0].1, Some(0), "the file's own quarter is preserved");
+    }
+
+    /// A return is the same one after an export and an import: it has its name,
+    /// and the later word on its payment, on a new device and on one that has it.
+    #[test]
+    fn a_return_keeps_its_name_and_the_word_on_its_payment() {
+        let word = |paid, changed_at: &str| crate::returns::PaidMark {
+            paid,
+            changed_at: changed_at.into(),
+        };
+        let row = |db: &Database| rows_of(db, TIN_X, "2551Q", 2026)[0].0;
+        let dir = tempdir().unwrap();
+        let archive = dir.path().join("a.zip");
+        let db = Database::open_ephemeral().unwrap();
+        db.save_profile(branch_profile("Juana", TIN_X)).unwrap();
+        db.conn
+            .execute(
+                "INSERT INTO form_drafts (tin, form_code, taxable_year, quarter, period_key, status, data_json, updated_at)
+                 VALUES (?1, '2551Q', 2026, 1, 'Q1', 'Confirmed', '{}', '2026-04-20T00:00:00Z')",
+                [TIN_X],
+            )
+            .unwrap();
+        let paid = word(true, "2026-04-21T00:00:00+00:00");
+        assert!(db.keep_paid_mark(row(&db), &paid).unwrap());
+        crate::export::export_profile_data(&db, TIN_X, &archive, None).unwrap();
+
+        let fresh = Database::open_ephemeral().unwrap();
+        import_profile_data(&fresh, &archive).unwrap();
+        assert_eq!(
+            fresh.return_id(row(&fresh)).unwrap(),
+            db.return_id(row(&db)).unwrap()
+        );
+        assert_eq!(fresh.paid_mark(row(&fresh)).unwrap(), Some(paid));
+
+        let undone = word(false, "2026-04-22T00:00:00+00:00");
+        assert!(fresh.keep_paid_mark(row(&fresh), &undone).unwrap());
+        import_profile_data(&fresh, &archive).unwrap();
+        assert_eq!(fresh.paid_mark(row(&fresh)).unwrap(), Some(undone));
     }
 
     /// N2: a legacy archive row without a period key is inserted with the
