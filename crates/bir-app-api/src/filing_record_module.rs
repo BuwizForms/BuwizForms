@@ -13,7 +13,8 @@ use gpui_shell::{HostArguments, HostError, HostModule, HostResult, HostValue};
 use serde_json::{Value, json};
 
 use crate::account_confirmations_module::current_scope;
-use crate::bir_module::{open_database_slot, to_json, with_database, with_reader};
+use crate::bir_module::{to_json, with_database, with_reader};
+use crate::tax_profile_module::{account_room_snapshot, account_submitter, on_account_thread};
 
 pub const DECLARATIONS: &str = r#"
 /** One return of a TIN that Buwiz has on record and that this device did not send. */
@@ -145,27 +146,27 @@ fn list_account_filings(arguments: &HostArguments) -> HostResult {
 fn filing_not_arrived(
     arguments: &HostArguments,
 ) -> Result<impl std::future::Future<Output = HostResult> + Send + use<>, HostError> {
-    crate::account_gate::ensure_unlocked()?;
     let id = arguments.string(0)?.to_owned();
-    let db = open_database_slot()?;
-    crate::cloud_account::spawn_account("filing-not-arrived", move || {
-        let submitter = bir_core::relay::account_submitter().map_err(host_error)?;
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .map_err(host_error)?;
-        runtime.block_on(async {
-            (submitter.filing_not_arrived(&id).await)
-                .map_err(|error| host_error(not_arrived_text(&error)))?;
+    let (snap, db) = account_room_snapshot()?;
+    let submitter = account_submitter()?;
+    on_account_thread(
+        "filing-not-arrived",
+        snap,
+        async move {
+            submitter.filing_not_arrived(&id).await?;
             // The list says so after one more read.
             bir_core::confirmation_sync::sync_account_confirmations(
                 db,
                 bir_core::confirmation_sync::AccountConfirmationSyncCause::Mail,
             )
             .await;
-            Ok(HostValue::Null)
-        })
-    })
+            Ok(())
+        },
+        |sent: Result<(), bir_core::bir_submit::ClientError>| match sent {
+            Ok(()) => Ok(HostValue::Null),
+            Err(error) => Err(host_error(not_arrived_text(&error))),
+        },
+    )
 }
 
 fn not_arrived_text(error: &bir_core::bir_submit::ClientError) -> String {

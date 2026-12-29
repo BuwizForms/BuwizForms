@@ -2644,8 +2644,9 @@ fn filing_not_arrived(r: &Request, state: &mut State, path: &str) -> Response {
         (path.strip_prefix("/api/filings/")).and_then(|rest| rest.strip_suffix("/not-arrived"));
     let kept = state.filings.as_mut();
     let found = kept.and_then(|kept| {
+        // The newest entry of a return is what counts.
         let at = (kept.iter())
-            .position(|(owner, filing)| *owner == account && filing["id"].as_str() == id)?;
+            .rposition(|(owner, filing)| *owner == account && filing["id"].as_str() == id)?;
         Some((kept, at))
     });
     let Some((kept, at)) = found else {
