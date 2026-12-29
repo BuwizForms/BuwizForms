@@ -1,0 +1,7 @@
+# The return is saved online within about a minute of the last edit; Settings then counts it.
+click account-row
+wait_until menu-account --timeout-ms 5000
+click menu-account
+wait_until settings-nav-account --timeout-ms 5000
+click settings-nav-account
+wait_until settings-returns-row-hint --name "On. 1 return on this computer and on your account." --timeout-ms 120000 --screenshot

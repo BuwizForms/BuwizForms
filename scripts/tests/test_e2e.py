@@ -733,6 +733,19 @@ class RealSuitesTests(unittest.TestCase):
             problems = "\n".join(E2E.check_suite(bad))
             self.assertIn('suite "mock_approve_added_tins" is true when present', problems)
 
+    def test_mock_returns_online_validates_as_true_only(self):
+        with tempfile.TemporaryDirectory() as folder:
+            write(folder, "here.wants", "wait_until frame\n")
+            path = write(folder, "s.json", json.dumps({
+                "v": 1,
+                "mock_returns_online": True,
+                "recipes": [{"name": "a", "file": "here.wants", "accounts": "mock"}],
+            }))
+            suite = E2E.load_suite(str(path))
+            self.assertEqual(E2E.check_suite(suite), [])
+            problems = "\n".join(E2E.check_suite(dict(suite, mock_returns_online=False)))
+            self.assertIn('suite "mock_returns_online" is true when present', problems)
+
 
 class VersionTests(unittest.TestCase):
     def test_versions_compare_as_numbers(self):
@@ -1531,7 +1544,7 @@ class AccountsMockTests(unittest.TestCase):
             E2E.start_mock_account("just", {"PATH": "/bin"}, Path(folder), log, timeout_s=5,
                                    popen=popen, answers=answers, sleep=lambda seconds: None,
                                    seed_tins=[["account-a@example.com", "000-222-333-00000", "AlphaServices"]],
-                                   approve_added_tins=True)
+                                   approve_added_tins=True, returns_online=False)
         self.assertEqual(calls[0][0][-5:], ["--approve-added-tins", "--seed-tin", "account-a@example.com",
                                             "000-222-333-00000", "AlphaServices"])
 

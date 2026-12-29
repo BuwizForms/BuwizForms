@@ -1,0 +1,82 @@
+{
+ "v": 1,
+ "description": "A return kept online is on the next device. The person says yes to the question at Home, fills an amount in a 2551Q, and Settings counts the return as saved. Then every local record is wiped and the same account signs in again, as a second device comes to it: it is not asked again, and the return is in Filings with its amount, never typed there. Mock accounts only; nothing is queued or sent.",
+ "mock_seed_tins": [
+  [
+   "account-a@example.com",
+   "000-222-333-00000",
+   "AlphaServices"
+  ]
+ ],
+ "mock_returns_online": true,
+ "params": {
+  "year": "2026",
+  "return": "1"
+ },
+ "recipes": [
+  {
+   "name": "sign-in-mock",
+   "file": "a1-sign-in-mock.wants",
+   "required": true,
+   "accounts": "mock",
+   "sign_in": true
+  },
+  {
+   "name": "yes",
+   "file": "returns-online-yes.wants",
+   "required": true,
+   "accounts": "mock"
+  },
+  {
+   "name": "tax-year",
+   "file": "tax-year.wants",
+   "required": true,
+   "accounts": "mock"
+  },
+  {
+   "name": "profile-facts",
+   "file": "a5-profile-facts.wants",
+   "required": true,
+   "accounts": "mock",
+   "plane": "data"
+  },
+  {
+   "name": "fill",
+   "file": "returns-online-fill.json",
+   "required": true,
+   "accounts": "mock"
+  },
+  {
+   "name": "saved",
+   "file": "returns-online-saved.wants",
+   "required": true,
+   "accounts": "mock"
+  },
+  {
+   "name": "fresh-device",
+   "file": "a8-fresh-device.wants",
+   "required": true,
+   "accounts": "mock",
+   "plane": "data"
+  },
+  {
+   "name": "sign-out",
+   "file": "sign-out-mock-desktop.wants",
+   "required": true,
+   "accounts": "mock"
+  },
+  {
+   "name": "return-sign-in",
+   "file": "a8-return-sign-in.wants",
+   "required": true,
+   "accounts": "mock",
+   "sign_in": true
+  },
+  {
+   "name": "there",
+   "file": "returns-online-there.json",
+   "required": true,
+   "accounts": "mock"
+  }
+ ]
+}
