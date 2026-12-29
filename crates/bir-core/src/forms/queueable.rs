@@ -876,6 +876,11 @@ pub trait QueueableForm: Clone + Serialize + DeserializeOwned + Send + Sync + 's
         if !errors.is_empty() {
             return Err(errors);
         }
+        self.official_file()
+    }
+
+    /// The same without that check, part of which looks at the day.
+    fn official_file(&self) -> Result<String, Vec<(String, String)>> {
         let layout = self
             .official_layout()
             .map_err(|error| vec![("xml".to_string(), error)])?;

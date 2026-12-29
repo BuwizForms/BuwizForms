@@ -2852,11 +2852,7 @@ impl super::queueable::QueueableForm for Form2550QDraft {
     }
     /// `saveEncryptedProfile(true)`: the control loop, the trailer, then
     /// `<dateFiled>yyyy/mm/dd</dateFiled>` and a newline.
-    fn official_payload(&self) -> Result<String, Vec<(String, String)>> {
-        let errors = super::queueable::QueueableForm::validate(self);
-        if !errors.is_empty() {
-            return Err(errors);
-        }
+    fn official_file(&self) -> Result<String, Vec<(String, String)>> {
         let layout = self
             .official_layout()
             .map_err(|error| vec![("xml".to_string(), error)])?;

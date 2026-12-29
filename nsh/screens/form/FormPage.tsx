@@ -729,6 +729,9 @@ function Notes(props: { s: FormSession }) {
       <If when={differs()}>
         <Text testID="fp-differs" variant="meta" tone="fg2">{differs()}</Text>
       </If>
+      <If when={h().filedForYou}>
+        <Text testID="fp-filed-for-you" variant="meta" tone="fg2">{h().filedForYou}</Text>
+      </If>
       <Each of={h().notes}>{(note) => <Text variant="meta" tone="fg2">{note()}</Text>}</Each>
       <Each of={h().profilePrerequisites} key={(item) => item.field}>
         {(item) => (

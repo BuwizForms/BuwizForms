@@ -102,6 +102,7 @@ const ROOM = new Set([
   "returns_online",
   "returns_online_not_now",
   "returns_that_differ",
+  "boxes_of_filing",
   "settle_return",
   "set_return_paid",
   "show_returns",

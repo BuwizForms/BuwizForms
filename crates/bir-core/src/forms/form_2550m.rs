@@ -2039,11 +2039,7 @@ impl QueueableForm for Form2550MDraft {
 
     /// The fixed layout, with the schedule row controls the upload
     /// writes between Item 26 and the Schedule 1 totals.
-    fn official_payload(&self) -> Result<String, Vec<(String, String)>> {
-        let errors = <Self as QueueableForm>::validate(self);
-        if !errors.is_empty() {
-            return Err(errors);
-        }
+    fn official_file(&self) -> Result<String, Vec<(String, String)>> {
         let xml_error = |error: String| vec![("xml".to_string(), error)];
         let layout = crate::official_xml::layout(Self::LAYOUT_ID)
             .map_err(|error| xml_error(error.to_string()))?;

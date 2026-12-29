@@ -2024,17 +2024,6 @@ impl QueueableForm for Form1702MXDraft {
     fn field_map(&self) -> BTreeMap<String, String> {
         self.to_official_field_map()
     }
-    /// The upload with Schedule 6 Item 4's modal rows in their DOM place.
-    fn official_payload(&self) -> Result<String, Vec<(String, String)>> {
-        let errors = <Self as QueueableForm>::validate(self);
-        if !errors.is_empty() {
-            return Err(errors);
-        }
-        let xml_error = |error: String| vec![("xml".to_string(), error)];
-        let layout = self.official_layout().map_err(xml_error)?;
-        crate::official_xml::write(&layout, &self.field_map())
-            .map_err(|error| xml_error(error.to_string()))
-    }
 }
 
 /// Item 5 ATCs and the rates `atcCodes.xml` lists for them under 1702MX.

@@ -1320,17 +1320,6 @@ impl QueueableForm for Form1702RTDraft {
     fn field_map(&self) -> BTreeMap<String, String> {
         self.to_official_field_map()
     }
-    /// The upload with the "(Add more...)" rows in their DOM place.
-    fn official_payload(&self) -> Result<String, Vec<(String, String)>> {
-        let errors = <Self as QueueableForm>::validate(self);
-        if !errors.is_empty() {
-            return Err(errors);
-        }
-        let xml_error = |error: String| vec![("xml".to_string(), error)];
-        let layout = self.official_layout().map_err(xml_error)?;
-        crate::official_xml::write(&layout, &self.field_map())
-            .map_err(|error| xml_error(error.to_string()))
-    }
 }
 
 #[cfg(test)]

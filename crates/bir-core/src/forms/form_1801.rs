@@ -1422,19 +1422,6 @@ impl QueueableForm for Form1801Draft {
     fn field_map(&self) -> BTreeMap<String, String> {
         self.to_bir_field_map()
     }
-    /// The page grows its tables at run time, so the plaintext follows
-    /// [`Form1801Draft::official_layout`] rather than the fixed layout.
-    fn official_payload(&self) -> Result<String, Vec<(String, String)>> {
-        let errors = <Self as FormValidator>::validate(self);
-        if !errors.is_empty() {
-            return Err(errors);
-        }
-        let layout = self
-            .official_layout()
-            .map_err(|error| vec![("xml".to_string(), error)])?;
-        crate::official_xml::write(&layout, &self.field_map())
-            .map_err(|error| vec![("xml".to_string(), error.to_string())])
-    }
 }
 
 #[cfg(test)]

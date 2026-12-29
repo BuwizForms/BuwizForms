@@ -17,6 +17,12 @@ for (const [name, size] of [["desktop", WIDE], ["phone", {}]] as const) {
     expect(app.shows("id:elsewhere-f-2-clear")).toBe(false);
     expect(app.texts()).toContain("By the TIN's owner, Aug 12, 2026");
 
+    expect(app.shows("id:elsewhere-f-2-file")).toBe(false);
+    await app.press("id:elsewhere-f-3-file");
+    await app.waitFor("text:14 Total Amount of Compensation");
+    expect(app.texts()).toContain("1601C Jul 2026, as the BIR has it");
+    await app.press("label:Close");
+
     await app.press("id:elsewhere-f-1-clear");
     await app.waitFor("id:elsewhere-ask-yes");
     await app.press("id:elsewhere-ask-cancel");

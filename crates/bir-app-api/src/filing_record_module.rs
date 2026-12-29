@@ -32,6 +32,8 @@ export interface AccountFiling {
     by: "you" | "owner" | "another_account";
     /** Unix seconds. */
     filed_at: number | null;
+    /** The return came from the account that filed it, and its boxes are not what the BIR has: only the file is shown (boxes_of_filing). */
+    file: boolean;
 }
 /** What was filed for one branch's TIN from another device or account, the newest change first; empty while Buwiz keeps no such record. */
 export function list_account_filings(tin: string): AccountFiling[];
@@ -113,6 +115,14 @@ fn list_account_filings(arguments: &HostArguments) -> HostResult {
             .account_filings(&scope.server_url, &scope.account_key, now)
             .map_err(host_error)?;
         let here = db.names_sent_here().map_err(host_error)?;
+        let account = bir_core::db::AccountScope {
+            server_url: &scope.server_url,
+            account_key: &scope.account_key,
+        };
+        let waiting = db.waiting_returns(account).map_err(host_error)?;
+        let has_file = |id: &str| {
+            (waiting.iter()).any(|(of, why)| of == id && *why == bir_core::db::Waiting::HandedOver)
+        };
         let rows: Vec<Value> = (filings.iter())
             .filter(|known| known.tin == tin)
             .filter(|known| {
@@ -136,6 +146,7 @@ fn list_account_filings(arguments: &HostArguments) -> HostResult {
                     "state": filing.state.as_str(),
                     "by": filing.by.as_str(),
                     "filed_at": filing.filed_at,
+                    "file": has_file(&filing.id),
                 })
             })
             .collect();

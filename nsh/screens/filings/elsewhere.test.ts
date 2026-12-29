@@ -4,7 +4,7 @@ import type { AccountFiling } from "../../bir";
 import { elsewhereLines, splitPeriod } from "./elsewhere";
 
 const row = (id: string, form: string, period: string, extra: Partial<AccountFiling> = {}): AccountFiling => ({
-  id, form, form_name: "", period, amended: false, state: "filed", by: "you", filed_at: null, ...extra,
+  id, form, form_name: "", period, amended: false, state: "filed", by: "you", filed_at: null, file: false, ...extra,
 });
 const CATALOG = [
   { code: "1701Q", frequency: "Quarterly" },
@@ -38,4 +38,10 @@ test("a state this app does not know is never shown as filed or not filed", () =
   const [line] = lines(row("a", "1701Q", "2026Q1", { state: "looked_at" as AccountFiling["state"] }));
   expect(line.chip.label).toBe("Check with the BIR");
   expect(line.canClear).toBe(false);
+});
+
+test("a return whose boxes are not what the BIR has says so and shows the BIR's copy", () => {
+  const [line] = lines(row("a", "1701Q", "2026Q1", { by: "another_account", file: true }));
+  expect(line.file).toBe(true);
+  expect(line.note).toContain("does not match");
 });
