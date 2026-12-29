@@ -1,0 +1,838 @@
+1600-pt-2018	pages	1	0
+1600-pt-2018	schedule	Schedule 1	5	3
+1600-pt-2018	cell	cont_s0_p0_b0_r0_p2c23	frm1600PT:Pg2Sc1TIN6	S0R6C0
+1600-pt-2018	cell	cont_s0_p0_b0_r0_p2c24	frm1600PT:Pg2Sc1Name6	S0R6C1
+1600-pt-2018	cell	cont_s0_p0_b0_r0_p2c25	frm1600PT:Pg2Sc1ATC6	S0R6C2
+1600-pt-2018	cell	cont_s0_p0_b0_r0_p2c26	frm1600PT:Pg2Sc1AmtOfIncPmt6	10105.00
+1600-pt-2018	cell	cont_s0_p0_b0_r0_p2c27	frm1600PT:Pg2Sc1TaxRate6	S0R6C4
+1600-pt-2018	cell	cont_s0_p0_b0_r0_p2c28	frm1600PT:Pg2Sc1AmtOfTxWthhld6	10107.00
+1600-pt-2018	cell	cont_s0_p0_b0_r1_p2c23	frm1600PT:Pg2Sc1TIN7	S0R7C0
+1600-pt-2018	cell	cont_s0_p0_b0_r1_p2c24	frm1600PT:Pg2Sc1Name7	S0R7C1
+1600-pt-2018	cell	cont_s0_p0_b0_r1_p2c25	frm1600PT:Pg2Sc1ATC7	S0R7C2
+1600-pt-2018	cell	cont_s0_p0_b0_r1_p2c26	frm1600PT:Pg2Sc1AmtOfIncPmt7	10122.00
+1600-pt-2018	cell	cont_s0_p0_b0_r1_p2c27	frm1600PT:Pg2Sc1TaxRate7	S0R7C4
+1600-pt-2018	cell	cont_s0_p0_b0_r1_p2c28	frm1600PT:Pg2Sc1AmtOfTxWthhld7	10124.00
+1600-pt-2018	cell	cont_s0_p0_b0_r2_p2c23	frm1600PT:Pg2Sc1TIN8	S0R8C0
+1600-pt-2018	cell	cont_s0_p0_b0_r2_p2c24	frm1600PT:Pg2Sc1Name8	S0R8C1
+1600-pt-2018	cell	cont_s0_p0_b0_r2_p2c25	frm1600PT:Pg2Sc1ATC8	S0R8C2
+1600-pt-2018	cell	cont_s0_p0_b0_r2_p2c26	frm1600PT:Pg2Sc1AmtOfIncPmt8	10139.00
+1600-pt-2018	cell	cont_s0_p0_b0_r2_p2c27	frm1600PT:Pg2Sc1TaxRate8	S0R8C4
+1600-pt-2018	cell	cont_s0_p0_b0_r2_p2c28	frm1600PT:Pg2Sc1AmtOfTxWthhld8	10141.00
+1600-vt-2018	pages	1	0
+1600-vt-2018	schedule	Schedule 1	5	3
+1600-vt-2018	cell	cont_s0_p0_b0_r0_p2c23	frm1600VT:Pg2Sc1TIN6	S0R6C0
+1600-vt-2018	cell	cont_s0_p0_b0_r0_p2c24	frm1600VT:Pg2Sc1Name6	S0R6C1
+1600-vt-2018	cell	cont_s0_p0_b0_r0_p2c25	frm1600VT:Pg2Sc1ATC6	S0R6C2
+1600-vt-2018	cell	cont_s0_p0_b0_r0_p2c26	frm1600VT:Pg2Sc1AmtOfIncPmt6	10105.00
+1600-vt-2018	cell	cont_s0_p0_b0_r0_p2c27	frm1600VT:Pg2Sc1TaxRate6	S0R6C4
+1600-vt-2018	cell	cont_s0_p0_b0_r0_p2c28	frm1600VT:Pg2Sc1AmtOfTxWthhld6	10107.00
+1600-vt-2018	cell	cont_s0_p0_b0_r1_p2c23	frm1600VT:Pg2Sc1TIN7	S0R7C0
+1600-vt-2018	cell	cont_s0_p0_b0_r1_p2c24	frm1600VT:Pg2Sc1Name7	S0R7C1
+1600-vt-2018	cell	cont_s0_p0_b0_r1_p2c25	frm1600VT:Pg2Sc1ATC7	S0R7C2
+1600-vt-2018	cell	cont_s0_p0_b0_r1_p2c26	frm1600VT:Pg2Sc1AmtOfIncPmt7	10122.00
+1600-vt-2018	cell	cont_s0_p0_b0_r1_p2c27	frm1600VT:Pg2Sc1TaxRate7	S0R7C4
+1600-vt-2018	cell	cont_s0_p0_b0_r1_p2c28	frm1600VT:Pg2Sc1AmtOfTxWthhld7	10124.00
+1600-vt-2018	cell	cont_s0_p0_b0_r2_p2c23	frm1600VT:Pg2Sc1TIN8	S0R8C0
+1600-vt-2018	cell	cont_s0_p0_b0_r2_p2c24	frm1600VT:Pg2Sc1Name8	S0R8C1
+1600-vt-2018	cell	cont_s0_p0_b0_r2_p2c25	frm1600VT:Pg2Sc1ATC8	S0R8C2
+1600-vt-2018	cell	cont_s0_p0_b0_r2_p2c26	frm1600VT:Pg2Sc1AmtOfIncPmt8	10139.00
+1600-vt-2018	cell	cont_s0_p0_b0_r2_p2c27	frm1600VT:Pg2Sc1TaxRate8	S0R8C4
+1600-vt-2018	cell	cont_s0_p0_b0_r2_p2c28	frm1600VT:Pg2Sc1AmtOfTxWthhld8	10141.00
+1600wp-2010	pages	1	1
+1600wp-2010	schedule	Schedule 1.1	6	3
+1600wp-2010	cell	cont_s0_p0_b0_r0_p1c94	derived:sched_seq1	7
+1600wp-2010	cell	cont_s0_p0_b0_r0_p1c95	frm1600WP:dtSched:txtTin7	S0R7C0
+1600wp-2010	cell	cont_s0_p0_b0_r0_p1c96	frm1600WP:dtSched:txtFullname7	S0R7C1
+1600wp-2010	cell	cont_s0_p0_b0_r0_p1c97	frm1600WP:dtSched:drpAtcCode7	S0R7C2
+1600wp-2010	cell	cont_s0_p0_b0_r0_p1c98	frm1600WP:dtSched:naturePayment7	S0R7C3
+1600wp-2010	cell	cont_s0_p0_b0_r0_p1c99	frm1600WP:dtSched:amount7	10123.00
+1600wp-2010	cell	cont_s0_p0_b0_r0_p1c100	frm1600WP:dtSched:txtRatePercent7	S0R...
+1600wp-2010	cell	cont_s0_p0_b0_r0_p1c101	frm1600WP:dtSched:taxWithheld7	10125.00
+1600wp-2010	cell	cont_s0_p0_b0_r1_p1c94	derived:sched_seq1	8
+1600wp-2010	cell	cont_s0_p0_b0_r1_p1c95	frm1600WP:dtSched:txtTin8	S0R8C0
+1600wp-2010	cell	cont_s0_p0_b0_r1_p1c96	frm1600WP:dtSched:txtFullname8	S0R8C1
+1600wp-2010	cell	cont_s0_p0_b0_r1_p1c97	frm1600WP:dtSched:drpAtcCode8	S0R8C2
+1600wp-2010	cell	cont_s0_p0_b0_r1_p1c98	frm1600WP:dtSched:naturePayment8	S0R8C3
+1600wp-2010	cell	cont_s0_p0_b0_r1_p1c99	frm1600WP:dtSched:amount8	10140.00
+1600wp-2010	cell	cont_s0_p0_b0_r1_p1c100	frm1600WP:dtSched:txtRatePercent8	S0R...
+1600wp-2010	cell	cont_s0_p0_b0_r1_p1c101	frm1600WP:dtSched:taxWithheld8	10142.00
+1600wp-2010	cell	cont_s0_p0_b0_r2_p1c94	derived:sched_seq1	9
+1600wp-2010	cell	cont_s0_p0_b0_r2_p1c95	frm1600WP:dtSched:txtTin9	S0R9C0
+1600wp-2010	cell	cont_s0_p0_b0_r2_p1c96	frm1600WP:dtSched:txtFullname9	S0R9C1
+1600wp-2010	cell	cont_s0_p0_b0_r2_p1c97	frm1600WP:dtSched:drpAtcCode9	S0R9C2
+1600wp-2010	cell	cont_s0_p0_b0_r2_p1c98	frm1600WP:dtSched:naturePayment9	S0R9C3
+1600wp-2010	cell	cont_s0_p0_b0_r2_p1c99	frm1600WP:dtSched:amount9	10157.00
+1600wp-2010	cell	cont_s0_p0_b0_r2_p1c100	frm1600WP:dtSched:txtRatePercent9	S0R...
+1600wp-2010	cell	cont_s0_p0_b0_r2_p1c101	frm1600WP:dtSched:taxWithheld9	10159.00
+1601-fq-2020	pages	2	0
+1601-fq-2020	schedule	Part II	6	3
+1601-fq-2020	schedule	Schedule 1	5	3
+1601-fq-2020	cell	cont_s0_p0_b0_r0_p1c85	frm1601FQ:txtAtcCode7	S0R7C0
+1601-fq-2020	cell	cont_s0_p0_b0_r0_p1c86	frm1601FQ:txtTaxBase7	10121
+1601-fq-2020	cell	cont_s0_p0_b0_r0_p1c88	frm1601FQ:txtTaxBase7	00
+1601-fq-2020	cell	cont_s0_p0_b0_r0_p1c89	frm1601FQ:txtTaxRate7	77
+1601-fq-2020	cell	cont_s0_p0_b0_r0_p1c91	frm1601FQ:txtTaxRate7	5
+1601-fq-2020	cell	cont_s0_p0_b0_r0_p1c93	frm1601FQ:txtTaxbeWithHeld7	10122
+1601-fq-2020	cell	cont_s0_p0_b0_r0_p1c95	frm1601FQ:txtTaxbeWithHeld7	00
+1601-fq-2020	cell	cont_s0_p0_b0_r1_p1c85	frm1601FQ:txtAtcCode8	S0R8C0
+1601-fq-2020	cell	cont_s0_p0_b0_r1_p1c86	frm1601FQ:txtTaxBase8	10138
+1601-fq-2020	cell	cont_s0_p0_b0_r1_p1c88	frm1601FQ:txtTaxBase8	00
+1601-fq-2020	cell	cont_s0_p0_b0_r1_p1c89	frm1601FQ:txtTaxRate8	78
+1601-fq-2020	cell	cont_s0_p0_b0_r1_p1c91	frm1601FQ:txtTaxRate8	5
+1601-fq-2020	cell	cont_s0_p0_b0_r1_p1c93	frm1601FQ:txtTaxbeWithHeld8	10139
+1601-fq-2020	cell	cont_s0_p0_b0_r1_p1c95	frm1601FQ:txtTaxbeWithHeld8	00
+1601-fq-2020	cell	cont_s0_p0_b0_r2_p1c85	frm1601FQ:txtAtcCode9	S0R9C0
+1601-fq-2020	cell	cont_s0_p0_b0_r2_p1c86	frm1601FQ:txtTaxBase9	10155
+1601-fq-2020	cell	cont_s0_p0_b0_r2_p1c88	frm1601FQ:txtTaxBase9	00
+1601-fq-2020	cell	cont_s0_p0_b0_r2_p1c89	frm1601FQ:txtTaxRate9	79
+1601-fq-2020	cell	cont_s0_p0_b0_r2_p1c91	frm1601FQ:txtTaxRate9	5
+1601-fq-2020	cell	cont_s0_p0_b0_r2_p1c93	frm1601FQ:txtTaxbeWithHeld9	10156
+1601-fq-2020	cell	cont_s0_p0_b0_r2_p1c95	frm1601FQ:txtTaxbeWithHeld9	00
+1601-fq-2020	cell	cont_s1_p0_b0_r0_p2c19	txtNatIncPayment5	S1R6C0
+1601-fq-2020	cell	cont_s1_p0_b0_r0_p2c20	txtAmtIncomePay5	S1R6C1
+1601-fq-2020	cell	cont_s1_p0_b0_r0_p2c21	txtRate5	S1R6C2
+1601-fq-2020	cell	cont_s1_p0_b0_r0_p2c22	txtReqWithheld5	11105.00
+1601-fq-2020	cell	cont_s1_p0_b0_r1_p2c19	txtNatIncPayment6	S1R7C0
+1601-fq-2020	cell	cont_s1_p0_b0_r1_p2c20	txtAmtIncomePay6	S1R7C1
+1601-fq-2020	cell	cont_s1_p0_b0_r1_p2c21	txtRate6	S1R7C2
+1601-fq-2020	cell	cont_s1_p0_b0_r1_p2c22	txtReqWithheld6	11122.00
+1601-fq-2020	cell	cont_s1_p0_b0_r2_p2c19	txtNatIncPayment7	S1R8C0
+1601-fq-2020	cell	cont_s1_p0_b0_r2_p2c20	txtAmtIncomePay7	S1R8C1
+1601-fq-2020	cell	cont_s1_p0_b0_r2_p2c21	txtRate7	S1R8C2
+1601-fq-2020	cell	cont_s1_p0_b0_r2_p2c22	txtReqWithheld7	11139.00
+1601c-2018	pages	1	0
+1601c-2018	schedule	Schedule I	3	1
+1601c-2018	cell	cont_s0_p0_b0_r0_p2c15	frm1601c:sched1:txtMonthYear3	02
+1601c-2018	cell	cont_s0_p0_b0_r0_p2c16	frm1601c:sched1:txtMonthYear3	2026
+1601c-2018	cell	cont_s0_p0_b0_r0_p2c17	frm1601c:sched1:txtDatePaid3	02
+1601c-2018	cell	cont_s0_p0_b0_r0_p2c18	frm1601c:sched1:txtDatePaid3	04
+1601c-2018	cell	cont_s0_p0_b0_r0_p2c19	frm1601c:sched1:txtDatePaid3	2026
+1601c-2018	cell	cont_s0_p0_b0_r0_p2c20	frm1601c:sched1:txtBankCode3	P0R4C2
+1601c-2018	cell	cont_s0_p0_b0_r0_p2c21	frm1601c:sched1:txtNumber3	P0R4C3
+1601c-2018	cell	cont_s0_p0_b0_r0_p2c22	frm1601c:sched1:txtTaxPaid3	50061
+1601c-2018	cell	cont_s0_p0_b0_r0_p2c24	frm1601c:sched1:txtTaxPaid3	00
+1601c-2018	cell	cont_s0_p0_b1_r0_p2c53	frm1601c:sched1:txtShouldTaxDue3	50062
+1601c-2018	cell	cont_s0_p0_b1_r0_p2c55	frm1601c:sched1:txtShouldTaxDue3	00
+1601c-2018	cell	cont_s0_p0_b1_r0_p2c57	frm1601c:sched1:txtAdjustments3	50063
+1601c-2018	cell	cont_s0_p0_b1_r0_p2c59	frm1601c:sched1:txtAdjustments3	00
+1601eq-2019	pages	1	0
+1601eq-2019	schedule	Part II	6	3
+1601eq-2019	cell	cont_s0_p0_b0_r0_p1c49	frm1601EQ:txtAtcCd7	S0R7C0
+1601eq-2019	cell	cont_s0_p0_b0_r0_p1c50	frm1601EQ:txtTaxBase7	10121
+1601eq-2019	cell	cont_s0_p0_b0_r0_p1c52	frm1601EQ:txtTaxBase7	00
+1601eq-2019	cell	cont_s0_p0_b0_r0_p1c53	frm1601EQ:txtTaxRate7	S0R7C1
+1601eq-2019	cell	cont_s0_p0_b0_r0_p1c54	frm1601EQ:txtTaxbeWithHeld7	10122
+1601eq-2019	cell	cont_s0_p0_b0_r0_p1c56	frm1601EQ:txtTaxbeWithHeld7	00
+1601eq-2019	cell	cont_s0_p0_b0_r1_p1c49	frm1601EQ:txtAtcCd8	S0R8C0
+1601eq-2019	cell	cont_s0_p0_b0_r1_p1c50	frm1601EQ:txtTaxBase8	10138
+1601eq-2019	cell	cont_s0_p0_b0_r1_p1c52	frm1601EQ:txtTaxBase8	00
+1601eq-2019	cell	cont_s0_p0_b0_r1_p1c53	frm1601EQ:txtTaxRate8	S0R8C1
+1601eq-2019	cell	cont_s0_p0_b0_r1_p1c54	frm1601EQ:txtTaxbeWithHeld8	10139
+1601eq-2019	cell	cont_s0_p0_b0_r1_p1c56	frm1601EQ:txtTaxbeWithHeld8	00
+1601eq-2019	cell	cont_s0_p0_b0_r2_p1c49	frm1601EQ:txtAtcCd9	S0R9C0
+1601eq-2019	cell	cont_s0_p0_b0_r2_p1c50	frm1601EQ:txtTaxBase9	10155
+1601eq-2019	cell	cont_s0_p0_b0_r2_p1c52	frm1601EQ:txtTaxBase9	00
+1601eq-2019	cell	cont_s0_p0_b0_r2_p1c53	frm1601EQ:txtTaxRate9	S0R9C1
+1601eq-2019	cell	cont_s0_p0_b0_r2_p1c54	frm1601EQ:txtTaxbeWithHeld9	10156
+1601eq-2019	cell	cont_s0_p0_b0_r2_p1c56	frm1601EQ:txtTaxbeWithHeld9	00
+1602q-2019	pages	2	0
+1602q-2019	schedule	Schedule 2	2	3
+1602q-2019	schedule	Schedule 3	2	3
+1602q-2019	cell	cont_s0_p0_b0_r0_p2c163	frm1602Q:txtSched2Interest3	10051
+1602q-2019	cell	cont_s0_p0_b0_r0_p2c165	frm1602Q:txtSched2Interest3	00
+1602q-2019	cell	cont_s0_p0_b0_r0_p2c167	frm1602Q:txtSched2TaxesWithheld3	10052
+1602q-2019	cell	cont_s0_p0_b0_r0_p2c169	frm1602Q:txtSched2TaxesWithheld3	00
+1602q-2019	cell	cont_s0_p0_b0_r1_p2c163	frm1602Q:txtSched2Interest4	10068
+1602q-2019	cell	cont_s0_p0_b0_r1_p2c165	frm1602Q:txtSched2Interest4	00
+1602q-2019	cell	cont_s0_p0_b0_r1_p2c167	frm1602Q:txtSched2TaxesWithheld4	10069
+1602q-2019	cell	cont_s0_p0_b0_r1_p2c169	frm1602Q:txtSched2TaxesWithheld4	00
+1602q-2019	cell	cont_s0_p0_b0_r2_p2c163	frm1602Q:txtSched2Interest5	10085
+1602q-2019	cell	cont_s0_p0_b0_r2_p2c165	frm1602Q:txtSched2Interest5	00
+1602q-2019	cell	cont_s0_p0_b0_r2_p2c167	frm1602Q:txtSched2TaxesWithheld5	10086
+1602q-2019	cell	cont_s0_p0_b0_r2_p2c169	frm1602Q:txtSched2TaxesWithheld5	00
+1602q-2019	cell	cont_s1_p0_b0_r0_p2c203	frm1602Q:txtSched3TotInterest3	11051
+1602q-2019	cell	cont_s1_p0_b0_r0_p2c205	frm1602Q:txtSched3TotInterest3	00
+1602q-2019	cell	cont_s1_p0_b0_r0_p2c207	frm1602Q:txtSched3TaxWithheld3	11052
+1602q-2019	cell	cont_s1_p0_b0_r0_p2c209	frm1602Q:txtSched3TaxWithheld3	00
+1602q-2019	cell	cont_s1_p0_b0_r1_p2c203	frm1602Q:txtSched3TotInterest4	11068
+1602q-2019	cell	cont_s1_p0_b0_r1_p2c205	frm1602Q:txtSched3TotInterest4	00
+1602q-2019	cell	cont_s1_p0_b0_r1_p2c207	frm1602Q:txtSched3TaxWithheld4	11069
+1602q-2019	cell	cont_s1_p0_b0_r1_p2c209	frm1602Q:txtSched3TaxWithheld4	00
+1602q-2019	cell	cont_s1_p0_b0_r2_p2c203	frm1602Q:txtSched3TotInterest5	11085
+1602q-2019	cell	cont_s1_p0_b0_r2_p2c205	frm1602Q:txtSched3TotInterest5	00
+1602q-2019	cell	cont_s1_p0_b0_r2_p2c207	frm1602Q:txtSched3TaxWithheld5	11086
+1602q-2019	cell	cont_s1_p0_b0_r2_p2c209	frm1602Q:txtSched3TaxWithheld5	00
+1603q-2018	pages	0	1
+1603q-2018	schedule	Schedule 1	2	3
+1603q-2018	row	3	frm1603Q:Sched1:txtValue3=10,051.00	frm1603Q:Sched1:txtTaxBase3=10,052.00	frm1603Q:Sched1:txtTaxWithheld3=10,053.00
+1603q-2018	row	4	frm1603Q:Sched1:txtValue4=10,068.00	frm1603Q:Sched1:txtTaxBase4=10,069.00	frm1603Q:Sched1:txtTaxWithheld4=10,070.00
+1603q-2018	row	5	frm1603Q:Sched1:txtValue5=10,085.00	frm1603Q:Sched1:txtTaxBase5=10,086.00	frm1603Q:Sched1:txtTaxWithheld5=10,087.00
+1700-2018	pages	0	1
+1700-2018	schedule	Schedule 1	4	3
+1700-2018	row	4	frm1700:txtPg2I4_1PartVIEmployerName1=P0R4C0	frm1700:txtPg2I4_1PartVIEmployerName2=P0R4C1	frm1700:txtPg2I4_1PartVIEmployerTIN1=P0R4C2	frm1700:txtPg2I4_1PartVIEmployerTIN2=P0R4C3	frm1700:txtPg2I4_1PartVIEmployerTIN3=P0R4C4	frm1700:txtPg2I4_1PartVIEmployerBranchCode=P0R4C5	frm1700:txtPg2ISched1c_4_1REG=50,025.00	frm1700:txtPg2ISched1d_4_1CIFR=50,026.00	frm1700:txtPg2ISched1e_4_1TW=50,027.00
+1700-2018	row	5	frm1700:txtPg2I4_2PartVIEmployerName1=P0R5C0	frm1700:txtPg2I4_2PartVIEmployerName2=P0R5C1	frm1700:txtPg2I4_2PartVIEmployerTIN1=P0R5C2	frm1700:txtPg2I4_2PartVIEmployerTIN2=P0R5C3	frm1700:txtPg2I4_2PartVIEmployerTIN3=P0R5C4	frm1700:txtPg2I4_2PartVIEmployerBranchCode=P0R5C5	frm1700:txtPg2ISched1c_4_2REG=50,044.00	frm1700:txtPg2ISched1d_4_2CIFR=50,045.00	frm1700:txtPg2ISched1e_4_2TW=50,046.00
+1700-2018	row	6	frm1700:txtPg2I4_3PartVIEmployerName1=P0R6C0	frm1700:txtPg2I4_3PartVIEmployerName2=P0R6C1	frm1700:txtPg2I4_3PartVIEmployerTIN1=P0R6C2	frm1700:txtPg2I4_3PartVIEmployerTIN2=P0R6C3	frm1700:txtPg2I4_3PartVIEmployerTIN3=P0R6C4	frm1700:txtPg2I4_3PartVIEmployerBranchCode=P0R6C5	frm1700:txtPg2ISched1c_4_3REG=50,063.00	frm1700:txtPg2ISched1d_4_3CIFR=50,064.00	frm1700:txtPg2ISched1e_4_3TW=50,065.00
+1701a-2018	pages	2	0
+1701a-2018	schedule	Part IV-A Other Non-Operating Income	2	3
+1701a-2018	schedule	Part IV-B Other Non-Operating Income	2	3
+1701a-2018	cell	cont_s0_p0_b0_r0_p2c29	frm1701A:txtmodalPartIVADesc_1C1	P0R42C0
+1701a-2018	cell	cont_s0_p0_b0_r0_p2c31	frm1701A:txtmodalPartIVA_1C2	50020
+1701a-2018	cell	cont_s0_p0_b0_r0_p2c32	frm1701A:txtmodalPartIVA_1C3	50021
+1701a-2018	cell	cont_s0_p0_b0_r1_p2c29	frm1701A:txtmodalPartIVADesc_2C1	P0R43C0
+1701a-2018	cell	cont_s0_p0_b0_r1_p2c31	frm1701A:txtmodalPartIVA_2C2	50039
+1701a-2018	cell	cont_s0_p0_b0_r1_p2c32	frm1701A:txtmodalPartIVA_2C3	50040
+1701a-2018	cell	cont_s0_p0_b0_r2_p2c29	frm1701A:txtmodalPartIVADesc_3C1	P0R44C0
+1701a-2018	cell	cont_s0_p0_b0_r2_p2c31	frm1701A:txtmodalPartIVA_3C2	50058
+1701a-2018	cell	cont_s0_p0_b0_r2_p2c32	frm1701A:txtmodalPartIVA_3C3	50059
+1701a-2018	cell	cont_s1_p0_b0_r0_p2c62	frm1701A:txtmodalPartIVBDesc_1C1	P1R51C0
+1701a-2018	cell	cont_s1_p0_b0_r0_p2c64	frm1701A:txtmodalPartIVB_1C2	51020
+1701a-2018	cell	cont_s1_p0_b0_r0_p2c65	frm1701A:txtmodalPartIVB_1C3	51021
+1701a-2018	cell	cont_s1_p0_b0_r1_p2c62	frm1701A:txtmodalPartIVBDesc_2C1	P1R52C0
+1701a-2018	cell	cont_s1_p0_b0_r1_p2c64	frm1701A:txtmodalPartIVB_2C2	51039
+1701a-2018	cell	cont_s1_p0_b0_r1_p2c65	frm1701A:txtmodalPartIVB_2C3	51040
+1701a-2018	cell	cont_s1_p0_b0_r2_p2c62	frm1701A:txtmodalPartIVBDesc_3C1	P1R53C0
+1701a-2018	cell	cont_s1_p0_b0_r2_p2c64	frm1701A:txtmodalPartIVB_3C2	51058
+1701a-2018	cell	cont_s1_p0_b0_r2_p2c65	frm1701A:txtmodalPartIVB_3C3	51059
+1702ex-2018	pages	0	2
+1702ex-2018	schedule	Schedule 1 Item 17	6	3
+1702ex-2018	schedule	Schedule 2	4	3
+1702ex-2018	schedule	Schedule 3 Item 3	2	3
+1702ex-2018	schedule	Schedule 3 Item 6	2	3
+1702ex-2018	schedule	Schedule 3 Item 8	2	3
+1702ex-2018	row	6	frm1702EX:txtPg3Pt6S1I17_1Col1=P0R6C0	frm1702EX:txtPg3Pt6S1I17_1Col2=50,020.00
+1702ex-2018	row	7	frm1702EX:txtPg3Pt6S1I17_2Col1=P0R7C0	frm1702EX:txtPg3Pt6S1I17_2Col2=50,039.00
+1702ex-2018	row	8	frm1702EX:txtPg3Pt6S1I17_3Col1=P0R8C0	frm1702EX:txtPg3Pt6S1I17_3Col2=50,058.00
+1702ex-2018	row	4	frm1702EX:txtPg3Pt6S2I4_1Col1=P1R4C0	frm1702EX:txtPg3Pt6S2I4_1Col2=P1R4C1	frm1702EX:txtPg3Pt6S2I4_1Col3=51,021.00
+1702ex-2018	row	5	frm1702EX:txtPg3Pt6S2I4_2Col1=P1R5C0	frm1702EX:txtPg3Pt6S2I4_2Col2=P1R5C1	frm1702EX:txtPg3Pt6S2I4_2Col3=51,040.00
+1702ex-2018	row	6	frm1702EX:txtPg3Pt6S2I4_3Col1=P1R6C0	frm1702EX:txtPg3Pt6S2I4_3Col2=P1R6C1	frm1702EX:txtPg3Pt6S2I4_3Col3=51,059.00
+1702ex-2018	row	2	frm1702EX:txtPg3Pt6S3I3_1Col1=P2R2C0	frm1702EX:txtPg3Pt6S3I3_1Col2=52,020.00
+1702ex-2018	row	3	frm1702EX:txtPg3Pt6S3I3_2Col1=P2R3C0	frm1702EX:txtPg3Pt6S3I3_2Col2=52,039.00
+1702ex-2018	row	4	frm1702EX:txtPg3Pt6S3I3_3Col1=P2R4C0	frm1702EX:txtPg3Pt6S3I3_3Col2=52,058.00
+1702ex-2018	row	2	frm1702EX:txtPg3Pt6S3I6_1Col1=P3R2C0	frm1702EX:txtPg3Pt6S3I6_1Col2=53,020.00
+1702ex-2018	row	3	frm1702EX:txtPg3Pt6S3I6_2Col1=P3R3C0	frm1702EX:txtPg3Pt6S3I6_2Col2=53,039.00
+1702ex-2018	row	4	frm1702EX:txtPg3Pt6S3I6_3Col1=P3R4C0	frm1702EX:txtPg3Pt6S3I6_3Col2=53,058.00
+1702ex-2018	row	2	frm1702EX:txtPg3Pt6S3I8_1Col1=P4R2C0	frm1702EX:txtPg3Pt6S3I8_1Col2=54,020.00
+1702ex-2018	row	3	frm1702EX:txtPg3Pt6S3I8_2Col1=P4R3C0	frm1702EX:txtPg3Pt6S3I8_2Col2=54,039.00
+1702ex-2018	row	4	frm1702EX:txtPg3Pt6S3I8_3Col1=P4R4C0	frm1702EX:txtPg3Pt6S3I8_3Col2=54,058.00
+1702mx-2018c	pages	0	1
+1702mx-2018c	schedule	Schedule 6	4	3
+1702mx-2018c	row	4	frm1702MX:txtPg6Sc6_1Col1=P0R4C0	frm1702MX:txtPg6Sc6_1Col2=P0R4C1	frm1702MX:txtPg6Sc6_1Col3=50,021.00	frm1702MX:txtPg6Sc6_1Col4=50,022.00	frm1702MX:txtPg6Sc6_1Col5=50,023.00	frm1702MX:txtPg6Sc6_1Col6=50,024.00
+1702mx-2018c	row	5	frm1702MX:txtPg6Sc6_2Col1=P0R5C0	frm1702MX:txtPg6Sc6_2Col2=P0R5C1	frm1702MX:txtPg6Sc6_2Col3=50,040.00	frm1702MX:txtPg6Sc6_2Col4=50,041.00	frm1702MX:txtPg6Sc6_2Col5=50,042.00	frm1702MX:txtPg6Sc6_2Col6=50,043.00
+1702mx-2018c	row	6	frm1702MX:txtPg6Sc6_3Col1=P0R6C0	frm1702MX:txtPg6Sc6_3Col2=P0R6C1	frm1702MX:txtPg6Sc6_3Col3=50,059.00	frm1702MX:txtPg6Sc6_3Col4=50,060.00	frm1702MX:txtPg6Sc6_3Col5=50,061.00	frm1702MX:txtPg6Sc6_3Col6=50,062.00
+1702rt-2018c	pages	1	2
+1702rt-2018c	schedule	Part IV Item 54	2	3
+1702rt-2018c	schedule	Schedule I Item 17i	6	3
+1702rt-2018c	schedule	Schedule II	4	3
+1702rt-2018c	schedule	Schedule V Item 3	2	3
+1702rt-2018c	schedule	Schedule V Item 6	2	3
+1702rt-2018c	schedule	Schedule V Item 8	2	3
+1702rt-2018c	row	2	frm1702RT:txtPg2Pt4I54.1C1=P0R2C0	frm1702RT:txtPg2Pt4I54.1C2=50,020.00
+1702rt-2018c	row	3	frm1702RT:txtPg2Pt4I54.2C1=P0R3C0	frm1702RT:txtPg2Pt4I54.2C2=50,039.00
+1702rt-2018c	row	4	frm1702RT:txtPg2Pt4I54.3C1=P0R4C0	frm1702RT:txtPg2Pt4I54.3C2=50,058.00
+1702rt-2018c	row	6	frm1702RT:txtPg3Sc1I17i.1C1=P1R6C0	frm1702RT:txtPg3Sc1I17i.1C2=51,020.00
+1702rt-2018c	row	7	frm1702RT:txtPg3Sc1I17i.2C1=P1R7C0	frm1702RT:txtPg3Sc1I17i.2C2=51,039.00
+1702rt-2018c	row	8	frm1702RT:txtPg3Sc1I17i.3C1=P1R8C0	frm1702RT:txtPg3Sc1I17i.3C2=51,058.00
+1702rt-2018c	row	2	frm1702RT:txtPg4Sc5I3.1C1=P3R2C0	frm1702RT:txtPg4Sc5I3.1C2=53,020.00
+1702rt-2018c	row	3	frm1702RT:txtPg4Sc5I3.2C1=P3R3C0	frm1702RT:txtPg4Sc5I3.2C2=53,039.00
+1702rt-2018c	row	4	frm1702RT:txtPg4Sc5I3.3C1=P3R4C0	frm1702RT:txtPg4Sc5I3.3C2=53,058.00
+1702rt-2018c	row	2	frm1702RT:txtPg4Sc5I6.1C1=P4R2C0	frm1702RT:txtPg4Sc5I6.1C2=54,020.00
+1702rt-2018c	row	3	frm1702RT:txtPg4Sc5I6.2C1=P4R3C0	frm1702RT:txtPg4Sc5I6.2C2=54,039.00
+1702rt-2018c	row	4	frm1702RT:txtPg4Sc5I6.3C1=P4R4C0	frm1702RT:txtPg4Sc5I6.3C2=54,058.00
+1702rt-2018c	row	2	frm1702RT:txtPg4Sc5I8.1C1=P5R2C0	frm1702RT:txtPg4Sc5I8.1C2=55,020.00
+1702rt-2018c	row	3	frm1702RT:txtPg4Sc5I8.2C1=P5R3C0	frm1702RT:txtPg4Sc5I8.2C2=55,039.00
+1702rt-2018c	row	4	frm1702RT:txtPg4Sc5I8.3C1=P5R4C0	frm1702RT:txtPg4Sc5I8.3C2=55,058.00
+1702rt-2018c	cell	cont_s2_p0_b0_r0_p3c81	frm1702RT:txtPg3Sc2I4.1C1	P2R4C0
+1702rt-2018c	cell	cont_s2_p0_b0_r0_p3c82	frm1702RT:txtPg3Sc2I4.1C2	P2R4C1
+1702rt-2018c	cell	cont_s2_p0_b0_r0_p3c83	frm1702RT:txtPg3Sc2I4.1C3	52021
+1702rt-2018c	cell	cont_s2_p0_b0_r1_p3c81	frm1702RT:txtPg3Sc2I4.2C1	P2R5C0
+1702rt-2018c	cell	cont_s2_p0_b0_r1_p3c82	frm1702RT:txtPg3Sc2I4.2C2	P2R5C1
+1702rt-2018c	cell	cont_s2_p0_b0_r1_p3c83	frm1702RT:txtPg3Sc2I4.2C3	52040
+1702rt-2018c	cell	cont_s2_p0_b0_r2_p3c81	frm1702RT:txtPg3Sc2I4.3C1	P2R6C0
+1702rt-2018c	cell	cont_s2_p0_b0_r2_p3c82	frm1702RT:txtPg3Sc2I4.3C2	P2R6C1
+1702rt-2018c	cell	cont_s2_p0_b0_r2_p3c83	frm1702RT:txtPg3Sc2I4.3C3	52059
+1707-2021	pages	1	1
+1707-2021	schedule	Schedule 2	4	3
+1707-2021	schedule	Schedule 3	4	3
+1707-2021	row	4	frm1707:txtPg2Pt4S2_1Col1=P0R4C0	frm1707:txtPg2Pt4S2_1Col2=P0R4C1	frm1707:txtPg2Pt4S2_1Col3=P0R4C2	frm1707:txtPg2Pt4S2_1Col4=50,022.00
+1707-2021	row	5	frm1707:txtPg2Pt4S2_2Col1=P0R5C0	frm1707:txtPg2Pt4S2_2Col2=P0R5C1	frm1707:txtPg2Pt4S2_2Col3=P0R5C2	frm1707:txtPg2Pt4S2_2Col4=50,041.00
+1707-2021	row	6	frm1707:txtPg2Pt4S2_3Col1=P0R6C0	frm1707:txtPg2Pt4S2_3Col2=P0R6C1	frm1707:txtPg2Pt4S2_3Col3=P0R6C2	frm1707:txtPg2Pt4S2_3Col4=50,060.00
+1707-2021	cell	cont_s1_p0_b0_r0_p2c87	frm1707:txtPg2Pt4S3_1Col1	P1R4C0
+1707-2021	cell	cont_s1_p0_b0_r0_p2c88	frm1707:txtPg2Pt4S3_1Col2	51020
+1707-2021	cell	cont_s1_p0_b0_r0_p2c90	frm1707:txtPg2Pt4S3_1Col2	00
+1707-2021	cell	cont_s1_p0_b0_r1_p2c87	frm1707:txtPg2Pt4S3_2Col1	P1R5C0
+1707-2021	cell	cont_s1_p0_b0_r1_p2c88	frm1707:txtPg2Pt4S3_2Col2	51039
+1707-2021	cell	cont_s1_p0_b0_r1_p2c90	frm1707:txtPg2Pt4S3_2Col2	00
+1707-2021	cell	cont_s1_p0_b0_r2_p2c87	frm1707:txtPg2Pt4S3_3Col1	P1R6C0
+1707-2021	cell	cont_s1_p0_b0_r2_p2c88	frm1707:txtPg2Pt4S3_3Col2	51058
+1707-2021	cell	cont_s1_p0_b0_r2_p2c90	frm1707:txtPg2Pt4S3_3Col2	00
+1707a-2021	pages	0	1
+1707a-2021	schedule	Schedule 1	4	3
+1707a-2021	schedule	Schedule 2	4	3
+1707a-2021	row	4	frm1707Av2021:txtS1C1DateOfTransaction_1=02/02/2026	frm1707Av2021:txtS1C2NameOfCorporateStock_1=P0R4C1	frm1707Av2021:txtS1C3SellingPrice_1=50,021.00	frm1707Av2021:txtS1C4Cost_1=50,022.00	frm1707Av2021:txtS1C5CapitalGains_1=50,023.00	frm1707Av2021:txtS1C6TaxPaid_1=50,024.00
+1707a-2021	row	5	frm1707Av2021:txtS1C1DateOfTransaction_2=02/03/2026	frm1707Av2021:txtS1C2NameOfCorporateStock_2=P0R5C1	frm1707Av2021:txtS1C3SellingPrice_2=50,040.00	frm1707Av2021:txtS1C4Cost_2=50,041.00	frm1707Av2021:txtS1C5CapitalGains_2=50,042.00	frm1707Av2021:txtS1C6TaxPaid_2=50,043.00
+1707a-2021	row	6	frm1707Av2021:txtS1C1DateOfTransaction_3=02/04/2026	frm1707Av2021:txtS1C2NameOfCorporateStock_3=P0R6C1	frm1707Av2021:txtS1C3SellingPrice_3=50,059.00	frm1707Av2021:txtS1C4Cost_3=50,060.00	frm1707Av2021:txtS1C5CapitalGains_3=50,061.00	frm1707Av2021:txtS1C6TaxPaid_3=50,062.00
+1707a-2021	row	4	frm1707Av2021:txtS2C1DateOfTransaction_1=02/02/2026	frm1707Av2021:txtS2C2NameOfCorporateStock_1=P1R4C1	frm1707Av2021:txtS2C3SellingPrice_1=51,021.00	frm1707Av2021:txtS2C4Cost_1=51,022.00	frm1707Av2021:txtS2C5CapitalLoss_1=51,023.00
+1707a-2021	row	5	frm1707Av2021:txtS2C1DateOfTransaction_2=02/03/2026	frm1707Av2021:txtS2C2NameOfCorporateStock_2=P1R5C1	frm1707Av2021:txtS2C3SellingPrice_2=51,040.00	frm1707Av2021:txtS2C4Cost_2=51,041.00	frm1707Av2021:txtS2C5CapitalLoss_2=51,042.00
+1707a-2021	row	6	frm1707Av2021:txtS2C1DateOfTransaction_3=02/04/2026	frm1707Av2021:txtS2C2NameOfCorporateStock_3=P1R6C1	frm1707Av2021:txtS2C3SellingPrice_3=51,059.00	frm1707Av2021:txtS2C4Cost_3=51,060.00	frm1707Av2021:txtS2C5CapitalLoss_3=51,061.00
+1800-2018	pages	2	0
+1800-2018	schedule	Schedule A	10	3
+1800-2018	schedule	Schedule B	10	3
+1800-2018	cell	cont_s0_p0_b0_r0_p2c84	frm1800v2018:schedA:txtParticulars10	S0R11C0
+1800-2018	cell	cont_s0_p0_b0_r0_p2c85	frm1800v2018:schedA:txtFairMarketValue10	10188.00
+1800-2018	cell	cont_s0_p0_b0_r1_p2c84	frm1800v2018:schedA:txtParticulars11	S0R12C0
+1800-2018	cell	cont_s0_p0_b0_r1_p2c85	frm1800v2018:schedA:txtFairMarketValue11	10205.00
+1800-2018	cell	cont_s0_p0_b0_r2_p2c84	frm1800v2018:schedA:txtParticulars12	S0R13C0
+1800-2018	cell	cont_s0_p0_b0_r2_p2c85	frm1800v2018:schedA:txtFairMarketValue12	10222.00
+1800-2018	cell	cont_s1_p0_b0_r0_p2c119	frm1800v2018:schedB1:txtOCT10	S1R11C0
+1800-2018	cell	cont_s1_p0_b0_r0_p2c120	frm1800v2018:schedB1:txtTaxDecNo10	S1R11C1
+1800-2018	cell	cont_s1_p0_b0_r0_p2c121	frm1800v2018:schedB1:txtLocation10	S1R11C2
+1800-2018	cell	cont_s1_p0_b0_r0_p2c122	frm1800v2018:schedB1:txtLotImprovement10	S1R11C3
+1800-2018	cell	cont_s1_p0_b0_r0_p2c123	frm1800v2018:schedB1:txtClassification10	S1R11C4
+1800-2018	cell	cont_s1_p0_b0_r1_p2c119	frm1800v2018:schedB1:txtOCT11	S1R12C0
+1800-2018	cell	cont_s1_p0_b0_r1_p2c120	frm1800v2018:schedB1:txtTaxDecNo11	S1R12C1
+1800-2018	cell	cont_s1_p0_b0_r1_p2c121	frm1800v2018:schedB1:txtLocation11	S1R12C2
+1800-2018	cell	cont_s1_p0_b0_r1_p2c122	frm1800v2018:schedB1:txtLotImprovement11	S1R12C3
+1800-2018	cell	cont_s1_p0_b0_r1_p2c123	frm1800v2018:schedB1:txtClassification11	S1R12C4
+1800-2018	cell	cont_s1_p0_b0_r2_p2c119	frm1800v2018:schedB1:txtOCT12	S1R13C0
+1800-2018	cell	cont_s1_p0_b0_r2_p2c120	frm1800v2018:schedB1:txtTaxDecNo12	S1R13C1
+1800-2018	cell	cont_s1_p0_b0_r2_p2c121	frm1800v2018:schedB1:txtLocation12	S1R13C2
+1800-2018	cell	cont_s1_p0_b0_r2_p2c122	frm1800v2018:schedB1:txtLotImprovement12	S1R13C3
+1800-2018	cell	cont_s1_p0_b0_r2_p2c123	frm1800v2018:schedB1:txtClassification12	S1R13C4
+1800-2018	cell	cont_s1_p0_b1_r0_p2c183	frm1800v2018:schedB2:txtArea10	S1R11C5
+1800-2018	cell	cont_s1_p0_b1_r0_p2c184	frm1800v2018:schedB2:txtFTD10	11,193.00
+1800-2018	cell	cont_s1_p0_b1_r0_p2c185	frm1800v2018:schedB2:txtFMVperTDperBIRZonalValue10	11,194.00
+1800-2018	cell	cont_s1_p0_b1_r0_p2c186	frm1800v2018:schedB2:txtFairMarketValue10	11195.00
+1800-2018	cell	cont_s1_p0_b1_r1_p2c183	frm1800v2018:schedB2:txtArea11	S1R12C5
+1800-2018	cell	cont_s1_p0_b1_r1_p2c184	frm1800v2018:schedB2:txtFTD11	11,210.00
+1800-2018	cell	cont_s1_p0_b1_r1_p2c185	frm1800v2018:schedB2:txtFMVperTDperBIRZonalValue11	11,211.00
+1800-2018	cell	cont_s1_p0_b1_r1_p2c186	frm1800v2018:schedB2:txtFairMarketValue11	11212.00
+1800-2018	cell	cont_s1_p0_b1_r2_p2c183	frm1800v2018:schedB2:txtArea12	S1R13C5
+1800-2018	cell	cont_s1_p0_b1_r2_p2c184	frm1800v2018:schedB2:txtFTD12	11,227.00
+1800-2018	cell	cont_s1_p0_b1_r2_p2c185	frm1800v2018:schedB2:txtFMVperTDperBIRZonalValue12	11,228.00
+1800-2018	cell	cont_s1_p0_b1_r2_p2c186	frm1800v2018:schedB2:txtFairMarketValue12	11229.00
+1801-2018	pages	6	1
+1801-2018	schedule	Schedule 1	2	3
+1801-2018	schedule	Schedule 1A	2	3
+1801-2018	schedule	Schedule 2	2	3
+1801-2018	schedule	Schedule 2A	2	3
+1801-2018	schedule	Schedule 3	2	3
+1801-2018	schedule	Schedule 4	2	3
+1801-2018	cell	cont_s0_p0_b0_r0_p2c97	frm1801v2018:sched1Oct_3	S0R3C0
+1801-2018	cell	cont_s0_p0_b0_r0_p2c98	frm1801v2018:sched1Td_3	S0R3C1
+1801-2018	cell	cont_s0_p0_b0_r0_p2c99	frm1801v2018:sched1Loc_3	S0R3C2
+1801-2018	cell	cont_s0_p0_b0_r0_p2c100	frm1801v2018:sched1Lot_3	S0R3C3
+1801-2018	cell	cont_s0_p0_b0_r0_p2c101	frm1801v2018:sched1Area_3	S0...
+1801-2018	cell	cont_s0_p0_b0_r1_p2c97	frm1801v2018:sched1Oct_4	S0R4C0
+1801-2018	cell	cont_s0_p0_b0_r1_p2c98	frm1801v2018:sched1Td_4	S0R4C1
+1801-2018	cell	cont_s0_p0_b0_r1_p2c99	frm1801v2018:sched1Loc_4	S0R4C2
+1801-2018	cell	cont_s0_p0_b0_r1_p2c100	frm1801v2018:sched1Lot_4	S0R4C3
+1801-2018	cell	cont_s0_p0_b0_r1_p2c101	frm1801v2018:sched1Area_4	S0...
+1801-2018	cell	cont_s0_p0_b0_r2_p2c97	frm1801v2018:sched1Oct_5	S0R5C0
+1801-2018	cell	cont_s0_p0_b0_r2_p2c98	frm1801v2018:sched1Td_5	S0R5C1
+1801-2018	cell	cont_s0_p0_b0_r2_p2c99	frm1801v2018:sched1Loc_5	S0R5C2
+1801-2018	cell	cont_s0_p0_b0_r2_p2c100	frm1801v2018:sched1Lot_5	S0R5C3
+1801-2018	cell	cont_s0_p0_b0_r2_p2c101	frm1801v2018:sched1Area_5	S0...
+1801-2018	cell	cont_s0_p0_b1_r0_p2c115	frm1801v2018:sched1Fmv_3	10,056.00
+1801-2018	cell	cont_s0_p0_b1_r0_p2c116	frm1801v2018:sched1Zonal_3	10,057.00
+1801-2018	cell	cont_s0_p0_b1_r0_p2c117	frm1801v2018:sched1Exc_3	10058.00
+1801-2018	cell	cont_s0_p0_b1_r0_p2c118	frm1801v2018:sched1Conj_3	10059.00
+1801-2018	cell	cont_s0_p0_b1_r1_p2c115	frm1801v2018:sched1Fmv_4	10,073.00
+1801-2018	cell	cont_s0_p0_b1_r1_p2c116	frm1801v2018:sched1Zonal_4	10,074.00
+1801-2018	cell	cont_s0_p0_b1_r1_p2c117	frm1801v2018:sched1Exc_4	10075.00
+1801-2018	cell	cont_s0_p0_b1_r1_p2c118	frm1801v2018:sched1Conj_4	10076.00
+1801-2018	cell	cont_s0_p0_b1_r2_p2c115	frm1801v2018:sched1Fmv_5	10,090.00
+1801-2018	cell	cont_s0_p0_b1_r2_p2c116	frm1801v2018:sched1Zonal_5	10,091.00
+1801-2018	cell	cont_s0_p0_b1_r2_p2c117	frm1801v2018:sched1Exc_5	10092.00
+1801-2018	cell	cont_s0_p0_b1_r2_p2c118	frm1801v2018:sched1Conj_5	10093.00
+1801-2018	cell	cont_s1_p0_b0_r0_p2c137	frm1801v2018:sched1AOct_3	S1R3C0
+1801-2018	cell	cont_s1_p0_b0_r0_p2c138	frm1801v2018:sched1ATd_3	S1R3C1
+1801-2018	cell	cont_s1_p0_b0_r0_p2c139	frm1801v2018:sched1ALoc_3	S1R3C2
+1801-2018	cell	cont_s1_p0_b0_r0_p2c140	frm1801v2018:sched1AArea_3	S1...
+1801-2018	cell	cont_s1_p0_b0_r0_p2c142	frm1801v2018:sched1AFmv_3	11,055.00
+1801-2018	cell	cont_s1_p0_b0_r0_p2c143	frm1801v2018:sched1AZonal_3	11,056.00
+1801-2018	cell	cont_s1_p0_b0_r0_p2c144	frm1801v2018:sched1AExc_3	11057.00
+1801-2018	cell	cont_s1_p0_b0_r0_p2c145	frm1801v2018:sched1AConj_3	11058.00
+1801-2018	cell	cont_s1_p0_b0_r1_p2c137	frm1801v2018:sched1AOct_4	S1R4C0
+1801-2018	cell	cont_s1_p0_b0_r1_p2c138	frm1801v2018:sched1ATd_4	S1R4C1
+1801-2018	cell	cont_s1_p0_b0_r1_p2c139	frm1801v2018:sched1ALoc_4	S1R4C2
+1801-2018	cell	cont_s1_p0_b0_r1_p2c140	frm1801v2018:sched1AArea_4	S1...
+1801-2018	cell	cont_s1_p0_b0_r1_p2c142	frm1801v2018:sched1AFmv_4	11,072.00
+1801-2018	cell	cont_s1_p0_b0_r1_p2c143	frm1801v2018:sched1AZonal_4	11,073.00
+1801-2018	cell	cont_s1_p0_b0_r1_p2c144	frm1801v2018:sched1AExc_4	11074.00
+1801-2018	cell	cont_s1_p0_b0_r1_p2c145	frm1801v2018:sched1AConj_4	11075.00
+1801-2018	cell	cont_s1_p0_b0_r2_p2c137	frm1801v2018:sched1AOct_5	S1R5C0
+1801-2018	cell	cont_s1_p0_b0_r2_p2c138	frm1801v2018:sched1ATd_5	S1R5C1
+1801-2018	cell	cont_s1_p0_b0_r2_p2c139	frm1801v2018:sched1ALoc_5	S1R5C2
+1801-2018	cell	cont_s1_p0_b0_r2_p2c140	frm1801v2018:sched1AArea_5	S1...
+1801-2018	cell	cont_s1_p0_b0_r2_p2c142	frm1801v2018:sched1AFmv_5	11,089.00
+1801-2018	cell	cont_s1_p0_b0_r2_p2c143	frm1801v2018:sched1AZonal_5	11,090.00
+1801-2018	cell	cont_s1_p0_b0_r2_p2c144	frm1801v2018:sched1AExc_5	11091.00
+1801-2018	cell	cont_s1_p0_b0_r2_p2c145	frm1801v2018:sched1AConj_5	11092.00
+1801-2018	cell	cont_s2_p0_b0_r0_p2c167	frm1801v2018:sched2Corp_3	S2R3C0
+1801-2018	cell	cont_s2_p0_b0_r0_p2c168	frm1801v2018:sched2Class_3	S2R3C1
+1801-2018	cell	cont_s2_p0_b0_r0_p2c169	frm1801v2018:sched2Stock_3	S2R3C2
+1801-2018	cell	cont_s2_p0_b0_r0_p2c170	frm1801v2018:sched2Shares_3	S2R3C3
+1801-2018	cell	cont_s2_p0_b0_r0_p2c171	frm1801v2018:sched2FmvPerShare_3	12,055.00
+1801-2018	cell	cont_s2_p0_b0_r0_p2c172	frm1801v2018:sched2Exc_3	12056.00
+1801-2018	cell	cont_s2_p0_b0_r0_p2c173	frm1801v2018:sched2Conj_3	12057.00
+1801-2018	cell	cont_s2_p0_b0_r1_p2c167	frm1801v2018:sched2Corp_4	S2R4C0
+1801-2018	cell	cont_s2_p0_b0_r1_p2c168	frm1801v2018:sched2Class_4	S2R4C1
+1801-2018	cell	cont_s2_p0_b0_r1_p2c169	frm1801v2018:sched2Stock_4	S2R4C2
+1801-2018	cell	cont_s2_p0_b0_r1_p2c170	frm1801v2018:sched2Shares_4	S2R4C3
+1801-2018	cell	cont_s2_p0_b0_r1_p2c171	frm1801v2018:sched2FmvPerShare_4	12,072.00
+1801-2018	cell	cont_s2_p0_b0_r1_p2c172	frm1801v2018:sched2Exc_4	12073.00
+1801-2018	cell	cont_s2_p0_b0_r1_p2c173	frm1801v2018:sched2Conj_4	12074.00
+1801-2018	cell	cont_s2_p0_b0_r2_p2c167	frm1801v2018:sched2Corp_5	S2R5C0
+1801-2018	cell	cont_s2_p0_b0_r2_p2c168	frm1801v2018:sched2Class_5	S2R5C1
+1801-2018	cell	cont_s2_p0_b0_r2_p2c169	frm1801v2018:sched2Stock_5	S2R5C2
+1801-2018	cell	cont_s2_p0_b0_r2_p2c170	frm1801v2018:sched2Shares_5	S2R5C3
+1801-2018	cell	cont_s2_p0_b0_r2_p2c171	frm1801v2018:sched2FmvPerShare_5	12,089.00
+1801-2018	cell	cont_s2_p0_b0_r2_p2c172	frm1801v2018:sched2Exc_5	12090.00
+1801-2018	cell	cont_s2_p0_b0_r2_p2c173	frm1801v2018:sched2Conj_5	12091.00
+1801-2018	cell	cont_s3_p0_b0_r0_p2c189	frm1801v2018:sched2AParticulars_3	S3R3C0
+1801-2018	cell	cont_s3_p0_b0_r0_p2c190	frm1801v2018:sched2AExc_3	13052.00
+1801-2018	cell	cont_s3_p0_b0_r0_p2c191	frm1801v2018:sched2AConj_3	13053.00
+1801-2018	cell	cont_s3_p0_b0_r1_p2c189	frm1801v2018:sched2AParticulars_4	S3R4C0
+1801-2018	cell	cont_s3_p0_b0_r1_p2c190	frm1801v2018:sched2AExc_4	13069.00
+1801-2018	cell	cont_s3_p0_b0_r1_p2c191	frm1801v2018:sched2AConj_4	13070.00
+1801-2018	cell	cont_s3_p0_b0_r2_p2c189	frm1801v2018:sched2AParticulars_5	S3R5C0
+1801-2018	cell	cont_s3_p0_b0_r2_p2c190	frm1801v2018:sched2AExc_5	13086.00
+1801-2018	cell	cont_s3_p0_b0_r2_p2c191	frm1801v2018:sched2AConj_5	13087.00
+1801-2018	cell	cont_s4_p0_b0_r0_p2c203	frm1801v2018:sched3Particulars_3	S4R3C0
+1801-2018	cell	cont_s4_p0_b0_r0_p2c204	frm1801v2018:sched3Exc_3	14052.00
+1801-2018	cell	cont_s4_p0_b0_r0_p2c205	frm1801v2018:sched3Conj_3	14053.00
+1801-2018	cell	cont_s4_p0_b0_r1_p2c203	frm1801v2018:sched3Particulars_4	S4R4C0
+1801-2018	cell	cont_s4_p0_b0_r1_p2c204	frm1801v2018:sched3Exc_4	14069.00
+1801-2018	cell	cont_s4_p0_b0_r1_p2c205	frm1801v2018:sched3Conj_4	14070.00
+1801-2018	cell	cont_s4_p0_b0_r2_p2c203	frm1801v2018:sched3Particulars_5	S4R5C0
+1801-2018	cell	cont_s4_p0_b0_r2_p2c204	frm1801v2018:sched3Exc_5	14086.00
+1801-2018	cell	cont_s4_p0_b0_r2_p2c205	frm1801v2018:sched3Conj_5	14087.00
+1801-2018	cell	cont_s5_p0_b0_r0_p2c219	frm1801v2018:sched4Name_3	S5R3C0
+1801-2018	cell	cont_s5_p0_b0_r0_p2c220	frm1801v2018:sched4Address_3	S5R3C1
+1801-2018	cell	cont_s5_p0_b0_r0_p2c221	frm1801v2018:sched4Rdo_3	S5R3C2
+1801-2018	cell	cont_s5_p0_b0_r0_p2c222	frm1801v2018:sched4Exc_3	15054.00
+1801-2018	cell	cont_s5_p0_b0_r0_p2c223	frm1801v2018:sched4Conj_3	15055.00
+1801-2018	cell	cont_s5_p0_b0_r1_p2c219	frm1801v2018:sched4Name_4	S5R4C0
+1801-2018	cell	cont_s5_p0_b0_r1_p2c220	frm1801v2018:sched4Address_4	S5R4C1
+1801-2018	cell	cont_s5_p0_b0_r1_p2c221	frm1801v2018:sched4Rdo_4	S5R4C2
+1801-2018	cell	cont_s5_p0_b0_r1_p2c222	frm1801v2018:sched4Exc_4	15071.00
+1801-2018	cell	cont_s5_p0_b0_r1_p2c223	frm1801v2018:sched4Conj_4	15072.00
+1801-2018	cell	cont_s5_p0_b0_r2_p2c219	frm1801v2018:sched4Name_5	S5R5C0
+1801-2018	cell	cont_s5_p0_b0_r2_p2c220	frm1801v2018:sched4Address_5	S5R5C1
+1801-2018	cell	cont_s5_p0_b0_r2_p2c221	frm1801v2018:sched4Rdo_5	S5R5C2
+1801-2018	cell	cont_s5_p0_b0_r2_p2c222	frm1801v2018:sched4Exc_5	15088.00
+1801-2018	cell	cont_s5_p0_b0_r2_p2c223	frm1801v2018:sched4Conj_5	15089.00
+2000-dst-2018	pages	3	1
+2000-dst-2018	schedule	Schedule 2	3	3
+2000-dst-2018	schedule	Schedule 3	3	3
+2000-dst-2018	schedule	Schedule 4	3	3
+2000-dst-2018	schedule	Schedule 1	3	3
+2000-dst-2018	row	4	frm2000:sched4:txtRCOCode3=S2R4C0	frm2000:sched4:txtBank3=S2R4C1	frm2000:sched4:txtNumberFrom3=S2R4C2	frm2000:sched4:txtNumberTo3=S2R4C3	frm2000:sched4:txtAmountRemitted3=12,072.00
+2000-dst-2018	row	5	frm2000:sched4:txtRCOCode4=S2R5C0	frm2000:sched4:txtBank4=S2R5C1	frm2000:sched4:txtNumberFrom4=S2R5C2	frm2000:sched4:txtNumberTo4=S2R5C3	frm2000:sched4:txtAmountRemitted4=12,089.00
+2000-dst-2018	row	6	frm2000:sched4:txtRCOCode5=S2R6C0	frm2000:sched4:txtBank5=S2R6C1	frm2000:sched4:txtNumberFrom5=S2R6C2	frm2000:sched4:txtNumberTo5=S2R6C3	frm2000:sched4:txtAmountRemitted5=12,106.00
+2000-dst-2018	cell	cont_s0_p0_b0_r0_p2c48	frm2000:sched2:txtReceipt3	S0R4C0
+2000-dst-2018	cell	cont_s0_p0_b0_r0_p2c49	frm2000:sched2:txtAmountPaid3	10069
+2000-dst-2018	cell	cont_s0_p0_b0_r0_p2c51	frm2000:sched2:txtAmountPaid3	00
+2000-dst-2018	cell	cont_s0_p0_b0_r1_p2c48	frm2000:sched2:txtReceipt4	S0R5C0
+2000-dst-2018	cell	cont_s0_p0_b0_r1_p2c49	frm2000:sched2:txtAmountPaid4	10086
+2000-dst-2018	cell	cont_s0_p0_b0_r1_p2c51	frm2000:sched2:txtAmountPaid4	00
+2000-dst-2018	cell	cont_s0_p0_b0_r2_p2c48	frm2000:sched2:txtReceipt5	S0R6C0
+2000-dst-2018	cell	cont_s0_p0_b0_r2_p2c49	frm2000:sched2:txtAmountPaid5	10103
+2000-dst-2018	cell	cont_s0_p0_b0_r2_p2c51	frm2000:sched2:txtAmountPaid5	00
+2000-dst-2018	cell	cont_s1_p0_b0_r0_p2c92	frm2000:sched3:txtReceipt3	S1R4C0
+2000-dst-2018	cell	cont_s1_p0_b0_r0_p2c93	frm2000:sched3:txtAmountPaid3	11069
+2000-dst-2018	cell	cont_s1_p0_b0_r0_p2c95	frm2000:sched3:txtAmountPaid3	00
+2000-dst-2018	cell	cont_s1_p0_b0_r1_p2c92	frm2000:sched3:txtReceipt4	S1R5C0
+2000-dst-2018	cell	cont_s1_p0_b0_r1_p2c93	frm2000:sched3:txtAmountPaid4	11086
+2000-dst-2018	cell	cont_s1_p0_b0_r1_p2c95	frm2000:sched3:txtAmountPaid4	00
+2000-dst-2018	cell	cont_s1_p0_b0_r2_p2c92	frm2000:sched3:txtReceipt5	S1R6C0
+2000-dst-2018	cell	cont_s1_p0_b0_r2_p2c93	frm2000:sched3:txtAmountPaid5	11103
+2000-dst-2018	cell	cont_s1_p0_b0_r2_p2c95	frm2000:sched3:txtAmountPaid5	00
+2000-dst-2018	cell	cont_s3_p0_b0_r0_p2c12	frm2000:sched1:txtTaxBase3	13068
+2000-dst-2018	cell	cont_s3_p0_b0_r0_p2c14	frm2000:sched1:txtTaxBase3	00
+2000-dst-2018	cell	cont_s3_p0_b0_r0_p2c16	frm2000:sched1:txtTaxDue3	13069
+2000-dst-2018	cell	cont_s3_p0_b0_r0_p2c18	frm2000:sched1:txtTaxDue3	00
+2000-dst-2018	cell	cont_s3_p0_b0_r1_p2c12	frm2000:sched1:txtTaxBase4	13085
+2000-dst-2018	cell	cont_s3_p0_b0_r1_p2c14	frm2000:sched1:txtTaxBase4	00
+2000-dst-2018	cell	cont_s3_p0_b0_r1_p2c16	frm2000:sched1:txtTaxDue4	13086
+2000-dst-2018	cell	cont_s3_p0_b0_r1_p2c18	frm2000:sched1:txtTaxDue4	00
+2000-dst-2018	cell	cont_s3_p0_b0_r2_p2c12	frm2000:sched1:txtTaxBase5	13102
+2000-dst-2018	cell	cont_s3_p0_b0_r2_p2c14	frm2000:sched1:txtTaxBase5	00
+2000-dst-2018	cell	cont_s3_p0_b0_r2_p2c16	frm2000:sched1:txtTaxDue5	13103
+2000-dst-2018	cell	cont_s3_p0_b0_r2_p2c18	frm2000:sched1:txtTaxDue5	00
+2000-ot-2018	pages	1	1
+2000-ot-2018	schedule	Schedule 1.A	5	3
+2000-ot-2018	schedule	Schedule 1.B	3	3
+2000-ot-2018	row	4	frm2000OT:sched1B:txtNameOfCorpStock3=S1R4C0	frm2000OT:sched1B:txtNoOfSharesSold3=S1R4C1	frm2000OT:sched1B:txtStockCertNo3=S1R4C2	frm2000OT:sched1B:txtParValOfShares3=11,071.00	frm2000OT:sched1B:txtDSTPaid3=11,072.00
+2000-ot-2018	row	5	frm2000OT:sched1B:txtNameOfCorpStock4=S1R5C0	frm2000OT:sched1B:txtNoOfSharesSold4=S1R5C1	frm2000OT:sched1B:txtStockCertNo4=S1R5C2	frm2000OT:sched1B:txtParValOfShares4=11,088.00	frm2000OT:sched1B:txtDSTPaid4=11,089.00
+2000-ot-2018	row	6	frm2000OT:sched1B:txtNameOfCorpStock5=S1R6C0	frm2000OT:sched1B:txtNoOfSharesSold5=S1R6C1	frm2000OT:sched1B:txtStockCertNo5=S1R6C2	frm2000OT:sched1B:txtParValOfShares5=11,105.00	frm2000OT:sched1B:txtDSTPaid5=11,106.00
+2000-ot-2018	cell	cont_s0_p0_b0_r0_p2c14	frm2000OT:sched1A:txtOCTNo5	S0R6C0
+2000-ot-2018	cell	cont_s0_p0_b0_r0_p2c15	frm2000OT:sched1A:txtTaxDecNo5	S0R6C1
+2000-ot-2018	cell	cont_s0_p0_b0_r0_p2c16	frm2000OT:sched1A:txtLoc5	S0R6C2
+2000-ot-2018	cell	cont_s0_p0_b0_r1_p2c14	frm2000OT:sched1A:txtOCTNo6	S0R7C0
+2000-ot-2018	cell	cont_s0_p0_b0_r1_p2c15	frm2000OT:sched1A:txtTaxDecNo6	S0R7C1
+2000-ot-2018	cell	cont_s0_p0_b0_r1_p2c16	frm2000OT:sched1A:txtLoc6	S0R7C2
+2000-ot-2018	cell	cont_s0_p0_b0_r2_p2c14	frm2000OT:sched1A:txtOCTNo7	S0R8C0
+2000-ot-2018	cell	cont_s0_p0_b0_r2_p2c15	frm2000OT:sched1A:txtTaxDecNo7	S0R8C1
+2000-ot-2018	cell	cont_s0_p0_b0_r2_p2c16	frm2000OT:sched1A:txtLoc7	S0R8C2
+2000-ot-2018	cell	cont_s0_p0_b1_r0_p2c39	frm2000OT:sched1A:txtLot5	S0R6C3
+2000-ot-2018	cell	cont_s0_p0_b1_r0_p2c121	frm2000OT:sched1A:txtClassification5	S0R6C4
+2000-ot-2018	cell	cont_s0_p0_b1_r0_p2c122	frm2000OT:sched1A:txtArea5	S0R6C5
+2000-ot-2018	cell	cont_s0_p0_b1_r0_p2c123	frm2000OT:sched1A:txtFMVCol15	10,108.00
+2000-ot-2018	cell	cont_s0_p0_b1_r0_p2c124	frm2000OT:sched1A:txtFMVCol25	10,109.00
+2000-ot-2018	cell	cont_s0_p0_b1_r0_p2c42	frm2000OT:sched1A:txtFMVSubTot5	10,110.00
+2000-ot-2018	cell	cont_s0_p0_b1_r1_p2c39	frm2000OT:sched1A:txtLot6	S0R7C3
+2000-ot-2018	cell	cont_s0_p0_b1_r1_p2c121	frm2000OT:sched1A:txtClassification6	S0R7C4
+2000-ot-2018	cell	cont_s0_p0_b1_r1_p2c122	frm2000OT:sched1A:txtArea6	S0R7C5
+2000-ot-2018	cell	cont_s0_p0_b1_r1_p2c123	frm2000OT:sched1A:txtFMVCol16	10,125.00
+2000-ot-2018	cell	cont_s0_p0_b1_r1_p2c124	frm2000OT:sched1A:txtFMVCol26	10,126.00
+2000-ot-2018	cell	cont_s0_p0_b1_r1_p2c42	frm2000OT:sched1A:txtFMVSubTot6	10,127.00
+2000-ot-2018	cell	cont_s0_p0_b1_r2_p2c39	frm2000OT:sched1A:txtLot7	S0R8C3
+2000-ot-2018	cell	cont_s0_p0_b1_r2_p2c121	frm2000OT:sched1A:txtClassification7	S0R8C4
+2000-ot-2018	cell	cont_s0_p0_b1_r2_p2c122	frm2000OT:sched1A:txtArea7	S0R8C5
+2000-ot-2018	cell	cont_s0_p0_b1_r2_p2c123	frm2000OT:sched1A:txtFMVCol17	10,142.00
+2000-ot-2018	cell	cont_s0_p0_b1_r2_p2c124	frm2000OT:sched1A:txtFMVCol27	10,143.00
+2000-ot-2018	cell	cont_s0_p0_b1_r2_p2c42	frm2000OT:sched1A:txtFMVSubTot7	10,144.00
+2200an-2018	pages	0	1
+2200an-2018	schedule	Schedule 1B Others (specify)	2	3
+2200an-2018	row	3	frm2200ANv2018:txtXGOthers3=S0R3C0
+2200an-2018	row	4	frm2200ANv2018:txtXGOthers4=S0R4C0
+2200an-2018	row	5	frm2200ANv2018:txtXGOthers5=S0R5C0
+2200c-2018	pages	1	0
+2200c-2018	schedule	Schedule 1	10	3
+2200c-2018	cell	cont_s0_p0_b0_r0_p2c25	frm2200C:CPPexmpt11	S0R11C0
+2200c-2018	cell	cont_s0_p0_b0_r0_p2c26	frm2200C:CPPexcise11	S0R11C1
+2200c-2018	cell	cont_s0_p0_b0_r0_p2c27	frm2200C:CPPnonexcise11	S0R11C2
+2200c-2018	cell	cont_s0_p0_b0_r0_p2c28	frm2200C:GRnetVat11	S0R11C3
+2200c-2018	cell	cont_s0_p0_b0_r0_p2c29	frm2200C:GRexciseNet11	S0R11C4
+2200c-2018	cell	cont_s0_p0_b0_r0_p2c30	frm2200C:GRexciseExmpt11	S0R11C5
+2200c-2018	cell	cont_s0_p0_b0_r0_p2c31	frm2200C:GRnonexcise11	S0R11C6
+2200c-2018	cell	cont_s0_p0_b0_r0_p2c32	frm2200C:ACexcise11	S0R11C7
+2200c-2018	cell	cont_s0_p0_b0_r0_p2c33	frm2200C:ACvat11	S0R11C8
+2200c-2018	cell	cont_s0_p0_b0_r0_p2c34	frm2200C:ACtotAmountBill11	10196.00
+2200c-2018	cell	cont_s0_p0_b0_r1_p2c25	frm2200C:CPPexmpt12	S0R12C0
+2200c-2018	cell	cont_s0_p0_b0_r1_p2c26	frm2200C:CPPexcise12	S0R12C1
+2200c-2018	cell	cont_s0_p0_b0_r1_p2c27	frm2200C:CPPnonexcise12	S0R12C2
+2200c-2018	cell	cont_s0_p0_b0_r1_p2c28	frm2200C:GRnetVat12	S0R12C3
+2200c-2018	cell	cont_s0_p0_b0_r1_p2c29	frm2200C:GRexciseNet12	S0R12C4
+2200c-2018	cell	cont_s0_p0_b0_r1_p2c30	frm2200C:GRexciseExmpt12	S0R12C5
+2200c-2018	cell	cont_s0_p0_b0_r1_p2c31	frm2200C:GRnonexcise12	S0R12C6
+2200c-2018	cell	cont_s0_p0_b0_r1_p2c32	frm2200C:ACexcise12	S0R12C7
+2200c-2018	cell	cont_s0_p0_b0_r1_p2c33	frm2200C:ACvat12	S0R12C8
+2200c-2018	cell	cont_s0_p0_b0_r1_p2c34	frm2200C:ACtotAmountBill12	10213.00
+2200c-2018	cell	cont_s0_p0_b0_r2_p2c25	frm2200C:CPPexmpt13	S0R13C0
+2200c-2018	cell	cont_s0_p0_b0_r2_p2c26	frm2200C:CPPexcise13	S0R13C1
+2200c-2018	cell	cont_s0_p0_b0_r2_p2c27	frm2200C:CPPnonexcise13	S0R13C2
+2200c-2018	cell	cont_s0_p0_b0_r2_p2c28	frm2200C:GRnetVat13	S0R13C3
+2200c-2018	cell	cont_s0_p0_b0_r2_p2c29	frm2200C:GRexciseNet13	S0R13C4
+2200c-2018	cell	cont_s0_p0_b0_r2_p2c30	frm2200C:GRexciseExmpt13	S0R13C5
+2200c-2018	cell	cont_s0_p0_b0_r2_p2c31	frm2200C:GRnonexcise13	S0R13C6
+2200c-2018	cell	cont_s0_p0_b0_r2_p2c32	frm2200C:ACexcise13	S0R13C7
+2200c-2018	cell	cont_s0_p0_b0_r2_p2c33	frm2200C:ACvat13	S0R13C8
+2200c-2018	cell	cont_s0_p0_b0_r2_p2c34	frm2200C:ACtotAmountBill13	10230.00
+2200m-2018	pages	0	1
+2200m-2018	schedule	Schedule 1	10	3
+2200m-2018	schedule	Schedule 1 – continuation	10	3
+2200m-2018	row	11	frm2200M:txtSched1_description11=P0R11C0	frm2200M:txtSched1_PlaceOfRemoval11=P0R11C1	frm2200M:txtSched1_VOMRITaxableA11=P0R11C2	frm2200M:txtSched1_VOMRIExemptB11=P0R11C3	frm2200M:txtSched1_LocallyExtractedRateC11=P0R11C4	frm2200M:txtSched1_LocallyExtractedRateD11=P0R11C5	frm2200M:txtSched1_LocallyExtractedTaxRateE11=P0R11C6	frm2200M:txtSched1_LocallyExtractedTaxDueF11=50,216.00
+2200m-2018	row	12	frm2200M:txtSched1_description12=P0R12C0	frm2200M:txtSched1_PlaceOfRemoval12=P0R12C1	frm2200M:txtSched1_VOMRITaxableA12=P0R12C2	frm2200M:txtSched1_VOMRIExemptB12=P0R12C3	frm2200M:txtSched1_LocallyExtractedRateC12=P0R12C4	frm2200M:txtSched1_LocallyExtractedRateD12=P0R12C5	frm2200M:txtSched1_LocallyExtractedTaxRateE12=P0R12C6	frm2200M:txtSched1_LocallyExtractedTaxDueF12=50,235.00
+2200m-2018	row	13	frm2200M:txtSched1_description13=P0R13C0	frm2200M:txtSched1_PlaceOfRemoval13=P0R13C1	frm2200M:txtSched1_VOMRITaxableA13=P0R13C2	frm2200M:txtSched1_VOMRIExemptB13=P0R13C3	frm2200M:txtSched1_LocallyExtractedRateC13=P0R13C4	frm2200M:txtSched1_LocallyExtractedRateD13=P0R13C5	frm2200M:txtSched1_LocallyExtractedTaxRateE13=P0R13C6	frm2200M:txtSched1_LocallyExtractedTaxDueF13=50,254.00
+2200m-2018	row	11	frm2200M:txtSched1_descriptionCont11=P1R11C0	frm2200M:txtSched1_ImportedTaxableG11=P1R11C1	frm2200M:txtSched1_ImportedExemptH11=P1R11C2	frm2200M:txtSched1_ImportedTaxRate11=P1R11C3	frm2200M:txtSched1_ImportedTaxDue11=51,213.00	frm2200M:txtSched1_TaxDueAdjustment11=51,214.00	frm2200M:txtSched1_TotalTaxDue11=51,215.00
+2200m-2018	row	12	frm2200M:txtSched1_descriptionCont12=P1R12C0	frm2200M:txtSched1_ImportedTaxableG12=P1R12C1	frm2200M:txtSched1_ImportedExemptH12=P1R12C2	frm2200M:txtSched1_ImportedTaxRate12=P1R12C3	frm2200M:txtSched1_ImportedTaxDue12=51,232.00	frm2200M:txtSched1_TaxDueAdjustment12=51,233.00	frm2200M:txtSched1_TotalTaxDue12=51,234.00
+2200m-2018	row	13	frm2200M:txtSched1_descriptionCont13=P1R13C0	frm2200M:txtSched1_ImportedTaxableG13=P1R13C1	frm2200M:txtSched1_ImportedExemptH13=P1R13C2	frm2200M:txtSched1_ImportedTaxRate13=P1R13C3	frm2200M:txtSched1_ImportedTaxDue13=51,251.00	frm2200M:txtSched1_TaxDueAdjustment13=51,252.00	frm2200M:txtSched1_TotalTaxDue13=51,253.00
+2200p-2020	pages	0	1
+2200p-2020	schedule	Schedule 1 Others (specify)	27	3
+2200p-2020	schedule	Schedule 1 Others (specify), Exempt Removals	27	3
+2200p-2020	row	28	frm2200P:txtSched1ATC28=P1R28C0	frm2200P:txtSched1Description28=P0R28C1	frm2200P:txtSched1UnitOfMeasure28=P0R28C2	frm2200P:txtSched1ApplicableRate28=P0R28C3	frm2200P:txtSched1PlaceOfRemoval28=P0R28C4	frm2200P:txtSched1LocalManuProd28=50,537.00	frm2200P:txtSched1Imported28=50,538.00	frm2200P:txtSched1TotTaxRemovals28=50,539.00
+2200p-2020	row	29	frm2200P:txtSched1ATC29=P1R29C0	frm2200P:txtSched1Description29=P0R29C1	frm2200P:txtSched1UnitOfMeasure29=P0R29C2	frm2200P:txtSched1ApplicableRate29=P0R29C3	frm2200P:txtSched1PlaceOfRemoval29=P0R29C4	frm2200P:txtSched1LocalManuProd29=50,556.00	frm2200P:txtSched1Imported29=50,557.00	frm2200P:txtSched1TotTaxRemovals29=50,558.00
+2200p-2020	row	30	frm2200P:txtSched1ATC30=P1R30C0	frm2200P:txtSched1Description30=P0R30C1	frm2200P:txtSched1UnitOfMeasure30=P0R30C2	frm2200P:txtSched1ApplicableRate30=P0R30C3	frm2200P:txtSched1PlaceOfRemoval30=P0R30C4	frm2200P:txtSched1LocalManuProd30=50,575.00	frm2200P:txtSched1Imported30=50,576.00	frm2200P:txtSched1TotTaxRemovals30=50,577.00
+2200p-2020	row	28	frm2200P:txtSched1ATC28=P1R28C0	frm2200P:txtSched1TaxPaidImported28=51,533.00	frm2200P:txtSched1UnderBond28=51,534.00	frm2200P:txtSched1Exports28=51,535.00	frm2200P:txtSched1Others28=51,536.00	frm2200P:txtSched1TotTaxPaid28=51,537.00	frm2200P:txtSched1BasicExciseTaxDue28=51,538.00
+2200p-2020	row	29	frm2200P:txtSched1ATC29=P1R29C0	frm2200P:txtSched1TaxPaidImported29=51,552.00	frm2200P:txtSched1UnderBond29=51,553.00	frm2200P:txtSched1Exports29=51,554.00	frm2200P:txtSched1Others29=51,555.00	frm2200P:txtSched1TotTaxPaid29=51,556.00	frm2200P:txtSched1BasicExciseTaxDue29=51,557.00
+2200p-2020	row	30	frm2200P:txtSched1ATC30=P1R30C0	frm2200P:txtSched1TaxPaidImported30=51,571.00	frm2200P:txtSched1UnderBond30=51,572.00	frm2200P:txtSched1Exports30=51,573.00	frm2200P:txtSched1Others30=51,574.00	frm2200P:txtSched1TotTaxPaid30=51,575.00	frm2200P:txtSched1BasicExciseTaxDue30=51,576.00
+2200s-2018	pages	0	1
+2200s-2018	schedule	Schedule 1 Others	2	3
+2200s-2018	row	3	frm2200S:txtsched1Atc2=P0R3C0	frm2200S:txtsched1Desc2=P0R3C1	frm2200S:txtsched1TaxBracket2=P0R3C2	frm2200S:txtsched1AppTaxRate2=P0R3C3	frm2200S:txtsched1SalesValue2=50,042.00	frm2200S:txtsched1VolumeRemovals2=50,043.00	frm2200S:txtsched1BasicTaxDue2=50,044.00
+2200s-2018	row	4	frm2200S:txtsched1Atc3=P0R4C0	frm2200S:txtsched1Desc3=P0R4C1	frm2200S:txtsched1TaxBracket3=P0R4C2	frm2200S:txtsched1AppTaxRate3=P0R4C3	frm2200S:txtsched1SalesValue3=50,061.00	frm2200S:txtsched1VolumeRemovals3=50,062.00	frm2200S:txtsched1BasicTaxDue3=50,063.00
+2200s-2018	row	5	frm2200S:txtsched1Atc4=P0R5C0	frm2200S:txtsched1Desc4=P0R5C1	frm2200S:txtsched1TaxBracket4=P0R5C2	frm2200S:txtsched1AppTaxRate4=P0R5C3	frm2200S:txtsched1SalesValue4=50,080.00	frm2200S:txtsched1VolumeRemovals4=50,081.00	frm2200S:txtsched1BasicTaxDue4=50,082.00
+2550m-2007	pages	7	0
+2550m-2007	schedule	Schedule 1	4	3
+2550m-2007	schedule	Schedule 2	4	3
+2550m-2007	schedule	Schedule 3A	4	3
+2550m-2007	schedule	Schedule 3B	4	3
+2550m-2007	schedule	Schedule 6	5	3
+2550m-2007	schedule	Schedule 8	5	3
+2550m-2007	schedule	Schedule 7	5	3
+2550m-2007	cell	cont_s0_p0_b0_r0_p2c154	frm2550m:txtAtcCde5	S0R5C0
+2550m-2007	cell	cont_s0_p0_b0_r0_p2c155	frm2550m:txtAmountSales5	10086.00
+2550m-2007	cell	cont_s0_p0_b0_r0_p2c156	frm2550m:txtOutputTax5	S0R5C2
+2550m-2007	cell	cont_s0_p0_b0_r1_p2c154	frm2550m:txtAtcCde6	S0R6C0
+2550m-2007	cell	cont_s0_p0_b0_r1_p2c155	frm2550m:txtAmountSales6	10103.00
+2550m-2007	cell	cont_s0_p0_b0_r1_p2c156	frm2550m:txtOutputTax6	S0R6C2
+2550m-2007	cell	cont_s0_p0_b0_r2_p2c154	frm2550m:txtAtcCde7	S0R7C0
+2550m-2007	cell	cont_s0_p0_b0_r2_p2c155	frm2550m:txtAmountSales7	10120.00
+2550m-2007	cell	cont_s0_p0_b0_r2_p2c156	frm2550m:txtOutputTax7	S0R7C2
+2550m-2007	cell	cont_s1_p0_b0_r0_p2c165	txtDatePurchased4	01/06/2026
+2550m-2007	cell	cont_s1_p0_b0_r0_p2c166	txtDescription4	S1R5C1
+2550m-2007	cell	cont_s1_p0_b0_r0_p2c167	txtAmt4	11087.00
+2550m-2007	cell	cont_s1_p0_b0_r0_p2c168	txtInputTax4	S1R5C3
+2550m-2007	cell	cont_s1_p0_b0_r1_p2c165	txtDatePurchased5	01/07/2026
+2550m-2007	cell	cont_s1_p0_b0_r1_p2c166	txtDescription5	S1R6C1
+2550m-2007	cell	cont_s1_p0_b0_r1_p2c167	txtAmt5	11104.00
+2550m-2007	cell	cont_s1_p0_b0_r1_p2c168	txtInputTax5	S1R6C3
+2550m-2007	cell	cont_s1_p0_b0_r2_p2c165	txtDatePurchased6	01/08/2026
+2550m-2007	cell	cont_s1_p0_b0_r2_p2c166	txtDescription6	S1R7C1
+2550m-2007	cell	cont_s1_p0_b0_r2_p2c167	txtAmt6	11121.00
+2550m-2007	cell	cont_s1_p0_b0_r2_p2c168	txtInputTax6	S1R7C3
+2550m-2007	cell	cont_s2_p0_b0_r0_p2c182	txtDatePurchased3A4	01/06/2026
+2550m-2007	cell	cont_s2_p0_b0_r0_p2c183	txtDescription3A4	S2R5C1
+2550m-2007	cell	cont_s2_p0_b0_r0_p2c184	txtAmt3A4	12087.00
+2550m-2007	cell	cont_s2_p0_b0_r0_p2c185	txtInputTax3A4	S2R5C3
+2550m-2007	cell	cont_s2_p0_b0_r0_p2c186	txtEstLife3A4	S2R5C4
+2550m-2007	cell	cont_s2_p0_b0_r0_p2c187	txtRecogLife3A4	S2R5C5
+2550m-2007	cell	cont_s2_p0_b0_r0_p2c188	txtAllowInputTax3A4	12091.00
+2550m-2007	cell	cont_s2_p0_b0_r0_p2c189	txtBalInputTax3A4	S2R5C7
+2550m-2007	cell	cont_s2_p0_b0_r1_p2c182	txtDatePurchased3A5	01/07/2026
+2550m-2007	cell	cont_s2_p0_b0_r1_p2c183	txtDescription3A5	S2R6C1
+2550m-2007	cell	cont_s2_p0_b0_r1_p2c184	txtAmt3A5	12104.00
+2550m-2007	cell	cont_s2_p0_b0_r1_p2c185	txtInputTax3A5	S2R6C3
+2550m-2007	cell	cont_s2_p0_b0_r1_p2c186	txtEstLife3A5	S2R6C4
+2550m-2007	cell	cont_s2_p0_b0_r1_p2c187	txtRecogLife3A5	S2R6C5
+2550m-2007	cell	cont_s2_p0_b0_r1_p2c188	txtAllowInputTax3A5	12108.00
+2550m-2007	cell	cont_s2_p0_b0_r1_p2c189	txtBalInputTax3A5	S2R6C7
+2550m-2007	cell	cont_s2_p0_b0_r2_p2c182	txtDatePurchased3A6	01/08/2026
+2550m-2007	cell	cont_s2_p0_b0_r2_p2c183	txtDescription3A6	S2R7C1
+2550m-2007	cell	cont_s2_p0_b0_r2_p2c184	txtAmt3A6	12121.00
+2550m-2007	cell	cont_s2_p0_b0_r2_p2c185	txtInputTax3A6	S2R7C3
+2550m-2007	cell	cont_s2_p0_b0_r2_p2c186	txtEstLife3A6	S2R7C4
+2550m-2007	cell	cont_s2_p0_b0_r2_p2c187	txtRecogLife3A6	S2R7C5
+2550m-2007	cell	cont_s2_p0_b0_r2_p2c188	txtAllowInputTax3A6	12125.00
+2550m-2007	cell	cont_s2_p0_b0_r2_p2c189	txtBalInputTax3A6	S2R7C7
+2550m-2007	cell	cont_s3_p0_b0_r0_p2c204	txtDatePurchased3B4	01/06/2026
+2550m-2007	cell	cont_s3_p0_b0_r0_p2c205	txtDescription3B4	S3R5C1
+2550m-2007	cell	cont_s3_p0_b0_r0_p2c206	txtAmt3B4	13087.00
+2550m-2007	cell	cont_s3_p0_b0_r0_p2c207	txtBalInputTaxPrevious3B4	13088.00
+2550m-2007	cell	cont_s3_p0_b0_r0_p2c208	txtEstLife3B4	S3R5C4
+2550m-2007	cell	cont_s3_p0_b0_r0_p2c209	txtRecogLife3B4	S3R5C5
+2550m-2007	cell	cont_s3_p0_b0_r0_p2c210	txtAllowInputTax3B4	13091.00
+2550m-2007	cell	cont_s3_p0_b0_r0_p2c211	txtBalInputTax3B4	S3R5C7
+2550m-2007	cell	cont_s3_p0_b0_r1_p2c204	txtDatePurchased3B5	01/07/2026
+2550m-2007	cell	cont_s3_p0_b0_r1_p2c205	txtDescription3B5	S3R6C1
+2550m-2007	cell	cont_s3_p0_b0_r1_p2c206	txtAmt3B5	13104.00
+2550m-2007	cell	cont_s3_p0_b0_r1_p2c207	txtBalInputTaxPrevious3B5	13105.00
+2550m-2007	cell	cont_s3_p0_b0_r1_p2c208	txtEstLife3B5	S3R6C4
+2550m-2007	cell	cont_s3_p0_b0_r1_p2c209	txtRecogLife3B5	S3R6C5
+2550m-2007	cell	cont_s3_p0_b0_r1_p2c210	txtAllowInputTax3B5	13108.00
+2550m-2007	cell	cont_s3_p0_b0_r1_p2c211	txtBalInputTax3B5	S3R6C7
+2550m-2007	cell	cont_s3_p0_b0_r2_p2c204	txtDatePurchased3B6	01/08/2026
+2550m-2007	cell	cont_s3_p0_b0_r2_p2c205	txtDescription3B6	S3R7C1
+2550m-2007	cell	cont_s3_p0_b0_r2_p2c206	txtAmt3B6	13121.00
+2550m-2007	cell	cont_s3_p0_b0_r2_p2c207	txtBalInputTaxPrevious3B6	13122.00
+2550m-2007	cell	cont_s3_p0_b0_r2_p2c208	txtEstLife3B6	S3R7C4
+2550m-2007	cell	cont_s3_p0_b0_r2_p2c209	txtRecogLife3B6	S3R7C5
+2550m-2007	cell	cont_s3_p0_b0_r2_p2c210	txtAllowInputTax3B6	13125.00
+2550m-2007	cell	cont_s3_p0_b0_r2_p2c211	txtBalInputTax3B6	S3R7C7
+2550m-2007	cell	cont_s4_p0_b0_r0_p2c233	txtPeriodCovered5	S4R6C0
+2550m-2007	cell	cont_s4_p0_b0_r0_p2c234	txtNameAgent5	S4R6C1
+2550m-2007	cell	cont_s4_p0_b0_r0_p2c235	txtIncomePayment5	S4R6C2
+2550m-2007	cell	cont_s4_p0_b0_r0_p2c236	txtTotalWithheld5	14105.00
+2550m-2007	cell	cont_s4_p0_b0_r0_p2c237	txtAppliedCurr5	S4R6C4
+2550m-2007	cell	cont_s4_p0_b0_r1_p2c233	txtPeriodCovered6	S4R7C0
+2550m-2007	cell	cont_s4_p0_b0_r1_p2c234	txtNameAgent6	S4R7C1
+2550m-2007	cell	cont_s4_p0_b0_r1_p2c235	txtIncomePayment6	S4R7C2
+2550m-2007	cell	cont_s4_p0_b0_r1_p2c236	txtTotalWithheld6	14122.00
+2550m-2007	cell	cont_s4_p0_b0_r1_p2c237	txtAppliedCurr6	S4R7C4
+2550m-2007	cell	cont_s4_p0_b0_r2_p2c233	txtPeriodCovered7	S4R8C0
+2550m-2007	cell	cont_s4_p0_b0_r2_p2c234	txtNameAgent7	S4R8C1
+2550m-2007	cell	cont_s4_p0_b0_r2_p2c235	txtIncomePayment7	S4R8C2
+2550m-2007	cell	cont_s4_p0_b0_r2_p2c236	txtTotalWithheld7	14139.00
+2550m-2007	cell	cont_s4_p0_b0_r2_p2c237	txtAppliedCurr7	S4R8C4
+2550m-2007	cell	cont_s5_p0_b0_r0_p2c263	txtPeriodCoveredSch85	S5R6C0
+2550m-2007	cell	cont_s5_p0_b0_r0_p2c264	txtNameAgentSch85	S5R6C1
+2550m-2007	cell	cont_s5_p0_b0_r0_p2c265	txtIncomePaymentSch85	S5R6C2
+2550m-2007	cell	cont_s5_p0_b0_r0_p2c266	txtTotalWithheldSch85	15105.00
+2550m-2007	cell	cont_s5_p0_b0_r0_p2c267	txtAppliedCurrSch85	S5R6C4
+2550m-2007	cell	cont_s5_p0_b0_r1_p2c263	txtPeriodCoveredSch86	S5R7C0
+2550m-2007	cell	cont_s5_p0_b0_r1_p2c264	txtNameAgentSch86	S5R7C1
+2550m-2007	cell	cont_s5_p0_b0_r1_p2c265	txtIncomePaymentSch86	S5R7C2
+2550m-2007	cell	cont_s5_p0_b0_r1_p2c266	txtTotalWithheldSch86	15122.00
+2550m-2007	cell	cont_s5_p0_b0_r1_p2c267	txtAppliedCurrSch86	S5R7C4
+2550m-2007	cell	cont_s5_p0_b0_r2_p2c263	txtPeriodCoveredSch87	S5R8C0
+2550m-2007	cell	cont_s5_p0_b0_r2_p2c264	txtNameAgentSch87	S5R8C1
+2550m-2007	cell	cont_s5_p0_b0_r2_p2c265	txtIncomePaymentSch87	S5R8C2
+2550m-2007	cell	cont_s5_p0_b0_r2_p2c266	txtTotalWithheldSch87	15139.00
+2550m-2007	cell	cont_s5_p0_b0_r2_p2c267	txtAppliedCurrSch87	S5R8C4
+2550m-2007	cell	cont_s6_p0_b0_r0_p2c248	txtPeriodCoveredSch75	S6R6C0
+2550m-2007	cell	cont_s6_p0_b0_r0_p2c249	txtNameMillerSch75	S6R6C1
+2550m-2007	cell	cont_s6_p0_b0_r0_p2c250	txtNameTaxPayerSch75	S6R6C2
+2550m-2007	cell	cont_s6_p0_b0_r0_p2c251	txtORNumSch75	S6R6C3
+2550m-2007	cell	cont_s6_p0_b0_r0_p2c252	txtAmountPaidSch75	16106.00
+2550m-2007	cell	cont_s6_p0_b0_r0_p2c253	txtAppliedCurrSch75	S6R6C5
+2550m-2007	cell	cont_s6_p0_b0_r1_p2c248	txtPeriodCoveredSch76	S6R7C0
+2550m-2007	cell	cont_s6_p0_b0_r1_p2c249	txtNameMillerSch76	S6R7C1
+2550m-2007	cell	cont_s6_p0_b0_r1_p2c250	txtNameTaxPayerSch76	S6R7C2
+2550m-2007	cell	cont_s6_p0_b0_r1_p2c251	txtORNumSch76	S6R7C3
+2550m-2007	cell	cont_s6_p0_b0_r1_p2c252	txtAmountPaidSch76	16123.00
+2550m-2007	cell	cont_s6_p0_b0_r1_p2c253	txtAppliedCurrSch76	S6R7C5
+2550m-2007	cell	cont_s6_p0_b0_r2_p2c248	txtPeriodCoveredSch77	S6R8C0
+2550m-2007	cell	cont_s6_p0_b0_r2_p2c249	txtNameMillerSch77	S6R8C1
+2550m-2007	cell	cont_s6_p0_b0_r2_p2c250	txtNameTaxPayerSch77	S6R8C2
+2550m-2007	cell	cont_s6_p0_b0_r2_p2c251	txtORNumSch77	S6R8C3
+2550m-2007	cell	cont_s6_p0_b0_r2_p2c252	txtAmountPaidSch77	16140.00
+2550m-2007	cell	cont_s6_p0_b0_r2_p2c253	txtAppliedCurrSch77	S6R8C5
+2550q-2024	pages	3	0
+2550q-2024	schedule	Schedule 1	2	3
+2550q-2024	schedule	Schedule 3	2	3
+2550q-2024	schedule	Schedule 4	2	3
+2550q-2024	cell	cont_s0_p0_b0_r0_p2c184	txtDatePurchase12	01/04/2026
+2550q-2024	cell	cont_s0_p0_b0_r0_p2c185	txtSourceCode12	S0R3C1
+2550q-2024	cell	cont_s0_p0_b0_r0_p2c186	txtDescription12	S0R3C2
+2550q-2024	cell	cont_s0_p0_b0_r0_p2c187	txtAmountPurchase12	10054.00
+2550q-2024	cell	cont_s0_p0_b0_r0_p2c188	txtInputTax12	S0R3C4
+2550q-2024	cell	cont_s0_p0_b0_r0_p2c189	txtEstimatedLife12	01/09/2026
+2550q-2024	cell	cont_s0_p0_b0_r0_p2c190	txtRecognizedLife12	S0R3C6
+2550q-2024	cell	cont_s0_p0_b0_r0_p2c191	txtAllowedInputTax12	10058.00
+2550q-2024	cell	cont_s0_p0_b0_r0_p2c192	txtBalanceInputTax12	10059.00
+2550q-2024	cell	cont_s0_p0_b0_r1_p2c184	txtDatePurchase13	01/05/2026
+2550q-2024	cell	cont_s0_p0_b0_r1_p2c185	txtSourceCode13	S0R4C1
+2550q-2024	cell	cont_s0_p0_b0_r1_p2c186	txtDescription13	S0R4C2
+2550q-2024	cell	cont_s0_p0_b0_r1_p2c187	txtAmountPurchase13	10071.00
+2550q-2024	cell	cont_s0_p0_b0_r1_p2c188	txtInputTax13	S0R4C4
+2550q-2024	cell	cont_s0_p0_b0_r1_p2c189	txtEstimatedLife13	01/10/2026
+2550q-2024	cell	cont_s0_p0_b0_r1_p2c190	txtRecognizedLife13	S0R4C6
+2550q-2024	cell	cont_s0_p0_b0_r1_p2c191	txtAllowedInputTax13	10075.00
+2550q-2024	cell	cont_s0_p0_b0_r1_p2c192	txtBalanceInputTax13	10076.00
+2550q-2024	cell	cont_s0_p0_b0_r2_p2c184	txtDatePurchase14	01/06/2026
+2550q-2024	cell	cont_s0_p0_b0_r2_p2c185	txtSourceCode14	S0R5C1
+2550q-2024	cell	cont_s0_p0_b0_r2_p2c186	txtDescription14	S0R5C2
+2550q-2024	cell	cont_s0_p0_b0_r2_p2c187	txtAmountPurchase14	10088.00
+2550q-2024	cell	cont_s0_p0_b0_r2_p2c188	txtInputTax14	S0R5C4
+2550q-2024	cell	cont_s0_p0_b0_r2_p2c189	txtEstimatedLife14	01/11/2026
+2550q-2024	cell	cont_s0_p0_b0_r2_p2c190	txtRecognizedLife14	S0R5C6
+2550q-2024	cell	cont_s0_p0_b0_r2_p2c191	txtAllowedInputTax14	10092.00
+2550q-2024	cell	cont_s0_p0_b0_r2_p2c192	txtBalanceInputTax14	10093.00
+2550q-2024	cell	cont_s1_p0_b0_r0_p2c218	txtNameWithHoldingAgent32	S1R3C0
+2550q-2024	cell	cont_s1_p0_b0_r0_p2c219	txtIncomePayment32	S1R3C1
+2550q-2024	cell	cont_s1_p0_b0_r0_p2c220	txtTotalTaxWithHeld32	11053.00
+2550q-2024	cell	cont_s1_p0_b0_r1_p2c218	txtNameWithHoldingAgent33	S1R4C0
+2550q-2024	cell	cont_s1_p0_b0_r1_p2c219	txtIncomePayment33	S1R4C1
+2550q-2024	cell	cont_s1_p0_b0_r1_p2c220	txtTotalTaxWithHeld33	11070.00
+2550q-2024	cell	cont_s1_p0_b0_r2_p2c218	txtNameWithHoldingAgent34	S1R5C0
+2550q-2024	cell	cont_s1_p0_b0_r2_p2c219	txtIncomePayment34	S1R5C1
+2550q-2024	cell	cont_s1_p0_b0_r2_p2c220	txtTotalTaxWithHeld34	11087.00
+2550q-2024	cell	cont_s2_p0_b0_r0_p2c235	txtNameOfMiller42	S2R3C0
+2550q-2024	cell	cont_s2_p0_b0_r0_p2c236	txtNameOfTaxpayer42	S2R3C1
+2550q-2024	cell	cont_s2_p0_b0_r0_p2c237	txtOfficialReceiptNumber42	S2R3C2
+2550q-2024	cell	cont_s2_p0_b0_r0_p2c238	txtAmountPaid42	12054.00
+2550q-2024	cell	cont_s2_p0_b0_r1_p2c235	txtNameOfMiller43	S2R4C0
+2550q-2024	cell	cont_s2_p0_b0_r1_p2c236	txtNameOfTaxpayer43	S2R4C1
+2550q-2024	cell	cont_s2_p0_b0_r1_p2c237	txtOfficialReceiptNumber43	S2R4C2
+2550q-2024	cell	cont_s2_p0_b0_r1_p2c238	txtAmountPaid43	12071.00
+2550q-2024	cell	cont_s2_p0_b0_r2_p2c235	txtNameOfMiller44	S2R5C0
+2550q-2024	cell	cont_s2_p0_b0_r2_p2c236	txtNameOfTaxpayer44	S2R5C1
+2550q-2024	cell	cont_s2_p0_b0_r2_p2c237	txtOfficialReceiptNumber44	S2R5C2
+2550q-2024	cell	cont_s2_p0_b0_r2_p2c238	txtAmountPaid44	12088.00
+2551q-2018	pages	1	0
+2551q-2018	schedule	Schedule 1	6	3
+2551q-2018	cell	cont_s0_p0_b0_r0_p2c26	txtATCAmt7	10119
+2551q-2018	cell	cont_s0_p0_b0_r0_p2c28	txtATCAmt7	00
+2551q-2018	cell	cont_s0_p0_b0_r0_p2c31	txtATCDue7	10120
+2551q-2018	cell	cont_s0_p0_b0_r0_p2c33	txtATCDue7	00
+2551q-2018	cell	cont_s0_p0_b0_r1_p2c26	txtATCAmt8	10136
+2551q-2018	cell	cont_s0_p0_b0_r1_p2c28	txtATCAmt8	00
+2551q-2018	cell	cont_s0_p0_b0_r1_p2c31	txtATCDue8	10137
+2551q-2018	cell	cont_s0_p0_b0_r1_p2c33	txtATCDue8	00
+2551q-2018	cell	cont_s0_p0_b0_r2_p2c26	txtATCAmt9	10153
+2551q-2018	cell	cont_s0_p0_b0_r2_p2c28	txtATCAmt9	00
+2551q-2018	cell	cont_s0_p0_b0_r2_p2c31	txtATCDue9	10154
+2551q-2018	cell	cont_s0_p0_b0_r2_p2c33	txtATCDue9	00
+2552-2018	pages	4	0
+2552-2018	schedule	Schedule 1	5	3
+2552-2018	schedule	Schedule 2	5	3
+2552-2018	schedule	Schedule 3	5	3
+2552-2018	schedule	Part VI	5	3
+2552-2018	cell	cont_s0_p0_b0_r0_p2c22	frm2552:txtPg2Pt5Sch1Date6	01/07/2026
+2552-2018	cell	cont_s0_p0_b0_r0_p2c23	frm2552:txtPg2Pt5Sch1Seller6	S0R6C1
+2552-2018	cell	cont_s0_p0_b0_r0_p2c24	frm2552:txtPg2Pt5Sch1Buyer6	S0R6C2
+2552-2018	cell	cont_s0_p0_b0_r1_p2c22	frm2552:txtPg2Pt5Sch1Date7	01/08/2026
+2552-2018	cell	cont_s0_p0_b0_r1_p2c23	frm2552:txtPg2Pt5Sch1Seller7	S0R7C1
+2552-2018	cell	cont_s0_p0_b0_r1_p2c24	frm2552:txtPg2Pt5Sch1Buyer7	S0R7C2
+2552-2018	cell	cont_s0_p0_b0_r2_p2c22	frm2552:txtPg2Pt5Sch1Date8	01/09/2026
+2552-2018	cell	cont_s0_p0_b0_r2_p2c23	frm2552:txtPg2Pt5Sch1Seller8	S0R8C1
+2552-2018	cell	cont_s0_p0_b0_r2_p2c24	frm2552:txtPg2Pt5Sch1Buyer8	S0R8C2
+2552-2018	cell	cont_s0_p0_b1_r0_p2c47	frm2552:txtPg2Pt5Sch1Corp6	S0R6C3
+2552-2018	cell	cont_s0_p0_b1_r0_p2c48	frm2552:txtPg2Pt5Sch1NumShares6	S0R6C4
+2552-2018	cell	cont_s0_p0_b1_r0_p2c49	frm2552:txtPg2Pt5Sch1TaxBase6	10107.00
+2552-2018	cell	cont_s0_p0_b1_r0_p2c50	frm2552:txtPg2Pt5Sch1TaxRate6	S0R6C6
+2552-2018	cell	cont_s0_p0_b1_r0_p2c51	frm2552:txtPg2Pt5Sch1TaxDue6	10109.00
+2552-2018	cell	cont_s0_p0_b1_r1_p2c47	frm2552:txtPg2Pt5Sch1Corp7	S0R7C3
+2552-2018	cell	cont_s0_p0_b1_r1_p2c48	frm2552:txtPg2Pt5Sch1NumShares7	S0R7C4
+2552-2018	cell	cont_s0_p0_b1_r1_p2c49	frm2552:txtPg2Pt5Sch1TaxBase7	10124.00
+2552-2018	cell	cont_s0_p0_b1_r1_p2c50	frm2552:txtPg2Pt5Sch1TaxRate7	S0R7C6
+2552-2018	cell	cont_s0_p0_b1_r1_p2c51	frm2552:txtPg2Pt5Sch1TaxDue7	10126.00
+2552-2018	cell	cont_s0_p0_b1_r2_p2c47	frm2552:txtPg2Pt5Sch1Corp8	S0R8C3
+2552-2018	cell	cont_s0_p0_b1_r2_p2c48	frm2552:txtPg2Pt5Sch1NumShares8	S0R8C4
+2552-2018	cell	cont_s0_p0_b1_r2_p2c49	frm2552:txtPg2Pt5Sch1TaxBase8	10141.00
+2552-2018	cell	cont_s0_p0_b1_r2_p2c50	frm2552:txtPg2Pt5Sch1TaxRate8	S0R8C6
+2552-2018	cell	cont_s0_p0_b1_r2_p2c51	frm2552:txtPg2Pt5Sch1TaxDue8	10143.00
+2552-2018	cell	cont_s1_p0_b0_r0_p2c83	frm2552:txtPg2Pt5Sch2Date6	01/07/2026
+2552-2018	cell	cont_s1_p0_b0_r0_p2c84	frm2552:txtPg2Pt5Sch2Seller6	S1R6C1
+2552-2018	cell	cont_s1_p0_b0_r0_p2c85	frm2552:txtPg2Pt5Sch2Buyer6	S1R6C2
+2552-2018	cell	cont_s1_p0_b0_r1_p2c83	frm2552:txtPg2Pt5Sch2Date7	01/08/2026
+2552-2018	cell	cont_s1_p0_b0_r1_p2c84	frm2552:txtPg2Pt5Sch2Seller7	S1R7C1
+2552-2018	cell	cont_s1_p0_b0_r1_p2c85	frm2552:txtPg2Pt5Sch2Buyer7	S1R7C2
+2552-2018	cell	cont_s1_p0_b0_r2_p2c83	frm2552:txtPg2Pt5Sch2Date8	01/09/2026
+2552-2018	cell	cont_s1_p0_b0_r2_p2c84	frm2552:txtPg2Pt5Sch2Seller8	S1R8C1
+2552-2018	cell	cont_s1_p0_b0_r2_p2c85	frm2552:txtPg2Pt5Sch2Buyer8	S1R8C2
+2552-2018	cell	cont_s1_p0_b1_r0_p2c108	frm2552:txtPg2Pt5Sch2Corp6	S1R6C3
+2552-2018	cell	cont_s1_p0_b1_r0_p2c109	frm2552:txtPg2Pt5Sch2NumShares6	S1R6C4
+2552-2018	cell	cont_s1_p0_b1_r0_p2c110	frm2552:txtPg2Pt5Sch2TaxBase6	11107.00
+2552-2018	cell	cont_s1_p0_b1_r0_p2c111	frm2552:txtPg2Pt5Sch2TaxRate6	S1R6C6
+2552-2018	cell	cont_s1_p0_b1_r0_p2c112	frm2552:txtPg2Pt5Sch2TaxDue6	11109.00
+2552-2018	cell	cont_s1_p0_b1_r1_p2c108	frm2552:txtPg2Pt5Sch2Corp7	S1R7C3
+2552-2018	cell	cont_s1_p0_b1_r1_p2c109	frm2552:txtPg2Pt5Sch2NumShares7	S1R7C4
+2552-2018	cell	cont_s1_p0_b1_r1_p2c110	frm2552:txtPg2Pt5Sch2TaxBase7	11124.00
+2552-2018	cell	cont_s1_p0_b1_r1_p2c111	frm2552:txtPg2Pt5Sch2TaxRate7	S1R7C6
+2552-2018	cell	cont_s1_p0_b1_r1_p2c112	frm2552:txtPg2Pt5Sch2TaxDue7	11126.00
+2552-2018	cell	cont_s1_p0_b1_r2_p2c108	frm2552:txtPg2Pt5Sch2Corp8	S1R8C3
+2552-2018	cell	cont_s1_p0_b1_r2_p2c109	frm2552:txtPg2Pt5Sch2NumShares8	S1R8C4
+2552-2018	cell	cont_s1_p0_b1_r2_p2c110	frm2552:txtPg2Pt5Sch2TaxBase8	11141.00
+2552-2018	cell	cont_s1_p0_b1_r2_p2c111	frm2552:txtPg2Pt5Sch2TaxRate8	S1R8C6
+2552-2018	cell	cont_s1_p0_b1_r2_p2c112	frm2552:txtPg2Pt5Sch2TaxDue8	11143.00
+2552-2018	cell	cont_s2_p0_b0_r0_p2c144	frm2552:txtPg2Pt5Sch3Date6	01/07/2026
+2552-2018	cell	cont_s2_p0_b0_r0_p2c145	frm2552:txtPg2Pt5Sch3Seller6	S2R6C1
+2552-2018	cell	cont_s2_p0_b0_r0_p2c146	frm2552:txtPg2Pt5Sch3Buyer6	S2R6C2
+2552-2018	cell	cont_s2_p0_b0_r1_p2c144	frm2552:txtPg2Pt5Sch3Date7	01/08/2026
+2552-2018	cell	cont_s2_p0_b0_r1_p2c145	frm2552:txtPg2Pt5Sch3Seller7	S2R7C1
+2552-2018	cell	cont_s2_p0_b0_r1_p2c146	frm2552:txtPg2Pt5Sch3Buyer7	S2R7C2
+2552-2018	cell	cont_s2_p0_b0_r2_p2c144	frm2552:txtPg2Pt5Sch3Date8	01/09/2026
+2552-2018	cell	cont_s2_p0_b0_r2_p2c145	frm2552:txtPg2Pt5Sch3Seller8	S2R8C1
+2552-2018	cell	cont_s2_p0_b0_r2_p2c146	frm2552:txtPg2Pt5Sch3Buyer8	S2R8C2
+2552-2018	cell	cont_s2_p0_b1_r0_p2c169	frm2552:txtPg2Pt5Sch3Corp6	S2R6C3
+2552-2018	cell	cont_s2_p0_b1_r0_p2c170	frm2552:txtPg2Pt5Sch3NumShares6	S2R6C4
+2552-2018	cell	cont_s2_p0_b1_r0_p2c171	frm2552:txtPg2Pt5Sch3TaxBase6	12107.00
+2552-2018	cell	cont_s2_p0_b1_r0_p2c172	frm2552:txtPg2Pt5Sch3TaxRate6	S2R6C6
+2552-2018	cell	cont_s2_p0_b1_r0_p2c173	frm2552:txtPg2Pt5Sch3TaxDue6	12109.00
+2552-2018	cell	cont_s2_p0_b1_r1_p2c169	frm2552:txtPg2Pt5Sch3Corp7	S2R7C3
+2552-2018	cell	cont_s2_p0_b1_r1_p2c170	frm2552:txtPg2Pt5Sch3NumShares7	S2R7C4
+2552-2018	cell	cont_s2_p0_b1_r1_p2c171	frm2552:txtPg2Pt5Sch3TaxBase7	12124.00
+2552-2018	cell	cont_s2_p0_b1_r1_p2c172	frm2552:txtPg2Pt5Sch3TaxRate7	S2R7C6
+2552-2018	cell	cont_s2_p0_b1_r1_p2c173	frm2552:txtPg2Pt5Sch3TaxDue7	12126.00
+2552-2018	cell	cont_s2_p0_b1_r2_p2c169	frm2552:txtPg2Pt5Sch3Corp8	S2R8C3
+2552-2018	cell	cont_s2_p0_b1_r2_p2c170	frm2552:txtPg2Pt5Sch3NumShares8	S2R8C4
+2552-2018	cell	cont_s2_p0_b1_r2_p2c171	frm2552:txtPg2Pt5Sch3TaxBase8	12141.00
+2552-2018	cell	cont_s2_p0_b1_r2_p2c172	frm2552:txtPg2Pt5Sch3TaxRate8	S2R8C6
+2552-2018	cell	cont_s2_p0_b1_r2_p2c173	frm2552:txtPg2Pt5Sch3TaxDue8	12143.00
+2552-2018	cell	cont_s3_p0_b0_r0_p2c207	frm2552:txtPg2Pt6Date6	01/07/2026
+2552-2018	cell	cont_s3_p0_b0_r0_p2c208	frm2552:txtPg2Pt6Seller6	S3R6C1
+2552-2018	cell	cont_s3_p0_b0_r0_p2c209	frm2552:txtPg2Pt6Buyer6	S3R6C2
+2552-2018	cell	cont_s3_p0_b0_r0_p2c210	frm2552:txtPg2Pt6Corp6	S3R6C3
+2552-2018	cell	cont_s3_p0_b0_r0_p2c211	frm2552:txtPg2Pt6NumShares6	S3R6C4
+2552-2018	cell	cont_s3_p0_b0_r1_p2c207	frm2552:txtPg2Pt6Date7	01/08/2026
+2552-2018	cell	cont_s3_p0_b0_r1_p2c208	frm2552:txtPg2Pt6Seller7	S3R7C1
+2552-2018	cell	cont_s3_p0_b0_r1_p2c209	frm2552:txtPg2Pt6Buyer7	S3R7C2
+2552-2018	cell	cont_s3_p0_b0_r1_p2c210	frm2552:txtPg2Pt6Corp7	S3R7C3
+2552-2018	cell	cont_s3_p0_b0_r1_p2c211	frm2552:txtPg2Pt6NumShares7	S3R7C4
+2552-2018	cell	cont_s3_p0_b0_r2_p2c207	frm2552:txtPg2Pt6Date8	01/09/2026
+2552-2018	cell	cont_s3_p0_b0_r2_p2c208	frm2552:txtPg2Pt6Seller8	S3R8C1
+2552-2018	cell	cont_s3_p0_b0_r2_p2c209	frm2552:txtPg2Pt6Buyer8	S3R8C2
+2552-2018	cell	cont_s3_p0_b0_r2_p2c210	frm2552:txtPg2Pt6Corp8	S3R8C3
+2552-2018	cell	cont_s3_p0_b0_r2_p2c211	frm2552:txtPg2Pt6NumShares8	S3R8C4

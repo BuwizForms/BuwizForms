@@ -13,12 +13,11 @@ Buwiz Forms is an offline-first app to prepare, validate, print and file Philipp
 ```
 crates/bir-core          forms, validation, filing, the database
 crates/bir-sheet         native committed-sheet layout, canvas PageOps, raster, and PDF painter
-crates/bir-print         native PDF validation/stamping; frozen-HTML oracle helpers under `print-oracle`
+crates/bir-print         native PDF validation/stamping
 crates/bir-app-api       the API the screens call; native print coordination (native_print.rs)
-crates/bir-rules*        the validation-rules corpus tooling
 nsh/                     the app: TSX screens over a Rust crate. Read nsh/AGENTS.md before changing it.
-forms/, rules/           form definitions and the official form's rules, with evidence
-html-frozen/             reference HTML sheets for the `print-oracle` dev tool (not embedded in shipped builds)
+forms/, rules/           form definitions; notes on the official package 7.9.6.0 (rules/README.md)
+sheets/                  the printed forms, one JSON file each. docs/FORMS.md says how to correct one.
 agent-recipes/           gpui-agent recipes; agent-recipes/e2e/ holds the e2e suites
 scripts/                 setup, CI planning, the batch tool, the e2e runner; scripts/tests/ tests them
 docs/                    platform pages, CI (docs/CI.md), proof (docs/proof/E2E.md), versioning

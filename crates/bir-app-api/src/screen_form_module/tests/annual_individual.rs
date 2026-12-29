@@ -2368,7 +2368,7 @@ fn cited(message: &str) -> Vec<(Option<String>, String)> {
 /// 1701MS item 18's II012 is "Business Income-Graduated IT Rates"
 /// (BIR's 1701ms-2024 guide): in either column it puts the
 /// column on graduated rates, and the business tax files at those rates.
-/// Oracle: the 2023-onwards graduated table (guide.html Table 2) on
+/// Oracle: the 2023-onwards graduated table (rules/guides/1701ms-2024.txt, Table 2) on
 /// P600,000 sales with the 40% OSD: P360,000 taxable, 15% of the P110,000
 /// over P250,000 = P16,500.
 #[test]

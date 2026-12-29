@@ -12,7 +12,6 @@ The iOS app is the NSH app in `nsh/`, packaged by `nsh package --target ios`. De
 | Launch screen | `nsh/nsh.json` `ios.launchScreen` | The app's own background, light and dark, so launch shows no flash. |
 | Export compliance | `ios.infoPlist.ITSAppUsesNonExemptEncryption` | `false`, as the Mac App Store build says. `false` only while France is not in App Store availability and all cryptography is standard (AES, SHA-256, PBKDF2, SSH, TLS, HPKE); France needs a French encryption declaration, then `true` and Apple's code ([Apple's table](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption/)). |
 | Privacy manifest | `assets/ios/PrivacyInfo.xcprivacy`, copied to the bundle root | Required-reason APIs (UserDefaults, boot time, file timestamps) and the account's email and user id. Keep it in step with App Privacy in App Store Connect. |
-| Print fixes | `print-overrides/`, copied beside the executable | `bir-app-api` reads them there (`packaged.rs`); a debug run reads the checkout's. |
 
 The recipe also removes the updater's configuration (an iOS app does not update itself; the updater never starts on a
 phone), refuses a bundle whose `Info.plist` has the desktop agent's screen-capture text, and makes every file readable
@@ -47,7 +46,7 @@ A store package comes only from the pinned NSH, `NSH_PINNED_REF` in `.github/wor
 - the `../nsh` checkout beside this one must be at that commit;
 - otherwise `just ios-appstore` (and the Mac App Store package, `just app`) refuses to start.
 
-**Gmail Connect is left out unless `STORE_GMAIL=1`.** `just ios-appstore` and `just app` drop `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` right after reading `.env`, and check the finished app (`scripts/store_gmail.py check`): with the switch off it fails if the app holds a Google client id or secret, with it on it fails if the app lacks either. Connect asks Google for the restricted `https://mail.google.com/` scope; set the switch only once the Google Cloud project's consent screen is In production and verified for that scope (`features/ios-store/CUT-1.0.0.md`). Without it the app offers no Connect and says to use an app password.
+**No developer setting reaches the store build.** `just ios-appstore` and `just app` unset the developer, SFTP and mail settings right after reading `.env`, and check the finished app's `Info.plist` for them (`scripts/store_bundle.py check`).
 
 The shared `~/BuwizNsh/tools` is the everyday tool. It is not rebuilt for a store build, because other sessions use it. The pinned tool lives side by side in `~/BuwizNsh/store-tools`; its `nsh-ref` file names the commit it was built at. It is shared with the Google Play build (`just play-bundle`), so it is rebuilt only when the pin moves. Point `NSH_TOOLS` at it. Before a store build, compare the commit `$NSH_TOOLS/bin/nsh --version` prints with `kit_ref` in `nsh/kit-pins.toml`; any folder whose `bin/nsh` was built at that commit works as `NSH_TOOLS`.
 

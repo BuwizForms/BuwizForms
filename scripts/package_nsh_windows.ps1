@@ -4,7 +4,7 @@ param(
     [Parameter(Mandatory)] [string] $OutDir,
     [switch] $SmokeMsix,
     # The Microsoft Store's package alone: the .msix and SHA256SUMS-windows-store-x64.txt, never signed (the Store
-    # signs it). release.yml builds it in a job of its own, given the Google OAuth client only when STORE_GMAIL is 1.
+    # signs it). release.yml builds it in a job of its own.
     [switch] $MsixOnly,
     # The direct downloads alone (Setup.exe, the .msi, the updater ZIP): a release's .msix comes from the Store job.
     [switch] $NoMsix

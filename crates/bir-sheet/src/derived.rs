@@ -103,29 +103,6 @@ pub struct WriterRewriteData {
     pub rewrite: WriterRewrite,
 }
 
-/// Keys the official XML carries that the paper sheet has no box for, beyond
-/// the official writer's own `not_joined` (html-frozen is synced from
-/// upstream and never edited here): `(sheet, key, reason)`. The converter
-/// adds them to each sheet's `not_joined`, and bir-print's frozen writer
-/// reads them too.
-pub const NATIVE_NOT_JOINED: &[(&str, &str, &str)] = &[
-    (
-        "1701-2018",
-        "frm1701:txtLineBus",
-        "not on the paper form: the 1701 sheet has no line-of-business box",
-    ),
-    (
-        "1701-2018",
-        "frm1701:txtPg2I1BranchCode",
-        "branch code: the sheet preprints 0 0 0 0 0 beside the page 2 TIN comb",
-    ),
-    (
-        "1701a-2018",
-        "frm1701A:txtSpouseBranchCode",
-        "branch code: the sheet preprints 0 0 0 0 0 beside the spouse's TIN comb",
-    ),
-];
-
 /// Rates the form prints as text where a return may file another one:
 /// `(sheet, caption, writer key)`. The filed rate prints in the place and
 /// type of the caption; without one the form keeps its own text.

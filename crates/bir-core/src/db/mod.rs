@@ -26,11 +26,7 @@ pub use drafts::{
 };
 mod filings;
 pub use filings::{AccountFiling, FilingFeed};
-mod form_rule_state;
-pub use form_rule_state::{FormFinalCopy, FormRuleIdentity, FormRuleState, FormRuleStateError};
 mod forms_set;
-mod google_calendar;
-mod inbox_oauth;
 mod jobs;
 mod legacy_amendment;
 mod legacy_filed_returns;
@@ -56,7 +52,6 @@ mod submissions;
 pub(crate) mod taxpayers;
 #[cfg(test)]
 mod year_facts_tests;
-pub use inbox_oauth::{InboxOAuthPersistResult, InboxOAuthTokens};
 pub use legacy_filed_returns::{LegacyFiledReturn, LegacyFiledReturnSummary};
 pub use submissions::SubmissionSummary;
 pub use taxpayers::{BulkCopyReport, MissingFormPolicy, TemplateConflictPolicy};
@@ -65,15 +60,9 @@ use rusqlite::{Connection, ErrorCode, OpenFlags, params};
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-#[cfg(feature = "sqlcipher")]
-use tracing::info;
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-
-pub use google_calendar::{
-    CalendarEventLink, PostCommitRefreshStatus, PostCommitWrite, ProfileCalendarLink,
-};
 
 // =========================================================================
 // Data types
@@ -144,69 +133,9 @@ pub struct TaxDeadline {
 
 /// `security(1)` exit code for "the specified item could not be found".
 ///
-/// macOS-only: the `security` CLI, and the read-then-create dance this guards,
-/// exist only on that platform.
+/// macOS-only, like the `security` CLI.
 #[cfg(target_os = "macos")]
 const SECURITY_ERR_ITEM_NOT_FOUND: i32 = 44;
-
-/// Keychain service and account of the SQLCipher master key. Unchanged since
-/// the first release: existing installs find their key under these names.
-#[cfg(all(feature = "sqlcipher", target_os = "macos", not(test)))]
-const MASTER_KEY_SERVICE: &str = "com.ebir.rust";
-#[cfg(all(feature = "sqlcipher", target_os = "macos", not(test)))]
-const MASTER_KEY_ACCOUNT: &str = "sqlcipher_master_key";
-
-/// The database key of unit tests and of `EBIR_TEST_ENV` runs. Not a secret.
-#[cfg(feature = "sqlcipher")]
-const TEST_MASTER_KEY_HEX: &str =
-    "0000000000000000000000000000000000000000000000000000000000000000";
-
-/// Where the master key comes from, decided by the environment alone.
-#[cfg(feature = "sqlcipher")]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum MasterKeyPlan {
-    /// `EBIR_TEST_ENV`: the fixed test key, no OS call.
-    TestKey,
-    /// `BUWIZ_NO_KEYCHAIN=1` and no test env: an error, no OS call, no key.
-    KeychainOff,
-    /// Ask the OS credential store.
-    OsStore,
-}
-
-/// The plan the environment dictates now. The test key only under
-/// [`test_environment`] (`1`, `true`, `yes`, `on`): `EBIR_TEST_ENV=0`, `false`
-/// or empty is not a test run, and keying the real database with the public
-/// test key would fail to open it (`NotADatabase`), which
-/// [`Database::open_or_recreate`] refuses without renaming the file.
-#[cfg(feature = "sqlcipher")]
-fn master_key_plan_from_environment() -> MasterKeyPlan {
-    master_key_plan(test_environment(), crate::platform::keychain_disabled())
-}
-
-/// The plan [`Database::open_or_recreate`] uses for the wrong-file wording:
-/// the one that keyed the open. bir-core's own unit tests key every database
-/// with the test key whatever the environment (`get_or_create_master_key`
-/// under `cfg(test)`), so they judge it as a store key; the integration test
-/// (`tests/test_key_never_quarantines_test.rs`, the non-test library) covers
-/// this wiring.
-#[cfg(feature = "sqlcipher")]
-fn key_plan_for_error() -> MasterKeyPlan {
-    #[cfg(test)]
-    return MasterKeyPlan::OsStore;
-    #[cfg(not(test))]
-    return master_key_plan_from_environment();
-}
-
-#[cfg(feature = "sqlcipher")]
-fn master_key_plan(test_env: bool, keychain_off: bool) -> MasterKeyPlan {
-    if test_env {
-        MasterKeyPlan::TestKey
-    } else if keychain_off {
-        MasterKeyPlan::KeychainOff
-    } else {
-        MasterKeyPlan::OsStore
-    }
-}
 
 /// How long a connection waits for a lock before SQLite answers "busy".
 const BUSY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
@@ -301,41 +230,24 @@ pub fn database_file_kind(path: &Path) -> Result<DatabaseFileKind, DbError> {
     })
 }
 
-/// Refuse, before anything is keyed, renamed or created, a file this build
-/// cannot open: not plain SQLite in the plain build, plain SQLite in the
-/// SQLCipher build. The file is left exactly where and as it is.
+/// Refuse, before anything is renamed or created, a file this build cannot
+/// open: one that is not plain SQLite. The file is left exactly where and as it is.
 pub(crate) fn ensure_openable_file(path: &Path) -> Result<(), DbError> {
     match database_file_kind(path)? {
-        DatabaseFileKind::Other if !cfg!(feature = "sqlcipher") => {
-            Err(DbError::NotPlainSqlite(path.to_path_buf()))
-        }
-        DatabaseFileKind::PlainSqlite if cfg!(feature = "sqlcipher") => {
-            Err(DbError::NotEncrypted(path.to_path_buf()))
-        }
+        DatabaseFileKind::Other => Err(DbError::NotPlainSqlite(path.to_path_buf())),
         _ => Ok(()),
     }
 }
 
-/// The error for a file SQLite reports as "not a database" once opened.
-pub(crate) fn wrong_format_error(path: &Path) -> DbError {
-    if cfg!(feature = "sqlcipher") {
-        DbError::Encryption
-    } else {
-        DbError::NotPlainSqlite(path.to_path_buf())
-    }
-}
-
-/// Whether a failed keychain read means the master key is genuinely absent.
+/// Whether a failed keychain read means the item is genuinely absent.
 ///
-/// This single predicate is what stands between a first run and destroying an
-/// existing database. `security find-generic-password` fails for several
-/// reasons, and only one of them means "no key here":
+/// `security find-generic-password` fails for several reasons, and only one of
+/// them means "no such item":
 ///
-/// - exit 44 - the item is not in the keychain. First run; safe to create one.
+/// - exit 44 - the item is not in the keychain.
 /// - anything else - authorization denied, keychain locked, `securityd`
-///   unavailable, killed by a signal. A key may well exist and simply not be
-///   readable at this moment. Generating a replacement would overwrite it and
-///   leave the encrypted database unopenable forever.
+///   unavailable, killed by a signal. The item may well exist and simply not be
+///   readable at this moment.
 ///
 /// Defaults to `false` for `None` (terminated by a signal), because an unknown
 /// failure must never be read as "absent".
@@ -346,9 +258,9 @@ pub(crate) fn keychain_miss_is_genuine(exit_code: Option<i32>) -> bool {
 
 #[derive(thiserror::Error, Debug)]
 pub enum DbError {
-    // SQLite and the keychain CLI write their own error text, which can carry
+    // SQLite writes its own error text, which can carry
     // a TIN written as 13 solid digits; the general log masking keeps that
-    // shape as a timestamp. Their display text is TIN-aware masked wherever
+    // shape as a timestamp. Its display text is TIN-aware masked wherever
     // it surfaces, so a log call cannot leak it.
     #[error(
         "Database error: {}",
@@ -362,9 +274,7 @@ pub enum DbError {
     Keychain(#[from] keyring::Error),
     #[error("Serialization error: {0}")]
     Serialization(#[from] serde_json::Error),
-    #[error("Encryption key invalid or database corrupted")]
-    Encryption,
-    /// Plain-SQLite build: the file's header is not "SQLite format 3". It may
+    /// The file's header is not "SQLite format 3". It may
     /// be an encrypted database of the old app. It is never renamed.
     #[error(
         "The database file {} is not a plain SQLite database (it may be encrypted or damaged). \
@@ -372,24 +282,6 @@ pub enum DbError {
         .0.display()
     )]
     NotPlainSqlite(PathBuf),
-    /// SQLCipher build: the file has the plain SQLite header, so it is not
-    /// encrypted. It is never renamed.
-    #[error(
-        "The database file {} is not encrypted: it is a plain SQLite database. \
-         It was left in place under its own name.",
-        .0.display()
-    )]
-    NotEncrypted(PathBuf),
-    /// SQLCipher build, keyed with the public test key (`EBIR_TEST_ENV` is
-    /// on): the file does not open with it, which proves it was not made in
-    /// a test run. It is never renamed, recreated or deleted.
-    #[error(
-        "The database file {} does not open with the test key, so it was not made in a test run \
-         (EBIR_TEST_ENV is on). It was left in place under its own name. Name another database with \
-         BIR_DATABASE_PATH, or unset EBIR_TEST_ENV to open this one.",
-        .0.display()
-    )]
-    NotATestDatabase(PathBuf),
     /// A WAL checkpoint another connection kept from finishing: the main
     /// file alone does not hold every commit. The field is the detail for a
     /// log (how far it got); a page says its own sentence for this case.
@@ -398,11 +290,6 @@ pub enum DbError {
          database file ({0})."
     )]
     InUseElsewhere(String),
-    #[error(
-        "Keychain CLI error: {}",
-        crate::logging::redact_external_text_for_log(.0.as_str())
-    )]
-    KeychainCli(String),
     #[error("Zip error: {0}")]
     Zip(#[from] zip::result::ZipError),
     #[error("Other error: {0}")]
@@ -411,7 +298,7 @@ pub enum DbError {
     #[error("{}", crate::forms::queueable::AMENDED_RETURN_ALERT)]
     AmendedReturnRequired,
     #[error(
-        "live database {} is already open (painted bir or bir-headless). \
+        "live database {} is already open (painted bir or buwiz-forms-host). \
          Single live-DB owner: quit the other process. There is no protocol Op::Yield.",
         .0.display()
     )]
@@ -458,21 +345,13 @@ pub(crate) fn write_settings_in_transaction(
 
 pub struct Database {
     pub(crate) conn: Connection,
-    /// Sidecar exclusive lock for painted `bir` / `bir-headless serve`.
+    /// Sidecar exclusive lock for painted `bir` / `buwiz-forms-host serve`.
     /// `None` for ephemeral fixtures and `Database::open` test helpers.
     _owner_lock: Option<OwnerLock>,
-    /// The key [`Database::open`] read, kept so [`Database::open_reader`]
-    /// can key a second connection without reading the keychain again.
-    /// Every engine thread needs its own reader, so it stays until the writer
-    /// closes; zeroed on drop. Never logged: `Database` has no `Debug`.
-    /// In the plain build there is no key: the token only keeps the same rule.
-    reader_key: Option<ReaderKey>,
+    /// Opened with [`Database::open`], so [`Database::open_reader`] may open a
+    /// second connection to the same file.
+    may_open_reader: bool,
 }
-
-#[cfg(feature = "sqlcipher")]
-type ReaderKey = zeroize::Zeroizing<String>;
-#[cfg(not(feature = "sqlcipher"))]
-type ReaderKey = ();
 
 /// The schema version this build creates and can open: the `user_version` a
 /// new database reaches once every migration has run. A file whose version is
@@ -588,7 +467,7 @@ fn named_database() -> Option<PathBuf> {
 
 /// A database a caller named ([`set_database_path_override`] or `BIR_DATABASE_PATH`) that this process does
 /// **not** obey, because single-room mode is not allowed here (a release build outside a test environment). A host
-/// that would otherwise run on the live data instead (`bir-headless serve`) refuses with it.
+/// that would otherwise run on the live data instead (`buwiz-forms-host serve`) refuses with it.
 pub fn ignored_database_path() -> Option<PathBuf> {
     (!single_room_allowed()).then(named_database).flatten()
 }
@@ -742,7 +621,7 @@ pub fn room_device_dir(path: &Path) -> Option<PathBuf> {
     Some(rooms.parent()?.to_path_buf())
 }
 
-/// Live DB file painted `bir` and `bir-headless serve` open.
+/// Live DB file painted `bir` and `buwiz-forms-host serve` open.
 ///
 /// In order:
 /// - single-room mode ([`single_room_database`]): the file a debug or test
@@ -762,35 +641,15 @@ pub fn app_database_path() -> PathBuf {
     open_room_database().unwrap_or_else(default_database_path)
 }
 
-/// Create the parent directory and, in the SQLCipher build, copy a non-empty
-/// cwd `bir_data.db` when the target is missing (same bootstrap as painted
-/// `bir`). The plain (NSH) build never copies: a `bir_data.db` that happens
-/// to sit in the folder the app was started from is not its database.
+/// Create the parent directory. A `bir_data.db` that happens to sit in the
+/// folder the app was started from is not its database and is never copied.
 pub fn prepare_app_database_file(path: &Path) {
-    prepare_app_database_file_from(path, &std::env::current_dir().unwrap_or_default());
-}
-
-/// [`prepare_app_database_file`] with the folder the app was started from given.
-fn prepare_app_database_file_from(path: &Path, start_folder: &Path) {
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    #[cfg(feature = "sqlcipher")]
-    {
-        let legacy_db_path = start_folder.join("bir_data.db");
-        if !path.exists()
-            && legacy_db_path.exists()
-            && legacy_db_path.metadata().map(|m| m.len()).unwrap_or(0) > 0
-            && legacy_db_path != path
-        {
-            let _ = std::fs::copy(&legacy_db_path, path);
-        }
-    }
-    #[cfg(not(feature = "sqlcipher"))]
-    let _ = start_folder;
 }
 
-/// Sidecar lock next to the SQLCipher file (`bir_data.db.owner.lock`).
+/// Sidecar lock next to the database file (`bir_data.db.owner.lock`).
 pub fn live_owner_lock_path(db_path: &Path) -> PathBuf {
     let mut raw = db_path.as_os_str().to_os_string();
     raw.push(".owner.lock");
@@ -886,7 +745,7 @@ pub fn take_device_instance_lock(device_dir: &Path) -> Result<OwnerLock, DbError
     })
 }
 
-/// Exclusive non-blocking lock so painted `bir` and `bir-headless` cannot
+/// Exclusive non-blocking lock so painted `bir` and `buwiz-forms-host` cannot
 /// both own the live file. There is no protocol `Op::Yield`.
 ///
 /// While this process holds the lock with [`hold_owner_lock`], the held lock
@@ -1332,7 +1191,7 @@ fn reconcile_recovery_intent(database: &Path) -> Result<(), DbError> {
     Ok(())
 }
 
-/// Open the live SQLCipher database (keychain / file-fallback key), not an
+/// Open the live database, not an
 /// ephemeral in-memory fixture. Painted `bir` uses [`Database::open_or_recreate`].
 pub fn open_live_database() -> Result<(Database, PathBuf, Option<PathBuf>), DbError> {
     let path = app_database_path();
@@ -1379,13 +1238,13 @@ pub fn open_live_database() -> Result<(Database, PathBuf, Option<PathBuf>), DbEr
     Ok((db.with_owner_lock(lock), path, recovered))
 }
 
-/// Open the live SQLCipher file without quarantining. `bir-headless serve`
+/// Open the live file without quarantining. `buwiz-forms-host serve`
 /// must not recreate a taxpayer DB on a transient key/WAL error.
 pub fn open_serve_database() -> Result<(Database, PathBuf), DbError> {
     open_serve_database_at(&app_database_path())
 }
 
-/// [`open_serve_database`] on `path`, the file `bir-headless serve` chose.
+/// [`open_serve_database`] on `path`, the file `buwiz-forms-host serve` chose.
 pub fn open_serve_database_at(path: &Path) -> Result<(Database, PathBuf), DbError> {
     if recovery_notice_present(path) {
         return Err(DbError::Other(
@@ -1451,7 +1310,7 @@ impl Database {
         Ok(Self {
             conn,
             _owner_lock: None,
-            reader_key: None,
+            may_open_reader: false,
         })
     }
 
@@ -1483,34 +1342,10 @@ impl Database {
         self.conn.total_changes()
     }
 
-    /// Opens the database without ever renaming it. SQLCipher cannot tell a
-    /// wrong key from encrypted damage, so no error is treated as damage here.
-    /// The second tuple field is always `None` in this build.
-    ///
-    /// A file under the test key (`EBIR_TEST_ENV`) that it cannot open was not
-    /// made in a test run ([`DbError::NotATestDatabase`]); it is left in place.
-    #[cfg(feature = "sqlcipher")]
-    pub fn open_or_recreate<P: AsRef<Path>>(path: P) -> Result<(Self, Option<PathBuf>), DbError> {
-        // A wrong key and a damaged encrypted file are indistinguishable to SQLCipher.
-        // Because a wrong key must never cost the file, this build never renames one here.
-        let path = path.as_ref();
-        match Self::open(path) {
-            Ok(db) => Ok((db, None)),
-            Err(error)
-                if Self::unreadable_after_key_error(&error)
-                    && key_plan_for_error() == MasterKeyPlan::TestKey =>
-            {
-                Err(DbError::NotATestDatabase(path.to_path_buf()))
-            }
-            Err(error) => Err(error),
-        }
-    }
-
-    /// Opens the database. In the plain-SQLite build, only damage confirmed by
+    /// Opens the database. Only damage confirmed by
     /// two `SQLITE_NOTADB`/`SQLITE_CORRUPT` opens and a failed `PRAGMA quick_check`
     /// is moved aside with its WAL sidecars before a fresh database is created.
     /// Transient open failures and newer-schema files are errors and are never renamed.
-    #[cfg(not(feature = "sqlcipher"))]
     pub fn open_or_recreate<P: AsRef<Path>>(path: P) -> Result<(Self, Option<PathBuf>), DbError> {
         let path = path.as_ref();
         reconcile_recovery_intent(path)?;
@@ -1556,7 +1391,6 @@ impl Database {
         }
     }
 
-    #[cfg(not(feature = "sqlcipher"))]
     fn newer_schema_file(path: &Path) -> bool {
         let Ok(mut file) = File::open(path) else {
             return false;
@@ -1571,7 +1405,6 @@ impl Database {
             > migrations::CURRENT_MIGRATION_VERSION
     }
 
-    #[cfg(not(feature = "sqlcipher"))]
     fn damage_candidate(error: &DbError) -> bool {
         matches!(
             error,
@@ -1580,7 +1413,6 @@ impl Database {
         )
     }
 
-    #[cfg(not(feature = "sqlcipher"))]
     fn quick_check_failed(path: &Path) -> Result<bool, DbError> {
         let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         #[cfg(any(test, feature = "test-support"))]
@@ -1608,7 +1440,6 @@ impl Database {
 
     /// Put back a moved quarantine set when an ordinary rename/notice failure happens
     /// before the copy is durable. Crash-interrupted moves are reconciled instead.
-    #[cfg(not(feature = "sqlcipher"))]
     fn rollback_quarantine_move(path: &Path, backup_path: &Path) -> Result<(), DbError> {
         let mut failed = false;
         for suffix in ["-shm", "-wal"] {
@@ -1636,7 +1467,6 @@ impl Database {
     /// Move a confirmed-damaged plain database and its WAL sidecars aside, recording
     /// each durable step before taking it. An ordinary failure rolls back; the crash
     /// hook returns without rollback so the next open reconciles the real on-disk step.
-    #[cfg(not(feature = "sqlcipher"))]
     fn quarantine_database_file(path: &Path) -> Result<PathBuf, DbError> {
         let timestamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -1688,22 +1518,16 @@ impl Database {
         Ok(backup_path)
     }
 
-    /// Opens the database. With SQLCipher it is keyed from the OS keychain;
-    /// plain SQLite has no key. A file of the wrong kind is refused and left
-    /// in place (see [`ensure_openable_file`]).
+    /// Opens the database, plain SQLite. A file of another kind is refused and
+    /// left in place (see [`ensure_openable_file`]).
     pub fn open<P: AsRef<Path>>(path: P) -> Result<Self, DbError> {
         let path = path.as_ref();
-        #[cfg(not(feature = "sqlcipher"))]
         reconcile_recovery_intent(path)?;
         Self::open_after_recovery_check(path)
     }
 
     fn open_after_recovery_check(path: &Path) -> Result<Self, DbError> {
         ensure_openable_file(path)?;
-        // The key first: with no key (keychain switched off, store refused)
-        // nothing is created at `path`.
-        #[cfg_attr(not(feature = "sqlcipher"), allow(clippy::let_unit_value))]
-        let key_hex = Self::read_key()?;
         #[cfg(any(test, feature = "test-support"))]
         if RECOVERY_OPEN_FAILURES.with(|left| {
             let count = left.get();
@@ -1719,9 +1543,6 @@ impl Database {
         }
         let conn = Connection::open(path)?;
 
-        // Initialize SQLCipher transparent encryption (no-op without it)
-        Self::apply_key(&conn, &key_hex)?;
-
         // Improve concurrency and wait for locks instead of failing immediately (fixes UI freezes)
         conn.busy_timeout(BUSY_TIMEOUT)?;
         conn.execute_batch(
@@ -1729,14 +1550,13 @@ impl Database {
              PRAGMA synchronous = NORMAL;",
         )?;
 
-        // Verify the key by trying to read from sqlite_master
+        // Verify that this is a database by reading from sqlite_master
         {
             let mut check_stmt = conn.prepare("SELECT count(*) FROM sqlite_master")?;
             let _: i64 = check_stmt.query_row([], |r| r.get(0)).map_err(|e| {
                 if let rusqlite::Error::SqliteFailure(err, _) = &e {
-                    // Only treat it as an encryption error if it's explicitly NotADatabase
                     if err.code == ErrorCode::NotADatabase {
-                        return wrong_format_error(path);
+                        return DbError::NotPlainSqlite(path.to_path_buf());
                     }
                 }
                 DbError::Sqlite(e)
@@ -1765,7 +1585,7 @@ impl Database {
         Ok(Self {
             conn,
             _owner_lock: None,
-            reader_key: Some(key_hex),
+            may_open_reader: true,
         })
     }
 
@@ -1774,7 +1594,7 @@ impl Database {
     /// This is intentionally narrower than [`Self::open`]. It exists for read-only diagnostics
     /// and backup export, where a failed audit must never mutate or replace the source database.
     /// The returned connection cannot write to the main database, although SQLite may still
-    /// attach a separate output database for `sqlcipher_export`.
+    /// attach a separate output database.
     pub fn open_existing_read_only<P: AsRef<Path>>(path: P) -> Result<Self, DbError> {
         let path = path.as_ref();
         if !path.is_file() {
@@ -1786,7 +1606,6 @@ impl Database {
 
         ensure_openable_file(path)?;
         let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-        Self::unlock_existing(&conn)?;
         conn.busy_timeout(BUSY_TIMEOUT)?;
 
         let mut check_stmt = conn.prepare("SELECT count(*) FROM sqlite_master")?;
@@ -1795,7 +1614,7 @@ impl Database {
             .map_err(|error| {
                 if let rusqlite::Error::SqliteFailure(sqlite_error, _) = &error {
                     if sqlite_error.code == ErrorCode::NotADatabase {
-                        return wrong_format_error(path);
+                        return DbError::NotPlainSqlite(path.to_path_buf());
                     }
                 }
                 DbError::Sqlite(error)
@@ -1805,313 +1624,8 @@ impl Database {
         Ok(Self {
             conn,
             _owner_lock: None,
-            reader_key: None,
+            may_open_reader: false,
         })
-    }
-
-    #[cfg(feature = "sqlcipher")]
-    fn unreadable_after_key_error(err: &DbError) -> bool {
-        match err {
-            DbError::Encryption => true,
-            DbError::Sqlite(rusqlite::Error::SqliteFailure(sql_err, _)) => {
-                sql_err.code == ErrorCode::NotADatabase
-            }
-            _ => false,
-        }
-    }
-
-    /// The key [`Database::open`] keys with, kept afterwards so a reader can
-    /// be keyed with it later. Plain SQLite has no key.
-    #[cfg(feature = "sqlcipher")]
-    fn read_key() -> Result<ReaderKey, DbError> {
-        Ok(zeroize::Zeroizing::new(Self::get_or_create_master_key()?))
-    }
-
-    #[cfg(not(feature = "sqlcipher"))]
-    fn read_key() -> Result<ReaderKey, DbError> {
-        Ok(())
-    }
-
-    #[cfg(feature = "sqlcipher")]
-    fn apply_key(conn: &Connection, key_hex: &ReaderKey) -> Result<(), DbError> {
-        conn.execute_batch(&zeroize::Zeroizing::new(format!(
-            "PRAGMA key = \"x'{}'\";",
-            key_hex.as_str()
-        )))?;
-        Ok(())
-    }
-
-    #[cfg(not(feature = "sqlcipher"))]
-    fn apply_key(_conn: &Connection, _key: &ReaderKey) -> Result<(), DbError> {
-        Ok(())
-    }
-
-    /// Like [`Self::unlock`] for an existing database: the key must already
-    /// exist, and none is ever created.
-    #[cfg(feature = "sqlcipher")]
-    fn unlock_existing(conn: &Connection) -> Result<(), DbError> {
-        let key_hex = zeroize::Zeroizing::new(Self::get_existing_master_key()?);
-        conn.execute_batch(&zeroize::Zeroizing::new(format!(
-            "PRAGMA key = \"x'{}'\";",
-            key_hex.as_str()
-        )))?;
-        Ok(())
-    }
-
-    #[cfg(not(feature = "sqlcipher"))]
-    fn unlock_existing(_conn: &Connection) -> Result<(), DbError> {
-        Ok(())
-    }
-
-    /// The key the environment dictates without touching the OS: the fixed
-    /// test key under `EBIR_TEST_ENV`, an error when the keychain is switched
-    /// off (`BUWIZ_NO_KEYCHAIN=1`; a key is never generated), `None` when the
-    /// OS store decides.
-    #[cfg(all(feature = "sqlcipher", not(test)))]
-    fn master_key_from_environment() -> Result<Option<String>, DbError> {
-        match master_key_plan_from_environment() {
-            MasterKeyPlan::TestKey => Ok(Some(TEST_MASTER_KEY_HEX.to_string())),
-            MasterKeyPlan::KeychainOff => Err(DbError::KeychainCli(format!(
-                "The OS keychain is switched off ({}=1), so there is no database key. \
-                 Not looking one up and not generating one.",
-                crate::platform::NO_KEYCHAIN_ENV
-            ))),
-            MasterKeyPlan::OsStore => Ok(None),
-        }
-    }
-
-    #[cfg(feature = "sqlcipher")]
-    pub fn get_or_create_master_key() -> Result<String, DbError> {
-        #[cfg(test)]
-        return Ok(TEST_MASTER_KEY_HEX.to_string());
-
-        #[cfg(not(test))]
-        {
-            if let Some(key) = Self::master_key_from_environment()? {
-                return Ok(key);
-            }
-
-            // Platform dispatch: macOS uses Security.framework (off the main
-            // thread) with a `security` CLI fallback; Linux/Windows use the
-            // `keyring` crate directly.
-            #[cfg(target_os = "macos")]
-            return Self::get_or_create_master_key_macos();
-
-            #[cfg(all(not(target_os = "macos"), not(target_os = "android")))]
-            return Self::get_or_create_master_key_keyring();
-            #[cfg(target_os = "android")]
-            return Err(DbError::KeychainCli(
-                "The OS keychain is not available on Android".into(),
-            ));
-        }
-    }
-
-    #[cfg(feature = "sqlcipher")]
-    pub(crate) fn get_existing_master_key() -> Result<String, DbError> {
-        #[cfg(test)]
-        return Ok(TEST_MASTER_KEY_HEX.to_string());
-
-        #[cfg(not(test))]
-        {
-            if let Some(key) = Self::master_key_from_environment()? {
-                return Ok(key);
-            }
-
-            #[cfg(target_os = "macos")]
-            return Self::get_existing_master_key_macos();
-
-            #[cfg(all(not(target_os = "macos"), not(target_os = "android")))]
-            return Self::get_existing_master_key_keyring();
-            #[cfg(target_os = "android")]
-            return Err(DbError::KeychainCli(
-                "The OS keychain is not available on Android".into(),
-            ));
-        }
-    }
-
-    #[cfg(all(feature = "sqlcipher", target_os = "macos", not(test)))]
-    fn get_existing_master_key_macos() -> Result<String, DbError> {
-        crate::keychain::resolve_master_key(
-            &crate::keychain::NativeKeychain,
-            &crate::keychain::SecurityCli,
-            MASTER_KEY_SERVICE,
-            MASTER_KEY_ACCOUNT,
-            crate::keychain::KeyMode::ExistingOnly,
-            || unreachable!("ExistingOnly never generates a key"),
-        )
-        .map_err(DbError::KeychainCli)
-    }
-
-    #[cfg(all(
-        feature = "sqlcipher",
-        not(target_os = "macos"),
-        not(target_os = "android"),
-        not(test)
-    ))]
-    fn get_existing_master_key_keyring() -> Result<String, DbError> {
-        let keyring_error = match keyring::Entry::new("com.ebir.rust", "sqlcipher_master_key") {
-            Ok(entry) => match entry.get_password() {
-                Ok(hex_key) if hex_key.len() == 64 => return Ok(hex_key),
-                Ok(_) => "stored key has an invalid length".to_string(),
-                Err(error) => error.to_string(),
-            },
-            Err(error) => error.to_string(),
-        };
-
-        let key_path = crate::platform::data_dir().join("bir_key.txt");
-        if let Ok(hex_key) = std::fs::read_to_string(&key_path) {
-            if hex_key.len() == 64 {
-                return Ok(hex_key);
-            }
-        }
-
-        Err(DbError::Other(format!(
-            "Existing SQLCipher master key was not available: {keyring_error}"
-        )))
-    }
-
-    /// macOS: Security.framework in-process, falling back to the `security`
-    /// CLI that earlier releases used exclusively.
-    ///
-    /// Native first because the App Store sandbox may not let a child
-    /// `security` process reach the keychain, and an unreadable key means the
-    /// encrypted database cannot open. The CLI fallback keeps existing installs
-    /// working: their item was created by `security`, so its ACL trusts that
-    /// tool and a native read may be refused. See `crate::keychain` for the
-    /// lookup order and the rules that stop an existing key from ever being
-    /// overwritten or replaced by a freshly generated one.
-    ///
-    /// Native calls run on a helper thread with a timeout: earlier releases
-    /// observed `SecKeychainFindGenericPassword` deadlocking GPUI's main run
-    /// loop when called on it directly.
-    #[cfg(all(feature = "sqlcipher", target_os = "macos", not(test)))]
-    fn get_or_create_master_key_macos() -> Result<String, DbError> {
-        let hex_key = crate::keychain::resolve_master_key(
-            &crate::keychain::NativeKeychain,
-            &crate::keychain::SecurityCli,
-            MASTER_KEY_SERVICE,
-            MASTER_KEY_ACCOUNT,
-            crate::keychain::KeyMode::CreateIfMissing,
-            || {
-                info!("No master key in keychain; generating and storing one");
-                hex::encode(rand::random::<[u8; 32]>())
-            },
-        )
-        .map_err(DbError::KeychainCli)?;
-        info!("Loaded SQLCipher master key from keychain");
-        Ok(hex_key)
-    }
-
-    /// Linux/Windows: Use the `keyring` crate directly (no RunLoop deadlock risk).
-    ///
-    /// A valid `bir_key.txt` in the data dir wins: it only exists because an
-    /// earlier launch could not use the OS store, so it holds the key the
-    /// database was encrypted with. On a headless Linux box with no Secret
-    /// Service on D-Bus, `get_password` fails with `PlatformFailure`, which
-    /// routes to the file fallback instead of refusing to start.
-    #[cfg(all(
-        feature = "sqlcipher",
-        not(target_os = "macos"),
-        not(target_os = "android")
-    ))]
-    fn get_or_create_master_key_keyring() -> Result<String, DbError> {
-        use keyring::Entry;
-        use tracing::info;
-
-        if let Some(hex_key) = Self::read_fallback_key_file() {
-            info!("Loaded master key from fallback file");
-            return Ok(hex_key);
-        }
-
-        let entry = match Entry::new("com.ebir.rust", "sqlcipher_master_key") {
-            Ok(e) => e,
-            Err(e) => {
-                tracing::warn!("Failed to access OS keyring: {e}. Falling back to file-based key.");
-                return Self::get_or_create_master_key_file_fallback();
-            }
-        };
-
-        match classify_keyring_read(entry.get_password()) {
-            KeyringRead::Found(hex_key) => {
-                info!("Loaded existing master key from native keychain");
-                Ok(hex_key)
-            }
-            // Only NoEntry is a genuine miss: no key exists yet, so
-            // generating one is safe.
-            KeyringRead::Missing => {
-                info!("Generating new master key and storing in native keychain");
-                let key: [u8; 32] = rand::random();
-                let hex_key = hex::encode(key);
-                if let Err(e) = entry.set_password(&hex_key) {
-                    tracing::warn!(
-                        "Failed to save key to OS keyring: {e}. Falling back to file-based key."
-                    );
-                    return Self::get_or_create_master_key_file_fallback();
-                }
-                Ok(hex_key)
-            }
-            // The credential store itself is unreachable (e.g. no Secret
-            // Service on the session bus), so it cannot be holding a key we
-            // created: use the file-based key instead.
-            KeyringRead::Unavailable(e) => {
-                tracing::warn!("OS keyring unavailable: {e}. Falling back to file-based key.");
-                Self::get_or_create_master_key_file_fallback()
-            }
-            // Locked/denied or anything unexpected: the store may still hold
-            // a live key we failed to read. Generating a replacement would
-            // make the existing database permanently undecryptable - the
-            // same failure mode the macOS keychain path refuses to risk.
-            KeyringRead::Refuse(e) => Err(DbError::KeychainCli(format!(
-                "Could not read the existing SQLCipher master key: {e}. \
-                 Refusing to generate a replacement, because that would \
-                 make the database permanently unreadable. Fix keyring \
-                 access and retry."
-            ))),
-        }
-    }
-
-    #[cfg(all(feature = "sqlcipher", not(target_os = "macos")))]
-    fn read_fallback_key_file() -> Option<String> {
-        let key_path = crate::platform::data_dir().join("bir_key.txt");
-        match std::fs::read_to_string(key_path) {
-            Ok(hex_key) if hex_key.len() == 64 => Some(hex_key),
-            _ => None,
-        }
-    }
-
-    #[cfg(all(feature = "sqlcipher", not(target_os = "macos")))]
-    fn get_or_create_master_key_file_fallback() -> Result<String, DbError> {
-        use tracing::info;
-        let key_path = crate::platform::data_dir().join("bir_key.txt");
-
-        if key_path.exists() {
-            match std::fs::read_to_string(&key_path) {
-                Ok(hex_key) if hex_key.len() == 64 => {
-                    info!("Loaded master key from fallback file");
-                    return Ok(hex_key);
-                }
-                _ => {
-                    tracing::warn!("Fallback key file invalid or unreadable. Generating new key.");
-                }
-            }
-        }
-
-        info!("Generating new master key and storing in fallback file");
-        let key: [u8; 32] = rand::random();
-        let hex_key = hex::encode(key);
-        std::fs::write(&key_path, &hex_key)?;
-
-        // Try to secure the file on Linux by restricting permissions
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            if let Ok(mut perms) = std::fs::metadata(&key_path).map(|m| m.permissions()) {
-                perms.set_mode(0o600);
-                let _ = std::fs::set_permissions(&key_path, perms);
-            }
-        }
-
-        Ok(hex_key)
     }
 
     /// Checkpoint WAL without consuming self.
@@ -2145,8 +1659,6 @@ impl Database {
              DELETE FROM announcements;
              DELETE FROM bir_notices;
              DELETE FROM penalties_cache;
-             DELETE FROM profile_calendar_events;
-             DELETE FROM profile_calendar_links;
              DELETE FROM profiles;
              DELETE FROM submissions;
              DELETE FROM legacy_filed_returns;
@@ -2369,7 +1881,8 @@ impl Database {
             entries.push(serde_json::to_string(entry).map_err(|e| DbError::Other(e.to_string()))?);
         }
         self.set_setting("deadline_overrides", &format!("[{}]", entries.join(",")))?;
-        self.request_google_calendar_sync()
+        crate::background_cron::wake();
+        Ok(())
     }
 
     /// [`Self::damaged_deadline_overrides`], failing when the stored value is
@@ -2501,7 +2014,7 @@ impl Database {
         }
         tx.commit()?;
         if !appended.is_empty() {
-            let _ = self.request_google_calendar_sync();
+            crate::background_cron::wake();
         }
         Ok(appended.len())
     }
@@ -2601,10 +2114,7 @@ pub fn parse_2551q_period(period: &str) -> Option<(u16, u8)> {
 mod keychain_miss_tests {
     use super::{SECURITY_ERR_ITEM_NOT_FOUND, keychain_miss_is_genuine};
 
-    // This predicate decides whether the app may generate a new SQLCipher
-    // master key. Say yes when a key actually exists but is merely unreadable
-    // and the app overwrites it, making the encrypted database permanently
-    // unopenable. Every case below is a real failure mode of `security(1)`.
+    // Every case below is a real failure mode of `security(1)`.
 
     #[test]
     fn exit_44_is_the_only_genuine_miss() {
@@ -2614,7 +2124,7 @@ mod keychain_miss_tests {
 
     #[test]
     fn authorization_denied_is_not_a_miss() {
-        // The user dismissed or denied the keychain prompt. A key exists.
+        // The user dismissed or denied the keychain prompt. An item exists.
         assert!(!keychain_miss_is_genuine(Some(51)));
         assert!(!keychain_miss_is_genuine(Some(1)));
     }
@@ -2638,40 +2148,9 @@ mod keychain_miss_tests {
             }
             assert!(
                 !keychain_miss_is_genuine(Some(code)),
-                "exit {code} must not be treated as a missing key"
+                "exit {code} must not be treated as a missing item"
             );
         }
-    }
-}
-
-/// Outcome of reading the SQLCipher master key from the OS credential store.
-#[cfg(all(
-    feature = "sqlcipher",
-    not(target_os = "macos"),
-    not(target_os = "android")
-))]
-#[derive(Debug, PartialEq, Eq)]
-enum KeyringRead {
-    Found(String),
-    Missing,
-    Unavailable(String),
-    Refuse(String),
-}
-
-#[cfg(all(
-    feature = "sqlcipher",
-    not(target_os = "macos"),
-    not(target_os = "android")
-))]
-fn classify_keyring_read(result: Result<String, keyring::Error>) -> KeyringRead {
-    match result {
-        Ok(hex_key) => KeyringRead::Found(hex_key),
-        Err(keyring::Error::NoEntry) => KeyringRead::Missing,
-        // keyring maps D-Bus connection/service errors to PlatformFailure;
-        // a locked collection or dismissed prompt is NoStorageAccess and
-        // must not be treated as "no store".
-        Err(e @ keyring::Error::PlatformFailure(_)) => KeyringRead::Unavailable(e.to_string()),
-        Err(e) => KeyringRead::Refuse(e.to_string()),
     }
 }
 
@@ -2729,11 +2208,6 @@ mod tests {
         let text = super::DbError::from(error).to_string();
         assert!(!text.contains("1234567890000"), "{text}");
         assert!(text.contains("***-***-789-0000"), "{text}");
-
-        let cli = super::DbError::KeychainCli("exit 1: tin 1234567890000 unreadable".to_string());
-        let text = cli.to_string();
-        assert!(!text.contains("1234567890000"), "{text}");
-        assert!(text.contains("***-***-789-0000"), "{text}");
     }
 
     #[test]
@@ -2754,43 +2228,9 @@ mod tests {
         assert_ne!(db.data_version(), before_external.1);
     }
 
-    #[cfg(all(
-        feature = "sqlcipher",
-        not(target_os = "macos"),
-        not(target_os = "android")
-    ))]
-    #[test]
-    fn keyring_read_falls_back_only_when_store_is_unreachable() {
-        use super::{KeyringRead, classify_keyring_read};
-        let key = "ab".repeat(32);
-        assert_eq!(
-            classify_keyring_read(Ok(key.clone())),
-            KeyringRead::Found(key)
-        );
-        assert_eq!(
-            classify_keyring_read(Err(keyring::Error::NoEntry)),
-            KeyringRead::Missing
-        );
-        // No Secret Service on the bus surfaces as PlatformFailure.
-        let unreachable =
-            keyring::Error::PlatformFailure("org.freedesktop.DBus.Error.ServiceUnknown".into());
-        assert!(matches!(
-            classify_keyring_read(Err(unreachable)),
-            KeyringRead::Unavailable(_)
-        ));
-        // A locked collection may still hold the live key: never regenerate.
-        let locked = keyring::Error::NoStorageAccess("locked".into());
-        assert!(matches!(
-            classify_keyring_read(Err(locked)),
-            KeyringRead::Refuse(_)
-        ));
-    }
-
     use super::*;
     use crate::naming::Tin;
     use crate::profile::TaxpayerProfile;
-    #[cfg(feature = "sqlcipher")]
-    use std::io::Write;
     use tempfile::NamedTempFile;
 
     // A mock keyring can be tricky in CI, so we might encounter issues depending on the runner.
@@ -2824,7 +2264,6 @@ mod tests {
             registered_address: "QC".into(),
             is_archived: false,
             email_tracking_enabled: false,
-            email_auth_method: crate::profile::EmailAuthMethod::AppPassword,
             imap_email: None,
             imap_port: None,
             imap_host: None,
@@ -2833,8 +2272,6 @@ mod tests {
             imap_app_password_credential_id: None,
             imap_app_password_verified_key: None,
             imap_app_password_verified_at: None,
-            oauth_access_token: None,
-            oauth_refresh_token: None,
             profile_versions: vec![],
             compliance_source_mode: Default::default(),
             per_year_forms: Default::default(),
@@ -2882,40 +2319,6 @@ mod tests {
         db.delete_profile("010558054000").expect("Failed to delete");
         let list_after = db.list_profiles().expect("Failed to list");
         assert_eq!(list_after.len(), 0);
-    }
-
-    #[cfg(feature = "sqlcipher")]
-    #[test]
-    fn test_a_wrong_key_is_never_damage_and_never_quarantines() {
-        let _turn = crate::db::room_path_test_turn();
-        let db_file = NamedTempFile::new().unwrap();
-        let other_key = "11".repeat(32);
-        let connection = rusqlite::Connection::open(db_file.path()).unwrap();
-        connection
-            .execute_batch(&format!(
-                "PRAGMA key = \"x'{other_key}'\"; CREATE TABLE wrong_key_probe (id INTEGER);"
-            ))
-            .unwrap();
-        drop(connection);
-        let before = std::fs::read(db_file.path()).unwrap();
-
-        let error = match Database::open_or_recreate(db_file.path()) {
-            Ok(_) => panic!("a database under another key opened"),
-            Err(error) => error,
-        };
-        assert!(error.to_string().len() > 0);
-        assert_eq!(std::fs::read(db_file.path()).unwrap(), before);
-        assert_eq!(recovery_notice(db_file.path()).unwrap(), None);
-        assert!(
-            !db_file
-                .path()
-                .with_file_name(format!(
-                    "{}.corrupt-1",
-                    db_file.path().file_name().unwrap().to_string_lossy()
-                ))
-                .exists(),
-            "a wrong key never renames the database"
-        );
     }
 
     #[test]
@@ -3216,31 +2619,22 @@ mod tests {
         }
     }
 
-    /// The folder the app started in holds a non-empty `bir_data.db` and the
-    /// target does not exist yet. The SQLCipher build adopts that file (old
-    /// bootstrap, unchanged); the plain build never copies it.
+    /// The parent folder is made and nothing else: no database appears, and one
+    /// that exists is not touched.
     #[test]
-    fn a_database_in_the_start_folder_is_copied_only_by_the_sqlcipher_build() {
-        let start = tempfile::tempdir().expect("start folder");
-        std::fs::write(start.path().join("bir_data.db"), b"stray bytes").expect("stray file");
-        let target_folder = tempfile::tempdir().expect("target folder");
-        let target = target_folder.path().join("nested").join("bir_data.db");
+    fn preparing_the_database_file_only_makes_its_folder() {
+        let folder = tempfile::tempdir().expect("target folder");
+        let target = folder.path().join("nested").join("bir_data.db");
 
-        prepare_app_database_file_from(&target, start.path());
-
+        prepare_app_database_file(&target);
         assert!(
             target.parent().unwrap().is_dir(),
             "the parent folder is made"
         );
-        if cfg!(feature = "sqlcipher") {
-            assert_eq!(std::fs::read(&target).expect("copied"), b"stray bytes");
-        } else {
-            assert!(!target.exists(), "the plain build copied a stray file");
-        }
+        assert!(!target.exists(), "no database is made");
 
-        // A target that exists is never overwritten, in either build.
         std::fs::write(&target, b"mine").expect("target");
-        prepare_app_database_file_from(&target, start.path());
+        prepare_app_database_file(&target);
         assert_eq!(std::fs::read(&target).unwrap(), b"mine");
     }
 
@@ -3981,17 +3375,6 @@ mod tests {
         assert!(!missing.exists(), "classifying never creates a file");
     }
 
-    // ---------- SQLCipher build: the mirror guard ----------
-
-    #[cfg(feature = "sqlcipher")]
-    #[test]
-    fn the_master_key_plan_never_asks_the_os_while_the_keychain_is_off() {
-        assert_eq!(master_key_plan(true, true), MasterKeyPlan::TestKey);
-        assert_eq!(master_key_plan(true, false), MasterKeyPlan::TestKey);
-        assert_eq!(master_key_plan(false, true), MasterKeyPlan::KeychainOff);
-        assert_eq!(master_key_plan(false, false), MasterKeyPlan::OsStore);
-    }
-
     /// SQLite answers a TRUNCATE checkpoint that a reader holds back with a row
     /// (`busy = 1`), not an error, and `checkpoint` used to ignore the row: it
     /// said done while the latest commit was only in the log. Now it is an
@@ -4056,62 +3439,8 @@ mod tests {
         );
     }
 
-    /// The key plan reads `EBIR_TEST_ENV` as [`test_environment`] does: only an
-    /// "on" value is a test run. `0`, `false` or empty used to pick the public
-    /// test key (any value counted), and the real database, keyed with it, does
-    /// not open and is quarantined. The keychain stays off here, so the other
-    /// answer is `KeychainOff`: nothing reaches the OS.
-    #[cfg(feature = "sqlcipher")]
-    #[test]
-    fn the_master_key_plan_takes_the_test_key_only_in_a_test_environment() {
-        for (value, expected) in [
-            (None, MasterKeyPlan::KeychainOff),
-            (Some(""), MasterKeyPlan::KeychainOff),
-            (Some("0"), MasterKeyPlan::KeychainOff),
-            (Some("false"), MasterKeyPlan::KeychainOff),
-            (Some("1"), MasterKeyPlan::TestKey),
-            (Some("true"), MasterKeyPlan::TestKey),
-        ] {
-            crate::test_env::with_vars(
-                [
-                    ("EBIR_TEST_ENV", value),
-                    (crate::platform::NO_KEYCHAIN_ENV, Some("1")),
-                ],
-                || assert_eq!(master_key_plan_from_environment(), expected, "{value:?}"),
-            );
-        }
-    }
+    // ---------- plain SQLite: no key, no rename ----------
 
-    #[cfg(feature = "sqlcipher")]
-    #[test]
-    fn a_plain_sqlite_file_is_refused_as_not_encrypted_and_never_quarantined() {
-        let directory = tempfile::tempdir().expect("temporary directory");
-        let path = directory.path().join("bir_data.db");
-        write_plain_sqlite_file(&path);
-        let before = std::fs::read(&path).unwrap();
-
-        let open = Database::open(&path);
-        assert!(matches!(open, Err(DbError::NotEncrypted(_))), "open");
-        let recreate = Database::open_or_recreate(&path);
-        assert!(
-            matches!(recreate, Err(DbError::NotEncrypted(_))),
-            "open_or_recreate"
-        );
-        let read_only = Database::open_existing_read_only(&path);
-        assert!(
-            matches!(read_only, Err(DbError::NotEncrypted(_))),
-            "open_existing_read_only"
-        );
-        let message = DbError::NotEncrypted(path.clone()).to_string();
-        assert!(message.contains("not encrypted"), "{message}");
-
-        assert_eq!(std::fs::read(&path).unwrap(), before, "bytes untouched");
-        assert_eq!(entry_names(directory.path()), ["bir_data.db"]);
-    }
-
-    // ---------- plain build: no key, no rename ----------
-
-    #[cfg(not(feature = "sqlcipher"))]
     #[test]
     fn the_plain_build_opens_a_plain_file_without_a_key() {
         let directory = tempfile::tempdir().expect("temporary directory");
@@ -4140,7 +3469,6 @@ mod tests {
         assert_eq!(db.get_setting("probe").unwrap(), Some("plain".to_string()));
     }
 
-    #[cfg(not(feature = "sqlcipher"))]
     #[test]
     fn the_plain_build_starts_a_new_database_in_an_empty_file() {
         let file = NamedTempFile::new().expect("empty temporary file");
@@ -4148,7 +3476,6 @@ mod tests {
         db.set_setting("probe", "new").expect("write");
     }
 
-    #[cfg(not(feature = "sqlcipher"))]
     #[test]
     fn the_plain_build_refuses_a_file_that_is_not_plain_sqlite_and_leaves_it_alone() {
         let directory = tempfile::tempdir().expect("temporary directory");
@@ -4186,7 +3513,7 @@ mod tests {
         );
     }
 
-    #[cfg(all(unix, not(feature = "sqlcipher")))]
+    #[cfg(unix)]
     #[test]
     fn the_plain_build_keeps_its_database_in_the_nsh_data_folder() {
         let home = tempfile::tempdir().expect("temporary home");
@@ -4253,7 +3580,7 @@ mod tests {
     }
 }
 
-#[cfg(all(test, not(feature = "sqlcipher")))]
+#[cfg(test)]
 mod recovery_move_tests {
     use super::*;
     use std::io::{Seek, SeekFrom, Write};

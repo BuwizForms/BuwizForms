@@ -14,9 +14,19 @@
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-use bir_rules::serialization::BodyCodec;
 use regex::Regex;
 use thiserror::Error;
+
+/// How the body of one field div is written.
+///
+/// No variant is a default. In particular, the UTF-8 percent profile is
+/// available only for a contract that names it explicitly.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BodyCodec {
+    RawLiteral,
+    LegacyJavaScriptEscape,
+    Utf8PercentRfc3986Unreserved,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum BirXmlParseError {

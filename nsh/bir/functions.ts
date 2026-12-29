@@ -116,9 +116,6 @@ export const cloud_pin_reset_start = (...args: Parameters<typeof Host.cloud_pin_
 export const cloud_pin_reset_verify = (...args: Parameters<typeof Host.cloud_pin_reset_verify>): ReturnType<typeof Host.cloud_pin_reset_verify> =>
   Door.callAsync("cloud_pin_reset_verify", args) as unknown as ReturnType<typeof Host.cloud_pin_reset_verify>;
 
-export const connect_inbox_oauth = (...args: Parameters<typeof Host.connect_inbox_oauth>): ReturnType<typeof Host.connect_inbox_oauth> =>
-  Door.callAsync("connect_inbox_oauth", args) as unknown as ReturnType<typeof Host.connect_inbox_oauth>;
-
 export const copy_setup_from = (...args: Parameters<typeof Host.copy_setup_from>): ReturnType<typeof Host.copy_setup_from> =>
   Door.call("copy_setup_from", args) as ReturnType<typeof Host.copy_setup_from>;
 
@@ -160,9 +157,6 @@ export const delete_taxpayer = (...args: Parameters<typeof Host.delete_taxpayer>
 
 export const delete_verification_paper = (...args: Parameters<typeof Host.delete_verification_paper>): ReturnType<typeof Host.delete_verification_paper> =>
   Door.callAsync("delete_verification_paper", args) as unknown as ReturnType<typeof Host.delete_verification_paper>;
-
-export const disconnect_inbox_oauth = (...args: Parameters<typeof Host.disconnect_inbox_oauth>): ReturnType<typeof Host.disconnect_inbox_oauth> =>
-  Door.call("disconnect_inbox_oauth", args) as ReturnType<typeof Host.disconnect_inbox_oauth>;
 
 export const dismiss_update = (...args: Parameters<typeof Host.dismiss_update>): ReturnType<typeof Host.dismiss_update> =>
   Door.call("dismiss_update", args) as ReturnType<typeof Host.dismiss_update>;
@@ -654,7 +648,6 @@ export type {
   YearFactsView,
   TaxTypeChip,
   RdoOption,
-  InboxAuthMethod,
   InboxState,
   InboxCredentialsInput,
   InboxVerifyResult,
@@ -756,7 +749,6 @@ export const bir = {
   cloud_pin_reset_cancel,
   cloud_pin_reset_start,
   cloud_pin_reset_verify,
-  connect_inbox_oauth,
   copy_setup_from,
   create_branch,
   create_recovery_key,
@@ -771,7 +763,6 @@ export const bir = {
   delete_setup,
   delete_taxpayer,
   delete_verification_paper,
-  disconnect_inbox_oauth,
   dismiss_update,
   export_profile,
   fetch_account_confirmation,
@@ -958,7 +949,6 @@ export const WRAPPED: readonly { name: string; kind: "sync" | "async" }[] = [
   { name: "cloud_pin_reset_cancel", kind: "sync" },
   { name: "cloud_pin_reset_start", kind: "async" },
   { name: "cloud_pin_reset_verify", kind: "async" },
-  { name: "connect_inbox_oauth", kind: "async" },
   { name: "copy_setup_from", kind: "sync" },
   { name: "create_branch", kind: "sync" },
   { name: "create_recovery_key", kind: "sync" },
@@ -973,7 +963,6 @@ export const WRAPPED: readonly { name: string; kind: "sync" | "async" }[] = [
   { name: "delete_setup", kind: "sync" },
   { name: "delete_taxpayer", kind: "sync" },
   { name: "delete_verification_paper", kind: "async" },
-  { name: "disconnect_inbox_oauth", kind: "sync" },
   { name: "dismiss_update", kind: "sync" },
   { name: "export_profile", kind: "async" },
   { name: "fetch_account_confirmation", kind: "async" },

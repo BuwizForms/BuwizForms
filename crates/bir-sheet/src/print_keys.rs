@@ -17,8 +17,7 @@ fn is_text_only_caption(caption: &str) -> bool {
 }
 
 /// The printed writer keys of one loaded sheet, paired with whether their
-/// printed captions describe non-numeric text boxes. This carries forward
-/// `bir-print`'s RULES 7 contract without reading writer-cells HTML metadata.
+/// printed captions describe non-numeric text boxes.
 pub fn printed_writer_keys_for(data: &SheetData) -> BTreeMap<String, bool> {
     let mut keys = BTreeMap::new();
     for join in &data.writer_cells.joins {
@@ -57,8 +56,7 @@ pub fn printed_writer_keys_for(data: &SheetData) -> BTreeMap<String, bool> {
 }
 
 /// Every official writer key mapped to a printed text or money box on `slug`.
-/// An unknown or invalid committed slug answers an empty map, as the HTML
-/// metadata version did.
+/// An unknown or invalid committed slug answers an empty map.
 pub fn printed_writer_keys(slug: &str) -> BTreeMap<String, bool> {
     crate::embedded_sheet(slug)
         .map(|data| printed_writer_keys_for(&data))
@@ -69,62 +67,29 @@ pub fn printed_writer_keys(slug: &str) -> BTreeMap<String, bool> {
 mod tests {
     use super::*;
 
-    /// The keys that print only on a page carrying nothing but its header,
-    /// which the sheets leave out.
-    const HEADER_ONLY_PAGE_KEYS: [(&str, &str); 2] = [
-        ("1601eq-2019", "derived:tin_digits"),
-        ("1602q-2019", "frm1602Q:txtPage3Agent"),
-    ];
-
-    /// The keys of the boxes the frozen pages name no answer for or only draw
-    /// (`convert/drawn_boxes.rs`): the sheets alone print them.
-    const SHEET_ONLY_KEYS: [(&str, &str); 14] = [
-        ("1701ms-2024", "frm1701MS:authorizeRepresentative"),
-        ("1701ms-2024", "frm1701MS:printedName"),
-        ("1702mx-2018c", "derived:atc_description"),
-        ("1702rt-2018c", "derived:atc_description"),
-        ("2550m-2007", "derived:line:tax_relief_specify"),
-        ("2550m-2007", "derived:sched1_industry1"),
-        ("2550m-2007", "derived:sched1_industry2"),
-        ("2550m-2007", "derived:sched1_industry3"),
-        ("2550m-2007", "derived:sched1_industry4"),
-        ("2550m-2007", "txtAmountInputnotDirectSched5"),
-        ("2550m-2007", "txtInputTaxnotDirectSched4"),
-        ("2550q-2024", "frm2550qv2024:sched2AmountInputTax"),
-        ("2550q-2024", "frm2550qv2024:sched2TotalSales"),
-        ("2550q-2024", "frm2550qv2024:sched2VatExemptSale"),
-    ];
-
+    /// `tests/printed-keys.tsv`: each form, how many keys it prints a text or
+    /// an amount for, and those whose box holds words. After a change made on
+    /// purpose, run it once with `BIR_SHEET_PRINTED_KEYS_UPDATE=1` and read the
+    /// diff.
     #[test]
-    fn printed_writer_keys_match_the_html_metadata_contract() {
+    fn every_form_prints_its_listed_keys() {
+        let mut list = String::new();
         for slug in crate::embedded_slugs() {
-            let mut committed = printed_writer_keys(slug);
-            let mut html = bir_print::frozen_html::printed_writer_keys(slug);
-            for (_, key) in SHEET_ONLY_KEYS.iter().filter(|(s, _)| *s == slug) {
-                assert!(!html.contains_key(*key), "{slug}: the page names {key}");
-                assert!(committed.remove(*key).is_some(), "{slug}: {key} is stale");
-            }
-            for (_, key) in HEADER_ONLY_PAGE_KEYS.iter().filter(|(s, _)| *s == slug) {
-                assert!(html.remove(*key).is_some(), "{slug}: {key} is stale");
-            }
-            if committed != html {
-                let extra: Vec<_> = committed
-                    .keys()
-                    .filter(|key| !html.contains_key(*key))
-                    .collect();
-                let missing: Vec<_> = html
-                    .keys()
-                    .filter(|key| !committed.contains_key(*key))
-                    .collect();
-                let different: Vec<_> = committed
-                    .keys()
-                    .filter(|key| {
-                        html.get(*key)
-                            .is_some_and(|value| committed[*key] != *value)
-                    })
-                    .collect();
-                panic!("{slug}: extra={extra:?} missing={missing:?} different={different:?}");
-            }
+            let keys = printed_writer_keys(slug);
+            let words: Vec<&str> = (keys.iter())
+                .filter(|(_, words)| **words)
+                .map(|(key, _)| key.as_str())
+                .collect();
+            list.push_str(&format!("{slug}\t{}\t{}\n", keys.len(), words.join(" ")));
         }
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/printed-keys.tsv");
+        if std::env::var_os("BIR_SHEET_PRINTED_KEYS_UPDATE").is_some() {
+            std::fs::write(path, &list).unwrap();
+        }
+        let expected = std::fs::read_to_string(path).expect("tests/printed-keys.tsv");
+        for (printed, listed) in list.lines().zip(expected.lines()) {
+            assert_eq!(printed, listed);
+        }
+        assert_eq!(list.len(), expected.len(), "printed-keys.tsv lines");
     }
 }

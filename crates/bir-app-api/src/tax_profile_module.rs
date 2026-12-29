@@ -18,9 +18,7 @@ use bir_core::db::Database;
 use bir_core::forms::agent::AgentFormKind;
 use bir_core::forms::agent::carry;
 use bir_core::forms::registry::canonical_form_code;
-use bir_core::profile::{
-    EmailAuthMethod, IncomeTaxElection, TaxClassification, TaxpayerProfile, TaxpayerType,
-};
+use bir_core::profile::{IncomeTaxElection, TaxClassification, TaxpayerProfile, TaxpayerType};
 use bir_core::tax_profile::{
     BranchFacts, BranchField, BranchUpdate, FieldSetting, FormTemplate, NewBranch, NewTaxpayer,
     ResolvedBranch, TaxProfileError, TaxpayerUpdate, TaxpayerWithBranches, format_tin_root,
@@ -237,12 +235,10 @@ export interface RdoOption { code: string; description: string; }
 export function list_rdos(): RdoOption[];
 export function list_zip_codes(): string[];
 
-export type InboxAuthMethod = "AppPassword" | "GoogleOAuth";
 export interface InboxState {
     tin: string;
     /** Mailbox the poller keys on: imap_email, else the branch email. */
     inbox_email: string;
-    auth_method: InboxAuthMethod;
     tracking_enabled: boolean;
     /** The stored IMAP login, "" when the mailbox falls back to the branch email. */
     imap_login: string;
@@ -251,12 +247,6 @@ export interface InboxState {
     imap_port: number;
     /** An app password is stored — the secret itself never crosses the bridge. */
     has_app_password: boolean;
-    /** A usable Google refresh token exists on the profile or the inbox row. */
-    oauth_connected: boolean;
-    /** This build can start Google's sign-in for mail (a client id and secret exist); false: offer the app password only. */
-    google_available: boolean;
-    oauth_inbox_email: string | null;
-    oauth_updated_at: string | null;
     /** Tracking is on but this device has no verified credential for the stored app password. */
     verification_needed: boolean;
     /** Empty unless verification is needed; person-facing, with no mailbox address. */
@@ -318,10 +308,6 @@ export function inbox_state(tin: string): InboxState;
 /** Stores App Password credentials on the profile in this device's local database; tracking stays off until Verify succeeds. */
 export function set_inbox_app_password(tin: string, input: InboxCredentialsInput): InboxState;
 export function set_inbox_tracking(tin: string, enabled: boolean): InboxState;
-/** Clears the Google grant for this inbox across every profile sharing it. */
-export function disconnect_inbox_oauth(tin: string): InboxState;
-/** Runs the browser OAuth flow, then persists the grant to the shared inbox row. */
-export function connect_inbox_oauth(tin: string): Promise<InboxState>;
 /** Real IMAP login probe: success turns tracking on, failure turns it off. */
 export function test_inbox_connection(tin: string): Promise<InboxVerifyResult>;
 /** Runs the cron-side fetch→confirm poll for this inbox once, updating its job row. */
@@ -576,8 +562,6 @@ pub fn register(module: HostModule) -> HostModule {
         .function("inbox_state", inbox_state)
         .function("set_inbox_app_password", set_inbox_app_password)
         .function("set_inbox_tracking", set_inbox_tracking)
-        .function("disconnect_inbox_oauth", disconnect_inbox_oauth)
-        .async_function("connect_inbox_oauth", connect_inbox_oauth)
         .async_function("test_inbox_connection", test_inbox_connection)
         .async_function("check_inbox_now", check_inbox_now)
         .function("list_send_grants", list_send_grants)
@@ -2175,20 +2159,12 @@ fn load_inbox_profile(db: &Database, tin: &str) -> Result<TaxpayerProfile, HostE
 }
 
 /// Everything the UI needs to draw the inbox card — no secrets cross here:
-/// passwords and tokens are reported as booleans only.
+/// a stored password is reported as a boolean only.
 fn inbox_state_value(db: &Database, tin: &str) -> Result<HostValue, HostError> {
     let profile = load_inbox_profile(db, tin)?;
     let client_root = crate::client_session::client_scope(db)?;
     let client_session = client_root.is_some();
     let inbox = profile.inbox_email().to_string();
-    let tokens = if inbox.is_empty() {
-        None
-    } else {
-        db.inbox_oauth_tokens(&inbox)
-            .map_err(|error| HostError::new(error.to_string()))?
-    };
-    let oauth_connected = profile.has_usable_oauth_refresh()
-        || tokens.as_ref().is_some_and(|t| t.has_usable_refresh());
     // Waiting goes by each return's own state and send time (the inbox search's window), never the calendar year.
     let (still_pending, past_window, matching_tins) = if inbox.is_empty() {
         (false, false, Vec::new())
@@ -2227,7 +2203,6 @@ fn inbox_state_value(db: &Database, tin: &str) -> Result<HostValue, HostError> {
         (feed_job, feed_pending)
     };
     let verification_needed = profile.email_tracking_enabled
-        && profile.email_auth_method == EmailAuthMethod::AppPassword
         && profile
             .imap_app_password
             .as_deref()
@@ -2242,13 +2217,6 @@ fn inbox_state_value(db: &Database, tin: &str) -> Result<HostValue, HostError> {
     let state = HostObject::new()
         .field("tin", tin)
         .field("inbox_email", inbox.clone())
-        .field(
-            "auth_method",
-            match profile.email_auth_method {
-                EmailAuthMethod::AppPassword => "AppPassword",
-                EmailAuthMethod::GoogleOAuth => "GoogleOAuth",
-            },
-        )
         .field("tracking_enabled", profile.email_tracking_enabled)
         .field("verification_needed", verification_needed)
         .field(
@@ -2274,29 +2242,6 @@ fn inbox_state_value(db: &Database, tin: &str) -> Result<HostValue, HostError> {
                 .imap_app_password
                 .as_deref()
                 .is_some_and(|pw| !pw.trim().is_empty()),
-        )
-        .field("oauth_connected", oauth_connected)
-        .field(
-            "google_available",
-            bir_core::email::google_sign_in_available(),
-        )
-        .field(
-            "oauth_inbox_email",
-            tokens
-                .as_ref()
-                .map(|t| t.imap_user.clone())
-                .or(if oauth_connected {
-                    Some(inbox.clone())
-                } else {
-                    None
-                })
-                .map_or(HostValue::Null, HostValue::Str),
-        )
-        .field(
-            "oauth_updated_at",
-            tokens
-                .map(|t| t.updated_at.clone())
-                .map_or(HostValue::Null, HostValue::Str),
         )
         .field("still_pending", still_pending)
         .field("past_window", past_window)
@@ -2402,7 +2347,6 @@ fn set_inbox_app_password(arguments: &HostArguments) -> HostResult {
                 ));
             }
         }
-        profile.email_auth_method = EmailAuthMethod::AppPassword;
         profile.imap_email = Some(imap_email);
         profile.imap_host = imap_host;
         profile.imap_port = imap_port;
@@ -2412,11 +2356,8 @@ fn set_inbox_app_password(arguments: &HostArguments) -> HostResult {
         let inbox = profile.inbox_email().to_string();
         db.save_profile(profile)
             .map_err(|error| HostError::new(error.to_string()))?;
-        // Choosing app-password sign-in retires the inbox's Google grant, exactly like Disconnect.
-        db.disconnect_google_oauth_for_inbox(&inbox)
-            .map_err(|error| HostError::new(error.to_string()))?;
         // Profiles keep their own credentials. The poll orders the credentials already stored on
-        // the mailbox instead of copying this one onto a sibling, another host, or another method.
+        // the mailbox instead of copying this one onto a sibling or another host.
         // A return still waiting for the BIR's email is watched again through the new way in.
         bir_core::background_cron::reschedule_email_polls_for_inbox(db, &inbox);
         inbox_state_value(db, tin)
@@ -2439,29 +2380,8 @@ fn set_inbox_tracking(arguments: &HostArguments) -> HostResult {
     })
 }
 
-fn disconnect_inbox_oauth(arguments: &HostArguments) -> HostResult {
-    let tin = arguments.string(0)?;
-    with_database(|db| {
-        let profile = load_inbox_profile(db, tin)?;
-        let inbox = profile.inbox_email().to_string();
-        if inbox.trim().is_empty() {
-            return Err(HostError::new(
-                "No inbox email is set, so there is nothing to disconnect.",
-            ));
-        }
-        db.disconnect_google_oauth_for_inbox(&inbox)
-            .map_err(|error| HostError::new(error.to_string()))?;
-        // The grant fan-out re-saved every sibling; reload before toggling.
-        let mut profile = load_inbox_profile(db, tin)?;
-        profile.email_tracking_enabled = false;
-        db.save_profile(profile)
-            .map_err(|error| HostError::new(error.to_string()))?;
-        inbox_state_value(db, tin)
-    })
-}
-
 /// F4: a room thread's write runs only while the open room is still the one it started in.
-/// The captured Arc outlives the room it came from, so without this check B's consent would
+/// The captured Arc outlives the room it came from, so without this check B's check would
 /// write into A's room after a switch.
 fn refuse_if_room_changed(generation: Option<u64>) -> Result<(), HostError> {
     if let Some(captured) = generation
@@ -2477,92 +2397,12 @@ fn refuse_if_room_changed(generation: Option<u64>) -> Result<(), HostError> {
     Ok(())
 }
 
-/// Persist a grant returned by `start_oauth_flow` — split out so tests drive
-/// it with canned tokens (the browser leg cannot run headlessly).
-#[cfg(test)]
-fn persist_oauth_grant(
-    db: &std::sync::Arc<std::sync::Mutex<Database>>,
-    tin: &str,
-    email: &str,
-    access_token: &str,
-    refresh_token: &str,
-) -> HostResult {
-    persist_oauth_grant_for(db, tin, email, access_token, refresh_token, None)
-}
-
-fn persist_oauth_grant_for(
-    db: &std::sync::Arc<std::sync::Mutex<Database>>,
-    tin: &str,
-    email: &str,
-    access_token: &str,
-    refresh_token: &str,
-    generation: Option<u64>,
-) -> HostResult {
-    refuse_if_room_changed(generation)?;
-    let guard = lock_db(db)?;
-    refuse_if_room_changed(generation)?;
-    // A return still waiting for the BIR's email is watched again through the new grant, as after Verify.
-    bir_core::background_cron::persist_google_grant_and_resume_polls(
-        &guard,
-        email,
-        access_token,
-        refresh_token,
-        Some(tin),
-    )
-    .map_err(|error| HostError::new(error.to_string()))?;
-    inbox_state_value(&guard, tin)
-}
-
-fn connect_inbox_oauth_run(
-    tin: &str,
-    db: &std::sync::Arc<std::sync::Mutex<Database>>,
-    generation: Option<u64>,
-) -> HostResult {
-    // Blocking: browser consent + a loopback listener. Same error surface the
-    // legacy Profile Manager shows ("OAuth failed: ...").
-    let (email, access_token, refresh_token) = run_oauth_flow()?.map_err(|error| {
-        if error
-            .downcast_ref::<bir_core::email::BrowserNotOpened>()
-            .is_some()
-        {
-            HostError::new(error.to_string())
-        } else {
-            HostError::new(format!("OAuth failed: {error}"))
-        }
-    })?;
-    if refresh_token.trim().is_empty() {
-        return Err(HostError::new(
-            "Google did not return a refresh token. Re-authorize with consent so a new refresh token is issued.",
-        ));
-    }
-    persist_oauth_grant_for(db, tin, &email, &access_token, &refresh_token, generation)
-}
-
-/// The browser sign-in leg: bir-core's `start_oauth_flow`, answering
-/// `(email, access_token, refresh_token)`. Tests run only a fake installed
-/// on this thread through [`TEST_INBOX_OAUTH`]; without one the leg refuses,
-/// so no test opens a browser.
-fn run_oauth_flow() -> Result<Result<(String, String, String), anyhow::Error>, HostError> {
-    #[cfg(test)]
-    {
-        TEST_INBOX_OAUTH
-            .with(|slot| slot.borrow_mut().take())
-            .map(|fake| fake())
-            .ok_or_else(|| HostError::new("The Google sign-in is not available in tests."))
-    }
-    #[cfg(not(test))]
-    {
-        Ok(bir_core::email::start_oauth_flow())
-    }
-}
-
 /// Apply a `test_connection` verdict the way the legacy Email Settings tab
-/// does: success enables tracking (and fans a rotated access token out to the
-/// inbox), failure disables it.
+/// does: success enables tracking, a refused login disables it.
 fn apply_connection_result(
     db: &std::sync::Arc<std::sync::Mutex<Database>>,
     tin: &str,
-    result: Result<Option<String>, anyhow::Error>,
+    result: Result<(), anyhow::Error>,
     generation: Option<u64>,
     tested_key: Option<String>,
 ) -> HostResult {
@@ -2570,11 +2410,7 @@ fn apply_connection_result(
     let guard = lock_db(db)?;
     refuse_if_room_changed(generation)?;
     match result {
-        Ok(new_access_token) => {
-            if let Some(token) = new_access_token {
-                let inbox = load_inbox_profile(&guard, tin)?.inbox_email().to_string();
-                let _ = guard.update_inbox_oauth_access_token(&inbox, &token);
-            }
+        Ok(()) => {
             let mut profile = load_inbox_profile(&guard, tin)?;
             if let Some(key) = tested_key.as_deref()
                 && !profile.mark_imap_app_password_verified(key, chrono::Utc::now())
@@ -2593,7 +2429,12 @@ fn apply_connection_result(
             guard
                 .save_profile(profile)
                 .map_err(|error| HostError::new(error.to_string()))?;
-            let _ = guard.resolve_alert(Some(tin), "mailbox_verification_migration_required");
+            for notice in [
+                "mailbox_verification_migration_required",
+                "google_sign_in_removed",
+            ] {
+                let _ = guard.resolve_alert(Some(tin), notice);
+            }
             bir_core::background_cron::reschedule_email_polls_for_inbox(&guard, &inbox);
             Ok(HostObject::new()
                 .field("ok", true)
@@ -2612,7 +2453,6 @@ fn apply_connection_result(
                 )
             );
             let mut profile = load_inbox_profile(&guard, tin)?;
-            let app_password_login = profile.email_auth_method == EmailAuthMethod::AppPassword;
             let probe_kind = error
                 .downcast_ref::<bir_core::email::MailProbeError>()
                 .map(|probe| probe.kind());
@@ -2631,11 +2471,7 @@ fn apply_connection_result(
                 });
             let remedy = if probe_kind == Some(bir_core::email::MailProbeFailureKind::LoginRefused)
             {
-                if app_password_login {
-                    ". Type the app password."
-                } else {
-                    ". Reconnect the Google account."
-                }
+                ". Type the app password."
             } else {
                 ""
             };
@@ -2658,9 +2494,7 @@ fn test_inbox_connection_run(
         let mut profile = load_inbox_profile(&guard, tin)?;
         // A credential written before random verification ids existed gets one before its first
         // verification; otherwise success could never be tied to the tuple that was probed.
-        if profile.email_auth_method == EmailAuthMethod::AppPassword
-            && profile.imap_app_password_credential_key().is_none()
-        {
+        if profile.imap_app_password_credential_key().is_none() {
             let before = profile.imap_app_password_credential_id.clone();
             profile.ensure_imap_app_password_credential_key();
             if profile.imap_app_password_credential_id != before
@@ -2684,9 +2518,7 @@ fn test_inbox_connection_run(
 /// The IMAP login probe leg: bir-core's `test_connection`. Tests run only a
 /// fake installed on this thread through [`TEST_INBOX_CONNECTION`]; without
 /// one the leg refuses, so no test reaches a mail server.
-fn run_connection_test(
-    profile: &TaxpayerProfile,
-) -> Result<Result<Option<String>, anyhow::Error>, HostError> {
+fn run_connection_test(profile: &TaxpayerProfile) -> Result<Result<(), anyhow::Error>, HostError> {
     #[cfg(test)]
     {
         TEST_INBOX_CONNECTION
@@ -3028,12 +2860,7 @@ type TestFeedCheck =
 
 /// Fake IMAP login probe installed by tests — answers like `test_connection`.
 #[cfg(test)]
-type TestInboxConnection =
-    Box<dyn FnOnce(&TaxpayerProfile) -> Result<Option<String>, anyhow::Error>>;
-
-/// Fake browser sign-in installed by tests — answers like `start_oauth_flow`.
-#[cfg(test)]
-type TestInboxOAuth = Box<dyn FnOnce() -> Result<(String, String, String), anyhow::Error>>;
+type TestInboxConnection = Box<dyn FnOnce(&TaxpayerProfile) -> Result<(), anyhow::Error>>;
 
 #[cfg(test)]
 thread_local! {
@@ -3042,8 +2869,6 @@ thread_local! {
     static TEST_FEED_CHECK: std::cell::RefCell<Option<TestFeedCheck>> =
         const { std::cell::RefCell::new(None) };
     static TEST_INBOX_CONNECTION: std::cell::RefCell<Option<TestInboxConnection>> =
-        const { std::cell::RefCell::new(None) };
-    static TEST_INBOX_OAUTH: std::cell::RefCell<Option<TestInboxOAuth>> =
         const { std::cell::RefCell::new(None) };
 }
 
@@ -4394,7 +4219,7 @@ fn verification_qr_svg(arguments: &HostArguments) -> HostResult {
     )))
 }
 
-/// §A.4: a thread started for a room — the inbox OAuth, verify and check threads — returns its result
+/// §A.4: a thread started for a room — the inbox verify and check threads — returns its result
 /// only while the open room's generation is still the one it captured at spawn; after the room changed
 /// the result is dropped and logged, never written into the new room. `None` at spawn is single-room
 /// mode (no generations), and the guard does not apply. The account and email threads (`spawn_account`)
@@ -4425,31 +4250,6 @@ async fn finish_room_thread(
         ));
     }
     result
-}
-
-fn connect_inbox_oauth(
-    arguments: &HostArguments,
-) -> Result<impl std::future::Future<Output = HostResult> + Send + use<>, HostError> {
-    let tin = arguments.string(0)?.to_owned();
-    // X4/F4: the handle and the generation are one read of the slot; a switch between two reads
-    // would write this thread's result into the wrong room as "not stale".
-    let snap = crate::session::snapshot();
-    let slot_generation = snap.room.as_ref().map(|(_, generation, _, _)| *generation);
-    let (db, generation) = match crate::bir_module::thread_slot_handle()? {
-        Some(handle) => (handle, None),
-        None => match snap.room {
-            Some((handle, generation, _, _)) => (handle, Some(generation)),
-            None => (database_handle()?, slot_generation),
-        },
-    };
-    let (sender, receiver) = futures::channel::oneshot::channel::<HostResult>();
-    std::thread::Builder::new()
-        .name("inbox-oauth".into())
-        .spawn(move || {
-            let _ = sender.send(connect_inbox_oauth_run(&tin, &db, generation));
-        })
-        .map_err(|error| HostError::new(error.to_string()))?;
-    Ok(async move { finish_room_thread(generation, receiver, "OAuth thread failed").await })
 }
 
 fn test_inbox_connection(
@@ -5820,15 +5620,8 @@ mod tests {
         // The branch email is the default tracking mailbox.
         assert_eq!(state["tin"], HEAD);
         assert_eq!(state["inbox_email"], "office@example.com");
-        assert_eq!(state["auth_method"], "AppPassword");
         assert_eq!(state["tracking_enabled"], false);
         assert_eq!(state["has_app_password"], false);
-        assert_eq!(state["oauth_connected"], false);
-        // Whether Google is offered is the build's fact (a client id and secret), not the profile's.
-        assert_eq!(
-            state["google_available"],
-            bir_core::email::google_sign_in_available()
-        );
         assert_eq!(state["still_pending"], false);
         assert_eq!(state["matching_tins"], json!([HEAD]));
         assert_eq!(state["last_check_at"], Value::Null);
@@ -5848,7 +5641,6 @@ mod tests {
                 }),
             ],
         );
-        assert_eq!(state["auth_method"], "AppPassword");
         assert_eq!(state["inbox_email"], "receipts@example.com");
         assert_eq!(state["imap_host"], "imap.gmail.com");
         assert_eq!(state["imap_port"], 993);
@@ -5866,10 +5658,6 @@ mod tests {
                 Some("abcdefghijklmnop")
             );
             assert_eq!(profile.imap_host, None);
-            assert_eq!(
-                profile.email_auth_method,
-                bir_core::profile::EmailAuthMethod::AppPassword
-            );
             Ok(())
         })
         .unwrap();
@@ -5896,9 +5684,9 @@ mod tests {
     }
 
     /// #611: saving credentials on one profile never copies them onto a sibling. In particular a sibling
-    /// using another sign-in method or another IMAP server keeps exactly what it had.
+    /// using another IMAP server keeps exactly what it had.
     #[test]
-    fn set_inbox_app_password_clears_google_without_copying_credentials_to_a_sibling() {
+    fn set_inbox_app_password_copies_no_credential_to_a_sibling() {
         setup();
         ok(
             create_taxpayer,
@@ -5909,15 +5697,7 @@ mod tests {
             })],
         );
         with_database(|db| {
-            db.persist_google_oauth_for_inbox(
-                "receipts@example.com",
-                "access-old",
-                "refresh-old",
-                None,
-            )
-            .unwrap();
             let mut sibling = db.get_profile("00012345300000").unwrap().unwrap();
-            sibling.email_auth_method = bir_core::profile::EmailAuthMethod::GoogleOAuth;
             sibling.imap_host = Some("imap.sibling.test".to_string());
             sibling.imap_port = Some(995);
             db.save_profile(sibling).unwrap();
@@ -5931,18 +5711,9 @@ mod tests {
                 json!({"imap_email": "receipts@example.com", "imap_host": "imap.example.test", "imap_port": 993, "app_password": "fixture-password"}),
             ],
         );
-        assert_eq!(state["oauth_connected"], false);
+        assert_eq!(state["has_app_password"], true);
         with_database(|db| {
-            assert!(
-                db.inbox_oauth_tokens("receipts@example.com")
-                    .unwrap()
-                    .is_none()
-            );
             let profile = db.get_profile(HEAD).unwrap().unwrap();
-            assert_eq!(
-                profile.email_auth_method,
-                bir_core::profile::EmailAuthMethod::AppPassword
-            );
             assert_eq!(profile.imap_host.as_deref(), Some("imap.example.test"));
             assert_eq!(profile.imap_port, Some(993));
             assert_eq!(
@@ -5951,10 +5722,6 @@ mod tests {
             );
 
             let sibling = db.get_profile("00012345300000").unwrap().unwrap();
-            assert_eq!(
-                sibling.email_auth_method,
-                bir_core::profile::EmailAuthMethod::GoogleOAuth
-            );
             assert_eq!(sibling.imap_host.as_deref(), Some("imap.sibling.test"));
             assert_eq!(sibling.imap_port, Some(995));
             assert_eq!(sibling.imap_app_password, None);
@@ -6047,82 +5814,10 @@ mod tests {
     }
 
     #[test]
-    fn disconnect_inbox_oauth_clears_the_shared_grant_and_tracking() {
-        setup();
-        with_database(|db| {
-            db.persist_google_oauth_for_inbox(
-                "receipts@example.com",
-                "access-1",
-                "refresh-1",
-                Some(HEAD),
-            )
-            .unwrap();
-            Ok(())
-        })
-        .unwrap();
-        let state = ok(inbox_state, vec![json!(HEAD)]);
-        assert_eq!(state["oauth_connected"], true);
-        assert_eq!(state["tracking_enabled"], true);
-
-        let state = ok(disconnect_inbox_oauth, vec![json!(HEAD)]);
-        assert_eq!(state["oauth_connected"], false);
-        assert_eq!(state["tracking_enabled"], false);
-        with_database(|db| {
-            assert!(
-                db.inbox_oauth_tokens("receipts@example.com")
-                    .unwrap()
-                    .is_none()
-            );
-            let profile = db.get_profile(HEAD).unwrap().unwrap();
-            assert!(!profile.has_usable_oauth_refresh());
-            Ok(())
-        })
-        .unwrap();
-    }
-
-    #[test]
-    fn disconnect_inbox_oauth_refuses_when_no_inbox_is_set() {
-        setup();
-        ok(
-            create_taxpayer,
-            vec![json!({
-                "tin_root": "987-654-321", "name": "No Mail Corp", "taxpayer_type": "Corporation",
-                "head_office": {"rdo_code": "040", "registered_address": "a", "zip_code": "1600",
-                                "phone": "1", "email": ""}
-            })],
-        );
-        let refused = call(disconnect_inbox_oauth, vec![json!("98765432100000")]);
-        assert_eq!(
-            refused.unwrap_err(),
-            "No inbox email is set, so there is nothing to disconnect."
-        );
-    }
-
-    #[test]
-    fn persist_oauth_grant_marks_connected_and_stays_secret_free() {
-        setup();
-        let db = database_handle().unwrap();
-        let state = to_json(
-            &persist_oauth_grant(&db, HEAD, "receipts@example.com", "access-x", "refresh-x")
-                .unwrap(),
-        );
-        assert_eq!(state["oauth_connected"], true);
-        assert_eq!(state["auth_method"], "GoogleOAuth");
-        assert_eq!(state["tracking_enabled"], true);
-        assert_eq!(state["oauth_inbox_email"], "receipts@example.com");
-        let raw = serde_json::to_string(&state).unwrap();
-        assert!(!raw.contains("access-x") && !raw.contains("refresh-x"));
-
-        // An empty refresh fails closed — the inbox must not look connected.
-        let refused = persist_oauth_grant(&db, HEAD, "receipts@example.com", "access-y", "  ");
-        assert!(refused.unwrap_err().message().contains("refresh token"));
-    }
-
-    #[test]
     fn apply_connection_result_enables_tracking_and_a_network_failure_changes_nothing() {
         setup();
         let db = database_handle().unwrap();
-        let success = to_json(&apply_connection_result(&db, HEAD, Ok(None), None, None).unwrap());
+        let success = to_json(&apply_connection_result(&db, HEAD, Ok(()), None, None).unwrap());
         assert_eq!(success["ok"], true);
         assert_eq!(success["state"]["tracking_enabled"], true);
 
@@ -6686,7 +6381,7 @@ mod tests {
         .unwrap();
     }
 
-    /// #504 review: a check whose error leaves nothing pending (a Google grant this build cannot renew) ends the job,
+    /// #504 review: a check whose error leaves nothing pending (an address with no profile) ends the job,
     /// as the scheduler does, instead of queueing another try.
     #[test]
     fn check_inbox_now_archives_the_job_when_nothing_is_left_pending() {
@@ -6708,7 +6403,7 @@ mod tests {
                 (
                     false,
                     false,
-                    Some(bir_core::email::GOOGLE_NOT_IN_THIS_VERSION.to_string()),
+                    Some("No profile found matching the inbox".to_string()),
                 )
             }));
         });
@@ -6850,7 +6545,7 @@ mod tests {
         TEST_INBOX_CONNECTION.with(|slot| {
             *slot.borrow_mut() = Some(Box::new(|profile| {
                 assert_eq!(profile.imap_host.as_deref(), Some("imap.example.test"));
-                Ok(None)
+                Ok(())
             }));
         });
         with_database(|db| {
@@ -6905,7 +6600,7 @@ mod tests {
                     Ok(())
                 })
                 .unwrap();
-                Ok(None)
+                Ok(())
             }));
         });
         let db = database_handle().unwrap();
@@ -6922,69 +6617,6 @@ mod tests {
             Ok(())
         })
         .unwrap();
-    }
-
-    /// The browser sign-in refuses without a fake on its thread, through the
-    /// registered verb and on this one, and nothing is connected. A fake
-    /// installed on this thread answers in its place.
-    #[test]
-    fn connect_inbox_oauth_refuses_to_open_a_browser_without_a_fake() {
-        setup();
-        let refused = "The Google sign-in is not available in tests.";
-        assert_eq!(
-            call_async_verb("connect_inbox_oauth", HEAD).unwrap_err(),
-            refused
-        );
-        let db = database_handle().unwrap();
-        assert_eq!(
-            connect_inbox_oauth_run(HEAD, &db, None)
-                .unwrap_err()
-                .message(),
-            refused
-        );
-        assert_eq!(ok(inbox_state, vec![json!(HEAD)])["oauth_connected"], false);
-
-        TEST_INBOX_OAUTH.with(|slot| {
-            *slot.borrow_mut() = Some(Box::new(|| {
-                Ok((
-                    "receipts@example.com".to_string(),
-                    "access-z".to_string(),
-                    "refresh-z".to_string(),
-                ))
-            }));
-        });
-        let state = to_json(&connect_inbox_oauth_run(HEAD, &db, None).unwrap());
-        assert_eq!(state["oauth_connected"], true);
-        assert_eq!(state["oauth_inbox_email"], "receipts@example.com");
-    }
-
-    /// The browser-open failure keeps its own plain sentence through the host error surface, rather than becoming a
-    /// generic OAuth failure. Other OAuth failures keep the legacy prefix.
-    #[test]
-    fn connect_inbox_oauth_browser_failure_stays_plain_and_other_failures_keep_the_prefix() {
-        setup();
-        let db = database_handle().unwrap();
-        TEST_INBOX_OAUTH.with(|slot| {
-            *slot.borrow_mut() = Some(Box::new(|| {
-                Err(anyhow::Error::new(bir_core::email::BrowserNotOpened))
-            }));
-        });
-        assert_eq!(
-            connect_inbox_oauth_run(HEAD, &db, None)
-                .unwrap_err()
-                .message(),
-            bir_core::email::BROWSER_NOT_OPENED_MESSAGE
-        );
-
-        TEST_INBOX_OAUTH.with(|slot| {
-            *slot.borrow_mut() = Some(Box::new(|| Err(anyhow::anyhow!("callback refused"))));
-        });
-        assert_eq!(
-            connect_inbox_oauth_run(HEAD, &db, None)
-                .unwrap_err()
-                .message(),
-            "OAuth failed: callback refused"
-        );
     }
 
     // ---------- year facts (interface I-1) ----------
@@ -7411,6 +7043,23 @@ mod tests {
             Some("filer@example.test".into())
         }
         fn session_ended(&self) {}
+    }
+
+    /// Waits at most twenty seconds for the drain to end: the account has seen a
+    /// write before its answer is kept here, and the row leaves the outbox last.
+    fn outbox_empties() -> bool {
+        (0..200).any(|_| {
+            let empty = with_database(|db| {
+                Ok(bir_core::account_details::outbox_list(db.connection())
+                    .unwrap()
+                    .is_empty())
+            })
+            .unwrap();
+            if !empty {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            empty
+        })
     }
 
     /// The in-repo mock account on a runtime of its own, its rows linking to
@@ -7966,13 +7615,8 @@ mod tests {
                 puts = mock.details_puts();
             }
             assert_eq!(puts, 1, "the drain writes the edit to the account");
+            assert!(outbox_empties(), "the answered write leaves the outbox");
             with_database(|db| {
-                assert!(
-                    bir_core::account_details::outbox_list(db.connection())
-                        .unwrap()
-                        .is_empty(),
-                    "the answered write leaves the outbox"
-                );
                 let memory =
                     bir_core::account_details::memory_read(db.connection(), "12345678800000")
                         .unwrap()
@@ -8032,15 +7676,9 @@ mod tests {
                     puts = mock.details_puts();
                 }
                 assert!(puts > 0, "the blank write drains");
-                let settled = puts;
-                std::thread::sleep(std::time::Duration::from_millis(500));
+                assert!(outbox_empties(), "the answered write leaves the outbox");
+                let settled = mock.details_puts();
                 with_database(|db| {
-                    assert!(
-                        bir_core::account_details::outbox_list(db.connection())
-                            .unwrap()
-                            .is_empty(),
-                        "the answered write leaves the outbox"
-                    );
                     let memory = bir_core::account_details::memory_read(db.connection(), branch)
                         .unwrap()
                         .unwrap();
@@ -8108,14 +7746,9 @@ mod tests {
                 puts = mock.details_puts();
             }
             assert!(puts > 0, "the blank write drains");
-            let settled = puts;
-            std::thread::sleep(std::time::Duration::from_millis(500));
+            assert!(outbox_empties(), "the answered write leaves the outbox");
+            let settled = mock.details_puts();
             with_database(|db| {
-                assert!(
-                    bir_core::account_details::outbox_list(db.connection())
-                        .unwrap()
-                        .is_empty()
-                );
                 let memory = bir_core::account_details::memory_read(db.connection(), branch)
                     .unwrap()
                     .unwrap();
@@ -8181,14 +7814,8 @@ mod tests {
                 puts = mock.details_puts();
             }
             assert!(puts > 0, "the refused write drains with its fallback");
-            std::thread::sleep(std::time::Duration::from_millis(500));
+            assert!(outbox_empties(), "the answered write leaves the outbox");
             with_database(|db| {
-                assert!(
-                    bir_core::account_details::outbox_list(db.connection())
-                        .unwrap()
-                        .is_empty(),
-                    "the answered write leaves the outbox"
-                );
                 let memory =
                     bir_core::account_details::memory_read(db.connection(), "12345678800000")
                         .unwrap()
@@ -8310,20 +7937,8 @@ mod tests {
                 puts = mock.details_puts();
             }
             assert!(puts > puts_before, "the carried write drains its fallback");
-            for _ in 0..100 {
-                let done =
-                    with_database(|db| Ok(ad::outbox_list(db.connection()).unwrap().is_empty()))
-                        .unwrap();
-                if done {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(100));
-            }
+            assert!(outbox_empties(), "the answered retry leaves the outbox");
             with_database(|db| {
-                assert!(
-                    ad::outbox_list(db.connection()).unwrap().is_empty(),
-                    "the answered retry leaves the outbox"
-                );
                 let memory = ad::memory_read(db.connection(), "12345678800000")
                     .unwrap()
                     .unwrap();
@@ -8374,7 +7989,6 @@ mod tests {
     #[test]
     fn a_newer_edit_survives_the_bad_field_answer_of_the_write_it_interrupted() {
         let _turn = crate::session::test_turn();
-        use bir_core::account_details as ad;
         use bir_core::mock_account::TinState;
         setup();
         against_the_account(|mock| {
@@ -8419,23 +8033,7 @@ mod tests {
             );
             // The refusal arrives, the rewrite runs, the retry drains. Wait
             // for the outbox to empty.
-            for _ in 0..200 {
-                let done =
-                    with_database(|db| Ok(ad::outbox_list(db.connection()).unwrap().is_empty()))
-                        .unwrap();
-                if done {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(100));
-            }
-            with_database(|db| {
-                assert!(
-                    ad::outbox_list(db.connection()).unwrap().is_empty(),
-                    "the writes drain"
-                );
-                Ok(())
-            })
-            .unwrap();
+            assert!(outbox_empties(), "the writes drain");
             // The server end state proves the rewrite kept the newer edit:
             // the email the person typed during the flight is what the
             // account now holds. The ZIP the server refused is the fallback
@@ -8595,28 +8193,8 @@ mod tests {
                 puts >= 2,
                 "the conflicted write must retry after the merge (puts {puts})"
             );
-            let mut drained = false;
-            for _ in 0..100 {
-                with_database(|db| {
-                    drained = bir_core::account_details::outbox_list(db.connection())
-                        .unwrap()
-                        .is_empty();
-                    Ok(())
-                })
-                .unwrap();
-                if drained {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(100));
-            }
-            assert!(drained, "the retried write reaches the account");
+            assert!(outbox_empties(), "the retried write reaches the account");
             with_database(|db| {
-                assert!(
-                    bir_core::account_details::outbox_list(db.connection())
-                        .unwrap()
-                        .is_empty(),
-                    "the retried write reaches the account"
-                );
                 let memory =
                     bir_core::account_details::memory_read(db.connection(), "12345678800000")
                         .unwrap()
@@ -8678,21 +8256,7 @@ mod tests {
                 puts >= 2,
                 "the conflicted rename must be rebased and retried (puts {puts})"
             );
-            let mut drained = false;
-            for _ in 0..100 {
-                with_database(|db| {
-                    drained = bir_core::account_details::outbox_list(db.connection())
-                        .unwrap()
-                        .is_empty();
-                    Ok(())
-                })
-                .unwrap();
-                if drained {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(100));
-            }
-            assert!(drained, "the rebased rename reaches the account");
+            assert!(outbox_empties(), "the rebased rename reaches the account");
             let rows = mock.tins_of("filer@example.test");
             let row = rows
                 .iter()
@@ -9857,10 +9421,10 @@ mod tests {
         );
     }
 
-    /// F4: the write itself is refused after the room changed — B's completed consent never lands
-    /// in A's room, even though the thread still holds A's Arc.
+    /// F4: the write itself is refused after the room changed — a finished mailbox check never lands
+    /// in the room it did not start in, even though the thread still holds that room's Arc.
     #[test]
-    fn oauth_grant_is_not_written_after_the_room_changed() {
+    fn a_mailbox_check_is_not_written_after_the_room_changed() {
         if crate::test_isolation::isolate() {
             return;
         }
@@ -9875,7 +9439,7 @@ mod tests {
             "https://api.buwiz.test".into(),
         )
         .unwrap();
-        // The room changes (a sign-out and a sign-in) while the consent is still open in the browser.
+        // The room changes (a sign-out and a sign-in) while the check still waits for the mail server.
         crate::session::close(crate::session::Reason::SignOut);
         let (_other, _second) = crate::session::open_legacy_in_place_for_test(
             &layout,
@@ -9883,36 +9447,19 @@ mod tests {
             "https://api.buwiz.test".into(),
         )
         .unwrap();
-        let written = persist_oauth_grant_for(
-            &handle,
-            HEAD,
-            "receipts@example.com",
-            "access-x",
-            "refresh-x",
-            Some(first),
-        );
+        let written = apply_connection_result(&handle, HEAD, Ok(()), Some(first), None);
         assert!(
             matches!(&written, Err(error) if error.message().contains("the room changed")),
-            "the grant write was not refused after the room changed"
+            "the check's write was not refused after the room changed"
         );
-        {
-            let guard = bir_core::lock_timing::lock(&handle).unwrap();
-            assert!(
-                guard
-                    .inbox_oauth_tokens("receipts@example.com")
-                    .unwrap()
-                    .is_none(),
-                "B's grant was written into A's room after the switch"
-            );
-        }
         crate::session::close(crate::session::Reason::SignOut);
         bir_core::platform::set_device_dir_override(None);
     }
 
-    /// §A.8: an OAuth (or verify, or check) thread's result is dropped after the room changed — never
+    /// §A.8: a verify (or check) thread's result is dropped after the room changed — never
     /// written into the new room — and passes through while the room is still the thread's own.
     #[test]
-    fn oauth_result_dropped_after_the_room_changed() {
+    fn a_thread_result_is_dropped_after_the_room_changed() {
         // The room slot and its generation are process-wide: without the turn any other test's
         // open or close moves the generation under this one, and the pass-through arm drops a
         // result that was never stale — the flake the suites saw.
@@ -9959,91 +9506,6 @@ mod tests {
                 "the result was written after the room changed"
             );
         });
-        crate::session::close(crate::session::Reason::SignOut);
-        bir_core::platform::set_device_dir_override(None);
-    }
-
-    /// #527 box 24: the verb's real workhorse captured its room generation before the browser
-    /// flow. When that room closes before the callback answers, the grant is refused and nothing
-    /// is written; the same write under the room's current generation is the positive control.
-    #[test]
-    fn a_late_oauth_bind_after_the_room_closed_is_refused() {
-        let _turn = crate::open_room::room_test_turn();
-        let folder = tempfile::tempdir().unwrap();
-        bir_core::platform::set_device_dir_override(Some(folder.path().to_path_buf()));
-        let layout = bir_core::rooms::Layout::at(folder.path().to_path_buf());
-        std::fs::create_dir_all(layout.device_dir()).unwrap();
-        let (first_db, first_generation) = crate::session::open_legacy_in_place_for_test(
-            &layout,
-            "user-a".into(),
-            "https://api.buwiz.test".into(),
-        )
-        .unwrap();
-        ok(
-            create_taxpayer,
-            vec![json!({
-                "tin_root": "123-456-788",
-                "name": "Example Trading Corp",
-                "taxpayer_type": "Corporation",
-                "head_office": {"rdo_code": "040", "registered_address": "1 Example Street, Pasig"}
-            })],
-        );
-        crate::session::close(crate::session::Reason::SignOut);
-        let (_second_db, second_generation) = crate::session::open_legacy_in_place_for_test(
-            &layout,
-            "user-a".into(),
-            "https://api.buwiz.test".into(),
-        )
-        .unwrap();
-        assert_ne!(first_generation, second_generation);
-
-        TEST_INBOX_OAUTH.with(|slot| {
-            *slot.borrow_mut() = Some(Box::new(|| {
-                Ok((
-                    "receipts@example.com".to_string(),
-                    "access-token".to_string(),
-                    "refresh-token".to_string(),
-                ))
-            }));
-        });
-        let refused = connect_inbox_oauth_run(HEAD, &first_db, Some(first_generation))
-            .expect_err("the late bind wrote after its room closed");
-        assert!(
-            refused.message().contains("room changed"),
-            "{}",
-            refused.message()
-        );
-        {
-            let guard = first_db.lock().unwrap();
-            assert!(
-                guard
-                    .inbox_oauth_tokens("receipts@example.com")
-                    .unwrap()
-                    .is_none(),
-                "the late bind left a mail grant behind"
-            );
-        }
-        TEST_INBOX_OAUTH.with(|slot| {
-            *slot.borrow_mut() = Some(Box::new(|| {
-                Ok((
-                    "receipts@example.com".to_string(),
-                    "access-token".to_string(),
-                    "refresh-token".to_string(),
-                ))
-            }));
-        });
-        connect_inbox_oauth_run(HEAD, &first_db, Some(second_generation))
-            .expect("the positive control binds in the open room");
-        {
-            let guard = first_db.lock().unwrap();
-            assert!(
-                guard
-                    .inbox_oauth_tokens("receipts@example.com")
-                    .unwrap()
-                    .is_some(),
-                "the positive control wrote no grant"
-            );
-        }
         crate::session::close(crate::session::Reason::SignOut);
         bir_core::platform::set_device_dir_override(None);
     }

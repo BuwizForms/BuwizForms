@@ -65,11 +65,9 @@ fn check_0605_sample(stem: &str, plaintext: &str, official_encrypt_sha256: &str)
     let encrypted = compress_and_encrypt(plaintext.as_bytes(), BIR_IAF_PASSPHRASE)
         .expect("sample payload must encrypt");
     let dir = samples_dir();
-    let plain_path = dir.join(format!("{stem}.plain.xml"));
     let iaf_path = dir.join(format!("{stem}.iaf.xml"));
     let updating = std::env::var_os("UPDATE_SAMPLE_PAYLOADS").is_some();
     if updating {
-        std::fs::write(&plain_path, plaintext).unwrap();
         std::fs::write(&iaf_path, &encrypted).unwrap();
     }
     let official =
@@ -89,7 +87,6 @@ fn check_0605_sample(stem: &str, plaintext: &str, official_encrypt_sha256: &str)
     if updating {
         return;
     }
-    assert_eq!(std::fs::read_to_string(&plain_path).unwrap(), plaintext);
     assert_eq!(std::fs::read(&iaf_path).unwrap(), encrypted);
 }
 

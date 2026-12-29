@@ -1418,7 +1418,8 @@ fn form_1702q_schedule_4_shows_birs_internal_total_read_only() {
     let layout = bir_core::official_xml::layout("1702q-v2018c").unwrap();
     let upload = bir_core::official_xml::write(layout, &map).unwrap();
     assert!(upload.contains("<div>resultOtherSpecify=0.00resultOtherSpecify=</div>"));
-    let sample = include_str!("../../../../bir-core/tests/sample-payloads/1702Q-2025Q2.plain.xml");
+    let sample =
+        include_str!("../../../../bir-core/tests/sample-payloads/1702Q-2025Q2.official.xml");
     assert!(sample.contains("<div>resultOtherSpecify=0.00resultOtherSpecify=</div>"));
     assert!(!printed(C, &before["draft"]).contains_key(key));
 }

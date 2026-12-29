@@ -715,18 +715,32 @@ pub(crate) struct RelaySession {
 
 /// Make the relay ready, before the queue claims the return. Everything here
 /// talks to Buwiz only, so a failure is never a failed try of the return: it
-/// is held ([`TransportError::RelayHeld`]) and goes again later.
+/// is held ([`TransportError::RelayHeld`]) and goes again later, unless Buwiz
+/// refused with a code: then it goes back to Draft with the server's sentence.
 pub(crate) async fn open() -> Result<RelaySession, TransportError> {
     let submitter = submitter()?;
     signed_in_to(&submitter.config().server_url)?;
-    submitter
-        .ready()
-        .await
-        .map_err(|error| TransportError::RelayHeld {
-            wait_until: error.wait_until(),
-            reason: error.to_string(),
-        })?;
+    submitter.ready().await.map_err(not_ready)?;
     Ok(RelaySession { submitter })
+}
+
+/// [`open`]'s answer to a relay that is not ready. Pure.
+fn not_ready(error: bir_submit::ClientError) -> TransportError {
+    if error.is_refusal() {
+        return refused(&error.to_string());
+    }
+    TransportError::RelayHeld {
+        wait_until: error.wait_until(),
+        reason: error.to_string(),
+    }
+}
+
+/// The server's sentence and code, masked and cut for the return's note.
+fn refused(reason: &str) -> TransportError {
+    TransportError::Refused(TinRefusal::capped(
+        &crate::logging::redact_external_text_for_note(reason),
+        REFUSAL_CHARS,
+    ))
 }
 
 impl RelaySession {
@@ -886,7 +900,8 @@ pub(crate) fn settlement(settled: bir_submit::Settled) -> Settlement {
 /// - A receipt: sent. `simulated` when the server did not send to the BIR
 ///   (its `dry_run` or `lab` mode).
 /// - Not sent with a reason no retry can change (a TIN refusal, a file that
-///   does not match its name): refused, back to Draft with that reason.
+///   does not match its name, any refusal with a code of the server): refused,
+///   back to Draft with that reason.
 /// - Not sent otherwise, or a counted failure of the BIR's way in: a failed
 ///   try, retried later.
 /// - Not a try: held.
@@ -935,12 +950,8 @@ pub fn dry_run_result_fixture_report() -> StoreReport {
 /// [`send_outcome`] of a send that ended without a receipt.
 fn send_failure(error: SendError) -> TransportError {
     match error {
-        SendError::NotSent(reason) if is_final_reason(&reason) => {
-            TransportError::Refused(TinRefusal::capped(
-                &crate::logging::redact_external_text_for_note(&reason),
-                REFUSAL_CHARS,
-            ))
-        }
+        SendError::Refused(reason) => refused(&reason),
+        SendError::NotSent(reason) if is_final_reason(&reason) => refused(&reason),
         SendError::NotSent(reason) | SendError::Counted { reason, .. } => {
             TransportError::RelayFailed(reason)
         }
@@ -1409,6 +1420,28 @@ mod tests {
             );
             assert_eq!(error.no_receipt(), NoReceipt::Refused, "{code}");
         }
+    }
+
+    #[test]
+    fn a_refusal_with_a_code_this_app_does_not_know_goes_back_to_draft() {
+        let sentence = "This form is closed for this year. (form_closed)";
+        let server = |status, code: &str| bir_submit::ClientError::Server {
+            status,
+            code: code.into(),
+            message: "This form is closed for this year.".into(),
+            retry_after: None,
+            named: true,
+        };
+        for error in [
+            send_outcome(Err(SendError::Refused(sentence.into()))).unwrap_err(),
+            not_ready(server(403, "form_closed")),
+        ] {
+            assert!(matches!(&error, TransportError::Refused(kept) if kept == sentence));
+            assert_eq!(error.no_receipt(), NoReceipt::Refused);
+            assert_eq!(error.before_claim(), NoReceipt::Refused);
+        }
+        let held = not_ready(server(500, "form_closed"));
+        assert_eq!(held.before_claim(), NoReceipt::Held { until: None });
     }
 
     #[test]

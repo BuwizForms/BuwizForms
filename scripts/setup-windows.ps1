@@ -5,7 +5,7 @@
 .DESCRIPTION
     Idempotent -  safe to re-run; installed pieces are skipped. Installs:
       * Chocolatey (if missing)
-      * OpenSSL (required by libsqlite3-sys bundled-sqlcipher)
+      * OpenSSL (headers and libraries, found through OPENSSL_DIR)
       * just (task runner), Strawberry Perl + NASM (required by vendored
         openssl-src builds), PowerShell 7 (justfile windows-shell is pwsh)
       * Inno Setup and Python (Windows packaging)
@@ -155,7 +155,7 @@ if (-not (Test-Path "$cargoBin\cargo.exe") -and -not (Get-Command cargo -ErrorAc
     Write-Step "Rust already installed -  skipping"
 }
 
-# 5. OPENSSL_DIR / OPENSSL_LIB_DIR (libsqlite3-sys bundled-sqlcipher fails without them)
+# 5. OPENSSL_DIR / OPENSSL_LIB_DIR
 $opensslDir = $null
 foreach ($candidate in 'C:\Program Files\OpenSSL-Win64', 'C:\Program Files\OpenSSL') {
     if (Test-Path "$candidate\include") { $opensslDir = $candidate; break }

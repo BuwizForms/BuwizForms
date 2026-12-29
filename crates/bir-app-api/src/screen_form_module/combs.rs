@@ -30,7 +30,7 @@
 //!     starts within its boxes, the run kept at its end, or cuts a word
 //!     longer than the line at its last box; the lines put end to end are
 //!     what was typed. The print (rules page question 4, decided
-//!     2026-10-17, in bir-print's fill): within the boxes the lines fill
+//!     2026-10-17, in bir-sheet's fill): within the boxes the lines fill
 //!     them; past them the whole text prints as plain type across the
 //!     lines, shrunk until it fits. The print maps are not changed.
 
@@ -571,7 +571,7 @@ mod tests {
 
     /// The migration is exact: for every form, the serialized committed-sheet
     /// metadata is byte-for-byte the serialized metadata the page consumed
-    /// from `forms/print-cells.json` plus bir-print's runtime joins.
+    /// from `forms/print-cells.json` plus the sheets' own joins.
     #[test]
     fn committed_sheet_cells_match_the_legacy_metadata_for_every_form() {
         let legacy = legacy_print_cells();

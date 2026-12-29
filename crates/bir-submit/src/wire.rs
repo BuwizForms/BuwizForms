@@ -254,6 +254,14 @@ pub fn is_limit_code(code: &str) -> bool {
     LIMIT_CODES.contains(&code)
 }
 
+/// The refusals a new try mends by itself: it asks for a new ticket.
+pub const NEW_TRY_CODES: [&str; 4] = [
+    "ticket_used",
+    "ticket_expired",
+    "ticket_invalid",
+    "ticket_mismatch",
+];
+
 /// The code with which Buwiz says the sealed return does not match its
 /// ticket. Final, like a TIN refusal: the return goes back to Draft.
 pub const RETURN_MISMATCH: &str = "return_mismatch";

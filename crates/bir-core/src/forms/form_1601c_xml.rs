@@ -856,7 +856,6 @@ mod tests {
             birth_date: None,
             is_archived: false,
             email_tracking_enabled: false,
-            email_auth_method: Default::default(),
             imap_email: None,
             imap_port: None,
             imap_host: None,
@@ -865,8 +864,6 @@ mod tests {
             imap_app_password_credential_id: None,
             imap_app_password_verified_key: None,
             imap_app_password_verified_at: None,
-            oauth_access_token: None,
-            oauth_refresh_token: None,
             profile_versions: vec![],
             compliance_source_mode: Default::default(),
             per_year_forms: Default::default(),
@@ -1270,7 +1267,7 @@ frm1601c:txtLineBus
         assert_eq!(
             crate::bir_xml::parse_bir_xml_with_codec_checked(
                 &draft.to_bir_xml_payload(),
-                bir_rules::serialization::BodyCodec::Utf8PercentRfc3986Unreserved,
+                crate::bir_xml::BodyCodec::Utf8PercentRfc3986Unreserved,
             )
             .expect("generated replay must pass the checked UTF-8 parser"),
             source_fields

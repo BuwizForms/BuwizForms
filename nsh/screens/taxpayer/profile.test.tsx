@@ -164,6 +164,40 @@ test("desktop: a branch follows the head office until switched off, and its code
   expect(app.texts()).toContain("081");
 });
 
+const merged = (dropped: string, kept: string) => ({ kind: "merge", dropped, kept, reason: null });
+const NOTICES = {
+  "00000": {
+    phone: merged("0281110000", "0282220000"),
+    email: merged("typed@example.com", "kept@example.com"),
+    zip_code: { kind: "refused", dropped: null, kept: null, reason: "Type a ZIP code of 4 digits." },
+  },
+  "00001": { phone: merged("0321110000", "0322220000"), email: merged("cebu-typed@example.com", "cebu-kept@example.com") },
+};
+
+test("desktop: Use what you typed answers its own notice only, and the other notices stay", async () => {
+  const app = await desk({ detailsNotices: NOTICES });
+  await app.waitFor("id:tp-account-merge-phone");
+  await app.press("id:tp-account-merge-use-mine-phone");
+  await app.waitFor("id:tp-account-merge-phone", { state: "gone" });
+  expect(app.shows("id:tp-account-merge-email")).toBe(true);
+  expect(app.shows("id:tp-account-merge-use-mine-email")).toBe(true);
+  expect(app.shows("id:tp-account-refused-zip_code")).toBe(true);
+  expect(app.texts().filter((t) => t.startsWith("details "))).toEqual(["details put back 00012345300000 phone"]);
+});
+
+test("desktop: after a change of branch the notice buttons write to the branch that is shown", async () => {
+  const app = await desk({ branch: true, detailsNotices: NOTICES });
+  await app.waitFor("text:Your account kept Phone as 0282220000. You typed 0281110000.");
+  await app.press("id:context-pill");
+  await app.press("id:panel-branch-00001");
+  await app.waitFor("text:Your account kept Phone as 0322220000. You typed 0321110000.");
+  await app.press("id:tp-account-merge-use-mine-phone");
+  await app.waitFor("id:tp-account-merge-phone", { state: "gone" });
+  await app.press("id:tp-account-notice-dismiss");
+  await app.waitFor("id:tp-account-merge-email", { state: "gone" });
+  expect(app.texts().filter((t) => t.startsWith("details "))).toEqual(["details put back 00012345300001 phone", "details seen 00012345300001"]);
+});
+
 test("desktop: a fact row sets the year's EOPT tier, and Save as a setup asks for a name", async () => {
   const app = await desk();
   await app.waitFor("id:tp-fact-eopt_tier");
@@ -186,7 +220,7 @@ test("desktop: a fact row sets the year's EOPT tier, and Save as a setup asks fo
 });
 
 test("desktop: agent filing grants and revokes, the inbox keeps credentials, and its network calls are wired", async () => {
-  const app = await desk({ google: true });
+  const app = await desk();
   await app.waitFor("id:tp-sec-agent-toggle");
   expect(app.texts()).toContain("Assistant must ask before filing");
   await app.press("id:tp-sec-agent-toggle");
@@ -199,7 +233,6 @@ test("desktop: agent filing grants and revokes, the inbox keeps credentials, and
 
   await app.waitFor("id:tp-inbox-edit");
   expect(app.shows("id:tp-inbox-device-note")).toBe(false);
-  expect(app.shows("id:tp-inbox-google-unavailable")).toBe(false);
   await app.press("id:tp-inbox-edit");
   await app.clear("id:tp-inbox-email");
   await app.type("id:tp-inbox-email", "not-an-email");
@@ -213,14 +246,9 @@ test("desktop: agent filing grants and revokes, the inbox keeps credentials, and
   await app.press("id:tp-inbox-save");
   await app.waitFor("text:Inbox credentials saved. Verify the connection to start tracking.");
   expect(app.texts()).toContain("Stored");
-  // Verify, Check now and Connect reach a mail server or a browser: wired and ready, not pressed here.
+  // Verify and Check now reach a mail server: wired and ready, not pressed here.
   expect(app.enabled("id:tp-inbox-verify")).toBe(true);
   expect(app.enabled("id:tp-inbox-check")).toBe(true);
-  await app.press("id:tp-inbox-method >> label:Google account (OAuth2)");
-  await app.waitFor("id:tp-inbox-connect");
-  expect(app.enabled("id:tp-inbox-connect")).toBe(true);
-  expect(app.texts()).toContain("Not connected");
-  await app.press("id:tp-inbox-cancel");
   await app.press("id:tp-inbox-tracking");
   await app.waitFor("text:/^Automated receipt tracking (on|off)\\.$/");
 });
@@ -265,15 +293,6 @@ test("desktop: the mail provider picker presets, Other, and the SSL port answer"
   await app.type("id:tp-inbox-email", "juana@example.test");
   await app.press("id:tp-inbox-save");
   await app.waitFor("text:Type the app password again for the new server.");
-});
-test("desktop: a build with no Google client id offers the inbox's app password only, and says so", async () => {
-  const app = await desk({ google: false });
-  await app.waitFor("id:tp-inbox-edit");
-  expect(app.shows("id:tp-inbox-method")).toBe(false);
-  expect(app.shows("id:tp-inbox-connect")).toBe(false);
-  expect(app.texts()).not.toContain("Google account (OAuth2)");
-  expect(app.texts()).toContain("Google sign-in is not available in this version. Use an app password.");
-  expect(app.shows("id:tp-inbox-device-note")).toBe(false);
 });
 
 test("desktop: archive, unarchive, and delete after a second press", async () => {

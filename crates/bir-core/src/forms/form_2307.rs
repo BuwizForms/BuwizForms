@@ -626,7 +626,7 @@ impl Form2307Draft {
         // The sheet's signature boxes take the printed name, the title and
         // the TIN together on one line, and each tax-agent date splits over
         // its three MM/DD/YYYY combs: the print map shapes both here, under
-        // the derived: keys writer-cells.json joins them from.
+        // the derived: keys the sheet joins them from.
         for (signatory, party) in [
             (&self.payor_signatory, "payor"),
             (&self.payee_signatory, "payee"),

@@ -1,6 +1,6 @@
 """Print inputs with every field empty, for the native check's BARE_DIR.
 
-    python3 -I scripts/print_sweep/bare_inputs.py scripts/fidelity_gate/blank-print-input out/bare-input
+    python3 -I scripts/print_sweep/bare_inputs.py crates/bir-app-api/tests/blank-print-input out/bare-input
 
 A form printed from such an input shows only its own text. The native check
 (native_check.py, BARE_DIR) reads that print to tell the form's own text inside

@@ -205,6 +205,7 @@ mod tests {
             code: code.into(),
             message: "x".into(),
             retry_after: None,
+            named: true,
         }
     }
 

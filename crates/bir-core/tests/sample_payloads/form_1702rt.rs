@@ -85,7 +85,6 @@ fn form_1702rt_sample_payload_is_current() {
     let dir = samples_dir();
     let encrypted = compress_and_encrypt(payload.as_bytes(), BIR_IAF_PASSPHRASE).unwrap();
     if std::env::var_os("UPDATE_SAMPLE_PAYLOADS").is_some() {
-        std::fs::write(dir.join(format!("{stem}.plain.xml")), &payload).unwrap();
         std::fs::write(dir.join(format!("{stem}.iaf.xml")), &encrypted).unwrap();
     }
     let official = std::fs::read_to_string(dir.join(format!("{stem}.official.xml"))).unwrap();
@@ -100,10 +99,6 @@ fn form_1702rt_sample_payload_is_current() {
     assert_eq!(
         digest, "721aab429d14dde9f8d165a55cc02f67a39fffb6ae0a5f9a040319cd56b53f2e",
         "{stem}: not the official Encrypt.exe output"
-    );
-    assert_eq!(
-        std::fs::read_to_string(dir.join(format!("{stem}.plain.xml"))).unwrap(),
-        payload
     );
     assert_eq!(
         std::fs::read(dir.join(format!("{stem}.iaf.xml"))).unwrap(),
@@ -242,14 +237,6 @@ fn form_1702rt_small_loss_is_dropped_as_the_official_page_drops_it() {
         .unwrap_or_else(|errors| panic!("dummy 1702RT must validate: {errors:?}"));
     let stem = "1702RT-122025-small-loss";
     let dir = samples_dir();
-    // There is no `Encrypt.exe` pin for this edge case, but the plaintext is
-    // still a production artifact of the serializer: keep `<stem>.plain.xml`
-    // committed so the all-forms oracle sweep can compare it like every other
-    // fixture instead of skipping it as missing.
-    let plain_path = dir.join(format!("{stem}.plain.xml"));
-    if std::env::var_os("UPDATE_SAMPLE_PAYLOADS").is_some() {
-        std::fs::write(&plain_path, &payload).unwrap();
-    }
     let official = std::fs::read_to_string(dir.join(format!("{stem}.official.xml"))).unwrap();
     assert_eq!(
         payload, official,
@@ -273,12 +260,6 @@ fn form_1702rt_small_loss_is_dropped_as_the_official_page_drops_it() {
             .contains("<div>frm1702RT:txtPg3Sc1I11Rental=150frm1702RT:txtPg3Sc1I11Rental=</div>")
     );
     assert!(payload.contains("<div>frm1702RT:txtPg4Sc3AI4C6=150frm1702RT:txtPg4Sc3AI4C6=</div>"));
-    let plain = std::fs::read_to_string(&plain_path)
-        .unwrap_or_else(|e| panic!("missing {}: {e}", plain_path.display()));
-    assert_eq!(
-        payload, plain,
-        "{stem}: drifted from the committed plaintext artifact"
-    );
 }
 
 /// The sample as a penalty-check fixture. Payment-detail rows carry no

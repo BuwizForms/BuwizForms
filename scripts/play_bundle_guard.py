@@ -12,17 +12,11 @@ size ceiling). These stop the wrong build before it costs half an hour.
     play_bundle_guard.py dotenv ROOT [--allow-dotenv]
         Refuses when a `.env` is in ROOT or a folder above it (where `just` finds one for `set dotenv-load`), unless
         --allow-dotenv. With the flag, prints to stderr the NAMES (never the values) of the variables in it that the
-        build bakes into the binary: nothing by default (the recipe unsets the server addresses and the Google client),
-        and GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET only with STORE_GMAIL=1 (Gmail Connect, which needs Google's
-        verification of the app first).
+        recipe unsets, so that the bundle bakes in nothing from the file.
 
     play_bundle_guard.py wrapper WRAPPER APP_NSH TOOLS HOME
         On Linux the nsh CLI runs in the Ubuntu 24.04 image through the nsh2404.sh that scripts/setup-linux-nsh.sh writes
         for one checkout. Refuses a wrapper written for another checkout, or NSH tools the container cannot see.
-
-    play_bundle_guard.py gmail-env
-        With STORE_GMAIL=1, refuses before the build unless both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set
-        (the library check only ever looked for the id, and the bundle check would fail after the build).
 
     play_bundle_guard.py target-dir DIR --home HOME [--root ROOT]...
         A CARGO_TARGET_DIR the Linux container cannot see (outside HOME and every extra mount ROOT) disappears with
@@ -52,17 +46,9 @@ from pathlib import Path
 PROFILE = ("CARGO_PROFILE_RELEASE_LTO", "CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "CARGO_PROFILE_RELEASE_OPT_LEVEL")
 # Every variable the app reads at compile time (option_env!, and bir-core/build.rs for the two addresses);
 # scripts/tests/test_play_bundle_guard.py checks this list against the sources.
-COMPILE_TIME = ("BUWIZ_SERVER_URL", "BUWIZ_ACCOUNT_URL", "BUWIZ_ANDROID_DEV", "BUWIZ_ANDROID_DEV_ENV",
-                "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET")
+COMPILE_TIME = ("BUWIZ_SERVER_URL", "BUWIZ_ACCOUNT_URL", "BUWIZ_ANDROID_DEV", "BUWIZ_ANDROID_DEV_ENV")
 # What the recipe keeps out of a store build: set where the build runs, each would end up in the binary.
 NEVER_IN_RELEASE = ("BUWIZ_ANDROID_DEV", "BUWIZ_SERVER_URL", "BUWIZ_ACCOUNT_URL")
-# What a store build bakes in from a .env when --allow-dotenv lets it, and only with STORE_GMAIL=1: the Google client
-# for Gmail Connect. Without the switch the recipe unsets it and nothing from a .env is baked.
-GMAIL = ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET")
-
-
-def store_gmail() -> bool:
-    return os.environ.get("STORE_GMAIL") == "1"
 RUSTFLAGS = re.compile(r"^(RUSTFLAGS|CARGO_ENCODED_RUSTFLAGS|CARGO_BUILD_RUSTFLAGS|CARGO_TARGET_[A-Z0-9_]+_RUSTFLAGS)$")
 # A compiler wrapper can add any flag to every rustc call.
 WRAPPERS = ("RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER", "CARGO_BUILD_RUSTC_WRAPPER", "CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER")
@@ -108,20 +94,17 @@ def dotenv_refusal(root: Path, allow: bool) -> str | None:
     if not found or allow:
         return None
     return (f"{found[0]} would be loaded into the build (`set dotenv-load`). With --allow-dotenv the bundle bakes in "
-            f"nothing from it (only {' and '.join(GMAIL)} with STORE_GMAIL=1, for Gmail Connect); pass it when the "
-            "file is meant (App Store Connect's next build number reads it), or move the file away")
+            f"nothing from it; pass it when the file is meant (App Store Connect's next build number reads it), or move the file away")
 
 
 def dotenv_report(root: Path) -> str | None:
-    """With --allow-dotenv: which names from the .env files the build bakes in (never their values)."""
+    """With --allow-dotenv: the names in the .env files that the recipe keeps out of the build (never their values)."""
     found = dotenv_files(root)
     if not found:
         return None
     names = sorted({name for path in found for name in dotenv_names(path)})
-    baked = [name for name in names if name in GMAIL and store_gmail()]
-    kept_out = [name for name in names if name in (*NEVER_IN_RELEASE, "BUWIZ_ANDROID_DEV_ENV")
-                or (name in GMAIL and not store_gmail())]
-    line = f"--allow-dotenv: from {', '.join(map(str, found))} the bundle bakes in: {', '.join(baked) or 'nothing'}"
+    kept_out = [name for name in names if name in (*NEVER_IN_RELEASE, "BUWIZ_ANDROID_DEV_ENV")]
+    line = f"--allow-dotenv: from {', '.join(map(str, found))} the bundle bakes in: nothing"
     if kept_out:
         line += f"; kept out (unset): {', '.join(kept_out)}"
     return line
@@ -184,11 +167,6 @@ def container_env_refusals(dump: str, expected: dict[str, str]) -> list[str]:
     for key in NEVER_IN_RELEASE:
         if seen.get(key):
             problems.append(f"{key} is set where the build runs: a store build would bake it in")
-    if not store_gmail():
-        for key in GMAIL:
-            if seen.get(key):
-                problems.append(f"{key} is set where the build runs without STORE_GMAIL=1: Gmail Connect would be "
-                                "compiled in")
     return problems
 
 
@@ -247,19 +225,6 @@ def cargo_config_refusals(path: Path, text: str) -> list[str]:
     return problems
 
 
-def gmail_env_refusal(env: dict[str, str]) -> str | None:
-    """STORE_GMAIL=1 without both Google values: refuse before the build, where the library check only ever
-    looked for the client id."""
-    if env.get("STORE_GMAIL") != "1":
-        return None
-    missing = [name for name in GMAIL if not env.get(name)]
-    if missing:
-        return (f"STORE_GMAIL=1 needs {' and '.join(GMAIL)} set ({', '.join(missing)} "
-                "missing or empty): Gmail Connect does not compile in without both, and the bundle check would "
-                "fail after the build")
-    return None
-
-
 def target_dir_refusal(target: Path, home: Path, roots: list[Path], wrapper: Path | None = None) -> str | None:
     """A CARGO_TARGET_DIR the container cannot see: the build writes into the container's own layer and the
     folder disappears with it. What the container sees is $HOME and the wrapper's extra mounts."""
@@ -292,7 +257,6 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("wrapper", "app_nsh", "tools", "home"):
         w.add_argument(name, type=Path)
     sub.add_parser("container-env")
-    sub.add_parser("gmail-env")
     t = sub.add_parser("target-dir")
     t.add_argument("target", type=Path)
     t.add_argument("--home", type=Path, required=True)
@@ -321,8 +285,6 @@ def main(argv: list[str] | None = None) -> int:
         problems = [p for p in [wrapper_refusal(args.wrapper, args.app_nsh, args.tools, args.home)] if p]
     elif args.command == "container-env":
         problems = container_env_refusals(sys.stdin.read(), {key: os.environ.get(key, "") for key in PROFILE})
-    elif args.command == "gmail-env":
-        problems = [p for p in [gmail_env_refusal(os.environ)] if p]
     elif args.command == "target-dir":
         problems = [p for p in [target_dir_refusal(args.target, args.home, args.root, args.wrapper)] if p]
     else:

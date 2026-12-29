@@ -26,7 +26,7 @@ The NSH app lives in `nsh/` of BuwizForms/BuwizForms: TSX screens over one Rust 
 3. **No signing keys, store uploads, or live updates for dev tests.** Use the packaging section below only on a disposable Windows machine. Do not install over someone else's copy or apply an update from the public feed in a test. The repository signs production files in CI when the certificate is configured; no release credentials go on a test machine.
 4. **Demo taxpayer only.** Use only Juana Santos, TIN 000-123-453-00000 (`nsh/bir/testing.ts` makes her). Tests, screenshots and anything you commit name only her or generated data. If the owner brings real data, the owner puts a copy of a database file at `%USERPROFILE%\BuwizNsh\agents\<track>.db` and you point `BIR_DATABASE_PATH` there; you never open the original, never copy real names, TINs or amounts into the repository, a PR, a log you attach or a report, and pictures of real data stay under `%USERPROFILE%\BuwizNsh\evidence\` and are never attached to a PR.
 5. **Draft PRs, never merge.** Work on a branch off `feat/nsh-tsx`, open a draft PR against `feat/nsh-tsx`, and never merge anything, yours or anyone's. Never push to `feat/nsh-tsx` or `main` directly, never force-push.
-6. **Never weaken a validator, a threshold or an existing assertion** to make something pass (`rules/agent-boundaries/SKILL.md`). A test that is wrong for this OS is fixed by making it assert what is true on this OS and saying so in the PR; it is never loosened. The database guard in `nsh/src/guards.rs` is a safety guard: on Windows the job is to make it as strict as on Unix, never to relax it.
+6. **Never weaken a validator, a threshold or an existing assertion** to make something pass. A test that is wrong for this OS is fixed by making it assert what is true on this OS and saying so in the PR; it is never loosened. The database guard in `nsh/src/guards.rs` is a safety guard: on Windows the job is to make it as strict as on Unix, never to relax it.
 7. **Boundaries.** The NSH checkout is read-only: never edit it, never patch NSH to fit the app. If an installed eBIRForms (any version) or any process named eBIRForms or bir is on this machine and you did not start it, do not launch, focus, script or stop it. Stop only processes you started. No OS-wide GUI automation (no AutoHotkey, UI Automation or SendInput scripts, no desktop-wide screen capture): the only automation allowed is the app's own test API (`nsh test --target windows`). Do not run `just` with no arguments or `just check`: both start with `cargo fmt --all` (`justfile` lines 24 and 157-172). Never format a whole crate; format only the lines you write, in the style around them (`nsh/` is not kept rustfmt-clean: commit 4b192967 undid a formatter's rewrite of six files).
 
 ## 3. Machine setup
@@ -188,13 +188,13 @@ Pass: exit code 0, no warning lines (every warning is a finding), and `nsh\.nsh\
 Step "03-rust-tests" { cargo test --manifest-path Cargo.toml --no-fail-fast }
 ```
 
-Pass: every `test result` line says `ok` and 0 failed. Nobody has run these on Windows; write down each failure with its first assertion line. The test `bir_core_is_built_as_plain_sqlite_with_the_nsh_data_folder` (`nsh/src/lib.rs:154`) fails if bir-core was built with sqlcipher; the gate is `cargo tree -e features -i libsqlite3-sys --manifest-path Cargo.toml`, which must show no `bundled-sqlcipher` (comment in `nsh/Cargo.toml`).
+Pass: every `test result` line says `ok` and 0 failed. Nobody has run these on Windows; write down each failure with its first assertion line. The test `bir_core_keeps_plain_sqlite_in_the_nsh_data_folder` (`nsh/src/lib.rs`) checks that a new database is plain SQLite in the app's own folder.
 
 **4.4 Plain-SQLite core tests** (`just core-plain-test` is `[unix]`; this is its PowerShell form, from the repository root; CI runs it on Ubuntu only):
 
 ```powershell
 Set-Location $Repo
-Step "04-core-plain" { cargo test -p bir-core --no-default-features; cargo test -p bir-app-api --no-default-features }
+Step "04-core-plain" { cargo test -p bir-core; cargo test -p bir-app-api }
 ```
 
 Pass: both finish with 0 failed. (For orientation: `cargo test -p bir-app-api` with default features passed 666 tests on the Mac per the PR body; the plain count is not known.)

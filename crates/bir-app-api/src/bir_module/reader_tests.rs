@@ -227,7 +227,9 @@ fn import_legacy_return() {
     .unwrap();
 }
 
-/// A signed-in account with one return on the server's record, for the same taxpayer.
+/// A signed-in account with one return on the server's record, for the same taxpayer. Marked as a
+/// test for the scan in `session.rs` that lets only the machine write the stored sign-in.
+#[cfg(test)]
 fn sign_in_with_a_filing() {
     const SERVER: &str = "https://example.test";
     bir_core::account_session::save_stored(&bir_core::cloud_account::StoredAccount {

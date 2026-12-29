@@ -759,10 +759,10 @@ pub trait QueueableForm: Clone + Serialize + DeserializeOwned + Send + Sync + 's
             .map_err(|error| error.to_string())
     }
 
-    /// The field map the form's Print preview fills its frozen sheet with —
+    /// The field map the form's Print preview fills its sheet with —
     /// `to_print_field_map` where the draft has print-only `derived:` keys,
-    /// otherwise `to_bir_field_map` (the same map each desktop view's
-    /// `print_fields` builds for `bir_print::frozen_html::filled_document`).
+    /// otherwise `to_bir_field_map` (the map `bir_sheet::fill_sheet`
+    /// takes).
     fn print_field_map(&self) -> BTreeMap<String, String>;
 
     /// Set the form's "Amended Return?" item to Yes the way its own editor

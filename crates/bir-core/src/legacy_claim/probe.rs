@@ -139,7 +139,7 @@ pub(crate) fn probe(layout: &Layout, legacy: &Path) -> Result<Probe, Failure> {
             "the legacy file is a symbolic link",
         ));
     }
-    // A file the plain build cannot open is permanent here already (PLAN §A.3.2 step 3).
+    // A file this app cannot open is permanent here already (PLAN §A.3.2 step 3).
     match crate::db::database_file_kind(legacy) {
         Ok(crate::db::DatabaseFileKind::Other) => {
             return Err(permanent(
@@ -354,7 +354,7 @@ fn transient(cause: TransientCause, detail: String) -> Failure {
 fn open_failure(error: crate::db::DbError) -> Failure {
     match error {
         crate::db::DbError::Io(io) => super::io_failure(io),
-        crate::db::DbError::NotPlainSqlite(_) | crate::db::DbError::Encryption => {
+        crate::db::DbError::NotPlainSqlite(_) => {
             permanent(PermanentReason::NotPlainSqlite, &error.to_string())
         }
         crate::db::DbError::Sqlite(sqlite) => match &sqlite {

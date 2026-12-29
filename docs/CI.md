@@ -38,18 +38,14 @@ artifacts; publishing is `release.yml`'s job.
 The quick checks are:
 
 - `quick checks (ubuntu-22.04)`: the Python script tests, `just --summary`, `cargo fmt --all -- --check`,
-  `cargo clippy --locked --workspace -- -D warnings`, clippy of bir-core with `direct-bir`, the check that nothing
-  shipped enables `direct-bir`, the frozen HTML inventory and TIN stamps, and the production-boundary check
-  (`bir-rules-codegen -- status --boundaries-only`).
-- `NSH app type check (Linux)`: `just nsh-check -v`, which checks the app's crate and then its TSX types, plus the
-  check that the app does not enable `direct-bir`.
+  and `cargo clippy --locked --workspace -- -D warnings`.
+- `NSH app type check (Linux)`: `just nsh-check -v`, which checks the app's crate and then its TSX types.
 - `NSH app agent compile check (Linux)`: on a pull request that moves `nsh/Cargo.toml`, `nsh/Cargo.lock` or an
   agent-only app file, compiles the app and Linux plug with `--features agent --no-run`; skipped otherwise.
   It compiles the Linux arm only; the other platforms stay covered by the complete suite.
 - A file moved from code into `docs/` is not a docs-only change: the plan reads both its old and its new path.
   The files that instruct agents (`AGENTS.md`, `CLAUDE.md`, `nsh/AGENTS.md`) are documentation to the planner and
   no test reads them: what guards them is review, never CI and never an automatic merge.
-- The validation-rules audits on Linux, only when their paths change (see the table below).
 - `changes` decides all of this. `ci-ok` sums it up.
 
 Script changes also have Windows proof before merge: a pull request touching `scripts/`, `.githooks/`, `.github/workflows/` or the `justfile`
@@ -186,7 +182,7 @@ Both workflows take the same inputs (Actions tab, Run workflow, or `gh`):
 ```sh
 gh workflow run nsh.yml --repo BuwizForms/BuwizForms --ref feat/x \
   -f systems=macos -f suites=screens -f screens='screens/form/**' -f shard=all
-gh workflow run ci.yml --repo BuwizForms/BuwizForms --ref feat/x -f systems=all -f suites=validation
+gh workflow run ci.yml --repo BuwizForms/BuwizForms --ref feat/x -f systems=all -f suites=rust
 ```
 
 - `systems`: `all`, or a comma list of `linux`, `windows`, `macos`. On a branch the default is
@@ -200,7 +196,6 @@ gh workflow run ci.yml --repo BuwizForms/BuwizForms --ref feat/x -f systems=all 
     real-window test. With Linux chosen, it also builds the Linux release packages (`release-linux.yml`, x64 and
     arm64), which never run on a pull request.
   - `installer`: the unsigned Windows Setup build and audit.
-  - `validation`: the validation-rules corpus audits.
 - `screens`: limits which screen-test files run. A glob such as `screens/form/**` (`*` also crosses folders), or a
   file or folder path such as `screens/form`. The filter is applied first, then the sharding.
 - `shard`: `all`, or `0` to `3` to run one shard of four. `scripts/nsh_screen_shards.py` assigns files by the
@@ -295,8 +290,7 @@ If any of these fails, the batch proves nothing about `main`: run the batch agai
 
 A path class only lists files that no crate, build script or test reads. Anything not listed is app code and runs
 everything in its lane. For example `assets/linux/` (the desktop-entry test reads it), Markdown under `rules/` or
-`scripts/`, crate `README.md` files and `evidence/` are all app code, because tests or code generation read them. So does an unknown or empty change range, except that the validation-rules audits never
-start on a pull request just because the range is unknown. A `test/**` push compares against `main`, so it tests
+`scripts/`, and crate `README.md` files are all app code, because tests or checks read them. So does an unknown or empty change range. A `test/**` push compares against `main`, so it tests
 the pull request's whole change. A `ci:suite*` label event compares the same range and uses the same choosing code.
 
 Most of `docs/` is read by people only. The exceptions are inputs to Python scripts or their tests:
@@ -312,18 +306,12 @@ and `docs/stores/apple/privacy-answers.md`.
 | Screen tests only: `nsh/**/*.test.ts`, `nsh/**/*.test.tsx` | Python script tests, NSH type check | screen tests |
 | Other `nsh/` files, except `nsh/src/` and `nsh/Cargo.*` | Python script tests (some read the screens' sources), NSH type check | app build, app Rust tests, screen tests |
 | `nsh/src/`, `nsh/Cargo.toml`, `nsh/Cargo.lock` | quick checks, NSH type check | workspace tests, app build, app Rust tests, screen tests |
-| The crates the app is built on (`crates/bir-app-api`, `bir-core`, `bir-host-shim`, `bir-print`, `bir-rules`), `forms/`, `Cargo.toml`, `Cargo.lock`, `justfile`, `rust-toolchain.toml`, `scripts/ci_plan.py`, `scripts/nsh_screen_tests.sh`, `scripts/nsh_screen_shards.py`, `scripts/nsh_screen_test_times.json` | quick checks, NSH type check | everything above, plus the plain-SQLite core tests (Linux) |
+| The crates the app is built on (`crates/bir-app-api`, `bir-core`, `bir-host-shim`, `bir-print`), `forms/`, `Cargo.toml`, `Cargo.lock`, `justfile`, `rust-toolchain.toml`, `scripts/ci_plan.py`, `scripts/nsh_screen_tests.sh`, `scripts/nsh_screen_shards.py`, `scripts/nsh_screen_test_times.json` | quick checks, NSH type check | everything above, plus the plain-SQLite core tests (Linux) |
 | Windows installer: `assets/windows/`, `packaging/windows/`, `scripts/{audit_final_setup,package_msix,package_nsh_windows,smoke_msix,smoke_windows_release}.ps1`, `scripts/audit_installer_sources.py`, `release-windows.yml` | Python script tests | installer build and audit (Windows only) |
 | `.github/workflows/nsh.yml` | Python script tests, NSH type check | installer, app build, app Rust tests, screen tests, core tests |
-| `nsh/nsh.json`, `print-overrides/`, `assets/icon*.png`, `scripts/audit_no_legacy.py` | as their class above | the installer too |
+| `nsh/nsh.json`, `assets/icon*.png`, `scripts/audit_no_legacy.py` | as their class above | the installer too |
 | macOS packaging (`assets/macos/`, `*entitlements*.plist`, the two macOS release scripts), `packaging/linux/`, setup scripts, release workflows, `scripts/tests/` | Python script tests | nothing |
-| Validation-rules corpus: `rules/`, `crates/bir-rules`, `bir-rules-codegen`, `bir-rules-platform`, `crates/bir-core/src/form_rules/`, `validation_summary.rs`, `evidence/validation-rules/`, `rust-toolchain*`, `ci.yml`, `scripts/ci_plan.py` | the validation-rules audits on Linux, as well as the rest of the row's class | no audits (the pull request ran them) |
 | Anything else (app code, `ci.yml` included) | quick checks | workspace tests |
-
-The validation-rules audits also run on Linux for a pull request with the `run-validation` label, or one from an
-`ebirforms-*` branch. They run on all three systems only in the nightly run and in a manual run whose suites include
-`validation`. They check the extracted rules corpus, a library the app does not use for filing today. The
-production-boundary check is a different thing: it stays in the quick checks of every pull request.
 
 ## main, the nightly run and caches
 
