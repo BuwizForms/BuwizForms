@@ -131,3 +131,5 @@ show_returns
 
 # The deadlines as a calendar file (nsh/screens/calendar/AddToCalendar.tsx).
 export_calendar
+owner_returns
+owner_return_open
