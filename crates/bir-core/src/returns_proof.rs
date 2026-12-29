@@ -23,8 +23,8 @@ pub fn proved(kind: AgentFormKind, saved: &Value) -> Option<Value> {
         let day = crate::forms::form_2550q::Form2550QDate::parse_filed_date(day).ok()?;
         saved["date_filed"] = serde_json::to_value(day).ok()?;
     }
-    if kind.form_code() == "1702MX" {
-        plain_amounts(&mut saved);
+    if kind.form_code() == "1702MX" && !amounts_are_as_typed(&saved) {
+        return None;
     }
     let (mut worked_out, written, named) = written(kind, &saved)?;
     let version = |name: &str| {
@@ -43,23 +43,30 @@ pub fn proved(kind: AgentFormKind, saved: &Value) -> Option<Value> {
     Some(worked_out)
 }
 
-/// The amounts of 1702-MX with the text they were typed as, which its file does
-/// not hold and its page shows: that text follows from the amount again.
-fn plain_amounts(value: &mut Value) {
-    use crate::forms::form_1702mx::{PercentInput, WholePeso, WholePesoInput};
-    if let Ok(mut input) = WholePesoInput::deserialize(&*value) {
-        input.raw = (input.amount).map_or_else(String::new, |WholePeso(amount)| {
-            crate::forms::form_1702mx::official_display(amount)
-        });
-        *value = serde_json::json!(input);
-    } else if let Ok(input) = PercentInput::deserialize(&*value) {
-        let input =
-            (input.hundredths).map_or_else(PercentInput::blank, PercentInput::from_hundredths);
-        *value = serde_json::json!(input);
-    } else if let Value::Object(fields) = value {
-        fields.values_mut().for_each(plain_amounts);
-    } else if let Value::Array(items) = value {
-        items.iter_mut().for_each(plain_amounts);
+/// 1702-MX keeps an amount beside the text it was typed as. Its page shows the
+/// text and its file holds the amount alone, so the two must say the same.
+fn amounts_are_as_typed(value: &Value) -> bool {
+    match value {
+        Value::Object(fields) => {
+            let typed = fields.get("raw").and_then(Value::as_str);
+            let amount = (fields.get("amount").map(|amount| (amount, 1.0)))
+                .or_else(|| fields.get("hundredths").map(|amount| (amount, 100.0)));
+            if let (Some(typed), Some((amount, parts))) = (typed, amount) {
+                let digits: String = (typed.chars())
+                    .filter(|letter| !matches!(letter, ',' | '(' | ')' | ' ' | '%'))
+                    .collect();
+                let sign = if typed.trim().starts_with('(') { -1.0 } else { 1.0 };
+                let says = match digits.is_empty() {
+                    true => Some(0.0),
+                    false => digits.parse::<f64>().ok(),
+                };
+                let is = amount.as_f64().unwrap_or(0.0);
+                return says.is_some_and(|says| (says * sign * parts - is).abs() < 0.001);
+            }
+            fields.values().all(amounts_are_as_typed)
+        }
+        Value::Array(items) => items.iter().all(amounts_are_as_typed),
+        _ => true,
     }
 }
 

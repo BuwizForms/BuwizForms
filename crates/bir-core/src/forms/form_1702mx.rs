@@ -48,8 +48,6 @@ pub struct WholePesoInput {
     pub raw: String,
 }
 
-pub(crate) use super::form_1702mx_official::official_display;
-
 impl WholePesoInput {
     pub fn blank() -> Self {
         Self::default()
