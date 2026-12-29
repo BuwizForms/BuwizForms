@@ -25,7 +25,7 @@ for (const look of LOOKS) {
   test(`the Settings card, ${look.name}`, async () => {
     const app = await show({ returns: "waits", start: "section=account" });
     await app.waitFor("id:settings-returns", { timeout: 30_000 });
-    await app.scroll("id:settings-scroll", 420).catch(() => {});
+    if (look.width < 600) await app.scroll("id:settings-scroll", 200).catch(() => {});
     await app.wait(800);
     await shoot(app, `returns-${look.name}-settings`);
     await app.press("id:settings-returns-switch");
