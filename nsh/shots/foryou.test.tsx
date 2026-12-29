@@ -25,7 +25,7 @@ for (const look of LOOKS) {
   test(`the BIR's copy, ${look.name}`, async () => {
     const app = await show({ elsewhere: "rows" });
     await app.waitFor("id:filings-elsewhere", { timeout: 30_000 });
-    for (let i = 0; i < 6; i++) await app.scroll("id:filings-scroll", 1500).catch(() => {});
+    await app.scroll("id:main-scroll", 5000);
     await app.wait(800);
     await shoot(app, `foryou-${look.name}-list`);
     await app.press("id:elsewhere-f-3-file");
