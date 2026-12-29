@@ -10,12 +10,12 @@ use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
 /// What the app keeps for itself: the page shows none of it as a box.
-const OF_THE_APP: [&str; 20] = [
+const OF_THE_APP: [&str; 18] = [
     "/created_at", "/updated_at", "/computed_penalties/", "/penalty_overrides/",
     "/penalty_model_version", "/auto_compute_penalties", "/instance_id", "_next_row_ordinal",
     "/row_identity_state/", "/raw_editor_state/version", "/xml_contact_email", "/xml_final_flag",
     "/has_exact_xml_snapshot", "/open_ended_key", "/filing_year", "/business_start_date",
-    "/original_return_filed_and_paid_on_time", "/taxpayer_last_name", "/month", "/year",
+    "/original_return_filed_and_paid_on_time", "/taxpayer_last_name",
 ];
 
 fn on_big_stack(run: impl FnOnce() + Send + 'static) {
@@ -120,16 +120,13 @@ fn every_form_is_proved_by_its_file_and_a_changed_box_is_noticed() {
                         // Worked out again: what was sent along does not count.
                         Some(other) if other == ours => {}
                         Some(_) => {
-                            match words_of(kind, at) {
-                                Some(words) => drop(said.insert((slug, words))),
-                                None if OF_THE_APP.iter().any(|own| at.contains(own)) => {}
-                                None => panic!("{slug}: {at} is not in the file and has no words"),
+                            let of_the_app = ["/month", "/year"].contains(&at.as_str())
+                                || OF_THE_APP.iter().any(|own| at.contains(own));
+                            let words = words_of(kind, at);
+                            assert!(of_the_app || words.is_some(), "{slug}: no words for {at}");
+                            if let Some(words) = words.filter(|_| !of_the_app) {
+                                said.insert((slug, words));
                             }
-                        });
-                            silent.insert(format!(
-                                "{slug} {}",
-                                any_row.collect::<Vec<_>>().join("/")
-                            ));
                         }
                     }
                 }

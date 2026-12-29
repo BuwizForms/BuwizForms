@@ -53,7 +53,8 @@ fn plain_amounts(value: &mut Value) {
         });
         *value = serde_json::json!(input);
     } else if let Ok(input) = PercentInput::deserialize(&*value) {
-        let input = (input.hundredths).map_or_else(PercentInput::blank, PercentInput::from_hundredths);
+        let input =
+            (input.hundredths).map_or_else(PercentInput::blank, PercentInput::from_hundredths);
         *value = serde_json::json!(input);
     } else if let Value::Object(fields) = value {
         fields.values_mut().for_each(plain_amounts);
@@ -128,35 +129,105 @@ pub fn boxes_of_file(kind: AgentFormKind, file: &str) -> Vec<(String, String)> {
 /// saved return, in the words of the page. `tests/sample_payloads` finds them
 /// by changing every box.
 const NOT_IN_FILE: &[(&[&str], &str, &str)] = &[
-    (&["0605", "0619E", "0619F", "1701", "1701Q", "1702MX", "1702RT"], "/payment_details/", "the payment details"),
-    (&["0605", "1701Q"], "/payment_details/machine_validation", "the payment details"),
+    (
+        &[
+            "0605", "0619E", "0619F", "1701", "1701Q", "1702MX", "1702RT",
+        ],
+        "/payment_details/",
+        "the payment details",
+    ),
+    (
+        &["0605", "1701Q"],
+        "/payment_details/machine_validation",
+        "the payment details",
+    ),
     (&["1701"], "/machine_validation", "the payment details"),
-    (&["2550Q"], "/local_print_fields/check_", "the payment details"),
-    (&["2550Q"], "/local_print_fields/other_payment_", "the payment details"),
-    (&["2550Q"], "/local_print_fields/tax_debit_memo_", "the payment details"),
-    (&["2550Q"], "/local_print_fields/machine_validation", "the payment details"),
+    (
+        &["2550Q"],
+        "/local_print_fields/check_",
+        "the payment details",
+    ),
+    (
+        &["2550Q"],
+        "/local_print_fields/other_payment_",
+        "the payment details",
+    ),
+    (
+        &["2550Q"],
+        "/local_print_fields/tax_debit_memo_",
+        "the payment details",
+    ),
+    (
+        &["2550Q"],
+        "/local_print_fields/machine_validation",
+        "the payment details",
+    ),
     (&["0605"], "/signatures/", "who signed"),
     (&["1702MX"], "/authorized_representative", "who signed"),
     (&["1702MX"], "/president_", "who signed"),
     (&["1702MX"], "/treasurer", "who signed"),
-    (&["2550Q"], "/local_print_fields/non_individual_authorized_officer", "who signed"),
-    (&["2550Q"], "/local_print_fields/representative_title", "who signed"),
-    (&["2550Q"], "/local_print_fields/taxpayer_or_authorized_representative", "who signed"),
+    (
+        &["2550Q"],
+        "/local_print_fields/non_individual_authorized_officer",
+        "who signed",
+    ),
+    (
+        &["2550Q"],
+        "/local_print_fields/representative_title",
+        "who signed",
+    ),
+    (
+        &["2550Q"],
+        "/local_print_fields/taxpayer_or_authorized_representative",
+        "who signed",
+    ),
     (&["0619E", "0619F"], "/tax_agent_", "the tax agent"),
-    (&["2550Q"], "/local_print_fields/tax_agent_", "the tax agent"),
-    (&["1601C", "2551Q"], "/tax_relief_specification", "the tax treaty"),
+    (
+        &["2550Q"],
+        "/local_print_fields/tax_agent_",
+        "the tax agent",
+    ),
+    (
+        &["1601C", "2551Q"],
+        "/tax_relief_specification",
+        "the tax treaty",
+    ),
     (&["1701"], "/employers/", "the employers"),
     (&["1701"], "/spouse/", "some details of the spouse"),
     (&["1701"], "/spouse_", "some details of the spouse"),
-    (&["1701"], "/computations/schedule_4_item_17d_description", "the text of Schedule 4, item 17D"),
-    (&["1702MX"], "/registered_", "the name and address on its later pages"),
+    (
+        &["1701"],
+        "/computations/schedule_4_item_17d_description",
+        "the text of Schedule 4, item 17D",
+    ),
+    (
+        &["1702MX"],
+        "/registered_",
+        "the name and address on its later pages",
+    ),
     (&["1702RT"], "/registered_address", "the registered address"),
-    (&["1702MX"], "/mandatory_attachment/", "some texts of the attachment"),
-    (&["1702MX"], "/schedule_10/descriptions/", "the texts of Schedule 10"),
+    (
+        &["1702MX"],
+        "/mandatory_attachment/",
+        "some texts of the attachment",
+    ),
+    (
+        &["1702MX"],
+        "/schedule_10/descriptions/",
+        "the texts of Schedule 10",
+    ),
     (&["1702MX"], "/relief_basis/", "the basis of the tax relief"),
-    (&["1702RT"], "/more_rows/", "the legal bases of the added rows"),
+    (
+        &["1702RT"],
+        "/more_rows/",
+        "the legal bases of the added rows",
+    ),
     (&["1801"], "/family_homes/", "what each family home is"),
-    (&["1801"], "/installment_frequency_other", "how often the instalments are paid"),
+    (
+        &["1801"],
+        "/installment_frequency_other",
+        "how often the instalments are paid",
+    ),
     (&["2000"], "/schedule1/", "the texts of Schedule 1"),
     (&["2551Q"], "/schedule_1/", "the texts of Schedule 1"),
 ];
