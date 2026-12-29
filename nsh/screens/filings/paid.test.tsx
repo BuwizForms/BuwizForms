@@ -38,6 +38,9 @@ for (const { name, size } of SIZES) {
     await app.press("id:fp-paid");
     await app.waitFor("id:fp-status >> text:Paid · read-only", { timeout: 10_000 });
     expect(app.shows("id:fp-paid >> text:Mark as unpaid")).toBe(true);
+    // The buttons stay inside the page's head: what follows it is not drawn over them.
+    const [head, button] = [app.layout("id:fp-header")!, app.layout("id:fp-paid")!];
+    expect(button.y + button.height).toBeLessThanOrEqual(head.y + head.height + 0.5);
     expect(sendButtons()).toEqual([]);
     await app.press("id:fp-paid");
     await app.waitFor("id:fp-status >> text:Confirmed · read-only", { timeout: 10_000 });

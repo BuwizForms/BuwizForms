@@ -66,7 +66,7 @@ export function ReturnCard(props: ReturnCardProps) {
       <If when={props.row.filed_elsewhere}>
         <Line testID={`return-${props.row.id}-elsewhere`} variant="meta" tone="fg2">Filed on another device</Line>
       </If>
-      <View testID={`return-${props.row.id}-meta`} class="w-full flex-row flex-wrap items-center gap-x-1.5 gap-y-0.5">
+      <View testID={`return-${props.row.id}-meta`} class={`w-full flex-row flex-wrap items-center gap-x-1.5 ${canMarkPaid(props.row.status) ? "gap-y-1.5" : "gap-y-0.5"}`}>
         <Text variant="cap" tone="fg3" class="shrink-0">{dateLine(props.row)}</Text>
         <If when={props.row.status === "Queued"}>
           <View class="ml-auto shrink-0">
@@ -80,7 +80,7 @@ export function ReturnCard(props: ReturnCardProps) {
           </View>
         </If>
         <If when={canMarkPaid(props.row.status)}>
-          <View class={props.stacked ? "w-full flex-row pt-1.5" : "ml-auto shrink-0"}>
+          <View class={props.stacked ? "w-full flex-row" : "ml-auto shrink-0"}>
             <PaidButton testID={`return-${props.row.id}-paid`} id={props.row.id} status={props.row.status} />
           </View>
         </If>

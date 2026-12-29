@@ -620,6 +620,11 @@ function Header(props: { s: FormSession; narrow: Accessor<boolean> }) {
       </View>
     );
   }
+  const paid = () => (
+    <If when={s.storedId() !== null && canMarkPaid(h().status)}>
+      <PaidButton testID="fp-paid" id={s.storedId() as number} status={h().status} onMarked={() => void s.reload(true)} />
+    </If>
+  );
   const statusLabel = () => (h().editable || h().statusWord === DRY_RUN_WORD ? h().statusWord : `${h().statusWord} · read-only`);
   return (
     <View testID="fp-header" class="mb-5 flex-row flex-wrap items-start gap-3.5">
@@ -653,11 +658,7 @@ function Header(props: { s: FormSession; narrow: Accessor<boolean> }) {
       <View class="items-end gap-1.5" classList={{ "w-full items-start": props.narrow() }}>
         <View class="flex-row flex-wrap items-center gap-2">
           <AppButton testID="fp-print" size="sm" icon="printer" label="Print preview" disabled={h().loading} onPress={() => s.print()} />
-          <If when={s.storedId() !== null && canMarkPaid(h().status)}>
-            <View class={props.narrow() ? "w-full flex-row" : ""}>
-              <PaidButton testID="fp-paid" id={s.storedId() as number} status={h().status} onMarked={() => void s.reload(true)} />
-            </View>
-          </If>
+          <If when={!props.narrow()}>{paid()}</If>
           <If when={h().filedOriginal}>
             <AppButton testID="fp-filed-original" size="sm" icon="history" label="View the filed original" onPress={() => s.openFiledOriginal()} />
           </If>
@@ -693,6 +694,7 @@ function Header(props: { s: FormSession; narrow: Accessor<boolean> }) {
             <AppButton testID="fp-save" variant="primary" size="sm" label="Save amendment" onPress={() => s.saveNow()} />
           </If>
         </View>
+        <If when={props.narrow()}>{paid()}</If>
         <SaveLine s={s} />
       </View>
     </View>
