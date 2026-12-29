@@ -31,7 +31,9 @@
    "name": "tax-year",
    "file": "tax-year.wants",
    "required": true,
-   "accounts": "mock"
+   "accounts": "mock",
+   "phone": "tax-year-narrow.wants",
+   "linux": "tax-year-narrow.wants"
   },
   {
    "name": "profile-facts",
@@ -61,9 +63,11 @@
   },
   {
    "name": "sign-out",
-   "file": "sign-out-mock-desktop.wants",
    "required": true,
-   "accounts": "mock"
+   "accounts": "mock",
+   "desktop": "sign-out-mock-desktop.wants",
+   "phone": "sign-out-mock-phone.wants",
+   "linux": "sign-out-mock-phone.wants"
   },
   {
    "name": "return-sign-in",
