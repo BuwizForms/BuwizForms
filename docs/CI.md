@@ -73,8 +73,9 @@ A pull request whose files are all plain docs costs two small Linux jobs (`chang
 
 Every Linux `apt-get update` goes through `scripts/ci/apt_update.sh`: it sets aside the third-party source lists
 the runner image ships and we do not use, then retries Ubuntu's own sources, so their outage cannot fail the job. A
-list that names a mirror file, as on Blacksmith's machines, counts as Ubuntu's own only when every address in the file
-is an Ubuntu host. The script prints the image's mirror files in the job's log.
+list that names a mirror file, as on Blacksmith's machines, is kept when the file holds an Ubuntu host; the script first
+drops every other address from the file, so apt only asks Ubuntu's hosts. It prints the image's mirror files and what
+it dropped in the job's log.
 
 `ci-ok` is the one required status. It fails if any job it asked for did not pass, and it is the check a reader
 looks at for the quick gate. A cancelled quick run (a newer push replaced it, or the pull request closed) reports no
