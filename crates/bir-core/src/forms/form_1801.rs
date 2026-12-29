@@ -1424,11 +1424,7 @@ impl QueueableForm for Form1801Draft {
     }
     /// The page grows its tables at run time, so the plaintext follows
     /// [`Form1801Draft::official_layout`] rather than the fixed layout.
-    fn official_payload(&self) -> Result<String, Vec<(String, String)>> {
-        let errors = <Self as FormValidator>::validate(self);
-        if !errors.is_empty() {
-            return Err(errors);
-        }
+    fn official_file(&self) -> Result<String, Vec<(String, String)>> {
         let layout = self
             .official_layout()
             .map_err(|error| vec![("xml".to_string(), error)])?;

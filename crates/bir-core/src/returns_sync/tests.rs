@@ -110,7 +110,7 @@ impl Device {
         self.with(|db| db.save_2551q_draft(&draft));
     }
 
-    fn read(&self, quarter: u8) -> Option<Form2551QDraft> {
+    pub(super) fn read(&self, quarter: u8) -> Option<Form2551QDraft> {
         self.with(|db| db.get_2551q_draft(&profile().tin.full(), 2026, quarter))
     }
 
@@ -171,7 +171,7 @@ impl Device {
         assert!(self.with(|db| db.keep_paid_mark(id, mark)));
     }
 
-    fn waiting(&self) -> Vec<Waiting> {
+    pub(super) fn waiting(&self) -> Vec<Waiting> {
         let waiting = self.with(|db| db.waiting_returns(SCOPE));
         waiting.into_iter().map(|(_, reason)| reason).collect()
     }

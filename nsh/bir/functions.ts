@@ -44,6 +44,9 @@ export const ask_to_file = (...args: Parameters<typeof Host.ask_to_file>): Retur
 export const auth_state = (...args: Parameters<typeof Host.auth_state>): ReturnType<typeof Host.auth_state> =>
   Door.call("auth_state", args) as ReturnType<typeof Host.auth_state>;
 
+export const boxes_of_filing = (...args: Parameters<typeof Host.boxes_of_filing>): ReturnType<typeof Host.boxes_of_filing> =>
+  Door.call("boxes_of_filing", args) as ReturnType<typeof Host.boxes_of_filing>;
+
 export const cancel_queued = (...args: Parameters<typeof Host.cancel_queued>): ReturnType<typeof Host.cancel_queued> =>
   Door.call("cancel_queued", args) as ReturnType<typeof Host.cancel_queued>;
 
@@ -755,6 +758,7 @@ export const bir = {
   as_needed_forms,
   ask_to_file,
   auth_state,
+  boxes_of_filing,
   cancel_queued,
   change_owner,
   change_to_helpdesk,
@@ -964,6 +968,7 @@ export const WRAPPED: readonly { name: string; kind: "sync" | "async" }[] = [
   { name: "as_needed_forms", kind: "sync" },
   { name: "ask_to_file", kind: "async" },
   { name: "auth_state", kind: "sync" },
+  { name: "boxes_of_filing", kind: "sync" },
   { name: "cancel_queued", kind: "sync" },
   { name: "change_owner", kind: "sync" },
   { name: "change_to_helpdesk", kind: "sync" },

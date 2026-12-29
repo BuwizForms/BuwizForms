@@ -343,11 +343,14 @@ impl Form1601CDraft {
     /// The official submit plaintext for this draft, byte for byte as the
     /// official `saveXMLsubmit()` writes it (see [`crate::official_xml`]).
     pub fn to_bir_xml_payload(&self) -> String {
-        let layout = self
-            .official_layout()
-            .expect("the 1601C official layout is packaged");
+        self.official_file()
+            .expect("the 1601C layout is packaged and its field map holds only official controls")
+    }
+
+    pub(crate) fn official_file(&self) -> Result<String, String> {
+        let layout = self.official_layout()?;
         crate::official_xml::write(&layout, &self.to_bir_field_map())
-            .expect("the 1601C field map holds only official controls")
+            .map_err(|error| error.to_string())
     }
 
     /// Generate XML only when the draft satisfies the verified model.

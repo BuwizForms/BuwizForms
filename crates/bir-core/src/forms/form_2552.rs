@@ -1291,11 +1291,7 @@ impl QueueableForm for Form2552Draft {
 
     /// The fixed layout, with the Add More popup's controls where the page's
     /// upload writes them: ahead of `Pg2Pt5Sch<n>SubTotal`.
-    fn official_payload(&self) -> Result<String, Vec<(String, String)>> {
-        let errors = <Self as QueueableForm>::validate(self);
-        if !errors.is_empty() {
-            return Err(errors);
-        }
+    fn official_file(&self) -> Result<String, Vec<(String, String)>> {
         let xml_error = |error: String| vec![("xml".to_string(), error)];
         let layout = crate::official_xml::layout(Self::LAYOUT_ID)
             .map_err(|error| xml_error(error.to_string()))?;

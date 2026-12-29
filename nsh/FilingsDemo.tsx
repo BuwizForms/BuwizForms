@@ -38,6 +38,8 @@ interface Params {
   dry?: boolean;
   differs?: boolean;
   opens?: boolean;
+  /** With `opens`: another account filed the confirmed return for the owner. */
+  forYou?: boolean;
   confirmation?: boolean;
   taxpayerScope?: string;
 }
@@ -112,17 +114,39 @@ function answerLegacy(only: "rows" | "second"): void {
 
 /** What Buwiz has on record of the demo taxpayer from other devices (made up). "It did not arrive" takes the first one off it. */
 const ELSEWHERE: AccountFiling[] = [
-  { id: "f-1", form: "1601C", form_name: "", period: "102026", amended: false, state: "maybe_filed", by: "you", filed_at: null },
-  { id: "f-2", form: "1701Q", form_name: "", period: "2026Q2", amended: true, state: "confirmed", by: "owner", filed_at: 1786521600 },
-  { id: "f-3", form: "1601C", form_name: "", period: "072026", amended: false, state: "filed", by: "another_account", filed_at: 1786521600 },
+  { id: "f-1", form: "1601C", form_name: "", period: "102026", amended: false, state: "maybe_filed", by: "you", filed_at: null, file: false },
+  { id: "f-2", form: "1701Q", form_name: "", period: "2026Q2", amended: true, state: "confirmed", by: "owner", filed_at: 1786521600, file: false },
+  { id: "f-3", form: "1601C", form_name: "", period: "072026", amended: false, state: "filed", by: "another_account", filed_at: 1786521600, file: true },
+];
+
+const BOXES = [
+  { label: "1 For the Month (MM/YYYY)", value: "07/2026" },
+  { label: "6 Taxpayer Identification Number (TIN)", value: "000-123-453-00000" },
+  { label: "8 Withholding Agent's Name", value: "SANTOS, JUANA" },
+  { label: "14 Total Amount of Compensation", value: "85,000.00" },
+  { label: "36 TOTAL AMOUNT STILL DUE", value: "4,250.00" },
 ];
 
 function answerElsewhere(): void {
   let rows = ELSEWHERE;
   const table = bir as unknown as Record<string, unknown>;
   table.list_account_filings = (tin: string) => (tin === DEMO.tin ? rows : []);
+  table.boxes_of_filing = () => BOXES;
   table.filing_not_arrived = async (id: string) => {
     rows = rows.filter((row) => row.id !== id);
+  };
+}
+
+/** The confirmed return as the host answers one that another account filed for the owner. */
+function answerForYou(): void {
+  const [list, open] = [bir.list_returns, bir.screen_form_open];
+  const table = bir as unknown as Record<string, unknown>;
+  table.list_returns = (which: Parameters<typeof list>[0]): ReturnRow[] =>
+    list(which).map((row) => (row.id === IDS.confirmed ? { ...row, filed_elsewhere: "account" } : row));
+  table.screen_form_open = async (...args: Parameters<typeof open>) => {
+    const opened = await open(...args);
+    const not_in_file = ["the payment details", "who signed", "the tax agent"];
+    return opened.status === "Confirmed" ? { ...opened, filed_for_you: { not_in_file } } : opened;
   };
 }
 
@@ -151,6 +175,7 @@ function Demo() {
   if (p.send) answerSends();
   if (p.dry) answerDryRun();
   if (p.differs) answerDiffers();
+  if (p.forYou) answerForYou();
   if (p.confirmation) answerConfirmation();
   const ready = signal(!p.opens);
   if (p.opens) {

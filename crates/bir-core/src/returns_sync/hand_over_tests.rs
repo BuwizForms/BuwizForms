@@ -7,7 +7,7 @@ use crate::mock_account::{MockAccount, ReturnLimits};
 
 const FIRM: &str = "firm@example.com";
 const FILING: &str = "5b1e0001-0000-4000-8000-000000000001";
-const FILE_NAME: &str = "123456788000-2551Qv2018-2026Q1#juana@example.com#.xml";
+const FILE_NAME: &str = "123456788000-2551Qv2018-122026Q1#juana@example.com#.xml";
 
 /// The firm's device with a return of the first quarter that it filed, and the
 /// server's record of that filing.
@@ -59,7 +59,7 @@ async fn a_filed_return_goes_to_its_owner_whole_and_once() {
     assert!(here.handed_over);
     assert_eq!(
         (here.form.as_str(), here.period.as_str()),
-        ("2551Qv2018", "2026Q1")
+        ("2551Qv2018", "122026Q1")
     );
     let content = here.content.as_ref().unwrap();
     assert_eq!(content["form"]["contact_number"], "1");
@@ -134,4 +134,77 @@ async fn a_return_other_than_the_one_that_was_sent_does_not_land() {
     firm.set(1, &[("submitted_payload", json!("another file"))]);
     firm.sync().await;
     assert!(owners(&owner).await.is_empty());
+}
+
+/// The firm's device with a filing whose file is the return's own, and the
+/// owner, who keeps returns online.
+async fn a_real_return(change: impl Fn(&Device)) -> (MockAccount, Device, Device) {
+    let (server, owner, firm) = a_firm("file").await;
+    owner.account.keep_returns_online(true).await.unwrap();
+    let kind = crate::forms::agent::AgentFormKind::Form2551Q;
+    let file = || {
+        let saved = serde_json::to_value(firm.read(1).unwrap()).unwrap();
+        crate::returns_proof::file_of(kind, &saved).unwrap()
+    };
+    let sent = file();
+    let tins = firm.account.account_tins(0).await.unwrap();
+    let row = tins.rows.iter().find(|row| row.key.root() == TIN).unwrap();
+    let mut filing = filing(&row.id, "filed");
+    filing["sent_file"] = json!(sent);
+    server.set_filings(FIRM, vec![filing]);
+    firm.set(1, &[("submitted_payload", json!(sent))]);
+    change(&firm);
+    firm.sync().await;
+    (server, owner, firm)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_owner_has_a_proved_return_like_any_other() {
+    let (_server, owner, _firm) = a_real_return(|_| {}).await;
+    owner.sync().await;
+    assert!(owner.waiting().is_empty());
+    let has = owner.read(1).unwrap();
+    assert_eq!(has.status, crate::forms::FilingStatus::Submitted);
+    assert_eq!(has.contact_number, "1");
+    assert!(owner.with(|db| db.is_filed_by_another_account(1)));
+    assert!(owner.with(|db| db.is_filed_elsewhere(1)));
+
+    // The record says that the BIR confirmed it.
+    owner.with(|db| {
+        Ok(db.conn.execute(
+            "INSERT INTO account_filings (server_url, account_key, tin, id, profile_id, form,
+                 period, state, filed_by, changed_at)
+             VALUES (?1, ?2, '12345678800000', ?3, 'row', '2551Q', '2026Q1', 'confirmed',
+                 'another_account', 1777777777)",
+            [SCOPE.server_url, SCOPE.account_key, FILING],
+        )?)
+    });
+    owner.sync().await;
+    let has = owner.read(1).unwrap();
+    assert_eq!(has.status, crate::forms::FilingStatus::Confirmed);
+    assert_eq!(
+        has.confirmed_at.as_deref(),
+        Some("2026-05-03T03:09:37+00:00")
+    );
+    owner.sync().await;
+    assert!(owner.waiting().is_empty());
+    let online = owners(&owner).await;
+    assert_eq!((online.len(), online[0].version), (1, 2));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_box_that_is_not_as_it_was_filed_keeps_the_return_out() {
+    let (_server, owner, _firm) = a_real_return(|firm| {
+        firm.set(1, &[("taxpayer_name", json!("SOMEBODY ELSE"))]);
+    })
+    .await;
+    for _ in 0..2 {
+        owner.sync().await;
+        assert!(owner.read(1).is_none());
+        assert_eq!(owner.waiting(), [super::Waiting::HandedOver]);
+    }
+    let copies = owner.with(|db| db.return_copies(SCOPE));
+    let boxes = copies[0].boxes_of_file();
+    let name = boxes.iter().find(|(_, value)| value == "JUANA SANTOS");
+    assert!(name.is_some(), "{boxes:?}");
 }

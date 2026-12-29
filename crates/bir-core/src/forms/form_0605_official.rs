@@ -1141,11 +1141,7 @@ impl QueueableForm for Form0605Draft {
 
     /// The layout replayed over the field map, with the popup radios written
     /// where the page holds them (just before `txtFinalFlag`).
-    fn official_payload(&self) -> Result<String, Vec<(String, String)>> {
-        let errors = <Self as QueueableForm>::validate(self);
-        if !errors.is_empty() {
-            return Err(errors);
-        }
+    fn official_file(&self) -> Result<String, Vec<(String, String)>> {
         let xml_error = |error: crate::official_xml::OfficialXmlError| {
             vec![("xml".to_string(), error.to_string())]
         };
