@@ -13,7 +13,7 @@ async function toFoot(app: App): Promise<void> {
 
 for (const look of LOOKS) {
   const show = (params: Record<string, unknown>): Promise<App> =>
-    open(ENTRY, { width: look.width, height: look.height, platform: look.platform, colorScheme: look.colorScheme, host: { params: { solo: true, ...params } } });
+    open(ENTRY, { width: look.width, height: look.height, platform: look.platform, colorScheme: look.colorScheme, host: { params: { solo: true, cloud: "in", ...params } } });
 
   test(`the question, ${look.name}`, async () => {
     const app = await show({ returns: "ask" });
