@@ -101,12 +101,8 @@
    "accounts": "mock"
   },
   {
-   "name": "fill-valid-2551q",
-   "windows": "queue-windows.wants",
-   "desktop": "queue-desktop.json",
-   "linux": "queue-linux.json",
-   "android": "queue-android.json",
-   "phone": "queue-phone.json",
+   "name": "fill-the-return-on-record",
+   "file": "filings-elsewhere-fill.json",
    "required": true,
    "accounts": "mock"
   },
