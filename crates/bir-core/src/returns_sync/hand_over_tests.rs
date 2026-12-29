@@ -182,7 +182,10 @@ async fn the_owner_has_a_proved_return_like_any_other() {
     owner.sync().await;
     let has = owner.read(1).unwrap();
     assert_eq!(has.status, crate::forms::FilingStatus::Confirmed);
-    assert_eq!(has.confirmed_at.as_deref(), Some("2026-05-03T03:09:37+00:00"));
+    assert_eq!(
+        has.confirmed_at.as_deref(),
+        Some("2026-05-03T03:09:37+00:00")
+    );
     owner.sync().await;
     assert!(owner.waiting().is_empty());
     let online = owners(&owner).await;

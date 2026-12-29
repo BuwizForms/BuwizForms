@@ -23,7 +23,10 @@ fn handed_over(kind: AgentFormKind, seed: &Value) -> Option<Value> {
     let saved = saved_from_kept(kind, &content, FilingStatus::Submitted, 1)?;
     content["filed"]["submitted_payload"] = json!(file_of(kind, &saved)?);
     let place = return_place(kind, &saved)?;
-    let name = format!("{}-{}-{}#juana@example.com#.xml", place.tin, place.form, place.period);
+    let name = format!(
+        "{}-{}-{}#juana@example.com#.xml",
+        place.tin, place.form, place.period
+    );
     content["filed"]["submission_filename"] = json!(name);
     saved_from_kept(kind, &content, FilingStatus::Submitted, 1)
 }
@@ -91,7 +94,10 @@ fn every_form_is_proved_by_its_file_and_a_changed_box_is_noticed() {
                     panic!("{slug}, sample {index}: not proved");
                 };
                 let on_another_day = with_clock(later, || proved(kind, &sent));
-                assert!(on_another_day.as_ref() == Some(&ours), "{slug}, sample {index}: another day");
+                assert!(
+                    on_another_day.as_ref() == Some(&ours),
+                    "{slug}, sample {index}: another day"
+                );
 
                 let mut all = Vec::new();
                 boxes(&sent, "", &mut all);
@@ -106,10 +112,14 @@ fn every_form_is_proved_by_its_file_and_a_changed_box_is_noticed() {
                         Some(other) if other == ours => {}
                         Some(_) => {
                             let any_row = at.split('/').map(|part| {
-                                let row = !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+                                let row = !part.is_empty()
+                                    && part.bytes().all(|byte| byte.is_ascii_digit());
                                 if row { "#" } else { part }
                             });
-                            silent.insert(format!("{slug} {}", any_row.collect::<Vec<_>>().join("/")));
+                            silent.insert(format!(
+                                "{slug} {}",
+                                any_row.collect::<Vec<_>>().join("/")
+                            ));
                         }
                     }
                 }
@@ -118,6 +128,8 @@ fn every_form_is_proved_by_its_file_and_a_changed_box_is_noticed() {
             forms += usize::from(any);
         }
         assert_eq!(forms, 43, "every form that is filed");
-        for line in &silent { println!("SILENT {line}"); }
+        for line in &silent {
+            println!("SILENT {line}");
+        }
     });
 }

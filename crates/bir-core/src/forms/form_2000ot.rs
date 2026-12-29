@@ -996,7 +996,6 @@ impl QueueableForm for Form2000OTDraft {
     fn field_map(&self) -> BTreeMap<String, String> {
         self.to_bir_field_map()
     }
-
 }
 
 #[cfg(test)]

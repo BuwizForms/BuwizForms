@@ -4233,11 +4233,13 @@ fn open_screen_form(
         _ => Value::Null,
     };
     let filed_for_you = match draft["id"].as_i64() {
-        Some(id) if !sample && with_database(|db| {
-            db.is_filed_by_another_account(id)
-                .map_err(|error| host_error(error.to_string()))
-        })
-        .unwrap_or(false) =>
+        Some(id)
+            if !sample
+                && with_database(|db| {
+                    db.is_filed_by_another_account(id)
+                        .map_err(|error| host_error(error.to_string()))
+                })
+                .unwrap_or(false) =>
         {
             json!({ "not_in_file": bir_core::returns_proof::not_in_file(kind) })
         }

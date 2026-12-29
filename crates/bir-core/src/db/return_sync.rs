@@ -16,11 +16,11 @@ use crate::filings::{tin_digits, without_version};
 use crate::forms::FilingStatus;
 use crate::forms::agent::AgentFormKind;
 use crate::forms::queueable::period_column;
-use crate::returns_proof::{boxes_of_file, proved};
 use crate::returns::{
     KeptReturn, PaidMark, ReturnPlace, device_part, fingerprint, is_numbered, kept_return,
     number_of, paid_mark_of, return_place, same_return, saved_from_kept, typed,
 };
+use crate::returns_proof::{boxes_of_file, proved};
 
 /// A row of `form_drafts` whose filing another device sent: nothing here waits
 /// for its confirmation.

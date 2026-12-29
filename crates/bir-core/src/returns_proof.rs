@@ -27,8 +27,8 @@ pub fn proved(kind: AgentFormKind, saved: &Value) -> Option<Value> {
         bir_submit::client::FileName::parse(crate::transport::iaf_basename(name))
             .map(|name| name.form)
     };
-    let same_name =
-        ReturnName::of_file(&named)? == ReturnName::of_file(name)? && version(&named) == version(name);
+    let same_name = ReturnName::of_file(&named)? == ReturnName::of_file(name)?
+        && version(&named) == version(name);
     (same_name && written == file).then_some(worked_out)
 }
 
@@ -56,7 +56,7 @@ fn written(kind: AgentFormKind, saved: &Value) -> Option<(Value, String, String)
         }
         AgentFormKind::Form2551Q => {
             let mut form: Form2551QDraft = serde_json::from_value(saved.clone()).ok()?;
-            form.compute();
+            form.recompute(None);
             let file = form.official_file().ok()?;
             let name = form.default_submission_filename();
             Some((serde_json::to_value(form).ok()?, file, name))
@@ -74,14 +74,16 @@ pub fn boxes_of_file(kind: AgentFormKind, file: &str) -> Vec<(String, String)> {
     let read = crate::bir_xml::parse_bir_xml_encoded_occurrences_checked(file);
     let mut boxes = Vec::new();
     for found in read.unwrap_or_default() {
-        let value = crate::bir_xml::decode_bir_value(&found.encoded_value)
-            .unwrap_or(found.encoded_value);
+        let value =
+            crate::bir_xml::decode_bir_value(&found.encoded_value).unwrap_or(found.encoded_value);
         let value = value.trim();
         if value.is_empty() || value == "false" {
             continue;
         }
         let numbered = format!("{}#occurrence-{}", found.field_id, found.occurrence);
-        let known = form.box_def(&found.field_id).or_else(|| form.box_def(&numbered));
+        let known = form
+            .box_def(&found.field_id)
+            .or_else(|| form.box_def(&numbered));
         // A box the form does not show the person is the program's own.
         let Some(known) = known.filter(|known| known.required != "hidden") else {
             continue;
