@@ -35,6 +35,20 @@ hand, or when `nsh.yml` calls it (nightly, or a manual run whose suites include 
 passes an empty tag (version `<app>-pr`) and no secrets. That workflow only builds, smoke-tests and keeps workflow
 artifacts; publishing is `release.yml`'s job.
 
+Every job of `ci.yml` and `nsh.yml` runs on a [Blacksmith](https://docs.blacksmith.sh/blacksmith-runners/overview.md)
+machine, new for each job:
+
+| System | Machine |
+| --- | --- |
+| Linux | `blacksmith-4vcpu-ubuntu-2204` (workspace, scripts, planner), `blacksmith-4vcpu-ubuntu-2404` (the NSH app) |
+| Windows | `blacksmith-4vcpu-windows-2025` |
+| macOS | `blacksmith-6vcpu-macos-15` |
+
+The names of the checks stay `workspace tests (macos-15)` and so on: `CHECK_OS` in `scripts/ci_plan.py` holds the name
+(`os`) and the machine (`runner`) of each system. The workflows that build, sign or publish (`release*.yml`,
+`buwiz-forms-host.yml`) and the three print workflows run on GitHub's machines, also when `ci.yml` or `nsh.yml` calls
+them (the Windows installer, the Linux release packages).
+
 The quick checks are:
 
 - `quick checks (ubuntu-22.04)`: the Python script tests, `just --summary`, `cargo fmt --all -- --check`,
@@ -58,7 +72,10 @@ A pull request whose files are all plain docs costs two small Linux jobs (`chang
 `nsh.yml` starts no job.
 
 Every Linux `apt-get update` goes through `scripts/ci/apt_update.sh`: it sets aside the third-party source lists
-the runner image ships and we do not use, then retries Ubuntu's own sources, so their outage cannot fail the job.
+the runner image ships and we do not use, then retries Ubuntu's own sources, so their outage cannot fail the job. A
+list that names a mirror file, as on Blacksmith's machines, is kept when the file holds an Ubuntu host; the script first
+drops every other address from the file, so apt only asks Ubuntu's hosts. It prints the image's mirror files and what
+it dropped in the job's log.
 
 `ci-ok` is the one required status. It fails if any job it asked for did not pass, and it is the check a reader
 looks at for the quick gate. A cancelled quick run (a newer push replaced it, or the pull request closed) reports no
@@ -331,6 +348,9 @@ ref alone. Branches and pull requests therefore only restore caches, and every s
 that key for good, so a partial save would leave the entry incomplete for every later run. That is also why a manual
 run on `main` is always complete, and why the NSH type check on a merge runs without the dependency cache instead of
 saving one.
+
+Blacksmith keeps the caches of its machines in a store of its own. The release jobs run on GitHub's machines and read
+GitHub's store, which the checks do not write.
 
 Pushes to `main` no longer build, so caches are refreshed only by the nightly run and by `just ci-main`. After a
 merge that changes `Cargo.lock`, `nsh/Cargo.lock`, the toolchain or the NSH pin, branches restore the older cache

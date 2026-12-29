@@ -53,11 +53,12 @@ SUITE_LABEL_SYSTEMS_BY_UPPER = {name.upper(): systems for name, systems in SUITE
 # Like a suite label it is an explicit request, so it runs even on a draft.
 QUICK_LABEL = "ci:ok"
 
-# The `check` job's runner and toolchain target for each system, in the matrix order ci.yml has always used.
+# The `check` job's name, machine and toolchain target for each system, in the matrix order ci.yml has always used.
+# `os` is the text in the job's name, which the batch gate reads; `runner` is the machine the job runs on.
 CHECK_OS = {
-    "macos": {"os": "macos-15", "target": "aarch64-apple-darwin"},
-    "linux": {"os": "ubuntu-22.04", "target": "x86_64-unknown-linux-gnu"},
-    "windows": {"os": "windows-latest", "target": "x86_64-pc-windows-msvc"},
+    "macos": {"os": "macos-15", "runner": "blacksmith-6vcpu-macos-15", "target": "aarch64-apple-darwin"},
+    "linux": {"os": "ubuntu-22.04", "runner": "blacksmith-4vcpu-ubuntu-2204", "target": "x86_64-unknown-linux-gnu"},
+    "windows": {"os": "windows-latest", "runner": "blacksmith-4vcpu-windows-2025", "target": "x86_64-pc-windows-msvc"},
 }
 
 # Docs a Python script or script test reads are inputs to those tests, not plain docs. One list owns the rule;

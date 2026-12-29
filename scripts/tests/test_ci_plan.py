@@ -442,8 +442,9 @@ class SuiteLabelTests(unittest.TestCase):
         out = ci_plan.outputs(plan)
         self.assertEqual(out["chosen_systems"], "linux,windows")
         self.assertEqual(json.loads(out["check_matrix"])["include"], [
-            {"os": "ubuntu-22.04", "target": "x86_64-unknown-linux-gnu", "tests": True},
-            {"os": "windows-latest", "target": "x86_64-pc-windows-msvc", "tests": True},
+            {"os": "ubuntu-22.04", "runner": "blacksmith-4vcpu-ubuntu-2204", "target": "x86_64-unknown-linux-gnu", "tests": True},
+            {"os": "windows-latest", "runner": "blacksmith-4vcpu-windows-2025", "target": "x86_64-pc-windows-msvc",
+             "tests": True},
         ])
 
     def test_one_system_and_all_system_labels_pick_their_systems(self):
@@ -671,13 +672,14 @@ class OutputTests(unittest.TestCase):
     def test_check_matrix_keeps_each_host_triple_and_lane(self):
         out = ci_plan.outputs(ci_plan.decide(event="schedule", ref="refs/heads/main"))
         self.assertEqual(json.loads(out["check_matrix"]), {"include": [
-            {"os": "macos-15", "target": "aarch64-apple-darwin", "tests": True},
-            {"os": "ubuntu-22.04", "target": "x86_64-unknown-linux-gnu", "tests": True},
-            {"os": "windows-latest", "target": "x86_64-pc-windows-msvc", "tests": True},
+            {"os": "macos-15", "runner": "blacksmith-6vcpu-macos-15", "target": "aarch64-apple-darwin", "tests": True},
+            {"os": "ubuntu-22.04", "runner": "blacksmith-4vcpu-ubuntu-2204", "target": "x86_64-unknown-linux-gnu", "tests": True},
+            {"os": "windows-latest", "runner": "blacksmith-4vcpu-windows-2025", "target": "x86_64-pc-windows-msvc",
+             "tests": True},
         ]})
         quick = ci_plan.outputs(pr("crates/bir-core/src/lib.rs"))
         self.assertEqual(json.loads(quick["check_matrix"])["include"],
-                         [{"os": "ubuntu-22.04", "target": "x86_64-unknown-linux-gnu", "tests": False}])
+                         [{"os": "ubuntu-22.04", "runner": "blacksmith-4vcpu-ubuntu-2204", "target": "x86_64-unknown-linux-gnu", "tests": False}])
         self.assertEqual((quick["check"], quick["nsh_check"], quick["nsh_agent_check"]),
                          ("true", "true", "false"))
 
@@ -819,6 +821,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("--version 0.89.0", POPPLER_ACTION)
         self.assertIn("version=26.12.0", POPPLER_ACTION)
         self.assertIn("bottle_sha256=22deacd14681f3a323f86b53f20a8e09c150327610156e982b7b7b46ccc311bb", POPPLER_ACTION)
+        self.assertIn('HOMEBREW_DEVELOPER=1 HOMEBREW_NO_AUTO_UPDATE=1 brew install --formula "$bottle_file"', POPPLER_ACTION)
         self.assertNotIn("brew install poppler", POPPLER_ACTION)
 
         workspace_test_files = []
@@ -845,7 +848,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("      scripts_windows: ${{ steps.decide.outputs.scripts_windows }}\n", changes)
         windows = job(CI, "scripts-windows")
         self.assertIn("    needs: changes\n    if: needs.changes.outputs.scripts_windows == 'true'\n"
-                      "    runs-on: windows-latest\n", windows)
+                      "    runs-on: blacksmith-4vcpu-windows-2025\n", windows)
         self.assertIn("python-version: '3.13'", windows)
         self.assertIn("toolchain: 1.99.0", windows)
         self.assertIn("Install-PinnedPrebuiltTool 'just' $version", windows)
@@ -1068,6 +1071,27 @@ class WorkflowTests(unittest.TestCase):
         self.assertRegex(CI.split("\njobs:\n", 1)[0], r'(?m)^  CARGO_INCREMENTAL: "0"$')
         self.assertIn('      CARGO_INCREMENTAL: "0"\n      CARGO_PROFILE_DEV_DEBUG: "0"\n', job(CI, "nsh-check"))
 
+    def test_every_test_job_runs_on_a_blacksmith_machine_and_keeps_its_name(self):
+        for workflow in (CI, NSH):
+            machines = re.findall(r"(?m)^    runs-on: (.+)$", workflow)
+            self.assertTrue(machines)
+            for machine in machines:
+                self.assertRegex(machine, r"^(blacksmith-(4vcpu-(ubuntu-2204|ubuntu-2404|windows-2025)|6vcpu-macos-15)"
+                                          r"|\$\{\{ matrix\.runner \}\})$")
+        self.assertIn("(${{ matrix.os }})\n", job(CI, "check"))
+        self.assertIn("    runs-on: ${{ matrix.runner }}\n", job(CI, "check"))
+        self.assertEqual({name: (values["os"], values["runner"]) for name, values in ci_plan.CHECK_OS.items()}, {
+            "macos": ("macos-15", "blacksmith-6vcpu-macos-15"),
+            "linux": ("ubuntu-22.04", "blacksmith-4vcpu-ubuntu-2204"),
+            "windows": ("windows-latest", "blacksmith-4vcpu-windows-2025"),
+        })
+
+    def test_the_workflows_that_build_sign_or_publish_stay_on_github_machines(self):
+        for name in ("release.yml", "release-macos.yml", "release-linux.yml", "release-windows.yml",
+                     "buwiz-forms-host.yml", "macos-native-print-gate.yml", "windows-native-print-gate.yml",
+                     "windows-print-proof.yml"):
+            self.assertNotIn("blacksmith", (ROOT / ".github/workflows" / name).read_text(encoding="utf-8"), name)
+
     def test_branches_never_save_caches(self):
         for workflow in (CI, NSH):
             for save in re.finditer(r"(?ms)^ +- name: Save [^\n]*\n +if: ([^\n]*)\n", workflow):
@@ -1079,7 +1103,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn('  save:\n', action)
         self.assertIn('    default: "true"\n', action)
         self.assertIn("uses: actions/cache@v4", action)
-        self.assertIn("github.ref == 'refs/heads/main' && runner.environment == 'github-hosted' && inputs.save == 'true'", action)
+        self.assertIn("github.ref == 'refs/heads/main' && (runner.environment == 'github-hosted' "
+                      "|| startsWith(runner.name, 'blacksmith-')) && inputs.save == 'true'", action)
         self.assertIn("github.ref != 'refs/heads/main' || inputs.save != 'true'", action)
         lead = "save: ${{ matrix.shard == fromJSON(needs.plan.outputs.lead_shard) && 'true' || 'false' }}"
         for name in ("nsh-macos", "nsh-linux", "nsh-windows"):
