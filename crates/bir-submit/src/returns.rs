@@ -299,6 +299,24 @@ fn return_path(id: &str) -> Result<String, ReturnsError> {
     }
 }
 
+fn owner_path(profile_id: &str) -> Result<String, ReturnsError> {
+    match is_plain_id(profile_id) {
+        true => Ok(format!("{}/{profile_id}/owner-returns", crate::sharing::PROFILE_PATH)),
+        false => Err(ReturnsError::NotFound),
+    }
+}
+
+/// `path` from the marker of the page before.
+fn after(path: &str, since: Option<&str>) -> String {
+    let Some(since) = since else {
+        return path.to_owned();
+    };
+    let query = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("since", since)
+        .finish();
+    format!("{path}?{query}")
+}
+
 impl Submitter {
     /// The person starts to keep returns online, or stops and leaves what is
     /// stored.
@@ -316,20 +334,38 @@ impl Submitter {
     /// What changed after `since`, without the content. A server from before
     /// this keeps no returns online: [`ReturnsError::Off`].
     pub async fn returns_online(&self, since: Option<&str>) -> Result<ReturnPage, ReturnsError> {
-        let path = match since {
-            None => RETURNS_PATH.to_owned(),
-            Some(since) => {
-                let query = url::form_urlencoded::Serializer::new(String::new())
-                    .append_pair("since", since)
-                    .finish();
-                format!("{RETURNS_PATH}?{query}")
-            }
-        };
+        let path = after(RETURNS_PATH, since);
         match self.returns_call(Method::GET, &path, None).await {
             Ok(body) => ReturnPage::read(&body).ok_or_else(ReturnsError::unreadable),
             Err(ReturnsError::NotFound) => Err(ReturnsError::Off),
             Err(error) => Err(error),
         }
+    }
+
+    /// The owner's returns that the account of the shared row `profile_id` may
+    /// open, as [`Self::returns_online`] lists one's own.
+    pub async fn owner_returns(
+        &self,
+        profile_id: &str,
+        since: Option<&str>,
+    ) -> Result<ReturnPage, ReturnsError> {
+        let path = after(&owner_path(profile_id)?, since);
+        let answer = self.returns_call(Method::GET, &path, None).await?;
+        ReturnPage::read(&answer).ok_or_else(ReturnsError::unreadable)
+    }
+
+    /// One of them with its content.
+    pub async fn owner_return(
+        &self,
+        profile_id: &str,
+        id: &str,
+    ) -> Result<OnlineReturn, ReturnsError> {
+        if !is_plain_id(id) {
+            return Err(ReturnsError::NotFound);
+        }
+        let path = format!("{}/{id}", owner_path(profile_id)?);
+        let answer = self.returns_call(Method::GET, &path, None).await?;
+        OnlineReturn::read(&answer["return"]).ok_or_else(ReturnsError::unreadable)
     }
 
     /// One return with its content.

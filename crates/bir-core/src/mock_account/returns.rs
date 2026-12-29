@@ -275,6 +275,107 @@ pub(super) fn answer(
     Some(answered(r, state, id, query).unwrap_or_else(|refused| refused))
 }
 
+/// A page of the returns for which `mine` names the asking account's row, in the order they changed. A marker of
+/// another `stamp` begins the list again.
+fn listed(
+    all: &Returns,
+    query: &HashMap<String, String>,
+    stamp: u64,
+    on: bool,
+    mine: impl Fn(&str, &Kept) -> Option<String>,
+) -> Result<Response, Response> {
+    let marker = |since: &String| {
+        let (change, of) = since.split_once('-')?;
+        let (change, of): (usize, u64) = (change.parse().ok()?, of.parse().ok()?);
+        Some(if of == stamp { change } else { 0 })
+    };
+    let since = query.get("since").map_or(Some(0), marker);
+    let since =
+        since.ok_or_else(|| bad("bad_request", "This page marker is not one Buwiz gave."))?;
+    let mut news: Vec<(&str, &Kept, String)> = (all.kept.iter())
+        .filter(|(_, kept)| kept.change > since)
+        .filter_map(|((owner, id), kept)| Some((id.as_str(), kept, mine(owner, kept)?)))
+        .collect();
+    news.sort_by_key(|(_, kept, _)| kept.change);
+    let more = news.len() > PAGE;
+    news.truncate(PAGE);
+    let last = news.last().map_or(since, |(_, kept, _)| kept.change);
+    let next = last - usize::from(!more && last > since);
+    let returns: Vec<Value> = (news.iter())
+        .map(|(id, kept, row)| kept.json(id, row, false))
+        .collect();
+    Ok(json_response(
+        200,
+        json!({"returns": returns, "next": format!("{next}-{stamp}"), "more": more, "on": on}),
+    ))
+}
+
+/// A return of `owner` for the TIN it shares with `grantee`, and what that account may view of all of them.
+pub(super) fn keep_and_show(
+    state: &mut State,
+    owner: &str,
+    grantee: &str,
+    [form, period, kept_state]: [&str; 3],
+    content: Value,
+    view: Value,
+) -> String {
+    let id = |email: &str| state.users.get(email).map(|user| user.id.clone());
+    let (owner, grantee) = (id(owner).unwrap(), id(grantee).unwrap());
+    let share = (state.shares.iter_mut())
+        .find(|share| share.owner_account == owner && share.grantee_account == grantee)
+        .expect("the TIN is shared");
+    share.returns = view;
+    let all = &mut state.returns;
+    all.changes += 1;
+    let kept = Kept {
+        tin: (share.root.clone(), share.branch.clone()),
+        form: form.into(),
+        period: period.into(),
+        state: kept_state.into(),
+        version: 1,
+        content: Ok(content),
+        change: all.changes,
+        changed_at: unix_now(),
+        handed_over: false,
+    };
+    let id = Uuid::new_v4().to_string();
+    all.kept.insert((owner, id.clone()), kept);
+    id
+}
+
+/// `GET /api/tax-profiles/{id}/owner-returns` and one of them: what the owner shows of a TIN shared with the caller.
+pub(super) fn of_owner(
+    r: &Request,
+    state: &State,
+    id: &str,
+    one: Option<&str>,
+    query: &HashMap<String, String>,
+) -> Result<Response, Response> {
+    let (account, row) = shared_row(r, state, id)?;
+    let share = (state.shares.iter())
+        .find(|share| {
+            share.grantee_account == account && share.root == row.root && share.branch == row.branch
+        })
+        .filter(|share| share.returns["view"] != "none")
+        .ok_or_else(not_found)?;
+    let tin = (row.root.clone(), row.branch.clone());
+    let shows = |owner: &str, kept: &Kept| {
+        let forms = share.returns["forms"].as_array();
+        let form = share.returns["view"] == "all"
+            || forms.is_some_and(|forms| forms.iter().any(|form| form == family(&kept.form)));
+        (owner == share.owner_account && kept.tin == tin && form).then(|| id.to_owned())
+    };
+    let Some(one) = one else {
+        let mut stamp = DefaultHasher::new();
+        share.returns.to_string().hash(&mut stamp);
+        return listed(&state.returns, query, stamp.finish(), true, shows);
+    };
+    let found = (state.returns.kept.iter())
+        .find(|((owner, id), kept)| id == one && shows(owner, kept).is_some());
+    let (_, kept) = found.ok_or_else(not_found)?;
+    Ok(json_response(200, json!({"return": kept.json(one, id, true)})))
+}
+
 fn answered(
     r: &Request,
     state: &mut State,
@@ -325,34 +426,8 @@ fn answered(
             // The list begins again once the account's TINs are others.
             let mut stamp = DefaultHasher::new();
             rows.hash(&mut stamp);
-            let stamp = stamp.finish();
-            let marker = |since: &String| {
-                let (change, of) = since.split_once('-')?;
-                let (change, of): (usize, u64) = (change.parse().ok()?, of.parse().ok()?);
-                Some(if of == stamp { change } else { 0 })
-            };
-            let since = query.get("since").map_or(Some(0), marker);
-            let since = since
-                .ok_or_else(|| bad("bad_request", "This page marker is not one Buwiz gave."))?;
-            let mut news: Vec<(&str, &Kept)> = (all.kept.iter())
-                .filter(|((owner, _), kept)| {
-                    *owner == account && kept.change > since && rows.contains_key(&kept.tin)
-                })
-                .map(|((_, id), kept)| (id.as_str(), kept))
-                .collect();
-            news.sort_by_key(|(_, kept)| kept.change);
-            let more = news.len() > PAGE;
-            news.truncate(PAGE);
-            let last = news.last().map_or(since, |(_, kept)| kept.change);
-            let next = last - usize::from(!more && last > since);
-            let returns: Vec<Value> = (news.iter())
-                .map(|(id, kept)| kept.json(id, &row(kept), false))
-                .collect();
-            let on = all.on.contains(&account);
-            Ok(json_response(
-                200,
-                json!({"returns": returns, "next": format!("{next}-{stamp}"), "more": more, "on": on}),
-            ))
+            let mine = |owner: &str, kept: &Kept| (owner == account).then(|| rows.get(&kept.tin).cloned())?;
+            listed(all, query, stamp.finish(), all.on.contains(&account), mine)
         }
         ("DELETE", None) => {
             all.on.remove(&account);

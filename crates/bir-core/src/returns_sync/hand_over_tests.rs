@@ -208,3 +208,63 @@ async fn a_box_that_is_not_as_it_was_filed_keeps_the_return_out() {
     let name = boxes.iter().find(|(_, value)| value == "JUANA SANTOS");
     assert!(name.is_some(), "{boxes:?}");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn another_account_reads_what_the_owner_shows_and_only_that() {
+    use bir_submit::{OnlineCopy, ReturnsError, ReturnsView};
+    let (_server, owner, firm) = a_firm("view").await;
+    owner.account.keep_returns_online(true).await.unwrap();
+    for quarter in 1..=3 {
+        owner.write(quarter, 1.0);
+    }
+    owner.sync().await;
+    let row = |tins: &bir_submit::tins::AccountTins| {
+        let row = tins.rows.iter().find(|row| row.key.root() == TIN).unwrap();
+        (row.id.clone(), row.shared.as_ref().map(|shared| shared.shows_returns))
+    };
+    let (theirs, shown) = row(&firm.account.account_tins(0).await.unwrap());
+    let list = |since: Option<String>| {
+        let (account, theirs) = (&firm.account, &theirs);
+        async move { account.owner_returns(theirs, since.as_deref()).await }
+    };
+    assert_eq!(shown, Some(false));
+    assert!(matches!(list(None).await, Err(ReturnsError::NotFound)));
+
+    let (own, _) = row(&owner.account.account_tins(0).await.unwrap());
+    let share = owner.account.tin_shares(&own).await.unwrap().remove(0).id;
+    let show = |view: ReturnsView| {
+        let (account, own, share) = (&owner.account, &own, &share);
+        async move { account.show_returns(own, share, &view).await.unwrap() }
+    };
+    show(ReturnsView::Forms(vec!["2551Q".into()])).await;
+    let (_, shown) = row(&firm.account.account_tins(0).await.unwrap());
+    assert_eq!(shown, Some(true));
+    let first = list(None).await.unwrap();
+    assert_eq!((first.returns.len(), first.more), (2, true));
+    let rest = list(first.next.clone()).await.unwrap();
+    assert_eq!((rest.returns.len(), rest.more), (1, false));
+
+    // One of them has its content; it is the firm's own row that is named.
+    let id = &rest.returns[0].id;
+    let one = firm.account.owner_return(&theirs, id).await.unwrap();
+    let OnlineCopy::Here(here) = one.kept else {
+        panic!("it is there");
+    };
+    assert_eq!(here.profile_id, theirs);
+    assert_eq!(here.content.unwrap()["form"]["contact_number"], "1");
+    // Nothing of it came into the firm's own returns.
+    firm.sync().await;
+    assert!(firm.read(3).is_none());
+
+    // Other forms alone, or nothing: it reads as one that does not exist.
+    for view in [ReturnsView::Forms(vec!["1701Q".into()]), ReturnsView::Nothing] {
+        let nothing = view == ReturnsView::Nothing;
+        show(view).await;
+        assert_eq!(list(None).await.map_or(true, |page| page.returns.is_empty()), true);
+        assert_eq!(list(None).await.is_err(), nothing);
+        let one = firm.account.owner_return(&theirs, id).await;
+        assert!(matches!(one, Err(ReturnsError::NotFound)));
+    }
+    let elsewhere = firm.account.owner_return(&theirs, "../returns").await;
+    assert!(matches!(elsewhere, Err(ReturnsError::NotFound)));
+}

@@ -225,6 +225,8 @@ impl ShareRole {
 pub struct SharedAccess {
     pub role: ShareRole,
     pub since: Option<i64>,
+    /// The owner lets this account open and print returns.
+    pub shows_returns: bool,
 }
 
 /// The state of the copy of a row's BIR confirmations to the owner's own
@@ -436,9 +438,11 @@ impl AccountTin {
             });
         let confirmation_email = confirmation_email_of(row, key.root());
         let copy = row.get("copy").and_then(TinCopy::parse_wire);
+        let view = &row["shared"]["returns"]["view"];
         let shared = row["shared"].as_object().map(|shared| SharedAccess {
             role: ShareRole::parse(shared.get("role").and_then(Value::as_str)),
             since: shared.get("since").and_then(Value::as_i64),
+            shows_returns: view == "forms" || view == "all",
         });
         Some(Self {
             id: text(&row["id"]).unwrap_or_default(),

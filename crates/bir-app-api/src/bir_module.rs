@@ -6059,6 +6059,7 @@ pub fn module() -> HostModule {
     let module = crate::filing_record_module::register(module);
     let module = crate::returns_online_module::register(module);
     let module = crate::returns_sharing_module::register(module);
+    let module = crate::owner_returns_module::register(module);
     let module = crate::owner_lock_module::register(module);
     let module = crate::room_session::register(module);
     // bir-shell appends its scroll exports (GPUI elements) after these.
@@ -6080,6 +6081,7 @@ pub fn module() -> HostModule {
             crate::filing_record_module::DECLARATIONS,
             crate::returns_online_module::DECLARATIONS,
             crate::returns_sharing_module::DECLARATIONS,
+            crate::owner_returns_module::DECLARATIONS,
             crate::owner_lock_module::DECLARATIONS,
             crate::room_session::DECLARATIONS,
         ))
@@ -6926,6 +6928,7 @@ mod tests {
         row.shared = Some(bir_core::bir_submit::tins::SharedAccess {
             role: bir_core::bir_submit::tins::ShareRole::File,
             since: Some(1),
+            shows_returns: false,
         });
         row
     }
@@ -7033,6 +7036,7 @@ mod tests {
             view_row.shared = Some(bir_core::bir_submit::tins::SharedAccess {
                 role: bir_core::bir_submit::tins::ShareRole::View,
                 since: Some(2),
+                shows_returns: false,
             });
             bir_core::account_profile_sync::sync_account_profiles(db, &[view_row])
                 .map_err(db_error)?;

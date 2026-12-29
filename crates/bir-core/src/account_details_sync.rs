@@ -2403,6 +2403,7 @@ mod tests {
         row.shared = Some(bir_submit::tins::SharedAccess {
             role: bir_submit::tins::ShareRole::File,
             since: None,
+            shows_returns: false,
         });
         merge_rows_for_root(db.connection(), &[&row]).unwrap();
         assert!(

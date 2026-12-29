@@ -1058,6 +1058,19 @@ impl MockAccount {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state.options.returns_busy = busy;
     }
+    /// `owner` keeps this return online, `[form, period, state]`, and shows it to `grantee` with `view`
+    /// (`{"view","forms"}`). Returns its id.
+    pub fn show_return(
+        &self,
+        owner: &str,
+        grantee: &str,
+        [form, period, kept_state]: [&str; 3],
+        content: Value,
+        view: Value,
+    ) -> String {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        returns::keep_and_show(&mut state, owner, grantee, [form, period, kept_state], content, view)
+    }
     /// How often an account asked which of its filings wait to be handed over.
     pub fn hand_over_reads(&self) -> usize {
         let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -3082,7 +3095,13 @@ fn listed_row(
         row["shared"] = sharing
             .shared
             .as_ref()
-            .map(|share| json!({"role": share.role, "since": share.since}))
+            .map(|share| {
+                let mut shared = json!({"role": share.role, "since": share.since});
+                if share.returns["view"] != "none" {
+                    shared["returns"] = share.returns.clone();
+                }
+                shared
+            })
             .unwrap_or(Value::Null);
         if with_details {
             row["details"] = details_carrier(claim, details);
@@ -5224,6 +5243,12 @@ fn tax_profile_endpoint(
         ("POST", [id, "access-request"]) => create_access_request(r, state, id),
         ("GET", [id, "grants"]) => returns::shares(r, state, id),
         ("PUT", [id, "grants", share, "returns"]) => returns::show(r, state, id, share),
+        ("GET", [id, "owner-returns"]) => {
+            returns::of_owner(r, state, id, None, query).unwrap_or_else(|refused| refused)
+        }
+        ("GET", [id, "owner-returns", one]) => {
+            returns::of_owner(r, state, id, Some(one), query).unwrap_or_else(|refused| refused)
+        }
         _ => oauth(404, "not_found", "no such endpoint"),
     }
 }

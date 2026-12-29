@@ -31,6 +31,7 @@ pub mod open_room;
 pub mod owner_lock_module;
 pub mod print_control;
 pub mod returns_online_module;
+pub mod owner_returns_module;
 pub mod returns_sharing_module;
 pub mod room_session;
 pub mod screen_form_module;

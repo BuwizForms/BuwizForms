@@ -155,6 +155,8 @@ export interface ScreenFormOpened {
     filed_original?: { id: number; status: string; filed_on: string | null } | null;
     /** Set on the read-only view of a filed original. */
     filed_original_view?: { status: string; filed_on: string | null };
+    /** The return is another account's, shown by the owner of a shared TIN (owner_return_open). */
+    owner_return_view?: boolean;
     /** When a return was sent to BIR and confirmed (a read-only view says so). */
     submitted_at: string | null;
     /** The send `submitted_at` names was a dry run: the worker only simulated it and nothing reached BIR. False for a real send and for every return sent before this was recorded. */
@@ -8552,6 +8554,35 @@ fn screen_form_filed_original(
         });
         Ok(json(opened))
     })
+}
+
+/// The page of another account's return, which `read` makes: it can be
+/// printed, and nothing in it can be changed or asked. `None` where `read`
+/// has none.
+pub(crate) fn open_to_view(
+    kind: AgentFormKind,
+    read: impl FnOnce() -> Option<Value> + Send + 'static,
+) -> Result<Option<Value>, HostError> {
+    on_large_stack(move || {
+        let Some(draft) = read() else {
+            return Ok(None);
+        };
+        let identity = agent::identity(kind, &draft)?;
+        let period =
+            u8::try_from(bir_core::forms::queueable::period_column(&identity.period)).unwrap_or(0);
+        let from_profile = draft.clone();
+        let year = identity.taxable_year;
+        let known = Known::default();
+        let mut opened = opened_json(kind, year, period, draft, from_profile, None, known)?;
+        for nothing_to_do in ["errors", "profile_prerequisites", "profile_differs"] {
+            opened[nothing_to_do] = json!([]);
+        }
+        opened["editable"] = Value::Bool(false);
+        opened["owner_return_view"] = Value::Bool(true);
+        Ok(Some(opened))
+    })
+    .and_then(|result| result)
+    .map_err(host_error)
 }
 
 /// A generic lifecycle may be nested under `lifecycle`; serde's flattened form structs read those facts at the

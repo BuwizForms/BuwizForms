@@ -361,7 +361,7 @@ export interface TinStatusRow {
     /** Another account holds this TIN verified, as the row says. */
     owned_elsewhere: boolean;
     /** The live share on this row, or null. */
-    shared: { role: string; since: number | null } | null;
+    shared: { role: string; since: number | null; /** The owner lets this account open and print returns (owner_returns). */ shows_returns: boolean } | null;
     /** The row's latest Ask-to-file request, or null. */
     access_request: { state: string; asked_at: number | null; answered_at: number | null } | null;
     /** The sharing state the gate and screens use. `full` is role file with can_send true; `held` is role file with can_send false. */
@@ -3113,6 +3113,7 @@ fn tin_status_row(row: &AccountTin, stale: bool, fetched_at: i64) -> Value {
         serde_json::json!({
             "role": share_role_name(&shared.role),
             "since": shared.since,
+            "shows_returns": shared.shows_returns,
         })
     });
     let access_request = row.access_request.as_ref().map(|request| {
@@ -4734,6 +4735,7 @@ pub(crate) mod tests {
         row.shared = Some(SharedAccess {
             role: ShareRole::View,
             since: Some(300),
+            shows_returns: false,
         });
         assert_eq!(tin_share_state(&row, now), "view");
         assert_eq!(
@@ -4743,11 +4745,13 @@ pub(crate) mod tests {
         row.shared = Some(SharedAccess {
             role: ShareRole::Other("future".into()),
             since: Some(300),
+            shows_returns: false,
         });
         assert_eq!(tin_share_state(&row, now), "view");
         row.shared = Some(SharedAccess {
             role: ShareRole::File,
             since: Some(300),
+            shows_returns: false,
         });
         row.can_send = false;
         assert_eq!(tin_share_state(&row, now), "held");

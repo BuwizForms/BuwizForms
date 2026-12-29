@@ -992,6 +992,7 @@ mod tests {
         tins.rows[0].shared = Some(bir_submit::tins::SharedAccess {
             role: bir_submit::tins::ShareRole::File,
             since: Some(1),
+            shows_returns: false,
         });
         let reader = FlakyTinsFeed {
             tins,
