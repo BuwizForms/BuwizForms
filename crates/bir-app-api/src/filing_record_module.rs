@@ -194,7 +194,7 @@ fn not_arrived_text(error: &bir_core::bir_submit::ClientError) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use bir_core::bir_submit::{FiledBy, Filing, FilingState};
     use bir_core::db::{AccountFiling, FilingFeed};
 
@@ -222,22 +222,9 @@ mod tests {
         to_json(&list_account_filings(&arguments(vec![json!(tin)])).unwrap())
     }
 
-    fn asked(draft: &Value) -> Option<String> {
-        with_database(|db| Ok(question(db, AgentFormKind::Form2551Q, draft))).unwrap()
-    }
-
-    #[test]
-    fn a_return_on_record_is_listed_and_asked_about_until_the_person_answered() {
-        if crate::test_isolation::isolate() {
-            return;
-        }
-        let _folder = sign_in();
-        let mut draft = draft();
-        let (name, _) = return_name(AgentFormKind::Form2551Q, &draft).unwrap();
-        // A server without the record: nothing to show and nothing to ask.
-        assert_eq!(listed(&name.tin), json!([]));
-        assert_eq!(asked(&draft), None);
-
+    /// Buwiz has the return `draft` on record.
+    pub(crate) fn put_on_record(db: &Database, kind: AgentFormKind, draft: &Value) -> ReturnName {
+        let (name, _) = return_name(kind, draft).unwrap();
         let filing = AccountFiling {
             tin: name.tin.clone(),
             filing: Filing {
@@ -257,8 +244,31 @@ mod tests {
             rows: ["row-1".to_owned()].into(),
             ..FilingFeed::default()
         };
-        with_database(|db| Ok(db.store_filings(SERVER, ACCOUNT, &feed, &[filing]).unwrap()))
-            .unwrap();
+        db.store_filings(SERVER, ACCOUNT, &feed, &[filing]).unwrap();
+        name
+    }
+
+    fn asked(draft: &Value) -> Option<String> {
+        with_database(|db| Ok(question(db, AgentFormKind::Form2551Q, draft))).unwrap()
+    }
+
+    #[test]
+    fn a_return_on_record_is_listed_and_asked_about_until_the_person_answered() {
+        if crate::test_isolation::isolate() {
+            return;
+        }
+        let _folder = sign_in();
+        let mut draft = draft();
+        let (name, _) = return_name(AgentFormKind::Form2551Q, &draft).unwrap();
+        // A server without the record: nothing to show and nothing to ask.
+        assert_eq!(listed(&name.tin), json!([]));
+        assert_eq!(asked(&draft), None);
+
+        with_database(|db| {
+            put_on_record(db, AgentFormKind::Form2551Q, &draft);
+            Ok(())
+        })
+        .unwrap();
         let rows = listed(&name.tin);
         assert_eq!(rows.as_array().unwrap().len(), 1, "{rows}");
         assert_eq!(rows[0]["state"], "maybe_filed");
