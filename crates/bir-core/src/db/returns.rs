@@ -51,7 +51,9 @@ impl Database {
             .query_row(
                 &format!(
                     "SELECT coalesce(s.paid, 1),
-                            coalesce(s.paid_changed_at, json_extract(f.data_json, '$.updated_at'), '')
+                            coalesce(s.paid_changed_at,
+                                     nullif(json_extract(f.data_json, '$.updated_at'), ''),
+                                     '1970-01-01T00:00:00+00:00')
                      FROM form_drafts f
                      LEFT JOIN saved_returns s
                        ON s.draft_id = f.id AND s.paid IS NOT NULL AND s.paid_generation = {GENERATION}
@@ -217,6 +219,18 @@ mod tests {
         let undone = word(false, "2026-04-21T13:00:00+00:00");
         assert!(db.keep_paid_mark(1, &undone).unwrap());
         assert_eq!(db.paid_mark(1).unwrap(), Some(undone));
+    }
+
+    #[test]
+    fn a_row_that_says_paid_but_not_when_has_the_oldest_word() {
+        let db = database(&["Paid", "Paid"]);
+        let empty = "UPDATE form_drafts SET data_json = '{\"updated_at\":\"\"}' WHERE id = 2";
+        db.conn.execute(empty, []).unwrap();
+        for row in [1, 2] {
+            let mark = db.paid_mark(row).unwrap().unwrap();
+            assert_eq!(mark, word(true, "1970-01-01T00:00:00+00:00"));
+            assert!(word(false, "2026-04-21T13:00:00+00:00").is_later_than(&mark));
+        }
     }
 
     #[test]
