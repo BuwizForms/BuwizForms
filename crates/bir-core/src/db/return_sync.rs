@@ -373,7 +373,7 @@ impl Database {
         let theirs = kept_return(kind, &saved, paid.as_ref());
         let agreed = theirs.as_ref().map(fingerprint);
 
-        if is_numbered(&saved) && of_row.is_none() {
+        if is_numbered(kind) && of_row.is_none() {
             let next =
                 self.next_open_ended_period_number(&place.tin, kind.form_code(), place.year)?;
             let Some(numbered) = read(next) else {

@@ -179,6 +179,18 @@ impl ReturnsCheck<'_> {
         known.as_ref().ok_or(End::Now)
     }
 
+    /// The account's row of a TIN.
+    async fn row_of(
+        &self,
+        tin: &str,
+        known: &mut Option<HashMap<String, String>>,
+        most_seconds_old: i64,
+    ) -> Result<Option<String>, End> {
+        let tins = self.tins(known, most_seconds_old).await?;
+        let row = tins.iter().find(|(_, of)| *of == tin);
+        Ok(row.map(|(id, _)| id.clone()))
+    }
+
     /// Bring in what was stored and can come in now.
     fn settle(&self) -> Result<bool, End> {
         let copies = self.with(|db| db.return_copies(self.scope))?;
@@ -208,8 +220,7 @@ impl ReturnsCheck<'_> {
                     continue;
                 }
             };
-            let tins = self.tins(&mut tin_of, 60).await?;
-            let Some((profile_id, _)) = tins.iter().find(|(_, tin)| **tin == mine.tin) else {
+            let Some(mut profile_id) = self.row_of(&mine.tin, &mut tin_of, 60).await? else {
                 self.with(|db| db.return_waits(self.scope, &mine, Waiting::TinNotVerified))?;
                 continue;
             };
@@ -224,16 +235,29 @@ impl ReturnsCheck<'_> {
                 self.with(|db| db.return_waits(self.scope, &mine, waiting))?;
                 continue;
             }
-            let asked = SaveReturn {
-                id: &mine.return_id,
-                profile_id,
-                form: &mine.form,
-                period: &mine.period,
-                state: kept.state,
-                version: mine.version,
-                content: &kept.content,
+            let save = async |profile_id: &str| {
+                let asked = SaveReturn {
+                    id: &mine.return_id,
+                    profile_id,
+                    form: &mine.form,
+                    period: &mine.period,
+                    state: kept.state,
+                    version: mine.version,
+                    content: &kept.content,
+                };
+                self.server.save_return_online(&asked).await
             };
-            let error = match self.server.save_return_online(&asked).await {
+            let mut answer = save(&profile_id).await;
+            if matches!(answer, Err(ReturnsError::NotFound)) {
+                // The TIN left the account, or came back as another row.
+                tin_of = None;
+                let now = self.row_of(&mine.tin, &mut tin_of, 0).await?;
+                if let Some(now) = now.filter(|now| *now != profile_id) {
+                    profile_id = now;
+                    answer = save(&profile_id).await;
+                }
+            }
+            let error = match answer {
                 Ok(saved) => {
                     self.with(|db| db.return_is_saved(self.scope, &mine, saved.version))?;
                     continue;

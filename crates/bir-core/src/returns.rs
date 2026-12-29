@@ -19,6 +19,7 @@ use crate::forms::{FilingPeriod, FilingStatus, Form1601CDraft, Form2551QDraft};
 pub(crate) const ROW_FIELDS: [&str; 3] = ["id", "status", NUMBER];
 
 const NUMBER: &str = "open_ended_key";
+const NUMBERED: [&str; 6] = ["1606", "1706", "1707", "1707A", "1800", "1801"];
 
 /// What a return says of itself, beside its boxes.
 pub(crate) const RECORD_FIELDS: [&str; 10] = [
@@ -190,7 +191,9 @@ pub fn saved_from_kept(
         .map(|(name, value)| (name.clone(), without_device_fields(value)))
         .collect();
     saved.insert("id".into(), Value::Null);
-    saved.insert(NUMBER.into(), number.into());
+    if is_numbered(kind) {
+        saved.insert(NUMBER.into(), number.into());
+    }
     saved.insert("status".into(), serde_json::to_value(status).ok()?);
     let saved = Value::from(saved);
     readable(kind, &saved).then_some(saved)
@@ -291,8 +294,8 @@ pub fn return_place(kind: AgentFormKind, saved: &Value) -> Option<ReturnPlace> {
 }
 
 /// Whether the returns of the form are numbered in the order they were made.
-pub(crate) fn is_numbered(typed: &Value) -> bool {
-    typed.get(NUMBER).is_some()
+pub(crate) fn is_numbered(kind: AgentFormKind) -> bool {
+    NUMBERED.contains(&kind.form_code())
 }
 
 pub(crate) fn number_of(saved: &Value) -> Option<u32> {
@@ -337,8 +340,8 @@ pub(crate) fn fingerprint(kept: &KeptReturn) -> String {
 }
 
 /// Whether the two differ at most in what is never a question: when the BIR's
-/// confirmation was seen, when the return was last written, and whether its
-/// tax was paid.
+/// confirmation was seen, when the return was begun and last written, and
+/// whether its tax was paid.
 pub(crate) fn same_return(one: &KeptReturn, other: &KeptReturn) -> bool {
     let plain = |kept: &KeptReturn| {
         let mut kept = kept.clone();
@@ -350,7 +353,7 @@ pub(crate) fn same_return(one: &KeptReturn, other: &KeptReturn) -> bool {
             .get_mut("record")
             .and_then(Value::as_object_mut)
         {
-            record.retain(|name, _| name != "updated_at");
+            record.retain(|name, _| name != "created_at" && name != "updated_at");
         }
         fingerprint(&kept)
     };

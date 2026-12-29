@@ -421,17 +421,10 @@ async fn one_period_made_on_two_devices_is_one_return_only_when_it_is_the_same()
     assert_eq!(two.waiting(), [Waiting::SamePeriod]);
     assert_eq!(two.says(1).as_deref(), Some("2"));
 
-    // The very same row, from a copy of the database without its names.
-    let saved = one.read(2);
-    assert!(saved.is_none());
+    // The same boxes, written on both.
     one.write(2, 7.0);
-    let json = serde_json::to_string(&one.read(2)).unwrap();
     two.write(2, 7.0);
-    let id = two.id(2);
-    two.with(|db| {
-        let sql = "UPDATE form_drafts SET data_json = json_set(?2, '$.id', ?1) WHERE id = ?1";
-        Ok(db.conn.execute(sql, rusqlite::params![id, json])?)
-    });
+    assert_ne!(one.name(2), two.name(2));
     // The first check reads before it saves, so both devices end with one name.
     one.sync().await;
     two.sync().await;
@@ -551,7 +544,12 @@ async fn a_save_whose_answer_never_came_is_no_question() {
     let kept = mine.kept.as_ref().unwrap();
     let save = SaveReturn {
         id: &mine.return_id,
-        profile_id: &tins.rows[0].id,
+        profile_id: &tins
+            .rows
+            .iter()
+            .find(|row| row.key.root() == TIN)
+            .unwrap()
+            .id,
         form: &mine.form,
         period: &mine.period,
         state: kept.state,
