@@ -3,6 +3,7 @@
 //! account's word. So this app works the return out again, writes its file and
 //! compares every byte.
 
+use serde::Deserialize;
 use serde_json::Value;
 
 use crate::filings::ReturnName;
@@ -22,6 +23,9 @@ pub fn proved(kind: AgentFormKind, saved: &Value) -> Option<Value> {
         let day = crate::forms::form_2550q::Form2550QDate::parse_filed_date(day).ok()?;
         saved["date_filed"] = serde_json::to_value(day).ok()?;
     }
+    if kind.form_code() == "1702MX" {
+        plain_amounts(&mut saved);
+    }
     let (mut worked_out, written, named) = written(kind, &saved)?;
     let version = |name: &str| {
         bir_submit::client::FileName::parse(crate::transport::iaf_basename(name))
@@ -37,6 +41,25 @@ pub fn proved(kind: AgentFormKind, saved: &Value) -> Option<Value> {
     }
     worked_out["updated_at"] = saved["updated_at"].clone();
     Some(worked_out)
+}
+
+/// The amounts of 1702-MX with the text they were typed as, which its file does
+/// not hold and its page shows: that text follows from the amount again.
+fn plain_amounts(value: &mut Value) {
+    use crate::forms::form_1702mx::{PercentInput, WholePeso, WholePesoInput};
+    if let Ok(mut input) = WholePesoInput::deserialize(&*value) {
+        input.raw = (input.amount).map_or_else(String::new, |WholePeso(amount)| {
+            crate::forms::form_1702mx::official_display(amount)
+        });
+        *value = serde_json::json!(input);
+    } else if let Ok(input) = PercentInput::deserialize(&*value) {
+        let input = (input.hundredths).map_or_else(PercentInput::blank, PercentInput::from_hundredths);
+        *value = serde_json::json!(input);
+    } else if let Value::Object(fields) = value {
+        fields.values_mut().for_each(plain_amounts);
+    } else if let Value::Array(items) = value {
+        items.iter_mut().for_each(plain_amounts);
+    }
 }
 
 /// The file this app writes of `saved`, whatever its own check says of it.
@@ -101,9 +124,58 @@ pub fn boxes_of_file(kind: AgentFormKind, file: &str) -> Vec<(String, String)> {
     boxes
 }
 
+/// The boxes a form's file does not hold, by the start of their name in the
+/// saved return, in the words of the page. `tests/sample_payloads` finds them
+/// by changing every box.
+const NOT_IN_FILE: &[(&[&str], &str, &str)] = &[
+    (&["0605", "0619E", "0619F", "1701", "1701Q", "1702MX", "1702RT"], "/payment_details/", "the payment details"),
+    (&["0605", "1701Q"], "/payment_details/machine_validation", "the payment details"),
+    (&["1701"], "/machine_validation", "the payment details"),
+    (&["2550Q"], "/local_print_fields/check_", "the payment details"),
+    (&["2550Q"], "/local_print_fields/other_payment_", "the payment details"),
+    (&["2550Q"], "/local_print_fields/tax_debit_memo_", "the payment details"),
+    (&["2550Q"], "/local_print_fields/machine_validation", "the payment details"),
+    (&["0605"], "/signatures/", "who signed"),
+    (&["1702MX"], "/authorized_representative", "who signed"),
+    (&["1702MX"], "/president_", "who signed"),
+    (&["1702MX"], "/treasurer", "who signed"),
+    (&["2550Q"], "/local_print_fields/non_individual_authorized_officer", "who signed"),
+    (&["2550Q"], "/local_print_fields/representative_title", "who signed"),
+    (&["2550Q"], "/local_print_fields/taxpayer_or_authorized_representative", "who signed"),
+    (&["0619E", "0619F"], "/tax_agent_", "the tax agent"),
+    (&["2550Q"], "/local_print_fields/tax_agent_", "the tax agent"),
+    (&["1601C", "2551Q"], "/tax_relief_specification", "the tax treaty"),
+    (&["1701"], "/employers/", "the employers"),
+    (&["1701"], "/spouse/", "some details of the spouse"),
+    (&["1701"], "/spouse_", "some details of the spouse"),
+    (&["1701"], "/computations/schedule_4_item_17d_description", "the text of Schedule 4, item 17D"),
+    (&["1702MX"], "/registered_", "the name and address on its later pages"),
+    (&["1702RT"], "/registered_address", "the registered address"),
+    (&["1702MX"], "/mandatory_attachment/", "some texts of the attachment"),
+    (&["1702MX"], "/schedule_10/descriptions/", "the texts of Schedule 10"),
+    (&["1702MX"], "/relief_basis/", "the basis of the tax relief"),
+    (&["1702RT"], "/more_rows/", "the legal bases of the added rows"),
+    (&["1801"], "/family_homes/", "what each family home is"),
+    (&["1801"], "/installment_frequency_other", "how often the instalments are paid"),
+    (&["2000"], "/schedule1/", "the texts of Schedule 1"),
+    (&["2551Q"], "/schedule_1/", "the texts of Schedule 1"),
+];
+
 /// What the BIR's file of the form does not hold, in words: on a proved
 /// return that is still the other account's word.
-pub fn not_in_file(kind: AgentFormKind) -> &'static [&'static str] {
-    let _ = kind;
-    &[]
+pub fn not_in_file(kind: AgentFormKind) -> Vec<&'static str> {
+    let mut words = Vec::new();
+    for (forms, _, what) in NOT_IN_FILE {
+        if forms.contains(&kind.form_code()) && !words.contains(what) {
+            words.push(*what);
+        }
+    }
+    words
+}
+
+/// The words for the box at `path` of a saved return.
+pub fn words_of(kind: AgentFormKind, path: &str) -> Option<&'static str> {
+    (NOT_IN_FILE.iter())
+        .find(|(forms, start, _)| forms.contains(&kind.form_code()) && path.starts_with(start))
+        .map(|(_, _, what)| *what)
 }

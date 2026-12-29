@@ -5,9 +5,18 @@ use bir_core::forms::FilingStatus;
 use bir_core::forms::agent::AgentFormKind;
 use bir_core::forms::penalty_items::with_clock;
 use bir_core::returns::{kept_return, return_place, saved_from_kept};
-use bir_core::returns_proof::{file_of, proved};
+use bir_core::returns_proof::{file_of, not_in_file, proved, words_of};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
+
+/// What the app keeps for itself: the page shows none of it as a box.
+const OF_THE_APP: [&str; 20] = [
+    "/created_at", "/updated_at", "/computed_penalties/", "/penalty_overrides/",
+    "/penalty_model_version", "/auto_compute_penalties", "/instance_id", "_next_row_ordinal",
+    "/row_identity_state/", "/raw_editor_state/version", "/xml_contact_email", "/xml_final_flag",
+    "/has_exact_xml_snapshot", "/open_ended_key", "/filing_year", "/business_start_date",
+    "/original_return_filed_and_paid_on_time", "/taxpayer_last_name", "/month", "/year",
+];
 
 fn on_big_stack(run: impl FnOnce() + Send + 'static) {
     let thread = std::thread::Builder::new().stack_size(256 << 20);
@@ -81,7 +90,7 @@ fn every_form_is_proved_by_its_file_and_a_changed_box_is_noticed() {
     on_big_stack(|| {
         let later = chrono::Local::now().date_naive() + chrono::Days::new(40);
         let mut forms = 0;
-        let mut silent = BTreeSet::new();
+        let mut said = BTreeSet::new();
         for (slug, seeds) in super::agent_seeds() {
             let kind = AgentFormKind::from_code(slug).unwrap();
             let mut any = false;
@@ -111,11 +120,12 @@ fn every_form_is_proved_by_its_file_and_a_changed_box_is_noticed() {
                         // Worked out again: what was sent along does not count.
                         Some(other) if other == ours => {}
                         Some(_) => {
-                            let any_row = at.split('/').map(|part| {
-                                let row = !part.is_empty()
-                                    && part.bytes().all(|byte| byte.is_ascii_digit());
-                                if row { "#" } else { part }
-                            });
+                            match words_of(kind, at) {
+                                Some(words) => drop(said.insert((slug, words))),
+                                None if OF_THE_APP.iter().any(|own| at.contains(own)) => {}
+                                None => panic!("{slug}: {at} is not in the file and has no words"),
+                            }
+                        });
                             silent.insert(format!(
                                 "{slug} {}",
                                 any_row.collect::<Vec<_>>().join("/")
@@ -128,8 +138,7 @@ fn every_form_is_proved_by_its_file_and_a_changed_box_is_noticed() {
             forms += usize::from(any);
         }
         assert_eq!(forms, 43, "every form that is filed");
-        for line in &silent {
-            println!("SILENT {line}");
-        }
+        let words = AgentFormKind::all().into_iter().map(|kind| not_in_file(kind).len());
+        assert_eq!(said.len(), words.sum::<usize>(), "words without a box: {said:?}");
     });
 }

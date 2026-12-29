@@ -1634,7 +1634,6 @@ impl QueueableForm for Form2200ADraft {
     fn official_layout(&self) -> Result<crate::official_xml::OfficialLayout, String> {
         Form2200ADraft::official_layout(self)
     }
-
 }
 
 #[cfg(test)]
