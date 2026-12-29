@@ -433,6 +433,43 @@ async fn one_period_made_on_two_devices_is_one_return_only_when_it_is_the_same()
     assert_eq!(one.name(2), two.name(2));
 }
 
+/// An import into a return this device already has leaves the return its own
+/// name. The same boxes are one return again with the next check; what the
+/// person changed first is a second return, and both stay as they are.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_return_replaced_by_an_import_meets_its_other_name_as_one_period() {
+    let (_server, one, two) = two_devices().await;
+    for quarter in [1, 2] {
+        two.write(quarter, 2.0);
+        one.write(quarter, 1.0);
+    }
+    // An import takes the newer of the two.
+    two.with(|db| {
+        let older = "UPDATE form_drafts SET updated_at = '2026-01-01T00:00:00Z'";
+        Ok(db.conn.execute(older, [])?)
+    });
+    one.sync().await;
+    let folder = tempfile::tempdir().unwrap();
+    let archive = folder.path().join("a.zip");
+    let tin = profile().tin.full();
+    one.with(|db| crate::export::export_profile_data(db, &tin, &archive, None));
+    two.with(|db| crate::import::import_profile_data(db, &archive));
+    for quarter in [1, 2] {
+        assert_eq!(two.says(quarter).as_deref(), Some("1"));
+        assert_ne!(two.name(quarter), one.name(quarter));
+    }
+    two.write(2, 3.0);
+
+    two.sync().await;
+    assert_eq!(two.name(1), one.name(1), "one return");
+    assert_ne!(two.name(2), one.name(2));
+    assert_eq!(two.waiting(), [Waiting::SamePeriod]);
+    one.sync().await;
+    assert_eq!(one.waiting(), [Waiting::SamePeriod], "asked on both");
+    assert_eq!(one.says(2).as_deref(), Some("1"));
+    assert_eq!(two.says(2).as_deref(), Some("3"));
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn what_cannot_go_online_waits_with_its_reason() {
     let limits = ReturnLimits {
