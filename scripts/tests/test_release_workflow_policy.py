@@ -177,6 +177,21 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
         self.assertNotIn("contents: write", without_publish)
         self.assertIn("contents: read", self.macos_workflow)
 
+    def test_a_manual_macos_run_signs_and_checks_but_keeps_no_file(self) -> None:
+        steps = self.job("build-macos", self.macos_workflow).split("\n      - name: ")[1:]
+        uploads = [step for step in steps if "actions/upload-artifact" in step]
+        self.assertEqual(self.macos_workflow.count("actions/upload-artifact"), 1)
+        self.assertEqual(len(uploads), 1)
+        self.assertIn("\n        if: needs.preflight.outputs.publish == 'true'\n", uploads[0])
+        # What a manual run is for: these have no condition.
+        for name in ("Package signed and notarized DMG", "Check the update archive passes"):
+            step = next(step for step in steps if step.startswith(name))
+            self.assertNotIn("\n        if:", step)
+        preflight = self.job("preflight", self.macos_workflow)
+        tag, manual = preflight.split('"publish=true"', 1)
+        self.assertIn('"$GITHUB_EVENT_NAME" = "push"', tag)
+        self.assertIn('"publish=false"', manual)
+
     def test_macos_public_artifact_is_signed_notarized_and_verified(self) -> None:
         macos = self.job("build-macos", self.macos_workflow)
         script = self.macos_package_script
@@ -402,9 +417,9 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
         check = self.job("check", self.ci_workflow)
         # `changes` picks the systems (scripts/ci_plan.py); the test lane can run all three.
         plan = (REPOSITORY_ROOT / "scripts/ci_plan.py").read_text()
-        self.assertIn('"macos": {"os": "macos-15", "target": "aarch64-apple-darwin"}', plan)
-        self.assertIn('"linux": {"os": "ubuntu-22.04", "target": "x86_64-unknown-linux-gnu"}', plan)
-        self.assertIn('"windows": {"os": "windows-latest", "target": "x86_64-pc-windows-msvc"}', plan)
+        self.assertIn('"macos": {"os": "macos-15", "runner": "blacksmith-6vcpu-macos-15", "target": "aarch64-apple-darwin"}', plan)
+        self.assertIn('"linux": {"os": "ubuntu-22.04", "runner": "blacksmith-4vcpu-ubuntu-2204", "target": "x86_64-unknown-linux-gnu"}', plan)
+        self.assertIn('"windows": {"os": "windows-latest", "runner": "blacksmith-4vcpu-windows-2025", "target": "x86_64-pc-windows-msvc"}', plan)
         self.assertEqual(
             check.count('install_pinned_prebuilt_tool just "$(prebuilt_pin JUST_VERSION)"'),
             1,
