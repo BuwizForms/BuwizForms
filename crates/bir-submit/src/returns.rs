@@ -296,9 +296,13 @@ impl Submitter {
     /// stored.
     pub async fn keep_returns_online(&self, on: bool) -> Result<(), ReturnsError> {
         let choice = json!({ "on": on });
-        self.returns_call(Method::PUT, RETURNS_PATH, Some(&choice))
-            .await
-            .map(|_| ())
+        let answer = self
+            .returns_call(Method::PUT, RETURNS_PATH, Some(&choice))
+            .await;
+        match on {
+            true => answer.map(|_| ()),
+            false => nothing_there(answer),
+        }
     }
 
     /// What changed after `since`, without the content. A server from before
@@ -362,9 +366,7 @@ impl Submitter {
     /// Stop keeping returns online and delete all that is stored there. The
     /// devices keep their copies.
     pub async fn delete_all_returns_online(&self) -> Result<(), ReturnsError> {
-        self.returns_call(Method::DELETE, RETURNS_PATH, None)
-            .await
-            .map(|_| ())
+        nothing_there(self.returns_call(Method::DELETE, RETURNS_PATH, None).await)
     }
 
     async fn returns_call(
@@ -376,6 +378,14 @@ impl Submitter {
         Ok(self
             .bearer_send_within(method, path, body, TIME, ERROR_LIMIT)
             .await?)
+    }
+}
+
+/// A server from before this keeps no returns: stopping there is done.
+fn nothing_there(answer: Result<Value, ReturnsError>) -> Result<(), ReturnsError> {
+    match answer {
+        Ok(_) | Err(ReturnsError::NotFound) => Ok(()),
+        Err(error) => Err(error),
     }
 }
 
@@ -487,6 +497,18 @@ mod tests {
             json!({"tax_profile_id": "row-1", "form": "1701Qv2018", "period": "2026Q1",
                    "state": "draft", "version": 2, "content": {"record": {}, "form": {}}})
         );
+    }
+
+    #[tokio::test]
+    async fn a_server_from_before_this_keeps_nothing_and_stopping_there_is_done() {
+        let (url, _) = serve(|_| Answer::json(404, &json!({"error": {"code": "not_found"}})));
+        let account = submitter(&url, true, Vec::new());
+        let list = account.returns_online(None).await;
+        assert!(matches!(list, Err(ReturnsError::Off)));
+        account.keep_returns_online(false).await.unwrap();
+        account.delete_all_returns_online().await.unwrap();
+        let started = account.keep_returns_online(true).await;
+        assert!(matches!(started, Err(ReturnsError::NotFound)));
     }
 
     #[tokio::test]

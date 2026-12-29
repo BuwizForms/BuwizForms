@@ -8276,22 +8276,66 @@ mod tests {
             // Deleted on one device, it is gone on the other; stopping leaves the devices theirs.
             assert_eq!(two.delete_return_online(FIRST, 2).await.unwrap(), 3);
             let news = one.returns_online(rest.next.as_deref()).await.unwrap();
-            assert!(news.returns[0].id == FIRST && news.returns[0].kept == OnlineCopy::Deleted);
+            let ids: Vec<&str> = news.returns.iter().map(|one| one.id.as_str()).collect();
+            assert_eq!(ids, [THIRD, FIRST], "what changed last is listed again");
+            assert_eq!(news.returns[1].kept, OnlineCopy::Deleted);
             two.delete_all_returns_online().await.unwrap();
             let marks = one.returns_online(news.next.as_deref()).await.unwrap();
-            assert!(!marks.on && marks.returns.len() == 2);
-            assert!(
-                marks
-                    .returns
-                    .iter()
-                    .all(|gone| gone.kept == OnlineCopy::Stopped)
-            );
+            assert!(!marks.on && marks.more);
+            let last = one.returns_online(marks.next.as_deref()).await.unwrap();
+            assert_eq!(marks.returns[1].kept, OnlineCopy::Stopped);
+            assert_eq!(last.returns[0].kept, OnlineCopy::Stopped);
             // It comes back on the mark's version.
             one.keep_returns_online(true).await.unwrap();
             let saved = one
                 .save_return_online(&online(SECOND, &row, 2, &content))
                 .await;
             assert_eq!(saved.unwrap().version, 3);
+        }
+
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn a_return_stays_with_its_tin_when_that_comes_back_as_another_row() {
+            let options = MockOptions {
+                returns_online: true,
+                ..MockOptions::default()
+            };
+            let server = server(options).await;
+            let row = server.add_tin(EMAIL, "123456788", TinState::Approved);
+            let app = client(&server.url(), &server.app_token(EMAIL));
+            app.keep_returns_online(true).await.unwrap();
+            let content = json!({"record": {}, "form": {}});
+            let first = online(FIRST, &row, 0, &content);
+            app.save_return_online(&first).await.unwrap();
+            let read = app.returns_online(None).await.unwrap();
+
+            let again = server.add_tin(EMAIL, "123456788", TinState::Approved);
+            assert_ne!(row, again);
+            // The list begins again, and names the new row.
+            let listed = app.returns_online(read.next.as_deref()).await.unwrap();
+            assert!(
+                matches!(&listed.returns[0].kept, OnlineCopy::Here(here) if here.profile_id == again)
+            );
+            let saved = app
+                .save_return_online(&online(FIRST, &again, 1, &content))
+                .await;
+            assert_eq!(saved.unwrap().version, 2);
+            // An amendment is the same return.
+            let amended = SaveReturn {
+                period: "2026Q1V1",
+                ..online(SECOND, &again, 0, &content)
+            };
+            let saved = app.save_return_online(&amended).await.unwrap();
+            assert_eq!(saved.same_return, [FIRST]);
+
+            // A TIN shared with the account counts as verified while its owner's is.
+            server.add_tin("owner@example.com", "000123453", TinState::Approved);
+            server.add_share("owner@example.com", "000123453", "00000", "file", EMAIL);
+            let tins = app.account_tins(0).await.unwrap();
+            let shared = tins.rows.iter().find(|row| row.shared.is_some()).unwrap();
+            let saved = app
+                .save_return_online(&online(THIRD, &shared.id, 0, &content))
+                .await;
+            assert_eq!(saved.unwrap().version, 1);
         }
 
         #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
