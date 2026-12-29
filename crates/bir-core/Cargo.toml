@@ -147,7 +147,7 @@ keyring = { workspace = true, features = ["apple-native"] }
 
 [dev-dependencies]
 # Its own integration tests (tests/*.rs) get the test-build rule too.
-bir-core = { path = ".", default-features = false, features = ["test-support"] }
+bir-core = { path = ".", default-features = false, features = ["test-support", "mock-account"] }
 tempfile = "3"
 temp-env = { version = "0.3", features = ["async_closure"] }
 tokio = { workspace = true, features = ["test-util"] }

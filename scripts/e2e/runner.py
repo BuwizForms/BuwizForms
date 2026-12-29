@@ -247,6 +247,8 @@ PINNED_LAUNCH_VARS = ("EBIR_TEST_ENV", "BIR_SFTP_DRY_RUN", "BUWIZ_NO_KEYCHAIN", 
 SUITE_LAUNCH_ENV = {
     "BIR_PRINT_PREVIEW_SIZE": re.compile(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}"),
     "BIR_PRINT_SAVE_PATH": re.compile(r"\$out/[A-Za-z0-9][A-Za-z0-9 ._-]{0,80}\.pdf"),
+    # The 30 s looks of the shipped app, which a test launch leaves out.
+    "BIR_SHELL_POLL": re.compile(r"1"),
 }
 TARGET_OPS = {"click", "press", "type", "set_value", "key", "paste", "long_press", "assert", "wait_until", "scroll",
               "hover", "swipe"}
@@ -1553,6 +1555,8 @@ def check_suite(suite, feature_check="static", indexed_entries=None, extra_param
         problems.append('suite "mock_seed_shares" is a list of [owner email, root, branch, file|view, grantee email]')
     if "mock_approve_added_tins" in suite and suite.get("mock_approve_added_tins") is not True:
         problems.append('suite "mock_approve_added_tins" is true when present')
+    if "mock_returns_online" in suite and suite.get("mock_returns_online") is not True:
+        problems.append('suite "mock_returns_online" is true when present')
     seeds = suite.get("mock_seed_tins")
     if seeds is not None:
         def bad_seed(row):
@@ -3510,7 +3514,7 @@ def mock_count_problems(path, expected):
 
 
 
-def start_mock_account(just, env, out, log, timeout_s, popen=None, answers=None, sleep=None, state_dir=None, practice=None, seed_tins=None, tin_mail=None, copy_state=None, seed_shares=None, approve_added_tins=False, filings=None):
+def start_mock_account(just, env, out, log, timeout_s, popen=None, answers=None, sleep=None, state_dir=None, practice=None, seed_tins=None, tin_mail=None, copy_state=None, seed_shares=None, approve_added_tins=False, filings=None, returns_online=False):
     """Start the repository's own in-memory account mock on its fixed loopback port and wait for it.
 
     The command is the same one the Android development scripts use (`just mock-account --auto-approve`), with the
@@ -3543,6 +3547,8 @@ def start_mock_account(just, env, out, log, timeout_s, popen=None, answers=None,
         record = Path(out) / "mock-filings.json"
         record.write_text(json.dumps(filings), encoding="utf-8")
         command += ["--filings", str(record)]
+    if returns_online:
+        command += ["--returns-online"]
     kwargs = {"cwd": ROOT, "env": env, "stderr": subprocess.STDOUT}
     if os.name == "nt":
         kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
@@ -4419,7 +4425,8 @@ def run(args):
                                            copy_state=suite.get("mock_copy"),
                                            seed_shares=suite.get("mock_seed_shares"),
                                            approve_added_tins=suite.get("mock_approve_added_tins") is True,
-                                           filings=suite.get("mock_filings"))
+                                           filings=suite.get("mock_filings"),
+                                           returns_online=suite.get("mock_returns_online") is True)
             for seed in suite.get("mock_seed_details") or []:
                 error = seed_mock_details_now(seed, log)
                 if error:
