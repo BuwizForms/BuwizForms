@@ -1025,6 +1025,8 @@ export interface ScreenFormOpened {
     period_parts: ScreenFormPeriodPart[];
     /** A sample rebuilt for a period its filer completed. */
     period_set: boolean;
+    /** Another account filed it for this one's owner, and its boxes were proved by the file the BIR has. `not_in_file`: what that file does not hold, in words. */
+    filed_for_you?: { not_in_file: string[] } | null;
     /** An amended return's filed version, kept in its history (null when never amended): open it with `screen_form_filed_original`. */
     filed_original?: { id: number; status: string; filed_on: string | null } | null;
     /** Set on the read-only view of a filed original. */
@@ -1331,8 +1333,8 @@ export interface ReturnRow {
     submitted_via_relay: boolean;
     /** The worker sent it feed-path through a file grant: its BIR confirmation goes to the TIN owner's Buwiz account, never this account's feed. */
     confirmation_owner_only: boolean;
-    /** Another device of the account sent it; absent for one sent here. */
-    filed_elsewhere?: true;
+    /** Another device of the account sent it, or another account did for the TIN's owner; absent for one sent here. */
+    filed_elsewhere?: "device" | "account";
     /** What the screens say about its send (refused, held, waiting, needs attention ...); null where they keep the status alone. */
     send: SendState | null;
     /** The account-server confirmation matched to this return, including one whose BIR time is missing; null when none matches. */
@@ -1438,6 +1440,8 @@ export interface AccountFiling {
     by: "you" | "owner" | "another_account";
     /** Unix seconds. */
     filed_at: number | null;
+    /** The return came from the account that filed it, and its boxes are not what the BIR has: only the file is shown (boxes_of_filing). */
+    file: boolean;
 }
 /** What was filed for one branch's TIN from another device or account, the newest change first; empty while Buwiz keeps no such record. */
 export function list_account_filings(tin: string): AccountFiling[];
@@ -1484,6 +1488,8 @@ export interface ReturnDiffers {
 export function returns_that_differ(): ReturnDiffers[];
 /** The person's answer: keep the return here, or the one of the account. The other one goes from every device. */
 export function settle_return(return_id: string, keep_here: boolean): void;
+/** What the BIR has of a filing with `file` (list_account_filings): the filled boxes of the file that was sent, in its order. */
+export function boxes_of_filing(filing_id: string): { label: string; value: string }[];
 /** The person's word that a return the BIR confirmed is paid, or is not. */
 export function set_return_paid(draft_id: number, paid: boolean): void;
 /** A return's page opened or closed: a newer version from another device is never put under it. */

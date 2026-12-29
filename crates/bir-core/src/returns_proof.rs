@@ -197,11 +197,7 @@ const NOT_IN_FILE: &[(&[&str], &str, &str)] = &[
         "/local_print_fields/tax_agent_",
         "the tax agent",
     ),
-    (
-        &["1601C"],
-        "/tax_relief_specification",
-        "the tax treaty",
-    ),
+    (&["1601C"], "/tax_relief_specification", "the tax treaty"),
     (&["1701"], "/employers/", "the employers"),
     (&["1701"], "/spouse/", "some details of the spouse"),
     (&["1701"], "/spouse_", "some details of the spouse"),
