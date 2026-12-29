@@ -1,8 +1,10 @@
+use flate2::{Compression, write::ZlibEncoder};
 use skrifa::MetadataProvider;
 use std::collections::HashMap;
 use std::env;
 use std::fs;
-use std::path::Path;
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
 
 #[allow(dead_code)]
 mod error {
@@ -163,7 +165,8 @@ fn main() {
     entries.sort_by(|a, b| a.0.cmp(&b.0));
 
     let mut required_text = text_coverage::print_value_alphabet();
-    let mut generated = String::from("pub(crate) static EMBEDDED_SHEETS: &[(&str, &str)] = &[\n");
+    let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR"));
+    let mut generated = String::from("pub(crate) static EMBEDDED_SHEETS: &[(&str, &[u8])] = &[\n");
     let mut metadata_generated = String::from(
         "pub(crate) static SCREEN_CELL_METADATA: &[(&str, &[crate::ScreenCellMetadata])] = &[\n",
     );
@@ -183,13 +186,15 @@ fn main() {
                 data.slug
             );
         }
-        let path = path.canonicalize().expect("canonical sheet path");
-        let path = path
-            .to_str()
-            .expect("UTF-8 sheet path")
-            .replace('\\', "\\\\")
-            .replace('"', "\\\"");
-        generated.push_str(&format!("    ({slug:?}, include_str!(\"{path}\")),\n"));
+        // The app holds each sheet packed; `embedded_sheet_json` gives back the file's exact text.
+        let mut packed = ZlibEncoder::new(Vec::new(), Compression::best());
+        packed.write_all(text.as_bytes()).expect("pack sheet");
+        let packed = packed.finish().expect("pack sheet");
+        let file = format!("{slug}.json.zz");
+        fs::write(out_dir.join(&file), packed).expect("write packed sheet");
+        generated.push_str(&format!(
+            "    ({slug:?}, include_bytes!(concat!(env!(\"OUT_DIR\"), \"/{file}\"))),\n"
+        ));
 
         metadata_generated.push_str(&format!("    ({slug:?}, &[\n"));
         for cell in screen_cell_metadata(&data) {
@@ -211,6 +216,6 @@ fn main() {
     generated.push_str(&metadata_generated);
     validate_embedded_font_coverage(&required_text);
 
-    let out = Path::new(&env::var("OUT_DIR").expect("OUT_DIR")).join("embedded_sheets.rs");
-    fs::write(out, generated).expect("write embedded sheet registry");
+    fs::write(out_dir.join("embedded_sheets.rs"), generated)
+        .expect("write embedded sheet registry");
 }
