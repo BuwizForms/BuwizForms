@@ -16,6 +16,8 @@ for (const look of LOOKS) {
     await shoot(app, `sharing-${look.name}-page`);
     await app.press("id:sharing-share-1-change");
     await app.waitFor("id:sharing-forms-save", { timeout: 5_000 });
+    // Away from the list, so that no row is shown under the pointer.
+    await app.hover("text:Your forms this year");
     await app.wait(500);
     await shoot(app, `sharing-${look.name}-forms`);
   }, 60_000);

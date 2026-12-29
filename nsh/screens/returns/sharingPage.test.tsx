@@ -18,6 +18,8 @@ for (const { name, size } of SIZES) {
     expect(texts.some((line) => line.startsWith("Can file for you"))).toBe(true);
     await app.press("id:sharing-share-1-change");
     await app.waitFor("id:sharing-form-1601C", { timeout: 5_000 });
+    const headings = app.texts().filter((line) => line === "Your forms this year" || line === "Other forms");
+    expect(headings).toEqual(["Your forms this year", "Other forms"]);
     await app.press("id:sharing-form-1601C");
     await app.press("id:sharing-form-1701Q");
     await app.press("id:sharing-forms-save");
@@ -26,6 +28,15 @@ for (const { name, size } of SIZES) {
     await app.press("id:sharing-share-2-view >> label:Everything");
     await app.waitUntil(() => saves(app).length === 2, { timeout: 5_000 });
     expect(saves(app)[1]).toBe("share-2 all");
+  }, 60_000);
+
+  test(`${name}: a taxpayer without forms this year has one list of forms`, async () => {
+    const app = await show(size, { sharing: "kept", years: false });
+    await app.waitFor("id:sharing-share-1", { timeout: 30_000 });
+    await app.press("id:sharing-share-1-change");
+    await app.waitFor("id:sharing-form-1601C", { timeout: 5_000 });
+    expect(app.texts()).toContain("Forms");
+    expect(app.texts()).not.toContain("Your forms this year");
   }, 60_000);
 
   test(`${name}: choosing forms saves nothing before Save, and never an empty list`, async () => {

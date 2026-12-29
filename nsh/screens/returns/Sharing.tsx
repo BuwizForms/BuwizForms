@@ -7,7 +7,7 @@ import { formatTin } from "../../lib/format";
 import { app, go, store } from "../../shell";
 import { AppButton, Card, CheckRow, Code, ListGroup, MetaLine, NameCell, PageHeader, RadioGroup, Sheet, Text } from "../../ui";
 import { openAction } from "../taxpayer/TinChip";
-import { formsInOrder, NOT_KEPT_LINE, roleLine, SHARING_LINE, toggled, VIEWS } from "./sharingWords";
+import { formGroups, NOT_KEPT_LINE, roleLine, SHARING_LINE, toggled, VIEWS } from "./sharingWords";
 import { loadShares, saveView, sharesError, sharesOf, sharesSaving, sharingRow } from "./sharingState";
 
 export function Sharing() {
@@ -36,7 +36,7 @@ export function Sharing() {
     choosing.set(null);
     if (share && id()) void saveView(id() as string, share, "forms", ticked());
   };
-  const codes = () => formsInOrder(kept()?.forms ?? [], app.yearForms());
+  const groups = () => formGroups(kept()?.forms ?? [], app.yearForms());
   const title = (code: string) => store.screenIndex().find((f) => f.c === code)?.t ?? "";
   return (
     <View testID="sharing" class="w-full gap-4">
@@ -105,18 +105,27 @@ export function Sharing() {
         onOpenChange={(open) => !open && choosing.set(null)}
         footer={<AppButton testID="sharing-forms-save" variant="primary" block label="Save" disabled={ticked().length === 0} onPress={saveForms} />}
       >
-        <ListGroup>
-          <Each of={codes()} key={(code) => code}>
-            {(code) => (
-              <CheckRow testID={`sharing-form-${code()}`} label={`${code()} ${title(code())}`} checked={ticked().includes(code())} onChange={() => ticked.set(toggled(ticked(), code()))}>
-                <View class="shrink-0" style={{ width: 68 }}>
-                  <Code>{code()}</Code>
-                </View>
-                <NameCell title={title(code())} />
-              </CheckRow>
+        <View class="w-full gap-4">
+          <Each of={groups()} key={(group) => group.title}>
+            {(group) => (
+              <View class="w-full gap-2">
+                <Text variant="metaStrong" tone="fg2">{group().title}</Text>
+                  <ListGroup>
+                    <Each of={group().codes} key={(code) => code}>
+                      {(code) => (
+                        <CheckRow testID={`sharing-form-${code()}`} label={`${code()} ${title(code())}`} checked={ticked().includes(code())} onChange={() => ticked.set(toggled(ticked(), code()))}>
+                          <View class="shrink-0" style={{ width: 68 }}>
+                            <Code>{code()}</Code>
+                          </View>
+                          <NameCell title={title(code())} />
+                        </CheckRow>
+                      )}
+                    </Each>
+                  </ListGroup>
+              </View>
             )}
           </Each>
-        </ListGroup>
+        </View>
       </Sheet>
     </View>
   );

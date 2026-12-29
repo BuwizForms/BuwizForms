@@ -13,10 +13,15 @@ export const VIEWS: readonly { value: ReturnsView; label: string }[] = [
 /** What the share allows besides viewing. */
 export const roleLine = (share: TinShare): string => (share.role === "file" ? "Can file for you" : "Cannot file for you");
 
-/** The form codes to choose from: the ones this taxpayer files first, each group by code. */
-export function formsInOrder(all: readonly string[], files: readonly string[]): string[] {
-  const mine = new Set(files);
-  return [...all].sort((a, b) => Number(mine.has(b)) - Number(mine.has(a)) || (a < b ? -1 : a > b ? 1 : 0));
+/** The form codes to choose from, each group by code: the ones this taxpayer files this year first, when there are any. */
+export function formGroups(all: readonly string[], files: readonly string[]): { title: string; codes: string[] }[] {
+  const codes = [...all].sort();
+  const mine = codes.filter((code) => files.includes(code));
+  if (mine.length === 0) return [{ title: "Forms", codes }];
+  return [
+    { title: "Your forms this year", codes: mine },
+    { title: "Other forms", codes: codes.filter((code) => !files.includes(code)) },
+  ].filter((group) => group.codes.length > 0);
 }
 
 /** `chosen` with `code` put in or taken out. */
