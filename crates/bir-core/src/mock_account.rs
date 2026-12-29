@@ -8278,13 +8278,13 @@ mod tests {
             let news = one.returns_online(rest.next.as_deref()).await.unwrap();
             let ids: Vec<&str> = news.returns.iter().map(|one| one.id.as_str()).collect();
             assert_eq!(ids, [THIRD, FIRST], "what changed last is listed again");
-            assert_eq!(news.returns[1].kept, OnlineCopy::Deleted);
+            assert!(news.returns[1].kept == OnlineCopy::Deleted);
             two.delete_all_returns_online().await.unwrap();
             let marks = one.returns_online(news.next.as_deref()).await.unwrap();
             assert!(!marks.on && marks.more);
             let last = one.returns_online(marks.next.as_deref()).await.unwrap();
-            assert_eq!(marks.returns[1].kept, OnlineCopy::Stopped);
-            assert_eq!(last.returns[0].kept, OnlineCopy::Stopped);
+            assert!(marks.returns[1].kept == OnlineCopy::Stopped);
+            assert!(last.returns[0].kept == OnlineCopy::Stopped);
             // It comes back on the mark's version.
             one.keep_returns_online(true).await.unwrap();
             let saved = one
