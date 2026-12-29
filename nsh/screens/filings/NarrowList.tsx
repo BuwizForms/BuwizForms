@@ -36,7 +36,7 @@ export function NarrowList(props: NarrowListProps) {
         }
       >
         <Each of={shown()} key={(r) => r.id}>
-          {(r) => <ReturnCard row={r()} index={props.index} column={column()?.title ?? null} onOpen={props.onOpen} onCancel={props.onCancel} onOpenConfirmation={props.onOpenConfirmation} canOpenConfirmation={props.canOpenConfirmation} />}
+          {(r) => <ReturnCard stacked row={r()} index={props.index} column={column()?.title ?? null} onOpen={props.onOpen} onCancel={props.onCancel} onOpenConfirmation={props.onOpenConfirmation} canOpenConfirmation={props.canOpenConfirmation} />}
         </Each>
       </If>
     </View>

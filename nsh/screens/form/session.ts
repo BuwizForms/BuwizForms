@@ -6046,6 +6046,11 @@ export class FormSession {
     this.hold(!s.sample && s.target.mode === "return" ? ((s.draft as { id?: number | null } | null)?.id ?? null) : null);
   }
 
+  /** The stored return the page shows, by its row; null for a sample, a new return and a filed original. */
+  storedId(): number | null {
+    const h = this.header();
+    return h.loading || h.sample || h.filedOriginalView ? null : this.held;
+  }
   /** Whether the page shows a stored return that nothing is about to send. */
   canDelete(): boolean {
     const h = this.header();

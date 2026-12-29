@@ -202,6 +202,7 @@ fn polled_reads() -> Vec<(&'static str, Vec<Value>)> {
         ("list_legacy_filed_returns", vec![json!(HEAD)]),
         ("list_account_filings", vec![json!(HEAD)]),
         ("returns_online", vec![]),
+        ("returns_that_differ", vec![]),
     ]
 }
 

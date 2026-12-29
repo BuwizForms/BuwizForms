@@ -4205,6 +4205,14 @@ fn open_screen_form(
         }),
         _ => Value::Null,
     };
+    let paid = match draft["id"].as_i64() {
+        Some(id) if !sample => with_database(|db| db.paid_mark(id).map_err(host_error))
+            .unwrap_or_else(|error| {
+                tracing::warn!("{code}: reading the paid mark failed: {}", error.message());
+                None
+            }),
+        _ => None,
+    };
     let account_confirmation = match draft["id"].as_i64() {
         Some(id) if !sample => with_database(|db| {
             crate::account_confirmations_module::confirmation_json_for_draft_id(db, id)
@@ -4245,6 +4253,12 @@ fn open_screen_form(
         opened["filed_original"] = filed_original;
         opened["profile_updates"] = json!(followed);
         opened["notes"] = json!(notes);
+        // The person's word on the payment counts beside the BIR's own.
+        if let Some(mark) = paid
+            && matches!(opened["status"].as_str(), Some("Confirmed" | "Paid"))
+        {
+            opened["status"] = json!(if mark.paid { "Paid" } else { "Confirmed" });
+        }
         opened["send"] = send;
         opened["account_confirmation"] = account_confirmation;
         opened["receipt_question"] = receipt_question;

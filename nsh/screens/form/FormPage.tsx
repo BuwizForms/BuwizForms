@@ -69,6 +69,8 @@ import {
 } from "../../ui";
 import { app, store } from "../../shell";
 import { DRY_RUN_WORD } from "../../lib/statusWord";
+import { pageLine } from "../returns/differs";
+import { canMarkPaid, PaidButton } from "../returns/PaidButton";
 import { DeleteReturn } from "./DeleteReturn";
 import { ItemRow, ProfileFold } from "./rows";
 import { ACCOUNT_FIX, existingOfferFor, filedOriginalStrip, FILED_KEPT, NEW_RETURN_NOTE, PERIOD_PART_LABELS, profileChangedNote, partName, profileDiffersNote, profileUpdatesNote, SAMPLE_NOTE, sectionNames } from "./schema";
@@ -651,6 +653,11 @@ function Header(props: { s: FormSession; narrow: Accessor<boolean> }) {
       <View class="items-end gap-1.5" classList={{ "w-full items-start": props.narrow() }}>
         <View class="flex-row flex-wrap items-center gap-2">
           <AppButton testID="fp-print" size="sm" icon="printer" label="Print preview" disabled={h().loading} onPress={() => s.print()} />
+          <If when={s.storedId() !== null && canMarkPaid(h().status)}>
+            <View class={props.narrow() ? "w-full flex-row" : ""}>
+              <PaidButton testID="fp-paid" id={s.storedId() as number} status={h().status} onMarked={() => void s.reload(true)} />
+            </View>
+          </If>
           <If when={h().filedOriginal}>
             <AppButton testID="fp-filed-original" size="sm" icon="history" label="View the filed original" onPress={() => s.openFiledOriginal()} />
           </If>
@@ -696,6 +703,10 @@ function Header(props: { s: FormSession; narrow: Accessor<boolean> }) {
 function Notes(props: { s: FormSession }) {
   const s = props.s;
   const h = () => s.header();
+  const differs = () => {
+    const id = s.storedId();
+    return id === null ? "" : pageLine(store.returnsThatDiffer().find((d) => d.draft_id === id));
+  };
   /** Opened by New return as a form that asks for its own period. */
   const asksItself = () => {
     const start = s.target().start;
@@ -712,6 +723,9 @@ function Notes(props: { s: FormSession }) {
       </If>
       <If when={h().profileUpdates.length}>
         <Text variant="meta" tone="fg2">{profileUpdatesNote(h().profileUpdates)}</Text>
+      </If>
+      <If when={differs()}>
+        <Text testID="fp-differs" variant="meta" tone="fg2">{differs()}</Text>
       </If>
       <Each of={h().notes}>{(note) => <Text variant="meta" tone="fg2">{note()}</Text>}</Each>
       <Each of={h().profilePrerequisites} key={(item) => item.field}>

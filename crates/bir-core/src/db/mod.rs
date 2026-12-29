@@ -43,7 +43,8 @@ mod reader;
 pub(crate) mod receipts;
 mod return_sync;
 pub use return_sync::{
-    AccountScope, ReturnCopy, ReturnDeleted, ReturnFeed, ReturnsOnline, ToSave, Waiting,
+    AccountScope, ReturnCopy, ReturnDeleted, ReturnDiffers, ReturnElsewhere, ReturnFeed,
+    ReturnsOnline, ToSave, Waiting,
 };
 mod returns;
 mod setups;

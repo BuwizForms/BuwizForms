@@ -191,6 +191,26 @@ pub enum ReturnDeleted {
     NotHere,
 }
 
+/// A return that is not the same here and on the account, for the person.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReturnDiffers {
+    pub return_id: String,
+    pub why: Waiting,
+    /// The row here that it stands against.
+    pub draft_id: i64,
+    pub total: Option<f64>,
+    /// `None`: it was deleted there, or is no longer stored.
+    pub online: Option<ReturnElsewhere>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReturnElsewhere {
+    /// Unix time.
+    pub changed_at: i64,
+    pub filed: bool,
+    pub total: Option<f64>,
+}
+
 /// A link's mark: the return is gone here, and goes online with the next check.
 const DELETING: &str = "deleting";
 
@@ -267,11 +287,7 @@ impl Database {
             let version = self.known_return_version(scope, id)?;
             if version > 0 {
                 agree(&tx, scope, id, version, None, None)?;
-                tx.execute(
-                    "UPDATE return_links SET waiting = ?4
-                     WHERE server_url = ?1 AND account_key = ?2 AND return_id = ?3",
-                    params![scope.server_url, scope.account_key, id, DELETING],
-                )?;
+                mark_deleting(&tx, scope, id)?;
             }
             forget_copy(&tx, scope, id)?;
         }
@@ -812,6 +828,139 @@ impl Database {
         self.settle_return_copy(scope, copy, on_screen)
     }
 
+    /// The returns here that differ from the account's, those that wait for the
+    /// person and those that wait for the page or the queue.
+    pub fn returns_that_differ(&self, scope: AccountScope) -> Result<Vec<ReturnDiffers>, DbError> {
+        let copies = self.return_copies(scope)?;
+        let mut differ = Vec::new();
+        for (return_id, why) in self.waiting_returns(scope)? {
+            let copy = copies.iter().find(|copy| copy.online.id == return_id);
+            let draft_id = match (why, copy) {
+                (Waiting::SamePeriod, Some(copy)) => self.row_beside(copy)?,
+                (Waiting::Choose | Waiting::OnScreen | Waiting::Queued, Some(_))
+                | (Waiting::NotStored, None) => self.row_of_return(&return_id)?.map(|row| row.id),
+                _ => None,
+            };
+            let Some(draft_id) = draft_id else {
+                continue;
+            };
+            differ.push(ReturnDiffers {
+                return_id,
+                why,
+                draft_id,
+                total: self.draft_amount_payable(draft_id)?,
+                online: copy.and_then(elsewhere),
+            });
+        }
+        Ok(differ)
+    }
+
+    /// The person's answer for a return that waits for one. The other version
+    /// is gone from every device. Says why it could not be done yet.
+    pub fn settle_difference(
+        &self,
+        scope: AccountScope,
+        return_id: &str,
+        keep_here: bool,
+        on_screen: &dyn Fn(i64) -> bool,
+    ) -> Result<Option<Waiting>, DbError> {
+        let waiting = self.waiting_returns(scope)?;
+        let Some((_, why)) = waiting.into_iter().find(|(id, _)| id == return_id) else {
+            return Ok(None);
+        };
+        let copies = self.return_copies(scope)?;
+        let copy = copies.iter().find(|copy| copy.online.id == return_id);
+        match (why, copy, keep_here) {
+            (Waiting::Choose, Some(_), true) | (Waiting::NotStored, None, true) => {
+                self.keep_return_here(scope, return_id)?;
+                Ok(None)
+            }
+            (Waiting::Choose, Some(copy), false) => {
+                self.take_return_from_online(scope, copy, on_screen)
+            }
+            (Waiting::SamePeriod, Some(copy), true) => {
+                if let Some(row) = self.row_of_return(return_id)? {
+                    let refused = self.remove_row(scope, row.id, on_screen)?;
+                    if refused.is_some() {
+                        return Ok(refused);
+                    }
+                }
+                self.delete_online(scope, return_id, copy.online.version)?;
+                Ok(None)
+            }
+            (Waiting::SamePeriod, Some(copy), false) => {
+                if let Some(beside) = self.row_beside(copy)? {
+                    let refused = self.remove_row(scope, beside, on_screen)?;
+                    if refused.is_some() {
+                        return Ok(refused);
+                    }
+                }
+                self.settle_return_copy(scope, copy, on_screen)
+            }
+            (Waiting::NotStored, None, false) => match self.row_of_return(return_id)? {
+                Some(row) => self.remove_row(scope, row.id, on_screen),
+                None => Ok(None),
+            },
+            _ => Ok(Some(why)),
+        }
+    }
+
+    fn remove_row(
+        &self,
+        scope: AccountScope,
+        draft_id: i64,
+        on_screen: &dyn Fn(i64) -> bool,
+    ) -> Result<Option<Waiting>, DbError> {
+        if on_screen(draft_id) {
+            return Ok(Some(Waiting::OnScreen));
+        }
+        let deleted = self.delete_return(Some(scope), draft_id)?;
+        Ok((deleted == ReturnDeleted::Queued).then_some(Waiting::Queued))
+    }
+
+    /// A return of the account goes from there with the next check.
+    fn delete_online(
+        &self,
+        scope: AccountScope,
+        return_id: &str,
+        version: i64,
+    ) -> Result<(), DbError> {
+        let tx = Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?;
+        agree(&tx, scope, return_id, version, None, None)?;
+        mark_deleting(&tx, scope, return_id)?;
+        forget_copy(&tx, scope, return_id)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// The row here at the period of a copy from the account.
+    fn row_beside(&self, copy: &ReturnCopy) -> Result<Option<i64>, DbError> {
+        let own = self.row_of_return(&copy.online.id)?;
+        let Some((kind, saved)) = saved_copy(copy) else {
+            return Ok(None);
+        };
+        let Some((_, place)) = typed(kind, &saved) else {
+            return Ok(None);
+        };
+        other_row(
+            &self.conn,
+            kind,
+            &place.tin,
+            i64::from(place.year),
+            period_column(&place.period),
+            &place.period.to_period_key(),
+            own.as_ref(),
+        )
+    }
+
+    /// Whether another device sent the filing of row `draft_id`.
+    pub fn is_filed_elsewhere(&self, draft_id: i64) -> Result<bool, DbError> {
+        let sql = format!(
+            "SELECT EXISTS (SELECT 1 FROM form_drafts WHERE id = ?1 AND {FILED_ELSEWHERE_SQL})"
+        );
+        Ok(self.conn.query_row(&sql, [draft_id], |row| row.get(0))?)
+    }
+
     fn row_of_return(&self, return_id: &str) -> Result<Option<Row>, DbError> {
         let id: Option<i64> = (self.conn)
             .query_row(
@@ -937,9 +1086,49 @@ fn agree(
     Ok(())
 }
 
+fn mark_deleting(conn: &Connection, scope: AccountScope, return_id: &str) -> Result<(), DbError> {
+    conn.execute(
+        "UPDATE return_links SET waiting = ?4
+         WHERE server_url = ?1 AND account_key = ?2 AND return_id = ?3",
+        params![scope.server_url, scope.account_key, return_id, DELETING],
+    )?;
+    Ok(())
+}
+
+/// A copy as a row here would hold it.
+fn saved_copy(copy: &ReturnCopy) -> Option<(AgentFormKind, Value)> {
+    let OnlineCopy::Here(here) = &copy.online.kept else {
+        return None;
+    };
+    let kind = AgentFormKind::from_code(without_version(&here.form))?;
+    let status = match here.state {
+        KeptState::Filed => FilingStatus::Submitted,
+        KeptState::Draft | KeptState::Queued => FilingStatus::Draft,
+    };
+    let saved = saved_from_kept(kind, here.content.as_ref()?, status, 1)?;
+    Some((kind, saved))
+}
+
+fn elsewhere(copy: &ReturnCopy) -> Option<ReturnElsewhere> {
+    let OnlineCopy::Here(here) = &copy.online.kept else {
+        return None;
+    };
+    let total = saved_copy(copy).and_then(|(kind, saved)| {
+        crate::forms::calendar_status::amount_payable_from_json(
+            kind.form_code(),
+            &saved.to_string(),
+        )
+    });
+    Some(ReturnElsewhere {
+        changed_at: copy.online.changed_at,
+        filed: here.state == KeptState::Filed,
+        total,
+    })
+}
+
 /// Another row at the place of a return: there can be only one.
 fn other_row(
-    tx: &Transaction<'_>,
+    tx: &Connection,
     kind: AgentFormKind,
     tin: &str,
     year: i64,
