@@ -92,7 +92,7 @@ export function Sharing() {
       </Each>
       <If when={id() && website()}>
         <View class="w-full gap-2">
-          <Text variant="meta" tone="fg2">Share with another account, end a share or change who may file on My TINs.</Text>
+          <Text variant="meta" tone="fg2">On My TINs you share with another account, end a share or change who may file.</Text>
           <View class="flex-row">
             <AppButton testID="sharing-my-tins" label="Open My TINs" onPress={() => openAction(website() as string)} />
           </View>
