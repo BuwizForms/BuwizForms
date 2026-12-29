@@ -322,9 +322,10 @@ mod tests {
                     "submitted_at": "2026-04-20T01:00:00+00:00",
                     "confirmed_at": "2026-04-20T02:00:00+00:00",
                 });
-                for (state, status, filed) in
-                    [("draft", "Draft", None), ("filed", "Confirmed", Some(filed))]
-                {
+                for (state, status, filed) in [
+                    ("draft", "Draft", None),
+                    ("filed", "Confirmed", Some(filed)),
+                ] {
                     let mut content = kept.content.clone();
                     content.as_object_mut().unwrap().remove("filed");
                     if let Some(filed) = filed {
