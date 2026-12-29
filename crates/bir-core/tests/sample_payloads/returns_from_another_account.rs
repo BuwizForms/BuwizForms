@@ -11,11 +11,24 @@ use std::collections::BTreeSet;
 
 /// What the app keeps for itself: the page shows none of it as a box.
 const OF_THE_APP: [&str; 18] = [
-    "/created_at", "/updated_at", "/computed_penalties/", "/penalty_overrides/",
-    "/penalty_model_version", "/auto_compute_penalties", "/instance_id", "_next_row_ordinal",
-    "/row_identity_state/", "/raw_editor_state/version", "/xml_contact_email", "/xml_final_flag",
-    "/has_exact_xml_snapshot", "/open_ended_key", "/filing_year", "/business_start_date",
-    "/original_return_filed_and_paid_on_time", "/taxpayer_last_name",
+    "/created_at",
+    "/updated_at",
+    "/computed_penalties/",
+    "/penalty_overrides/",
+    "/penalty_model_version",
+    "/auto_compute_penalties",
+    "/instance_id",
+    "_next_row_ordinal",
+    "/row_identity_state/",
+    "/raw_editor_state/version",
+    "/xml_contact_email",
+    "/xml_final_flag",
+    "/has_exact_xml_snapshot",
+    "/open_ended_key",
+    "/filing_year",
+    "/business_start_date",
+    "/original_return_filed_and_paid_on_time",
+    "/taxpayer_last_name",
 ];
 
 fn on_big_stack(run: impl FnOnce() + Send + 'static) {
@@ -135,7 +148,13 @@ fn every_form_is_proved_by_its_file_and_a_changed_box_is_noticed() {
             forms += usize::from(any);
         }
         assert_eq!(forms, 43, "every form that is filed");
-        let words = AgentFormKind::all().into_iter().map(|kind| not_in_file(kind).len());
-        assert_eq!(said.len(), words.sum::<usize>(), "words without a box: {said:?}");
+        let words = AgentFormKind::all()
+            .into_iter()
+            .map(|kind| not_in_file(kind).len());
+        assert_eq!(
+            said.len(),
+            words.sum::<usize>(),
+            "words without a box: {said:?}"
+        );
     });
 }
