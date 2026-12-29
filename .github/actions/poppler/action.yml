@@ -36,4 +36,5 @@ runs:
         curl -fsSL -H "Authorization: Bearer ${token}" "https://ghcr.io/v2/homebrew/core/poppler/blobs/sha256:${bottle_sha256}" -o "$bottle_file"
         echo "${bottle_sha256}  ${bottle_file}" | shasum -a 256 -c -
         brew uninstall --force poppler >/dev/null 2>&1 || true
-        HOMEBREW_NO_AUTO_UPDATE=1 brew install --formula "$bottle_file"
+        # Homebrew 6 takes a formula from a file only in developer mode.
+        HOMEBREW_DEVELOPER=1 HOMEBREW_NO_AUTO_UPDATE=1 brew install --formula "$bottle_file"

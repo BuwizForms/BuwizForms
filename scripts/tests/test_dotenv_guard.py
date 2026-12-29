@@ -8,6 +8,7 @@ cargo/nsh commands, see exactly the pass-through names plus what the recipe itse
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -255,6 +256,18 @@ class EmptiedEnvironmentTests(unittest.TestCase):
         os_injected = {"__CF_USER_TEXT_ENCODING", "SDKROOT", "CPATH", "LIBRARY_PATH", "MANPATH", "DEVELOPER_DIR"}
         windows = sys.platform == "win32"
         variant = "windows" if windows else "unix"
+        if not windows:
+            # A machine image can give every Python it starts a name of its own (PIP_CERT on Blacksmith's Macs).
+            # What the same probe shows in a bare environment comes from the machine, not through the recipe.
+            probe = ROOT / "scripts" / "test_env_probe.py"
+            bare = subprocess.run([self.bash(), "-c", f"python3 -I {shlex.quote(str(probe))}"], cwd=ROOT,
+                                  env={"PATH": env["PATH"], "TMPDIR": env["TMPDIR"]},
+                                  capture_output=True, text=True, timeout=120, check=True)
+            machine_names = set(re.search(r"ENV-BEGIN\n(.*?)\nENV-END", bare.stdout, re.S).group(1).split())
+            self.assertFalse(machine_names & (set(planted) - {"HOME"}), "the machine itself sets a planted name")
+            self.assertFalse({n for n in machine_names if n.startswith(("BIR_", "BUWIZ_", "EBIR_", "NSH_"))},
+                             "the machine itself sets a name of ours")
+            os_injected |= machine_names
         for name in ("test", "headless-agent-test", "core-plain-test"):
             with self.subTest(recipe=name):
                 script, replacements = self.stand_in_body(name, variant)

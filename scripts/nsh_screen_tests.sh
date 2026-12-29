@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
-# The headless TSX tests of nsh/, one `just test <file>` run per file, as `just nsh-test` does (nsh/verify holds
-# real-window verifiers that need the owner's data copy, so it is left out). Run from nsh/. The macOS and Linux jobs of
-# .github/workflows/nsh.yml run it; the Windows job has the same rules in PowerShell (docs/CI.md).
+# The headless TSX tests of nsh/, one `nsh test <file>` run per file (nsh/verify holds real-window verifiers that need
+# the owner's data copy, so it is left out). Run from nsh/. The macOS and Linux jobs of .github/workflows/nsh.yml run
+# it; the Windows job has the same rules in PowerShell (docs/CI.md).
+#
+# CI only. It calls `nsh test` itself, so the build uses the cargo first on PATH: huacnlee/cargo, whose dependency
+# builds the job restores. `just nsh-test`, the recipe for a person's machine, builds with the pinned toolchain's own
+# cargo in a folder of its own, which no cache holds. The recipe's guard is the same here: every file runs after
+# scripts/test-env-prologue.sh, which removes every variable that is not on test-env-passthrough.txt, sets the four
+# safety variables and gives the run a new home and data folder. Before that, the job's own settings are checked below.
 #
 # SHARD and SHARDS: scripts/nsh_screen_shards.py cuts the sorted list by the measured times in
 # scripts/nsh_screen_test_times.json, so every selected file is in exactly one shard. LC_ALL=C makes the sort order
@@ -9,6 +15,19 @@
 # SCREENS_FILTER (optional, applied before sharding): a glob such as `screens/form/**`, where * also crosses folders,
 # or a plain file or folder path such as `screens/form`.
 set -euo pipefail
+
+for name in BUWIZ_NO_KEYCHAIN EBIR_TEST_ENV BIR_AUTH_BYPASS BIR_SFTP_DRY_RUN; do
+  if [ "${!name:-}" != 1 ]; then
+    echo "::error::$name must be 1 for the screen tests"
+    exit 1
+  fi
+done
+for name in BIR_SFTP_LIVE BIR_DATABASE_PATH; do
+  if [ -n "${!name:-}" ]; then
+    echo "::error::$name must not be set for the screen tests"
+    exit 1
+  fi
+done
 
 shard="${SHARD:-0}"
 shards="${SHARDS:-1}"
@@ -46,12 +65,25 @@ if [ -n "$shard_list" ]; then
   done <<< "$shard_list"
 fi
 
+# One file, in a subshell of its own: what the prologue removes and sets ends with it, and its new home goes after it.
+# The two cargo settings are the workflow's, as constants: the prologue removes the job's, and the Windows shards and
+# the other build steps have them.
+run_file() (
+  # shellcheck source=scripts/test-env-prologue.sh
+  source "$scripts/test-env-prologue.sh" || exit 1
+  [ -d "$HOME" ] && [ "$HOME" != "$BIR_TEST_REAL_HOME" ] || { echo "::error::the test run has no home of its own"; exit 1; }
+  trap 'rm -rf "$HOME"' EXIT
+  export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
+  nsh test "$1" </dev/null
+)
+scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 failed=()
 ran=0
 if [ "${#mine[@]}" -gt 0 ]; then
   for file in "${mine[@]}"; do
     ran=$((ran + 1))
-    just test "$file" || failed+=("$file")
+    run_file "$file" || failed+=("$file")
   done
 fi
 echo "shard $shard of $shards ran $ran of ${#files[@]} test files${filter:+ matching $filter}"
