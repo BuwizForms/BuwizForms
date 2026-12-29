@@ -247,6 +247,8 @@ PINNED_LAUNCH_VARS = ("EBIR_TEST_ENV", "BIR_SFTP_DRY_RUN", "BUWIZ_NO_KEYCHAIN", 
 SUITE_LAUNCH_ENV = {
     "BIR_PRINT_PREVIEW_SIZE": re.compile(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}"),
     "BIR_PRINT_SAVE_PATH": re.compile(r"\$out/[A-Za-z0-9][A-Za-z0-9 ._-]{0,80}\.pdf"),
+    # The 30 s looks of the shipped app, which a test launch leaves out.
+    "BIR_SHELL_POLL": re.compile(r"1"),
 }
 TARGET_OPS = {"click", "press", "type", "set_value", "key", "paste", "long_press", "assert", "wait_until", "scroll",
               "hover", "swipe"}

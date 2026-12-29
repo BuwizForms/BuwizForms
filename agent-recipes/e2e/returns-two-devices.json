@@ -9,6 +9,9 @@
   ]
  ],
  "mock_returns_online": true,
+ "launch_env": {
+  "BIR_SHELL_POLL": "1"
+ },
  "params": {
   "year": "2026",
   "name": "AlphaServices",

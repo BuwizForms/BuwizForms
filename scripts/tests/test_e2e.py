@@ -1174,6 +1174,8 @@ class SafetyTests(unittest.TestCase):
             for launch, wanted in (
                 ({"BIR_PRINT_PREVIEW_SIZE": "1440x900"}, []),
                 ({"BIR_PRINT_SAVE_PATH": "$out/BIR Form 2551Q.pdf"}, []),
+                ({"BIR_SHELL_POLL": "1"}, []),
+                ({"BIR_SHELL_POLL": "yes"}, ["must match"]),
                 ({"BIR_PRINT_SAVE_PATH": "$out/../proof.pdf"}, ["must match"]),
                 ({"BIR_PRINT_SAVE_PATH": "/tmp/proof.pdf"}, ["must match"]),
                 ({"PATH": "/bin"}, ["may not name PATH"]),
