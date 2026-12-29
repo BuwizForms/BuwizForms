@@ -349,6 +349,12 @@ that key for good, so a partial save would leave the entry incomplete for every 
 run on `main` is always complete, and why the NSH type check on a merge runs without the dependency cache instead of
 saving one.
 
+The screen-test shards build the test runner with the cargo whose dependency builds they restored: on all three systems
+they call `nsh test` themselves, with the four safety variables set in the job. On macOS and Linux
+`scripts/nsh_screen_tests.sh` runs every file behind `scripts/test-env-prologue.sh`, the guard `just nsh-test` uses; the
+PowerShell step on Windows runs them in the job's environment. `just nsh-test` is for a person's machine: it builds with the pinned toolchain's own cargo in a
+folder of its own, so several checkouts never share a build, and it reads no CI cache.
+
 Blacksmith keeps the caches of its machines in a store of its own. The release jobs run on GitHub's machines and read
 GitHub's store, which the checks do not write.
 

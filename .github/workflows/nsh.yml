@@ -155,6 +155,12 @@ jobs:
       # NSH checkout's says "stable" plus mobile targets). Keep it equal to this repository's rust-toolchain.toml.
       RUSTUP_TOOLCHAIN: "1.99.0"
       CARGO_INCREMENTAL: "0"
+      # The four safety variables, as in the Windows jobs: the screen tests call `nsh test` itself, and its script
+      # refuses to run without them. Nothing sets BIR_DATABASE_PATH.
+      BUWIZ_NO_KEYCHAIN: "1"
+      EBIR_TEST_ENV: "1"
+      BIR_AUTH_BYPASS: "1"
+      BIR_SFTP_DRY_RUN: "1"
       SHARD: ${{ matrix.shard }}
       SHARDS: ${{ needs.plan.outputs.shard_count }}
       LEAD_SHARD: ${{ matrix.shard == fromJSON(needs.plan.outputs.lead_shard) }}
@@ -304,10 +310,11 @@ jobs:
           rustup target add aarch64-apple-ios
           cargo check --locked --manifest-path nsh/Cargo.toml --target aarch64-apple-ios
 
-      # Every *.test.ts and *.test.tsx, one headless run per file, as `just nsh-test` does (nsh/verify holds real-window
-      # verifiers that need the owner's data copy, so it is left out). `just nsh-test <file>` sets the four safety
-      # variables again and never sets BIR_DATABASE_PATH. The script holds the measured-time shard rule and the
-      # manual run's file filter.
+      # Every *.test.ts and *.test.tsx, one headless run per file (nsh/verify holds real-window verifiers that need the
+      # owner's data copy, so it is left out). The script calls `nsh test` itself, so the test runner is built with the
+      # cargo installed above and takes the dependency builds restored there. Every file runs behind the guard of
+      # `just nsh-test` (scripts/test-env-prologue.sh). The script also holds the measured-time shard rule and the manual
+      # run's file filter.
       - name: Headless TSX tests, file by file
         if: env.SUITE_SCREENS == 'true'
         working-directory: buwiz-forms/nsh
@@ -333,6 +340,12 @@ jobs:
     env:
       RUSTUP_TOOLCHAIN: "1.99.0"
       CARGO_INCREMENTAL: "0"
+      # The four safety variables, as in the Windows jobs: the screen tests call `nsh test` itself, and its script
+      # refuses to run without them. Nothing sets BIR_DATABASE_PATH.
+      BUWIZ_NO_KEYCHAIN: "1"
+      EBIR_TEST_ENV: "1"
+      BIR_AUTH_BYPASS: "1"
+      BIR_SFTP_DRY_RUN: "1"
       SHARD: ${{ matrix.shard }}
       SHARDS: ${{ needs.plan.outputs.shard_count }}
       LEAD_SHARD: ${{ matrix.shard == fromJSON(needs.plan.outputs.lead_shard) }}

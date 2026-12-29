@@ -1259,7 +1259,9 @@ class ScreenShardTests(unittest.TestCase):
              "screens/form2/f.test.tsx", "screens/home/g.test.tsx"]
     IGNORED = ["verify/v.test.tsx", "node_modules/n.test.ts", ".nsh/h.test.ts", "target/t.test.ts", "lib/plain.ts"]
 
-    def run_shard(self, shard: int, shards: int, screens_filter: str = "", files=None):
+    SAFETY = {"BUWIZ_NO_KEYCHAIN": "1", "EBIR_TEST_ENV": "1", "BIR_AUTH_BYPASS": "1", "BIR_SFTP_DRY_RUN": "1"}
+
+    def run_shard(self, shard: int, shards: int, screens_filter: str = "", files=None, extra=None):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             app = root / "nsh"
@@ -1270,17 +1272,77 @@ class ScreenShardTests(unittest.TestCase):
             scripts.mkdir()
             for name in ("nsh_screen_shards.py", "nsh_screen_test_times.json"):
                 shutil.copy2(ROOT / "scripts" / name, scripts / name)
-            stub = root / "bin" / "just"
+            stub = root / "bin" / "nsh"
             stub.parent.mkdir()
-            stub.write_text('#!/bin/sh\necho "$2" >> "$RAN"\n')
-            stub.chmod(0o755)
+            # The prologue empties the environment, so the stub knows its files by name.
             ran = root / "ran"
+            stub.write_text(f'#!/bin/sh\n[ "$1" = test ] && [ -d "$HOME" ] || exit 9\necho "$2" >> "{ran}"\n'
+                            f'env | tr "\\n" "\\t" >> "{ran}.env"; echo >> "{ran}.env"\n')
+            stub.chmod(0o755)
+            # The recipe's cargo reads no restored build: the script must not go through it.
+            recipe = stub.parent / "just"
+            recipe.write_text('#!/bin/sh\necho "just was called" >&2\nexit 9\n')
+            recipe.chmod(0o755)
             ran.write_text("")
-            env = dict(os.environ, PATH=f"{stub.parent}{os.pathsep}{os.environ['PATH']}", RAN=str(ran),
-                       SHARD=str(shard), SHARDS=str(shards), SCREENS_FILTER=screens_filter)
+            env = dict(os.environ, PATH=f"{stub.parent}{os.pathsep}{os.environ['PATH']}",
+                       SHARD=str(shard), SHARDS=str(shards), SCREENS_FILTER=screens_filter, HOME="/real/home",
+                       TMPDIR=str(root), **self.SAFETY)
+            for name in ("CARGO_HOME", "RUSTUP_HOME", "BIR_SFTP_LIVE", "BIR_DATABASE_PATH"):
+                env.pop(name, None)
+            for name, value in (extra or {}).items():
+                if value is None:
+                    env.pop(name, None)
+                else:
+                    env[name] = value
             result = subprocess.run(["bash", str(ROOT / "scripts/nsh_screen_tests.sh")], cwd=app, env=env,
                                     capture_output=True, text=True, check=False)
+            seen = root / "ran.env"
+            self.runs = [dict(pair.split("=", 1) for pair in line.split("\t") if "=" in pair)
+                         for line in seen.read_text().splitlines()] if seen.exists() else []
+            self.homes_left = [run["HOME"] for run in self.runs if Path(run["HOME"]).exists()]
             return result, [line.removeprefix("./") for line in ran.read_text().splitlines()]
+
+    def test_every_file_runs_behind_the_recipes_guard(self):
+        result, ran = self.run_shard(0, 1, extra={
+            "BIR_RELAY_URL": "https://example.invalid", "SOME_JOB_TOKEN": "x", "CARGO_TARGET_DIR": None,
+            "RUSTUP_TOOLCHAIN": "1.99.0", "CARGO_INCREMENTAL": "1"})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((len(ran), len(self.runs)), (len(self.FILES), len(self.FILES)))
+        self.assertEqual(len({run["HOME"] for run in self.runs}), len(self.FILES))
+        self.assertEqual(self.homes_left, [])
+        for run in self.runs:
+            self.assertNotEqual(run["HOME"], "/real/home")
+            self.assertEqual(run["XDG_DATA_HOME"], f"{run['HOME']}/.local/share")
+            self.assertLessEqual(self.SAFETY.items(), run.items())
+            self.assertIn("BIR_SFTP_LIVE", run["BIR_DOTENV_SKIP"].split(","))
+            for name in ("BIR_RELAY_URL", "SOME_JOB_TOKEN", "SCREENS_FILTER", "CARGO_TARGET_DIR"):
+                self.assertNotIn(name, run)
+            # What finds the restored builds and the compiler they were made with.
+            self.assertEqual((run["CARGO_HOME"], run["RUSTUP_HOME"], run["RUSTUP_TOOLCHAIN"]),
+                             ("/real/home/.cargo", "/real/home/.rustup", "1.99.0"))
+            self.assertEqual((run["CARGO_INCREMENTAL"], run["CARGO_PROFILE_DEV_DEBUG"]), ("0", "0"))
+            self.assertTrue(run["PATH"].split(os.pathsep)[0].endswith("/bin"))
+
+    def test_nothing_runs_without_the_four_safety_settings(self):
+        for name in self.SAFETY:
+            for value in (None, "", "0"):
+                with self.subTest(name=name, value=value):
+                    result, ran = self.run_shard(0, 1, extra={name: value})
+                    self.assertEqual((result.returncode, ran), (1, []))
+                    self.assertIn(f"{name} must be 1", result.stdout)
+        for name in ("BIR_SFTP_LIVE", "BIR_DATABASE_PATH"):
+            with self.subTest(name=name):
+                result, ran = self.run_shard(0, 1, extra={name: "1"})
+                self.assertEqual((result.returncode, ran), (1, []))
+                self.assertIn(f"{name} must not be set", result.stdout)
+
+    def test_every_job_that_runs_the_screen_tests_sets_the_safety_settings_itself(self):
+        jobs = re.split(r"(?m)^  (?=[a-z][a-z0-9-]*:$)", NSH.split("\njobs:\n", 1)[1])
+        with_tests = [job for job in jobs if "- name: Headless TSX tests, file by file" in job]
+        self.assertEqual(len(with_tests), 3)
+        for job in with_tests:
+            for name in self.SAFETY:
+                self.assertIn(f'\n      {name}: "1"\n', job.split("\n    steps:\n", 1)[0], job.split(":", 1)[0])
 
     def test_without_a_filter_every_file_runs_exactly_once(self):
         for shards in (1, 2, 3, 4):
