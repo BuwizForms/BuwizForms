@@ -271,7 +271,10 @@ mod tests {
             let kept: i64 = crate::bir_module::with_database(|db| {
                 let count = "SELECT (SELECT count(*) FROM form_drafts)
                                   + (SELECT count(*) FROM saved_returns)";
-                Ok(db.connection().query_row(count, [], |row| row.get(0)).unwrap())
+                Ok(db
+                    .connection()
+                    .query_row(count, [], |row| row.get(0))
+                    .unwrap())
             })
             .unwrap();
             assert_eq!(kept, 0);
