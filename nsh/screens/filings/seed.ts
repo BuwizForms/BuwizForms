@@ -78,5 +78,5 @@ export function seedFilings(confirmed: object = {}): void {
 /** What the form page starts a 1701Q of the demo taxpayer with, before anything is stored for it. */
 export async function confirmedReturn(): Promise<object> {
   seedPeople();
-  return (await bir.screen_form_open(DEMO.tin, "1701Q", YEAR, 1)).draft as object;
+  return { ...((await bir.screen_form_open(DEMO.tin, "1701Q", YEAR, 1)).draft as object), status: "Confirmed" };
 }
