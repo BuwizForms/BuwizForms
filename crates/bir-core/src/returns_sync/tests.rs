@@ -458,6 +458,28 @@ async fn what_cannot_go_online_waits_with_its_reason() {
     assert_eq!(one.says(1).as_deref(), Some("2"));
 }
 
+/// With 200 rows in every schedule each form is below the server's limit; what
+/// is larger all the same stays whole on its device, and the others go.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_return_too_large_to_keep_stays_on_its_device() {
+    let (_server, one, two) = two_devices().await;
+    one.write(1, 1.0);
+    one.write(2, 1.0);
+    let long = "9".repeat(600 * 1024);
+    one.set(1, &[("contact_number", json!(long))]);
+    one.sync().await;
+    two.sync().await;
+    assert_eq!(one.waiting(), [Waiting::TooLarge]);
+    assert_eq!(one.says(1).as_deref(), Some(&*long));
+    assert_eq!((two.says(1), two.says(2).as_deref()), (None, Some("1")));
+
+    // Shorter again, it goes as any other.
+    one.write(1, 2.0);
+    one.sync().await;
+    two.sync().await;
+    assert_eq!((one.waiting(), two.says(1).as_deref()), (vec![], Some("2")));
+}
+
 /// What the account server does that no answer of its says.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_list_that_repeats_or_begins_again_changes_nothing() {
