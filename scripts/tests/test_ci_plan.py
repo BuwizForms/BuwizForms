@@ -442,8 +442,9 @@ class SuiteLabelTests(unittest.TestCase):
         out = ci_plan.outputs(plan)
         self.assertEqual(out["chosen_systems"], "linux,windows")
         self.assertEqual(json.loads(out["check_matrix"])["include"], [
-            {"os": "ubuntu-22.04", "target": "x86_64-unknown-linux-gnu", "tests": True},
-            {"os": "windows-latest", "target": "x86_64-pc-windows-msvc", "tests": True},
+            {"os": "ubuntu-22.04", "runner": "blacksmith-4vcpu-ubuntu-2204", "target": "x86_64-unknown-linux-gnu", "tests": True},
+            {"os": "windows-latest", "runner": "blacksmith-4vcpu-windows-2025", "target": "x86_64-pc-windows-msvc",
+             "tests": True},
         ])
 
     def test_one_system_and_all_system_labels_pick_their_systems(self):
@@ -671,13 +672,14 @@ class OutputTests(unittest.TestCase):
     def test_check_matrix_keeps_each_host_triple_and_lane(self):
         out = ci_plan.outputs(ci_plan.decide(event="schedule", ref="refs/heads/main"))
         self.assertEqual(json.loads(out["check_matrix"]), {"include": [
-            {"os": "macos-15", "target": "aarch64-apple-darwin", "tests": True},
-            {"os": "ubuntu-22.04", "target": "x86_64-unknown-linux-gnu", "tests": True},
-            {"os": "windows-latest", "target": "x86_64-pc-windows-msvc", "tests": True},
+            {"os": "macos-15", "runner": "blacksmith-6vcpu-macos-15", "target": "aarch64-apple-darwin", "tests": True},
+            {"os": "ubuntu-22.04", "runner": "blacksmith-4vcpu-ubuntu-2204", "target": "x86_64-unknown-linux-gnu", "tests": True},
+            {"os": "windows-latest", "runner": "blacksmith-4vcpu-windows-2025", "target": "x86_64-pc-windows-msvc",
+             "tests": True},
         ]})
         quick = ci_plan.outputs(pr("crates/bir-core/src/lib.rs"))
         self.assertEqual(json.loads(quick["check_matrix"])["include"],
-                         [{"os": "ubuntu-22.04", "target": "x86_64-unknown-linux-gnu", "tests": False}])
+                         [{"os": "ubuntu-22.04", "runner": "blacksmith-4vcpu-ubuntu-2204", "target": "x86_64-unknown-linux-gnu", "tests": False}])
         self.assertEqual((quick["check"], quick["nsh_check"], quick["nsh_agent_check"]),
                          ("true", "true", "false"))
 
@@ -819,6 +821,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("--version 0.89.0", POPPLER_ACTION)
         self.assertIn("version=26.12.0", POPPLER_ACTION)
         self.assertIn("bottle_sha256=22deacd14681f3a323f86b53f20a8e09c150327610156e982b7b7b46ccc311bb", POPPLER_ACTION)
+        self.assertIn('HOMEBREW_DEVELOPER=1 HOMEBREW_NO_AUTO_UPDATE=1 brew install --formula "$bottle_file"', POPPLER_ACTION)
         self.assertNotIn("brew install poppler", POPPLER_ACTION)
 
         workspace_test_files = []
@@ -845,7 +848,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("      scripts_windows: ${{ steps.decide.outputs.scripts_windows }}\n", changes)
         windows = job(CI, "scripts-windows")
         self.assertIn("    needs: changes\n    if: needs.changes.outputs.scripts_windows == 'true'\n"
-                      "    runs-on: windows-latest\n", windows)
+                      "    runs-on: blacksmith-4vcpu-windows-2025\n", windows)
         self.assertIn("python-version: '3.13'", windows)
         self.assertIn("toolchain: 1.99.0", windows)
         self.assertIn("Install-PinnedPrebuiltTool 'just' $version", windows)
@@ -1068,6 +1071,27 @@ class WorkflowTests(unittest.TestCase):
         self.assertRegex(CI.split("\njobs:\n", 1)[0], r'(?m)^  CARGO_INCREMENTAL: "0"$')
         self.assertIn('      CARGO_INCREMENTAL: "0"\n      CARGO_PROFILE_DEV_DEBUG: "0"\n', job(CI, "nsh-check"))
 
+    def test_every_test_job_runs_on_a_blacksmith_machine_and_keeps_its_name(self):
+        for workflow in (CI, NSH):
+            machines = re.findall(r"(?m)^    runs-on: (.+)$", workflow)
+            self.assertTrue(machines)
+            for machine in machines:
+                self.assertRegex(machine, r"^(blacksmith-(4vcpu-(ubuntu-2204|ubuntu-2404|windows-2025)|6vcpu-macos-15)"
+                                          r"|\$\{\{ matrix\.runner \}\})$")
+        self.assertIn("(${{ matrix.os }})\n", job(CI, "check"))
+        self.assertIn("    runs-on: ${{ matrix.runner }}\n", job(CI, "check"))
+        self.assertEqual({name: (values["os"], values["runner"]) for name, values in ci_plan.CHECK_OS.items()}, {
+            "macos": ("macos-15", "blacksmith-6vcpu-macos-15"),
+            "linux": ("ubuntu-22.04", "blacksmith-4vcpu-ubuntu-2204"),
+            "windows": ("windows-latest", "blacksmith-4vcpu-windows-2025"),
+        })
+
+    def test_the_workflows_that_build_sign_or_publish_stay_on_github_machines(self):
+        for name in ("release.yml", "release-macos.yml", "release-linux.yml", "release-windows.yml",
+                     "buwiz-forms-host.yml", "macos-native-print-gate.yml", "windows-native-print-gate.yml",
+                     "windows-print-proof.yml"):
+            self.assertNotIn("blacksmith", (ROOT / ".github/workflows" / name).read_text(encoding="utf-8"), name)
+
     def test_branches_never_save_caches(self):
         for workflow in (CI, NSH):
             for save in re.finditer(r"(?ms)^ +- name: Save [^\n]*\n +if: ([^\n]*)\n", workflow):
@@ -1079,7 +1103,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn('  save:\n', action)
         self.assertIn('    default: "true"\n', action)
         self.assertIn("uses: actions/cache@v4", action)
-        self.assertIn("github.ref == 'refs/heads/main' && runner.environment == 'github-hosted' && inputs.save == 'true'", action)
+        self.assertIn("github.ref == 'refs/heads/main' && (runner.environment == 'github-hosted' "
+                      "|| startsWith(runner.name, 'blacksmith-')) && inputs.save == 'true'", action)
         self.assertIn("github.ref != 'refs/heads/main' || inputs.save != 'true'", action)
         lead = "save: ${{ matrix.shard == fromJSON(needs.plan.outputs.lead_shard) && 'true' || 'false' }}"
         for name in ("nsh-macos", "nsh-linux", "nsh-windows"):
@@ -1234,7 +1259,9 @@ class ScreenShardTests(unittest.TestCase):
              "screens/form2/f.test.tsx", "screens/home/g.test.tsx"]
     IGNORED = ["verify/v.test.tsx", "node_modules/n.test.ts", ".nsh/h.test.ts", "target/t.test.ts", "lib/plain.ts"]
 
-    def run_shard(self, shard: int, shards: int, screens_filter: str = "", files=None):
+    SAFETY = {"BUWIZ_NO_KEYCHAIN": "1", "EBIR_TEST_ENV": "1", "BIR_AUTH_BYPASS": "1", "BIR_SFTP_DRY_RUN": "1"}
+
+    def run_shard(self, shard: int, shards: int, screens_filter: str = "", files=None, extra=None):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             app = root / "nsh"
@@ -1245,17 +1272,77 @@ class ScreenShardTests(unittest.TestCase):
             scripts.mkdir()
             for name in ("nsh_screen_shards.py", "nsh_screen_test_times.json"):
                 shutil.copy2(ROOT / "scripts" / name, scripts / name)
-            stub = root / "bin" / "just"
+            stub = root / "bin" / "nsh"
             stub.parent.mkdir()
-            stub.write_text('#!/bin/sh\necho "$2" >> "$RAN"\n')
-            stub.chmod(0o755)
+            # The prologue empties the environment, so the stub knows its files by name.
             ran = root / "ran"
+            stub.write_text(f'#!/bin/sh\n[ "$1" = test ] && [ -d "$HOME" ] || exit 9\necho "$2" >> "{ran}"\n'
+                            f'env | tr "\\n" "\\t" >> "{ran}.env"; echo >> "{ran}.env"\n')
+            stub.chmod(0o755)
+            # The recipe's cargo reads no restored build: the script must not go through it.
+            recipe = stub.parent / "just"
+            recipe.write_text('#!/bin/sh\necho "just was called" >&2\nexit 9\n')
+            recipe.chmod(0o755)
             ran.write_text("")
-            env = dict(os.environ, PATH=f"{stub.parent}{os.pathsep}{os.environ['PATH']}", RAN=str(ran),
-                       SHARD=str(shard), SHARDS=str(shards), SCREENS_FILTER=screens_filter)
+            env = dict(os.environ, PATH=f"{stub.parent}{os.pathsep}{os.environ['PATH']}",
+                       SHARD=str(shard), SHARDS=str(shards), SCREENS_FILTER=screens_filter, HOME="/real/home",
+                       TMPDIR=str(root), **self.SAFETY)
+            for name in ("CARGO_HOME", "RUSTUP_HOME", "BIR_SFTP_LIVE", "BIR_DATABASE_PATH"):
+                env.pop(name, None)
+            for name, value in (extra or {}).items():
+                if value is None:
+                    env.pop(name, None)
+                else:
+                    env[name] = value
             result = subprocess.run(["bash", str(ROOT / "scripts/nsh_screen_tests.sh")], cwd=app, env=env,
                                     capture_output=True, text=True, check=False)
+            seen = root / "ran.env"
+            self.runs = [dict(pair.split("=", 1) for pair in line.split("\t") if "=" in pair)
+                         for line in seen.read_text().splitlines()] if seen.exists() else []
+            self.homes_left = [run["HOME"] for run in self.runs if Path(run["HOME"]).exists()]
             return result, [line.removeprefix("./") for line in ran.read_text().splitlines()]
+
+    def test_every_file_runs_behind_the_recipes_guard(self):
+        result, ran = self.run_shard(0, 1, extra={
+            "BIR_RELAY_URL": "https://example.invalid", "SOME_JOB_TOKEN": "x", "CARGO_TARGET_DIR": None,
+            "RUSTUP_TOOLCHAIN": "1.99.0", "CARGO_INCREMENTAL": "1"})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((len(ran), len(self.runs)), (len(self.FILES), len(self.FILES)))
+        self.assertEqual(len({run["HOME"] for run in self.runs}), len(self.FILES))
+        self.assertEqual(self.homes_left, [])
+        for run in self.runs:
+            self.assertNotEqual(run["HOME"], "/real/home")
+            self.assertEqual(run["XDG_DATA_HOME"], f"{run['HOME']}/.local/share")
+            self.assertLessEqual(self.SAFETY.items(), run.items())
+            self.assertIn("BIR_SFTP_LIVE", run["BIR_DOTENV_SKIP"].split(","))
+            for name in ("BIR_RELAY_URL", "SOME_JOB_TOKEN", "SCREENS_FILTER", "CARGO_TARGET_DIR"):
+                self.assertNotIn(name, run)
+            # What finds the restored builds and the compiler they were made with.
+            self.assertEqual((run["CARGO_HOME"], run["RUSTUP_HOME"], run["RUSTUP_TOOLCHAIN"]),
+                             ("/real/home/.cargo", "/real/home/.rustup", "1.99.0"))
+            self.assertEqual((run["CARGO_INCREMENTAL"], run["CARGO_PROFILE_DEV_DEBUG"]), ("0", "0"))
+            self.assertTrue(run["PATH"].split(os.pathsep)[0].endswith("/bin"))
+
+    def test_nothing_runs_without_the_four_safety_settings(self):
+        for name in self.SAFETY:
+            for value in (None, "", "0"):
+                with self.subTest(name=name, value=value):
+                    result, ran = self.run_shard(0, 1, extra={name: value})
+                    self.assertEqual((result.returncode, ran), (1, []))
+                    self.assertIn(f"{name} must be 1", result.stdout)
+        for name in ("BIR_SFTP_LIVE", "BIR_DATABASE_PATH"):
+            with self.subTest(name=name):
+                result, ran = self.run_shard(0, 1, extra={name: "1"})
+                self.assertEqual((result.returncode, ran), (1, []))
+                self.assertIn(f"{name} must not be set", result.stdout)
+
+    def test_every_job_that_runs_the_screen_tests_sets_the_safety_settings_itself(self):
+        jobs = re.split(r"(?m)^  (?=[a-z][a-z0-9-]*:$)", NSH.split("\njobs:\n", 1)[1])
+        with_tests = [job for job in jobs if "- name: Headless TSX tests, file by file" in job]
+        self.assertEqual(len(with_tests), 3)
+        for job in with_tests:
+            for name in self.SAFETY:
+                self.assertIn(f'\n      {name}: "1"\n', job.split("\n    steps:\n", 1)[0], job.split(":", 1)[0])
 
     def test_without_a_filter_every_file_runs_exactly_once(self):
         for shards in (1, 2, 3, 4):

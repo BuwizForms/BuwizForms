@@ -39,9 +39,9 @@ there, but nobody has run it on that platform.
   CI covers them: the `NSH app (Windows)` job in
   [.github/workflows/nsh.yml](../.github/workflows/nsh.yml) runs `nsh check`,
   `nsh build`, the Rust crate tests and the headless TSX tests on
-  `windows-2025`, and `check` in
+  Windows Server 2025, and `check` in
   [.github/workflows/ci.yml](../.github/workflows/ci.yml) runs
-  `cargo test --locked --workspace` on `windows-latest`. They run nightly and
+  `cargo test --locked --workspace` there. They run nightly and
   when a `test/...` push or a manual run asks for Windows, not on every pull
   request ([CI.md](CI.md)). Those jobs exercise
   the shared Rust and TypeScript code, not a real Windows window, so every
