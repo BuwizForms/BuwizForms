@@ -151,6 +151,9 @@ pub enum ReturnsError {
     Full,
     #[error("the return is too large to keep online")]
     TooLarge,
+    /// The owner of the TIN does not get this return: the server's code.
+    #[error("the return was not handed over: {0}")]
+    NotTaken(String),
     /// Not now: too many calls, or the server is busy.
     #[error("the server asks to wait")]
     Wait(Option<DateTime<Utc>>),
@@ -174,6 +177,7 @@ impl ReturnsError {
             }
             (_, "not_stored") => Self::NotStored,
             (_, "another_return") => Self::AnotherReturn,
+            (_, "owner_takes_none" | "not_filed" | "not_what_was_sent") => Self::NotTaken(code),
             (_, "too_many_returns") => Self::TooMany,
             (_, "storage_full") => Self::Full,
             (413, _) => Self::TooLarge,

@@ -27,6 +27,8 @@ pub use drafts::{
 mod filings;
 pub use filings::{AccountFiling, FilingFeed};
 mod forms_set;
+mod hand_over;
+pub use hand_over::{SentReturn, SentWhole};
 mod jobs;
 mod legacy_amendment;
 mod legacy_filed_returns;
