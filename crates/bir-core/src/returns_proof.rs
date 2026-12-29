@@ -3,7 +3,6 @@
 //! account's word. So this app works the return out again, writes its file and
 //! compares every byte.
 
-use serde::Deserialize;
 use serde_json::Value;
 
 use crate::filings::ReturnName;
@@ -199,7 +198,7 @@ const NOT_IN_FILE: &[(&[&str], &str, &str)] = &[
         "the tax agent",
     ),
     (
-        &["1601C", "2551Q"],
+        &["1601C"],
         "/tax_relief_specification",
         "the tax treaty",
     ),
