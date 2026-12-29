@@ -8,11 +8,10 @@
 //   sent    "dry": every 1601C deadline of the year reads as a Submitted dry run (only simulated: still due); "real": as real sends
 //           (every period filed). Generated reads: nothing is stored
 //   card    "export": only the Export this profile card and a toaster (Settings draws it)
-//   google  true or false: whether this build can start Google's sign-in for mail (else the test process's environment decides)
 // It sits at the nsh root because a real-window run serves assets (fonts, icons) from the entry's folder down.
 import { host, mount, signal, View } from "nsh";
 import "./theme/fonts";
-import { bir } from "./bir";
+import { bir, type DetailsNoticeEntry } from "./bir";
 import { createDemoTaxpayer, DEMO, installFakeTins, warmForms, type FakeActivateKind, type FakeTinsKind } from "./bir/testing";
 import { ProfileExportCard } from "./screens/taxpayer";
 import { refreshTins } from "./screens/taxpayer/tins";
@@ -32,7 +31,6 @@ interface Params {
   start?: string;
   card?: "export";
   sent?: "dry" | "real";
-  google?: boolean;
   exportDownload?: { name?: string; error?: string; cancelled?: boolean };
   exportPath?: string;
   exportLayout?: boolean;
@@ -70,6 +68,8 @@ interface Params {
   copy?: "off" | "on" | "waiting" | "unknown";
   /** With copy, leave the Buwiz address off the row (fixture state only). */
   copyNoEmail?: boolean;
+  /** Give the demo branches' details these account notices (fixture state only): a press of theirs is answered as the host answers it and listed as "details put back <tin> <field>" or "details seen <tin>". */
+  detailsNotices?: Record<string, Record<string, DetailsNoticeEntry>>;
   /** Fill the open New tax profile's two personal verification papers after the first paint (the verification navigation tests). */
   verificationPapers?: boolean;
   /** Mark that draft with this account-row id after the first paint. */
@@ -115,13 +115,6 @@ function show1601CAsSent(dry: boolean): void {
   const fake = bir as { deadlines_between: typeof bir.deadlines_between };
   const real = fake.deadlines_between;
   fake.deadlines_between = (from, to) => real(from, to).map((d) => (d.form_code === "1601C" ? { ...d, status: "Submitted", submitted_dry_run: dry } : d));
-}
-
-/** The inbox state as a build with or without a Google client id answers it. */
-function fixGoogle(available: boolean) {
-  const table = bir as unknown as Record<string, unknown>;
-  const real = bir.inbox_state;
-  table.inbox_state = (tin: string) => ({ ...real(tin), google_available: available });
 }
 
 function fakeTins(kind: FakeTinsKind, p: Params, readout: (line: string) => void) {
@@ -180,6 +173,26 @@ function installVerificationFixture(p: Params, bumpVerifyCreateCalls: () => void
   }
 }
 
+/** The three details calls over notices held here by branch code: the account and its drain are not in a test. */
+function fakeDetails(notices: NonNullable<Params["detailsNotices"]>, readout: (line: string) => void): void {
+  type Calls = Pick<typeof bir, "profile_details_state" | "profile_details_notice_seen" | "profile_details_merge_apply">;
+  const table = bir as { -readonly [K in keyof Calls]: Calls[K] };
+  const held = new Map(Object.entries(notices).map(([code, notice]) => [`${DEMO.tinRoot.replaceAll("-", "")}${code}`, { ...notice }]));
+  const digits = (tin: string) => tin.replaceAll("-", "");
+  const state = (tin: string) => ({ on_account: true, pending_write: false, notice: { ...held.get(digits(tin)) } });
+  table.profile_details_state = state;
+  table.profile_details_notice_seen = (tin) => {
+    readout(`seen ${digits(tin)}`);
+    held.delete(digits(tin));
+    return state(tin);
+  };
+  table.profile_details_merge_apply = (tin, field) => {
+    readout(`put back ${digits(tin)} ${field}`);
+    delete held.get(digits(tin))?.[field];
+    return state(tin);
+  };
+}
+
 function Demo() {
   const p = host.params as Params;
   if (p.demo !== false) seed(p);
@@ -225,7 +238,8 @@ function Demo() {
     ))) as never;
   }
   if (p.sent) show1601CAsSent(p.sent === "dry");
-  if (typeof p.google === "boolean") fixGoogle(p.google);
+  const detailsCalls = signal<string[]>([]);
+  if (p.detailsNotices) fakeDetails(p.detailsNotices, (line) => detailsCalls.set([...detailsCalls(), line]));
   const tinsCalls = signal<string[]>([]);
   const sequence = p.tinsSequence;
   const tinsFixture = p.tins || sequence?.length
@@ -292,6 +306,7 @@ function Demo() {
       <If when={ready()}><Shell start={p.start} polling={false} /></If>
       <View class="absolute top-0 left-0" style={{ pointerEvents: "none", opacity: 0 }}>
         <If when={p.verifyCreateOk}><Text>{`verify-create-calls:${verifyCreateCalls()}`}</Text></If>
+        <Each of={detailsCalls()}>{(t) => <Text>{`details ${t()}`}</Text>}</Each>
         <Each of={tinsCalls()}>{(t) => <Text>{`tins ${t()}`}</Text>}</Each>
         <Each of={Object.keys(p.elections ?? {})} key={(y) => y}>
           {(y) => <Text>{`Election ${y()}: ${store.yearFacts(DEMO.tin, Number(y()))?.facts.income_tax_election ?? "Not set"}`}</Text>}

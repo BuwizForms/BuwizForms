@@ -2167,36 +2167,11 @@ impl FormValidator for Form2551QDraft {
             errors.push(("email".to_string(), why));
         }
 
-        // Official input caps (maxlength on the official form). The submitted
-        // XML cannot represent values the official app cannot produce, so the
-        // caps are enforced here even though the frozen HTML renderer can lay
-        // out longer text in its plain-box fallback.
-        for (field, label, value, capacity) in [
-            (
-                "taxpayer_name",
-                "Taxpayer name",
-                self.taxpayer_name.as_str(),
-                50,
-            ),
-            (
-                "registered_address",
-                "Registered address",
-                self.registered_address.as_str(),
-                100,
-            ),
-            (
-                "contact_number",
-                "Contact number",
-                self.contact_number.as_str(),
-                20,
-            ),
-        ] {
-            if !fits_official_maxlength(value, capacity) {
-                errors.push((
-                    field.to_string(),
-                    format!("{label} exceeds the official {capacity}-character submission limit"),
-                ));
-            }
+        if !fits_official_maxlength(&self.contact_number, 20) {
+            errors.push((
+                "contact_number".to_string(),
+                "Contact number exceeds the official 20-character submission limit".to_string(),
+            ));
         }
 
         if self.schedule_1.is_empty() {
@@ -2727,7 +2702,6 @@ mod tests {
             birth_date: None,
             is_archived: false,
             email_tracking_enabled: false,
-            email_auth_method: Default::default(),
             imap_email: None,
             imap_port: None,
             imap_host: None,
@@ -2736,8 +2710,6 @@ mod tests {
             imap_app_password_credential_id: None,
             imap_app_password_verified_key: None,
             imap_app_password_verified_at: None,
-            oauth_access_token: None,
-            oauth_refresh_token: None,
             profile_versions: vec![],
             compliance_source_mode: Default::default(),
             per_year_forms: Default::default(),
@@ -3444,8 +3416,6 @@ mod tests {
         let mut draft = make_draft(50_000.0, 0.0, 2026, 1);
         draft.tax_relief = true;
         draft.tax_relief_specification = "X".repeat(101);
-        draft.taxpayer_name = "N".repeat(101);
-        draft.registered_address = "A".repeat(201);
         draft.email = format!("{}@example.com", "e".repeat(89));
         draft.contact_number = "9".repeat(21);
 
@@ -3453,8 +3423,6 @@ mod tests {
         // `txtTaxReliefSpecify` records no official maxlength, so it is
         // deliberately absent from this list.
         for (field, word) in [
-            ("taxpayer_name", "official"),
-            ("registered_address", "official"),
             ("email", "at most 100 characters"),
             ("contact_number", "official"),
         ] {
@@ -5196,15 +5164,15 @@ mod tests {
     }
 
     #[test]
-    fn official_parity_enforces_field_length_caps() {
+    fn a_long_name_and_address_of_the_profile_pass() {
         let mut draft = make_draft(50_000.0, 0.0, 2026, 1);
-        draft.taxpayer_name = "N".repeat(51);
-        draft.registered_address = "A".repeat(101);
+        draft.taxpayer_name = "N".repeat(230);
+        draft.registered_address = "A".repeat(300);
         draft.email = format!("{}@example.com", "e".repeat(40));
         let errors = draft.validate();
         let named = |field: &str| errors.iter().any(|(error_field, _)| error_field == field);
-        assert!(named("taxpayer_name"), "{errors:?}");
-        assert!(named("registered_address"), "{errors:?}");
+        assert!(!named("taxpayer_name"), "{errors:?}");
+        assert!(!named("registered_address"), "{errors:?}");
         assert!(!named("email"), "{errors:?}");
     }
 

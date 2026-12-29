@@ -261,22 +261,23 @@ fn check_takes_a_whole_email_address_and_names_any_other_on_every_form() {
                 faults.push(format!("{code} says of {address:?}: {said:?}"));
                 continue;
             }
-            // The sentence stands under the email box, and an item it opens with is that box's.
+            // The sentence stands under the email box, and an item it names is that box's, where the page numbers it.
             let (sentence, keys) = &said[0];
             let boxes: Vec<&str> = (keys.as_array().into_iter().flatten())
                 .filter_map(Value::as_str)
                 .collect();
-            let named = sentence
-                .strip_prefix("Item ")
-                .and_then(|rest| rest.split_once(':'))
-                .map(|(item, _)| item);
+            let (words, _) = bir_core::validation::sentence_and_reason(sentence);
+            let words = words.to_lowercase();
+            let named = words
+                .split_once("item ")
+                .and_then(|(_, rest)| rest.split(|ch: char| !ch.is_alphanumeric()).next());
             let right = if boxes.is_empty() {
                 sentence.contains("in the tax profile")
             } else {
                 boxes.iter().all(|key| key.to_lowercase().contains("mail"))
                     && named.is_none_or(|named| {
-                        let items = boxes.iter().filter_map(|key| item_of(code, key));
-                        items.into_iter().any(|item| item == named)
+                        let mut items = boxes.iter().filter_map(|key| item_of(code, key));
+                        items.any(|item| item.is_empty() || item.to_lowercase() == named)
                     })
             };
             if !right {
@@ -290,4 +291,109 @@ fn check_takes_a_whole_email_address_and_names_any_other_on_every_form() {
     }
     assert!(faults.is_empty(), "{}", faults.join("\n"));
     assert_eq!(forms, 43);
+}
+
+/// Check's sentences on a return whose `field` holds `length` letters.
+fn said_of(kind: AgentFormKind, draft: &Value, field: &str, length: usize) -> Vec<String> {
+    let mut draft = draft.clone();
+    draft[field] = json!("A".repeat(length));
+    let errors = evaluate_here(kind, &mut draft, &BTreeSet::new())
+        .expect("a checked return")
+        .1;
+    (errors.as_array().into_iter().flatten())
+        .map(|error| error["message"].as_str().expect("a sentence").to_string())
+        .collect()
+}
+
+#[test]
+fn check_names_the_length_of_a_name_or_address_too_long_on_every_form() {
+    if crate::test_isolation::isolate() {
+        return;
+    }
+    setup();
+    let (mut faults, mut forms) = (Vec::new(), BTreeSet::new());
+    for kind in AgentFormKind::all() {
+        let code = kind.form_code();
+        let draft = if code == "2307" {
+            print_key_sources::sample_drafts(code)[0].clone()
+        } else {
+            open(code, page_period_of(code))["draft"].clone()
+        };
+        let fields = draft.as_object().expect("a draft").iter();
+        let fields = fields.filter(|(field, value)| {
+            let text = field.contains("name") || field.contains("address");
+            text && !field.contains("mail") && value.is_string()
+        });
+        for (field, _) in fields {
+            let short = said_of(kind, &draft, field, 20);
+            let new = |length: usize| {
+                let mut said = said_of(kind, &draft, field, length);
+                said.retain(|sentence| !short.contains(sentence));
+                said
+            };
+            if new(400).is_empty() {
+                continue;
+            }
+            let (mut taken, mut refused) = (20, 400);
+            while refused - taken > 1 {
+                let middle = usize::midpoint(taken, refused);
+                if new(middle).is_empty() {
+                    taken = middle;
+                } else {
+                    refused = middle;
+                }
+            }
+            forms.insert(code);
+            let said = new(refused);
+            eprintln!("{code}\t{field}\t{taken}\t{said:?}");
+            let added = format!(
+                "{}has {refused} characters; this box takes at most {taken}.)",
+                bir_core::validation::LENGTH_REASON
+            );
+            // The forms with words of their own for a long text name the length in one of two ways.
+            let own = [
+                format!("at most {taken} characters"),
+                format!("{taken}-character"),
+            ];
+            let right = |one: &String| {
+                let (sentence, reason) = bir_core::validation::sentence_and_reason(one);
+                if reason.is_empty() {
+                    own.iter().any(|words| sentence.contains(words))
+                } else {
+                    reason == added
+                }
+            };
+            if !said.iter().all(right) {
+                faults.push(format!("{code} {field} takes {taken} letters: {said:?}"));
+            }
+            let empty = said_of(kind, &draft, field, 0);
+            if (empty.iter()).any(|one| one.contains(bir_core::validation::LENGTH_REASON)) {
+                faults.push(format!("{code} {field} empty: {empty:?}"));
+            }
+            // The length stands after the sentence of the empty box, with the same item number.
+            // 1707 and 2200C say of an empty box that it is required, so they have words of their own.
+            for one in &said {
+                let (sentence, length) = bir_core::validation::sentence_and_reason(one);
+                if !length.is_empty()
+                    && !["1707", "2200C"].contains(&code)
+                    && !empty.iter().any(|e| e == sentence)
+                {
+                    faults.push(format!("{code} {field}: {one:?}, empty: {empty:?}"));
+                }
+            }
+        }
+    }
+    assert!(
+        faults.is_empty(),
+        "{} faults\n{}",
+        faults.len(),
+        faults.join("\n")
+    );
+    // The texts of the tax profile have a limit on the seven forms whose file holds 160 letters of
+    // an address; the other limits are on texts the filer types.
+    let limited = [
+        "1600PT", "1600VT", "1606", "1701Q", "1706", "1707", "2000OT", "2200C", "2200M", "2200P",
+        "2552",
+    ];
+    assert_eq!(forms, BTreeSet::from(limited));
 }

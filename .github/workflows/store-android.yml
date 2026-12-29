@@ -2,7 +2,7 @@
 # builds it on Linux (docs/platforms/android.md, "On Linux, a verification build"): scripts/setup-linux-nsh.sh makes the
 # pinned nsh CLI and NSH's Android release runtime (nsh/kit-pins.toml), then the recipe itself runs, with every early
 # refusal it makes and the bundle check at its end (scripts/android_bundle.py: com.buwiz.forms, the versionCode,
-# target API 36 from nsh.json, backup off, a release library, Gmail Connect off). Nothing here builds with STORE_GMAIL.
+# target API 36 from nsh.json, backup off, a release library).
 #
 # Then, only when both secrets exist, it signs the bundle the way `just play-sign` does (play_sign_guard.py's private
 # copy, jarsigner SHA256withRSA, the fixed alias "upload" that `just play-upload-key` makes):
@@ -164,7 +164,7 @@ jobs:
         run: |
           # Store builds carry no Google client, no server address and no development settings: none is set here, and
           # the recipe unsets them anyway and refuses what it can see before the build.
-          unset STORE_GMAIL GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET BUWIZ_SERVER_URL BUWIZ_ACCOUNT_URL BUWIZ_ANDROID_DEV BUWIZ_ANDROID_DEV_ENV
+          unset GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET BUWIZ_SERVER_URL BUWIZ_ACCOUNT_URL BUWIZ_ANDROID_DEV BUWIZ_ANDROID_DEV_ENV
           just play-bundle "$BUILD"
           df -h / | tail -1
 
@@ -178,24 +178,24 @@ jobs:
           compression-level: 0
           if-no-files-found: ignore
 
-      # The guards the Apple store uploads run, applied to this bundle: no Google client in any file (store_gmail.py, the
-      # switch off), and no test driver (agent_upload_guard.py's marker, linked only by the `agent` feature).
+      # The app has no Google client: neither library may hold the ending of a Google client id. And no test driver (agent_upload_guard.py's marker, linked only by the `agent` feature).
       - name: No Google client, no test driver
         id: found
         env:
           BUILD: ${{ steps.build.outputs.build || steps.asc.outputs.build }}
         run: |
-          unset STORE_GMAIL
           version="$(grep '^version' Cargo.toml | head -1 | sed 's/.*"\(.*\)"/\1/')"
           aab="target/release-artifacts/eBIRForms-Android-$version-$BUILD.aab"
           [ -f "$aab" ] || { echo "::error::no $aab"; exit 1; }
-          python3 scripts/store_gmail.py check "$aab"
           marker="$(python3 -c 'import sys; sys.path.insert(0, "scripts"); import agent_upload_guard as g; print(g.AGENT_MARKER.decode())')"
           for abi in arm64-v8a armeabi-v7a; do
             unzip -p "$aab" "base/lib/$abi/libnsh.so" > "$RUNNER_TEMP/libnsh.so"
             [ -s "$RUNNER_TEMP/libnsh.so" ] || { echo "::error::no $abi libnsh.so"; exit 1; }
             if grep -aF "$marker" "$RUNNER_TEMP/libnsh.so" >/dev/null; then
               echo "::error::$abi libnsh.so holds the agent's marker ($marker): an agent build"; exit 1
+            fi
+            if grep -aF ".apps.googleusercontent.com" "$RUNNER_TEMP/libnsh.so" >/dev/null; then
+              echo "::error::$abi libnsh.so holds a Google client id"; exit 1
             fi
             if grep -aF "$(dirname "$GITHUB_WORKSPACE")/" "$RUNNER_TEMP/libnsh.so" >/dev/null; then
               echo "::warning::$abi libnsh.so holds paths of $(dirname "$GITHUB_WORKSPACE")"
@@ -322,7 +322,6 @@ jobs:
           BUILD: ${{ steps.build.outputs.build || steps.asc.outputs.build }}
           SIGNED: ${{ steps.sign.outputs.signed != '' }}
         run: |
-          unset STORE_GMAIL
           sdk="$(python3 -c 'import json; print(json.load(open("nsh/nsh.json"))["android"]["targetSdk"])')"
           if [ "$SIGNED" = true ]; then state="SIGNED with the upload key (alias upload)"
           else state="UNSIGNED: no PLAY_UPLOAD_KEYSTORE/PLAY_UPLOAD_KEY_PASSWORD secrets; sign it with just play-sign before uploading"; fi

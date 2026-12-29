@@ -231,8 +231,8 @@ fn a_long_name_or_address_is_filed_and_printed_whole() {
     }
 }
 
-/// 1601C's item 9 the same way: an address of 150 letters is filed 100 and
-/// 50 letters and prints whole over its two lines.
+/// 1601C's item 9 the same way: an address of 150 letters is filed whole
+/// over its two boxes and prints whole over its two lines.
 #[test]
 fn a_long_1601c_address_is_filed_and_printed_whole() {
     setup();
@@ -248,8 +248,9 @@ fn a_long_1601c_address_is_filed_and_printed_whole() {
         validated("1601C", &opened["draft"])["errors"]
     );
     let map = agent::field_map(kind, &draft).unwrap();
-    assert_eq!(map["frm1601c:txtAddress"], text[..100]);
-    assert_eq!(map["frm1601c:txtAddress2"], text[100..]);
+    let (first, second) = (&map["frm1601c:txtAddress"], &map["frm1601c:txtAddress2"]);
+    assert_eq!(format!("{first}{second}"), text);
+    assert!(!first.is_empty() && !second.is_empty());
     let (fields, _, _) = with_database(|db| print_map(db, kind, &draft)).unwrap();
     let cells = print_cells_of(
         slug,
@@ -776,14 +777,7 @@ fn page_one_prints_every_name_and_address_whole_on_every_form() {
     for kind in AgentFormKind::all() {
         let code = kind.form_code();
         let slug = crate::bir_module::print_slug_for(code).expect("a sheet");
-        let joins: Value = serde_json::from_str(
-            &std::fs::read_to_string(format!(
-                "{}/../../html-frozen/{slug}/writer-cells.json",
-                env!("CARGO_MANIFEST_DIR")
-            ))
-            .unwrap(),
-        )
-        .unwrap();
+        let joins = writer_cells(slug);
         let opened = open(code, page_period_of(code));
         let pools = combs::pools(code);
         let mut whole = 0;

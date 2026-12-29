@@ -29,7 +29,7 @@ fn demo_profile() -> TaxpayerProfile {
 }
 
 /// The cells of 1701 Part VII column A (items 1..=10) and column B, in item
-/// order, from html-frozen/1701-2018/writer-cells.json peso_joins.
+/// order, from the peso joins of sheets/1701-2018.json.
 const PART7_A: [&str; 10] = [
     "p4c66", "p4c69", "p4c72", "p4c75", "p4c78", "p4c81", "p4c84", "p4c87", "p4c90", "p4c93",
 ];
@@ -352,7 +352,7 @@ fn s1701a_items_36_to_46_are_one_group() {
 #[test]
 fn s1701_part_iv_schedule3_is_one_group() {
     let mut map = std::collections::BTreeMap::new();
-    // Schedule 3 items 8..=18 column A from writer-cells.json.
+    // Schedule 3 items 8..=18 column A from the sheet's `writer_cells`.
     let rows: Vec<(String, u8)> = (8u8..=18)
         .map(|item| (format!("frm1701:txtPg2IShed3_{item}A"), item))
         .collect();

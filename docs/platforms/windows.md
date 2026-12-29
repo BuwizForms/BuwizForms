@@ -5,10 +5,10 @@ manual run asks for Windows ([CI.md](../CI.md)): the `NSH app
 (Windows)` job in
 [.github/workflows/nsh.yml](../../.github/workflows/nsh.yml) runs
 `nsh check`, `nsh build`, the Rust crate tests and the headless TSX tests
-on `windows-2025`, and `check` in
+on Windows Server 2025, and `check` in
 [.github/workflows/ci.yml](../../.github/workflows/ci.yml) runs
-`cargo test --locked --workspace` on `windows-latest`. Tracked in
-[#90](https://github.com/eBIRForms/eBIRForms/issues/90). Back to the
+`cargo test --locked --workspace` there. Tracked in
+[#90](https://github.com/BuwizForms/BuwizForms/issues/90). Back to the
 [README](../../README.md). The same matrix for all platforms is in
 [FEATURES.md](../FEATURES.md).
 
@@ -40,7 +40,6 @@ there, but nobody has run it on that platform.
 | PIN or authenticator app lock | ✓ | Shared code. |
 | In-app notifications drawer and toasts | ✓ | Shared code. |
 | Background refresh when the database changes | ✓ | Shared code. |
-| Gmail Connect in 1.0.0 | ✗ | Gmail Connect is not included in 1.0.0; receipt tracking uses a mail-provider app password. |
 | Keyboard shortcuts | ✓ | Shared code; Ctrl based; the menu keymap is covered by `nsh/shell/desktop/menu_model.test.ts` in CI. |
 | Store build never self-updates (Microsoft Store) | ✓ | `ebirforms-store-package` marker (`store_managed()` in `nsh/src/desktop.rs`). |
 | Packaging | untested | `Setup.exe`, `.msi` and `.msix` from CI, or locally with `scripts\package_nsh_windows.ps1`. |
@@ -57,13 +56,16 @@ there, but nobody has run it on that platform.
   adds a Start menu entry and offers an optional desktop icon.
 - The `.msix` is the package for the Microsoft Store. A test run puts it in `windows-release`. A release builds it
   in its own job, `build-windows-store`, as the `windows-store` artifact with `SHA256SUMS-windows-store-x64.txt`
-  (`package_nsh_windows.ps1 -MsixOnly`). The direct job then leaves it out (`-NoMsix`). Neither job gets the Google
-  OAuth client unless the repository variable `STORE_GMAIL` is `1` (1.0.0 ships none). Otherwise each checks its package, the `.msix` or
-  the updater ZIP, holds no client id or secret (`scripts/audit_google_client.py --absent`, after its `--self-test` finds planted ones). Built without a
+  (`package_nsh_windows.ps1 -MsixOnly`). The direct job then leaves it out (`-NoMsix`). Built without a
   signing certificate it is unsigned and keeps the Store identity from `assets\windows\AppxManifest.xml`, which is what Partner Center takes (the
   Store signs it). A run with `WINDOWS_CERTIFICATE_PFX` puts the certificate's subject in as publisher, which makes a
   sideload package that the Store refuses. The package carries `ebirforms-store-package` beside the executable, so the
   app in it never asks GitHub for a newer version (`nsh/src/desktop.rs` `store_managed`).
+- Every run, a release's too, installs and starts its finished files before it uploads them
+  (`scripts/smoke_windows_release.ps1`): `Setup.exe` and the `.msi` are installed, started and removed, the updater
+  ZIP is started, and a copy of the `.msix` signed with a throwaway certificate goes through `smoke_msix.ps1`. A
+  window must come and answer 10 seconds later. The check does not look at the pages, at an update from an earlier
+  version, or at Windows 10.
 - The CI MSIX smoke verifies registration, packaged VC runtime files, and an
   isolated unpacked-layout launch with a visible window and 10-second process
   persistence. On GitHub's `windows-latest` runner (UAC enabled) all three
@@ -135,7 +137,7 @@ there, but nobody has run it on that platform.
   uses backslashes, to avoid the Windows security prompt.
 - Export dialogs use the native Windows dialogs: Settings → Transfer →
   Export (profile) and the print preview's Save as PDF.
-- No screen offers calendar export (.ics), Google Calendar, unlock with
+- No screen offers calendar export (.ics), unlock with
   Windows Hello, or printing a receipt as PDF; that code exists in the
   core crates and `nsh/src/auth.rs` but has no control in `nsh/screens` or
   `nsh/shell`.
@@ -155,8 +157,7 @@ there, but nobody has run it on that platform.
   `.github/workflows/release-windows.yml`. Release runs require
   `WINDOWS_CERTIFICATE_PFX` (base64-encoded `.pfx`) and
   `WINDOWS_CERTIFICATE_PASSWORD`; pull-request and manually dispatched builds
-  may be unsigned. `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are used only when the repository variable
-  `STORE_GMAIL` is `1`; 1.0.0 leaves it unset, so no build carries them.
+  may be unsigned.
 - `windows-release` contains only the Setup program and MSI for public GitHub
   releases. The MSIX packages are CI artifacts for testers and Store upload,
   not public release attachments.
@@ -170,7 +171,7 @@ there, but nobody has run it on that platform.
 ## What needs testing
 
 The test steps are collected in the Windows verification issue
-([#90](https://github.com/eBIRForms/eBIRForms/issues/90)).
+([#90](https://github.com/BuwizForms/BuwizForms/issues/90)).
 
 ## Unverified
 
@@ -184,7 +185,7 @@ The test steps are collected in the Windows verification issue
 - NSH system toasts use one app group. Signing out calls `closeAll`, which
   removes pending and delivered toasts of that app group, including toasts an
   earlier process left in Action Center.
-- The separate headless `bir` daemon posts through `notify-rust`'s Windows
+- The separate headless `buwiz-forms-host` daemon posts through `notify-rust`'s Windows
   backend. That backend exposes no close verb, so a toast the daemon has already
   delivered cannot be withdrawn on Windows yet; this is the backend limit for
   daemon-delivered notifications.

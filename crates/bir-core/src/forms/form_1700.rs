@@ -680,16 +680,12 @@ impl Form1700Draft {
         put("txtPg1I7TaxpayerName", name.clone());
         put(
             "txtPg2TaxpayerName",
-            name.split(',').next().unwrap_or("").to_string(),
+            super::profile_lines::later_page_name(&name).to_string(),
         );
-        // loadBGData splits the address at 127 characters.
         let address = self.registered_address.trim().to_uppercase();
-        let split = address
-            .char_indices()
-            .nth(127)
-            .map_or(address.len(), |(at, _)| at);
-        put("txtPg1I8Address", address[..split].to_string());
-        put("txtPg1I8Address2", address[split..].to_string());
+        let [address, address_2] = super::profile_lines::address_boxes("1700", &address);
+        put("txtPg1I8Address", address);
+        put("txtPg1I8Address2", address_2);
         put("txtPg1I8AZipCode", self.zip_code.trim().to_string());
         put("txtPg1I9BirthDate", self.birth_date.trim().to_string());
         // loadBGData shows Item 10 in capitals; the IAF filename keeps it.
@@ -983,7 +979,7 @@ impl Form1700Draft {
     }
 
     /// The field map plus the `derived:` values the printed January 2018
-    /// sheet needs (`html-frozen/1700-2018/writer-cells.json`). Print only;
+    /// sheet needs (`sheets/1700-2018.json`). Print only;
     /// never submitted.
     ///
     /// - `derived:amount_<item><A|B>` / `derived:amount_36` /
@@ -1189,14 +1185,14 @@ impl Form1700Draft {
             err("taxpayer_type", "Please select Taxpayer Type on Item no. 6");
         }
         let name = self.taxpayer_name.trim();
-        if name.is_empty() || name.chars().count() > 50 {
+        if name.is_empty() {
             err(
                 "taxpayer_name",
                 "Please enter a valid Taxpayer Name on Item 7.",
             );
         }
         let address = self.registered_address.trim();
-        if address.is_empty() || address.chars().count() > 227 {
+        if address.is_empty() {
             err(
                 "registered_address",
                 "Please enter Taxpayer's Registered Address on Item 8.",

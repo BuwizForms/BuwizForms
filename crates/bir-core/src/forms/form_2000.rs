@@ -1020,9 +1020,10 @@ impl Form2000Draft {
         put("txtRDOCode", self.rdo_code.trim().to_string());
         put("txtTaxpayerName", text(&self.taxpayer_name));
         put("txtPg2TaxpayerName", text(&self.taxpayer_name));
-        // The two address boxes are written as one escaped value.
-        put("txtAddress", text(&self.registered_address));
-        put("txtAddress2", String::new());
+        let [address, address_2] =
+            super::profile_lines::address_boxes("2000", &text(&self.registered_address));
+        put("txtAddress", address);
+        put("txtAddress2", address_2);
         put("txtZipCode", self.zip_code.trim().to_string());
         put("txtTelNum", self.contact_number.trim().to_string());
         put("txtLineBus", text(&self.line_of_business));
@@ -1256,7 +1257,7 @@ impl FormValidator for Form2000Draft {
             );
         }
         let address = self.registered_address.trim();
-        if address.is_empty() || address.chars().count() > 150 {
+        if address.is_empty() {
             err(
                 "registered_address",
                 "Please enter Taxpayer's Registered Address on Item 7.",
@@ -1276,11 +1277,12 @@ impl FormValidator for Form2000Draft {
             }
             // Item 11 is what applies capital() to the page; ask for it.
             let name = self.other_party_name.trim();
-            if name.is_empty() || name.chars().count() > 130 {
-                err(
-                    "other_party_name",
-                    "Enter the other party's name in Item 11.",
-                );
+            if let Some(why) = crate::validation::text_refusal(
+                name,
+                130,
+                "Enter the other party's name in Item 11.",
+            ) {
+                err("other_party_name", &why);
             }
         }
         if self.affixture_mode == Form2000AffixtureMode::Unanswered {

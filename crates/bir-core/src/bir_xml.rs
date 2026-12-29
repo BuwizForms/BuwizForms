@@ -14,9 +14,19 @@
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-use bir_rules::serialization::BodyCodec;
 use regex::Regex;
 use thiserror::Error;
+
+/// How the body of one field div is written.
+///
+/// No variant is a default. In particular, the UTF-8 percent profile is
+/// available only for a contract that names it explicitly.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BodyCodec {
+    RawLiteral,
+    LegacyJavaScriptEscape,
+    Utf8PercentRfc3986Unreserved,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum BirXmlParseError {
@@ -170,11 +180,19 @@ pub fn parse_bir_xml_encoded_occurrences_checked(
         }
 
         let attribute_id = parse_id_attribute(attributes, start)?;
+        let from_attribute = attribute_id.is_some();
         let (field_id, encoded_value) = match attribute_id {
             Some(attribute_id) => parse_attributed_body(attribute_id, body),
             None => parse_delimited_body(body, start)?,
         };
-        validate_field_id(&field_id, start)?;
+        // Form 1801's page names a schedule's boxes `sched1Class_1'`, and its
+        // files repeat the name whole; inside an attribute it would be a quote.
+        let checked = if from_attribute {
+            field_id.clone()
+        } else {
+            field_id.replace('\'', "")
+        };
+        validate_field_id(&checked, start)?;
 
         let occurrence = occurrence_counts.entry(field_id.clone()).or_insert(0);
         *occurrence += 1;
@@ -507,6 +525,21 @@ mod tests {
                 },
             ]
         );
+    }
+
+    /// Box names of Form 1801 as BIR's own files hold them.
+    #[test]
+    fn a_box_name_with_an_apostrophe_is_read_from_a_file_of_birs_program() {
+        let name = "frm1801v2018:sched1Class_1'";
+        let xml = format!("<div>{name}=RESIDENTIAL{name}=</div>");
+        let read = parse_bir_xml_checked(&xml).unwrap();
+        assert_eq!(read.get(name).map(String::as_str), Some("RESIDENTIAL"));
+        for refused in ["<div>'=x'=</div>", "<div id=\"a'b\">x</div>"] {
+            assert!(matches!(
+                parse_bir_xml_checked(refused),
+                Err(BirXmlParseError::MalformedDiv { .. } | BirXmlParseError::MissingFieldId { .. })
+            ));
+        }
     }
 
     #[test]

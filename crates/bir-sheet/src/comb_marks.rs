@@ -5,7 +5,7 @@
 //! slots of a comb are the form's input boxes; where those stand beside the
 //! drawn marks, a character printed in the middle of its slot is off the
 //! middle of its division. This module reads the divisions from the rules of
-//! the page, and the converter puts a comb that stands off them back on them.
+//! the page; the tests hold every comb to them.
 
 use crate::model::{CellData, CombSlotData, RuleData};
 
@@ -126,72 +126,6 @@ pub(crate) fn off_divisions(slots: &[CombSlotData], divisions: &[f64]) -> f64 {
             (slot.x + slot.w / 2.0 - f64::midpoint(division[0], division[1])).abs()
         })
         .fold(0.0, f64::max)
-}
-
-/// The middle value of a list, as the sheet checks read a comb's pitch.
-#[cfg(feature = "convert")]
-fn median(mut values: Vec<f64>) -> Option<f64> {
-    values.sort_by(f64::total_cmp);
-    let middle = values.len() / 2;
-    match values.len() {
-        0 => None,
-        len if len % 2 == 1 => Some(values[middle]),
-        _ => Some(f64::midpoint(values[middle - 1], values[middle])),
-    }
-}
-
-/// Puts every comb of a page whose slots stand off the divisions the form
-/// draws for them on those divisions: each slot in the middle of its
-/// division, narrower than it by the gap the comb keeps between two slots.
-/// A comb the form draws no such marks for and a comb that stands on its
-/// marks stay as they are. `scale` is the points on paper of one sheet unit.
-/// Returns the ids of the combs it moved.
-#[cfg(feature = "convert")]
-pub(crate) fn put_combs_on_drawn_marks(
-    cells: &mut [CellData],
-    rules: &[RuleData],
-    scale: f64,
-) -> Vec<String> {
-    let hundredths = |value: f64| (value * 100.0).round() / 100.0;
-    let marks = vertical_marks(rules);
-    let mut moved = Vec::new();
-    for cell in cells {
-        let Some(divisions) = drawn_divisions(cell, &marks) else {
-            continue;
-        };
-        if off_divisions(&cell.comb_slots, &divisions) * scale <= SLOT_OFF_DIVISION_PT {
-            continue;
-        }
-        let gap = median(
-            cell.comb_slots
-                .windows(2)
-                .map(|pair| pair[1].x - (pair[0].x + pair[0].w))
-                .collect(),
-        )
-        .unwrap_or(0.0)
-        .max(0.0);
-        if divisions
-            .windows(2)
-            .any(|division| division[1] - division[0] <= gap)
-        {
-            continue;
-        }
-        for (slot, division) in cell.comb_slots.iter_mut().zip(divisions.windows(2)) {
-            slot.x = hundredths(division[0] + gap / 2.0);
-            slot.w = hundredths(division[1] - division[0] - gap);
-        }
-        let pitch = median(
-            cell.comb_slots
-                .windows(2)
-                .map(|pair| pair[1].x - pair[0].x)
-                .collect(),
-        );
-        if let (Some(comb), Some(pitch)) = (cell.comb.as_mut(), pitch) {
-            comb.pitch = hundredths(pitch);
-        }
-        moved.push(cell.id.clone());
-    }
-    moved
 }
 
 /// The middle of the advance of a run's one character, where the painters

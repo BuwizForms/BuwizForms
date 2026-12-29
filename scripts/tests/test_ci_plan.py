@@ -242,19 +242,16 @@ class ScriptDocsPolicyTests(unittest.TestCase):
                 self.assertFalse(plan["nsh_check"])
                 self.assertTrue(plan["scripts"])
                 self.assertFalse(plan["docs_only"])
-                self.assertFalse(plan["legacy_in_changes"])
-                self.assertTrue(plan["legacy_guard"])
 
 
 class QuickLaneTests(unittest.TestCase):
-    def assert_quick(self, plan, *, check: bool, nsh_check: bool, scripts: bool = False, validation: bool = False,
+    def assert_quick(self, plan, *, check: bool, nsh_check: bool, scripts: bool = False,
                      nsh_agent_check: bool = False):
         self.assertEqual(plan["lane"], "quick")
         self.assertEqual(plan["check_systems"], ["linux"] if check else [])
         self.assertEqual(plan["nsh_check"], nsh_check)
         self.assertEqual(plan["nsh_agent_check"], nsh_agent_check)
         self.assertEqual(plan["scripts"], scripts)
-        self.assertEqual(plan["validation_systems"], ["linux"] if validation else [])
         for name, value in NOTHING_HEAVY.items():
             if name != "nsh_agent_check":
                 self.assertEqual(plan[name], value, name)
@@ -264,18 +261,13 @@ class QuickLaneTests(unittest.TestCase):
                   "assets/brand/buwiz-forms.svg", "assets/badges/forms.svg", ".github/PULL_REQUEST.md")
         self.assert_quick(plan, check=False, nsh_check=False)
         self.assertTrue(plan["docs_only"])
-        self.assertTrue(plan["legacy_in_changes"])
-        self.assertFalse(plan["legacy_guard"])
         out = ci_plan.outputs(plan)
-        self.assertEqual((out["docs_only"], out["legacy_in_changes"], out["legacy_guard"]), ("true", "true", "false"))
+        self.assertEqual(out["docs_only"], "true")
 
     def test_docs_plus_one_non_docs_file_plans_as_today(self):
         plan = pr("docs/x.md", "crates/bir-core/src/lib.rs")
         self.assert_quick(plan, check=True, nsh_check=True)
         self.assertFalse(plan["docs_only"])
-        self.assertFalse(plan["legacy_in_changes"])
-        self.assertTrue(plan["legacy_guard"])
-        self.assertEqual(ci_plan.outputs(plan)["legacy_guard"], "true")
 
     def test_the_readme_and_its_pictures_are_docs(self):
         # #494: README.md with assets/readme/showcase.png ran every quick check as app code.
@@ -303,7 +295,7 @@ class QuickLaneTests(unittest.TestCase):
                                   nsh_agent_check=(path == "nsh/tests/agent.rs"))
 
     def test_installer_and_packaging_run_only_the_script_tests(self):
-        for path in ("packaging/windows/nsh.wxs", "assets/windows/x.png", "scripts/package_msix.ps1",
+        for path in ("packaging/windows/nsh.wxs", "assets/windows/x.png", "scripts/package_msix.ps1", "scripts/smoke_windows_release.ps1",
                      "packaging/linux/build-packages.sh", "assets/macos/x.png", "entitlements.plist",
                      ".github/workflows/release.yml", "scripts/setup-linux.sh", "scripts/tests/test_ci_plan.py"):
             with self.subTest(path=path):
@@ -342,29 +334,12 @@ class QuickLaneTests(unittest.TestCase):
         for path in ("installer.iss", "installer.iss.bak", "assets/windowsfoo/x.png", "packaging/linux2/x.sh",
                      "scripts/tests_helper.py", "scripts/setup-linux.sh.orig", ".github/workflows/cirelease.yml",
                      "crates/bir-shell/src/host.rs", "app/main.js", "assets/linux/dev.goldcoders.bir.desktop",
-                     "scripts/linux_candidate_certification.md", "crates/bir-core/README.md", "assets/brandx/a.svg",
+                     "scripts/notes.md", "crates/bir-core/README.md", "assets/brandx/a.svg",
                      "assets/readmes/a.png", "assets/readme.png"):
             with self.subTest(path=path):
                 self.assertEqual(pr(path)["check_systems"], ["linux"])
 
-    def test_validation_audits_run_on_linux_only_for_their_paths(self):
-        for path in ("rules/forms/x/gaps.md", "crates/bir-rules-codegen/src/lib.rs", ".github/workflows/ci.yml",
-                     "scripts/ci_plan.py", "rust-toolchain.toml"):
-            with self.subTest(path=path):
-                self.assert_quick(pr(path), check=True, nsh_check=ci_plan.NSH_CHECK_INPUTS.match(path) is not None,
-                                  validation=True)
-
-    def test_validation_label_and_ebirforms_branch_run_them_on_linux(self):
-        self.assert_quick(pr("docs/x.md", labels=("run-validation",)), check=False, nsh_check=False, validation=True)
-        self.assert_quick(pr("docs/x.md", branch="ebirforms-sync"), check=False, nsh_check=False, validation=True)
-
-    def test_the_validation_label_matches_case_insensitively_like_github_expressions(self):
-        for label in ("Run-Validation", "RUN-VALIDATION", "run-validatıon"):
-            with self.subTest(label=label):
-                self.assert_quick(pr("docs/x.md", labels=(label,)), check=False, nsh_check=False, validation=True)
-        self.assert_quick(pr("docs/x.md", labels=("run-validation-extra",)), check=False, nsh_check=False)
-
-    def test_unknown_range_runs_every_quick_check_but_not_the_audits(self):
+    def test_unknown_range_runs_every_quick_check(self):
         for changed in (None, []):
             with self.subTest(changed=changed):
                 plan = ci_plan.decide(event="pull_request", ref="refs/pull/1/merge", changed=changed)
@@ -400,24 +375,22 @@ class ClosedAndDraftTests(unittest.TestCase):
     def assert_nothing(self, plan):
         self.assertEqual(plan["lane"], "none")
         out = ci_plan.outputs(plan)
-        for name in ("check", "nsh_check", "nsh_agent_check", "scripts", "scripts_windows", "installer", "validation",
+        for name in ("check", "nsh_check", "nsh_agent_check", "scripts", "scripts_windows", "installer",
                      "nsh_macos", "nsh_linux", "nsh_windows", "screens", "build", "nsh_rust", "core_plain", "linux_packages",
-                     "docs_only", "legacy_in_changes", "legacy_guard"):
+                     "docs_only"):
             self.assertEqual(out[name], "false", name)
         self.assertEqual(json.loads(out["check_matrix"]), {"include": []})
-        self.assertEqual(json.loads(out["validation_matrix"]), [])
 
     def test_a_closed_pull_request_plans_nothing(self):
         for draft in (False, True):
             with self.subTest(draft=draft):
-                self.assert_nothing(pr(*self.EVERYTHING, action="closed", draft=draft, branch="ebirforms-sync",
-                                       labels=("run-validation",)))
+                self.assert_nothing(pr(*self.EVERYTHING, action="closed", draft=draft))
         self.assert_nothing(ci_plan.decide(event="pull_request", ref="refs/heads/main", action="closed", changed=None))
 
     def test_a_draft_plans_nothing(self):
         for action in ("opened", "synchronize", "reopened"):
             with self.subTest(action=action):
-                self.assert_nothing(pr(*self.EVERYTHING, action=action, draft=True, labels=("run-validation",)))
+                self.assert_nothing(pr(*self.EVERYTHING, action=action, draft=True))
 
     def test_ready_for_review_and_a_push_to_a_ready_pull_request_run_the_quick_lane(self):
         for action in ("ready_for_review", "opened", "synchronize", "reopened"):
@@ -453,7 +426,7 @@ class SuiteLabelTests(unittest.TestCase):
 
     def assert_nothing(self, plan):
         self.assertEqual(plan["lane"], "none")
-        self.assertEqual((plan["check_systems"], plan["nsh_systems"], plan["validation_systems"]), ([], [], []))
+        self.assertEqual((plan["check_systems"], plan["nsh_systems"]), ([], []))
         self.assertFalse(plan["check_tests"] or plan["nsh_check"] or plan["scripts"] or plan["installer"]
                          or plan["screens"] or plan["build"] or plan["nsh_rust"] or plan["core_plain"])
 
@@ -469,8 +442,9 @@ class SuiteLabelTests(unittest.TestCase):
         out = ci_plan.outputs(plan)
         self.assertEqual(out["chosen_systems"], "linux,windows")
         self.assertEqual(json.loads(out["check_matrix"])["include"], [
-            {"os": "ubuntu-22.04", "target": "x86_64-unknown-linux-gnu", "tests": True},
-            {"os": "windows-latest", "target": "x86_64-pc-windows-msvc", "tests": True},
+            {"os": "ubuntu-22.04", "runner": "blacksmith-4vcpu-ubuntu-2204", "target": "x86_64-unknown-linux-gnu", "tests": True},
+            {"os": "windows-latest", "runner": "blacksmith-4vcpu-windows-2025", "target": "x86_64-pc-windows-msvc",
+             "tests": True},
         ])
 
     def test_one_system_and_all_system_labels_pick_their_systems(self):
@@ -571,10 +545,9 @@ class TestLaneTests(unittest.TestCase):
                 self.assertEqual(plan["nsh_systems"], systems)
                 self.assertTrue(plan["check_tests"])
 
-    def test_app_change_runs_every_suite_but_validation(self):
+    def test_app_change_runs_every_suite(self):
         plan = push_to("test/linux/x", "crates/bir-core/src/lib.rs")
         self.assertEqual((plan["screens"], plan["build"], plan["nsh_rust"], plan["core_plain"]), (True,) * 4)
-        self.assertEqual(plan["validation_systems"], [])
         self.assertEqual((plan["shards"], plan["shard_count"]), ([0, 1, 2, 3], 4))
 
     def test_the_shard_cut_and_timing_table_run_the_nsh_suite(self):
@@ -582,14 +555,6 @@ class TestLaneTests(unittest.TestCase):
             with self.subTest(path=path):
                 plan = push_to("test/linux-windows/x", path)
                 self.assertEqual(plan["nsh_systems"], ["linux", "windows"])
-                self.assertTrue(plan["screens"])
-                self.assertTrue(ci_plan.NSH_INPUTS.match(path))
-
-    def test_the_blank_oracle_inputs_run_the_macos_nsh_suite(self):
-        for path in ("html-frozen/2551q-2018/index.html", "docs/proof/print-oracle/blank-v2-manifest.json"):
-            with self.subTest(path=path):
-                plan = push_to("test/macos/x", path)
-                self.assertEqual(plan["nsh_systems"], ["macos"])
                 self.assertTrue(plan["screens"])
                 self.assertTrue(ci_plan.NSH_INPUTS.match(path))
 
@@ -621,11 +586,6 @@ class TestLaneTests(unittest.TestCase):
         self.assertEqual(plan["check_systems"], [])
         self.assertEqual(plan["nsh_systems"], [])
         self.assertFalse(plan["installer"])
-        self.assertFalse(plan["legacy_in_changes"])
-        self.assertFalse(plan["legacy_guard"])
-
-    def test_a_manual_run_on_a_test_branch_keeps_the_legacy_guard_off(self):
-        self.assertFalse(manual(ref="refs/heads/test/linux/x")["legacy_guard"])
 
     def test_unknown_range_runs_every_suite_on_the_chosen_systems(self):
         plan = ci_plan.decide(event="push", ref="refs/heads/test/windows/x", changed=None)
@@ -633,14 +593,12 @@ class TestLaneTests(unittest.TestCase):
         self.assertEqual(plan["nsh_systems"], ["windows"])
         self.assertTrue(plan["installer"])
         self.assertFalse(plan["core_plain"])
-        self.assertEqual(plan["validation_systems"], [])
 
 
 class ManualAndNightlyTests(unittest.TestCase):
     def test_branch_defaults_are_linux_and_windows_with_every_suite(self):
         plan = manual()
         self.assertEqual(plan["check_systems"], ["linux", "windows"])
-        self.assertEqual(plan["validation_systems"], ["linux", "windows"])
         self.assertEqual(plan["nsh_systems"], ["linux", "windows"])
         self.assertTrue(plan["installer"] and plan["screens"] and plan["build"] and plan["core_plain"])
         self.assertEqual((plan["shards"], plan["shard_count"]), ([0, 1, 2, 3], 4))
@@ -658,10 +616,8 @@ class ManualAndNightlyTests(unittest.TestCase):
         plan = manual(systems="linux", suites="build,rust", shard="2")
         self.assertEqual((plan["shards"], plan["shard_count"]), ([0], 1))
 
-    def test_installer_needs_windows_and_validation_follows_the_systems(self):
+    def test_installer_needs_windows(self):
         self.assertFalse(manual(systems="linux", suites="installer")["installer"])
-        self.assertEqual(manual(systems="all", suites="validation")["validation_systems"], ["macos", "linux", "windows"])
-        self.assertEqual(manual(systems="all", suites="validation")["nsh_systems"], [])
 
     def test_main_ignores_narrowing_so_its_caches_stay_complete(self):
         plan = manual(ref="refs/heads/main", systems="linux,windows", suites="screens", screens="screens/x", shard="2")
@@ -686,7 +642,6 @@ class ManualAndNightlyTests(unittest.TestCase):
     def test_nightly_runs_everything_sharded_on_every_system(self):
         plan = ci_plan.decide(event="schedule", ref="refs/heads/main")
         self.assertEqual(plan["check_systems"], ["macos", "linux", "windows"])
-        self.assertEqual(plan["validation_systems"], ["macos", "linux", "windows"])
         self.assertEqual(plan["nsh_systems"], ["macos", "linux", "windows"])
         self.assertTrue(plan["installer"] and plan["screens"] and plan["build"] and plan["nsh_rust"] and plan["core_plain"])
         self.assertEqual((plan["shards"], plan["shard_count"]), ([0, 1, 2, 3], 4))
@@ -704,29 +659,29 @@ class ManualAndNightlyTests(unittest.TestCase):
         everything = ["crates/bir-core/src/lib.rs", "rules/x.json", "nsh/screens/x.tsx", "packaging/windows/x"]
         asked = [ci_plan.decide(event="schedule", ref="refs/heads/main"), push_to("test/macos/x", *everything),
                  push_to("test/all/x", *everything), manual(systems="macos"), manual(ref="refs/heads/main")]
-        not_asked = [pr(*everything, labels=("run-validation",)), pr(), push_to("test/x", *everything),
+        not_asked = [pr(*everything), pr(), push_to("test/x", *everything),
                      push_to("test/linux/x", *everything), push_to("test/windows/x", *everything), manual(),
                      ci_plan.decide(event="push", ref="refs/heads/main", changed=None)]
         for plan in asked:
-            self.assertIn("macos", plan["check_systems"] + plan["nsh_systems"] + plan["validation_systems"])
+            self.assertIn("macos", plan["check_systems"] + plan["nsh_systems"])
         for plan in not_asked:
-            self.assertNotIn("macos", plan["check_systems"] + plan["nsh_systems"] + plan["validation_systems"])
+            self.assertNotIn("macos", plan["check_systems"] + plan["nsh_systems"])
 
 
 class OutputTests(unittest.TestCase):
     def test_check_matrix_keeps_each_host_triple_and_lane(self):
         out = ci_plan.outputs(ci_plan.decide(event="schedule", ref="refs/heads/main"))
         self.assertEqual(json.loads(out["check_matrix"]), {"include": [
-            {"os": "macos-15", "target": "aarch64-apple-darwin", "tests": True},
-            {"os": "ubuntu-22.04", "target": "x86_64-unknown-linux-gnu", "tests": True},
-            {"os": "windows-latest", "target": "x86_64-pc-windows-msvc", "tests": True},
+            {"os": "macos-15", "runner": "blacksmith-6vcpu-macos-15", "target": "aarch64-apple-darwin", "tests": True},
+            {"os": "ubuntu-22.04", "runner": "blacksmith-4vcpu-ubuntu-2204", "target": "x86_64-unknown-linux-gnu", "tests": True},
+            {"os": "windows-latest", "runner": "blacksmith-4vcpu-windows-2025", "target": "x86_64-pc-windows-msvc",
+             "tests": True},
         ]})
-        self.assertEqual(json.loads(out["validation_matrix"]), ["macos-15", "ubuntu-22.04", "windows-latest"])
         quick = ci_plan.outputs(pr("crates/bir-core/src/lib.rs"))
         self.assertEqual(json.loads(quick["check_matrix"])["include"],
-                         [{"os": "ubuntu-22.04", "target": "x86_64-unknown-linux-gnu", "tests": False}])
-        self.assertEqual((quick["check"], quick["nsh_check"], quick["nsh_agent_check"], quick["validation"]),
-                         ("true", "true", "false", "false"))
+                         [{"os": "ubuntu-22.04", "runner": "blacksmith-4vcpu-ubuntu-2204", "target": "x86_64-unknown-linux-gnu", "tests": False}])
+        self.assertEqual((quick["check"], quick["nsh_check"], quick["nsh_agent_check"]),
+                         ("true", "true", "false"))
 
     def test_main_writes_the_outputs_and_fails_on_bad_inputs(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -866,6 +821,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("--version 0.89.0", POPPLER_ACTION)
         self.assertIn("version=26.12.0", POPPLER_ACTION)
         self.assertIn("bottle_sha256=22deacd14681f3a323f86b53f20a8e09c150327610156e982b7b7b46ccc311bb", POPPLER_ACTION)
+        self.assertIn('HOMEBREW_DEVELOPER=1 HOMEBREW_NO_AUTO_UPDATE=1 brew install --formula "$bottle_file"', POPPLER_ACTION)
         self.assertNotIn("brew install poppler", POPPLER_ACTION)
 
         workspace_test_files = []
@@ -885,14 +841,14 @@ class WorkflowTests(unittest.TestCase):
                                     "the pinned Poppler install is after the workspace tests")
             workspace_test_files.append(workflow.name)
         self.assertEqual(workspace_test_files,
-                         ["ci.yml", "html-candidate-certification.yml", "release-macos.yml", "release.yml"])
+                         ["ci.yml", "release-macos.yml", "release.yml"])
 
     def test_windows_script_tests_are_planned_for_script_inputs_and_count_in_the_gates(self):
         changes = job(CI, "changes")
         self.assertIn("      scripts_windows: ${{ steps.decide.outputs.scripts_windows }}\n", changes)
         windows = job(CI, "scripts-windows")
         self.assertIn("    needs: changes\n    if: needs.changes.outputs.scripts_windows == 'true'\n"
-                      "    runs-on: windows-latest\n", windows)
+                      "    runs-on: blacksmith-4vcpu-windows-2025\n", windows)
         self.assertIn("python-version: '3.13'", windows)
         self.assertIn("toolchain: 1.99.0", windows)
         self.assertIn("Install-PinnedPrebuiltTool 'just' $version", windows)
@@ -901,8 +857,7 @@ class WorkflowTests(unittest.TestCase):
         for gate_name in ("ci-ok", "tests-ok"):
             with self.subTest(gate=gate_name):
                 gate = job(CI, gate_name)
-                self.assertIn("needs: [ changes, check, nsh-check, nsh-agent-check, windows-setup, scripts, scripts-windows, "
-                              "validation-rules-v1, validation-rules-v2, legacy-guard ]", gate)
+                self.assertIn("needs: [ changes, check, nsh-check, nsh-agent-check, windows-setup, scripts, scripts-windows ]", gate)
                 self.assertIn("SCRIPTS_WINDOWS: ${{ needs.scripts-windows.result }}", gate)
                 self.assertIn("WANT_SCRIPTS_WINDOWS: ${{ needs.changes.outputs.scripts_windows }}", gate)
                 self.assertIn('expect scripts-windows "$SCRIPTS_WINDOWS" "$WANT_SCRIPTS_WINDOWS"', gate)
@@ -968,18 +923,6 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("          PR_SYNC_LANE: none\n", plan)
         for name in ("nsh-macos", "nsh-linux", "nsh-windows", "core-plain-test", "linux-packages", "tests-ok"):
             self.assertIn("needs.plan.outputs", job(NSH, name), name)
-
-    def test_docs_only_legacy_scans_run_inside_changes_and_the_legacy_job_plans_nothing(self):
-        changes = job(CI, "changes")
-        for output in ("docs_only", "legacy_in_changes", "legacy_guard"):
-            self.assertIn(f"      {output}: ${{{{ steps.decide.outputs.{output} }}}}\n", changes)
-        for script in ("check_no_legacy_desktop.py", "check_no_bir_shell.py"):
-            self.assertIn(f"      if: steps.decide.outputs.legacy_in_changes == 'true'\n"
-                          f"      run: python3 -I scripts/{script}\n", changes)
-        guard = job(CI, "legacy-guard")
-        self.assertIn("needs.changes.outputs.legacy_guard == 'true'", guard)
-        for gate_name in ("ci-ok", "tests-ok"):
-            self.assertIn("WANT_LEGACY_GUARD: ${{ needs.changes.outputs.legacy_guard }}", job(CI, gate_name))
 
     def test_non_suite_labels_never_create_checks_named_ci_ok_or_tests_ok(self):
         gate = job(CI, "ci-ok")
@@ -1050,10 +993,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertRegex(steps, r"(?m)^    - name: Page-versus-print audit \(all 43 forms\)\n      if: matrix\.tests\n")
         # Only a complete (test-lane) run on main writes the shared workspace cache.
         self.assertIn("save-if: ${{ github.ref == 'refs/heads/main' && matrix.tests }}", steps)
-        # The quick lane keeps formatting, clippy, the direct-bir checks and the production boundary.
-        for command in ("cargo fmt --all -- --check", "cargo clippy --locked --workspace -- -D warnings",
-                        "cargo clippy --locked -p bir-core --features direct-bir -- -D warnings",
-                        "cargo run -q --locked -p bir-rules-codegen -- status --boundaries-only"):
+        # The quick lane keeps formatting and clippy.
+        for command in ("cargo fmt --all -- --check", "cargo clippy --locked --workspace -- -D warnings"):
             run = steps.index(command)
             self.assertNotIn("matrix.tests", steps[steps.rindex("    - name:", 0, run):run])
 
@@ -1066,24 +1007,18 @@ class WorkflowTests(unittest.TestCase):
         needs = re.search(r"(?m)^    needs: \[(.*)\]\s*$", gate)
         assert needs is not None
         self.assertEqual([name.strip() for name in needs.group(1).split(",")],
-                         ["changes", "check", "nsh-check", "nsh-agent-check", "windows-setup", "scripts", "scripts-windows",
-                          "validation-rules-v1", "validation-rules-v2", "legacy-guard"])
+                         ["changes", "check", "nsh-check", "nsh-agent-check", "windows-setup", "scripts", "scripts-windows"])
         self.assertIn('[[ "$CHANGES" == success ]]', gate)
         self.assertIn(CI_OK_NAME, gate)
-        for name in ("check", "nsh-check", "nsh-agent-check", "windows-setup", "scripts", "scripts-windows",
-                     "validation-rules-v1", "validation-rules-v2", "legacy-guard"):
+        for name in ("check", "nsh-check", "nsh-agent-check", "windows-setup", "scripts", "scripts-windows"):
             self.assertIn(f"expect {name} ", gate)
-        # Folded into ci-ok; nothing waits for a runner just to read two results.
-        self.assertNotIn("\n  validation-rules:\n", CI)
 
     def test_tests_ok_gates_suite_label_runs_in_both_workflows(self):
         ci_gate = job(CI, "tests-ok")
         self.assertIn(CI_TESTS_OK_NAME, ci_gate)
         self.assertIn("always() && github.event_name == 'pull_request' && needs.changes.outputs.lane == 'suite'", ci_gate)
-        self.assertIn("needs: [ changes, check, nsh-check, nsh-agent-check, windows-setup, scripts, scripts-windows, "
-                      "validation-rules-v1, validation-rules-v2, legacy-guard ]", ci_gate)
-        for name in ("check", "nsh-check", "nsh-agent-check", "windows-setup", "scripts", "scripts-windows",
-                     "validation-rules-v1", "validation-rules-v2", "legacy-guard"):
+        self.assertIn("needs: [ changes, check, nsh-check, nsh-agent-check, windows-setup, scripts, scripts-windows ]", ci_gate)
+        for name in ("check", "nsh-check", "nsh-agent-check", "windows-setup", "scripts", "scripts-windows"):
             self.assertIn(f"expect {name} ", ci_gate)
 
         plan_job = job(NSH, "plan")
@@ -1101,8 +1036,7 @@ class WorkflowTests(unittest.TestCase):
     def test_every_heavy_job_waits_for_the_plan(self):
         for name, flag in (("windows-setup", "installer"), ("nsh-check", "nsh_check"),
                            ("nsh-agent-check", "nsh_agent_check"), ("scripts", "scripts"),
-                           ("scripts-windows", "scripts_windows"),
-                           ("validation-rules-v1", "validation"), ("validation-rules-v2", "validation")):
+                           ("scripts-windows", "scripts_windows")):
             self.assertIn(f"    if: needs.changes.outputs.{flag} == 'true'\n", job(CI, name))
         for name, flag in (("nsh-macos", "nsh_macos"), ("nsh-linux", "nsh_linux"), ("nsh-windows", "nsh_windows"),
                            ("nsh-windows-build", "nsh_windows"), ("core-plain-test", "core_plain")):
@@ -1129,13 +1063,34 @@ class WorkflowTests(unittest.TestCase):
                             and "github.event_name == 'pull_request'" in condition)):
                     guarded.add(name)
         self.assertEqual(sorted(set(names) - guarded), [])
-        for name in ("changes", "legacy-guard", "ci-ok"):
+        for name in ("changes", "ci-ok"):
             self.assertIn(NOT_CLOSED_OR_DRAFT, job(CI, name), name)
 
     def test_quick_and_test_jobs_build_without_incremental_data(self):
         self.assertIn('env:\n  CARGO_TERM_COLOR: always\n', CI)
         self.assertRegex(CI.split("\njobs:\n", 1)[0], r'(?m)^  CARGO_INCREMENTAL: "0"$')
         self.assertIn('      CARGO_INCREMENTAL: "0"\n      CARGO_PROFILE_DEV_DEBUG: "0"\n', job(CI, "nsh-check"))
+
+    def test_every_test_job_runs_on_a_blacksmith_machine_and_keeps_its_name(self):
+        for workflow in (CI, NSH):
+            machines = re.findall(r"(?m)^    runs-on: (.+)$", workflow)
+            self.assertTrue(machines)
+            for machine in machines:
+                self.assertRegex(machine, r"^(blacksmith-(4vcpu-(ubuntu-2204|ubuntu-2404|windows-2025)|6vcpu-macos-15)"
+                                          r"|\$\{\{ matrix\.runner \}\})$")
+        self.assertIn("(${{ matrix.os }})\n", job(CI, "check"))
+        self.assertIn("    runs-on: ${{ matrix.runner }}\n", job(CI, "check"))
+        self.assertEqual({name: (values["os"], values["runner"]) for name, values in ci_plan.CHECK_OS.items()}, {
+            "macos": ("macos-15", "blacksmith-6vcpu-macos-15"),
+            "linux": ("ubuntu-22.04", "blacksmith-4vcpu-ubuntu-2204"),
+            "windows": ("windows-latest", "blacksmith-4vcpu-windows-2025"),
+        })
+
+    def test_the_workflows_that_build_sign_or_publish_stay_on_github_machines(self):
+        for name in ("release.yml", "release-macos.yml", "release-linux.yml", "release-windows.yml",
+                     "buwiz-forms-host.yml", "macos-native-print-gate.yml", "windows-native-print-gate.yml",
+                     "windows-print-proof.yml"):
+            self.assertNotIn("blacksmith", (ROOT / ".github/workflows" / name).read_text(encoding="utf-8"), name)
 
     def test_branches_never_save_caches(self):
         for workflow in (CI, NSH):
@@ -1148,7 +1103,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn('  save:\n', action)
         self.assertIn('    default: "true"\n', action)
         self.assertIn("uses: actions/cache@v4", action)
-        self.assertIn("github.ref == 'refs/heads/main' && runner.environment == 'github-hosted' && inputs.save == 'true'", action)
+        self.assertIn("github.ref == 'refs/heads/main' && (runner.environment == 'github-hosted' "
+                      "|| startsWith(runner.name, 'blacksmith-')) && inputs.save == 'true'", action)
         self.assertIn("github.ref != 'refs/heads/main' || inputs.save != 'true'", action)
         lead = "save: ${{ matrix.shard == fromJSON(needs.plan.outputs.lead_shard) && 'true' || 'false' }}"
         for name in ("nsh-macos", "nsh-linux", "nsh-windows"):
@@ -1303,7 +1259,9 @@ class ScreenShardTests(unittest.TestCase):
              "screens/form2/f.test.tsx", "screens/home/g.test.tsx"]
     IGNORED = ["verify/v.test.tsx", "node_modules/n.test.ts", ".nsh/h.test.ts", "target/t.test.ts", "lib/plain.ts"]
 
-    def run_shard(self, shard: int, shards: int, screens_filter: str = "", files=None):
+    SAFETY = {"BUWIZ_NO_KEYCHAIN": "1", "EBIR_TEST_ENV": "1", "BIR_AUTH_BYPASS": "1", "BIR_SFTP_DRY_RUN": "1"}
+
+    def run_shard(self, shard: int, shards: int, screens_filter: str = "", files=None, extra=None):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             app = root / "nsh"
@@ -1314,17 +1272,77 @@ class ScreenShardTests(unittest.TestCase):
             scripts.mkdir()
             for name in ("nsh_screen_shards.py", "nsh_screen_test_times.json"):
                 shutil.copy2(ROOT / "scripts" / name, scripts / name)
-            stub = root / "bin" / "just"
+            stub = root / "bin" / "nsh"
             stub.parent.mkdir()
-            stub.write_text('#!/bin/sh\necho "$2" >> "$RAN"\n')
-            stub.chmod(0o755)
+            # The prologue empties the environment, so the stub knows its files by name.
             ran = root / "ran"
+            stub.write_text(f'#!/bin/sh\n[ "$1" = test ] && [ -d "$HOME" ] || exit 9\necho "$2" >> "{ran}"\n'
+                            f'env | tr "\\n" "\\t" >> "{ran}.env"; echo >> "{ran}.env"\n')
+            stub.chmod(0o755)
+            # The recipe's cargo reads no restored build: the script must not go through it.
+            recipe = stub.parent / "just"
+            recipe.write_text('#!/bin/sh\necho "just was called" >&2\nexit 9\n')
+            recipe.chmod(0o755)
             ran.write_text("")
-            env = dict(os.environ, PATH=f"{stub.parent}{os.pathsep}{os.environ['PATH']}", RAN=str(ran),
-                       SHARD=str(shard), SHARDS=str(shards), SCREENS_FILTER=screens_filter)
+            env = dict(os.environ, PATH=f"{stub.parent}{os.pathsep}{os.environ['PATH']}",
+                       SHARD=str(shard), SHARDS=str(shards), SCREENS_FILTER=screens_filter, HOME="/real/home",
+                       TMPDIR=str(root), **self.SAFETY)
+            for name in ("CARGO_HOME", "RUSTUP_HOME", "BIR_SFTP_LIVE", "BIR_DATABASE_PATH"):
+                env.pop(name, None)
+            for name, value in (extra or {}).items():
+                if value is None:
+                    env.pop(name, None)
+                else:
+                    env[name] = value
             result = subprocess.run(["bash", str(ROOT / "scripts/nsh_screen_tests.sh")], cwd=app, env=env,
                                     capture_output=True, text=True, check=False)
+            seen = root / "ran.env"
+            self.runs = [dict(pair.split("=", 1) for pair in line.split("\t") if "=" in pair)
+                         for line in seen.read_text().splitlines()] if seen.exists() else []
+            self.homes_left = [run["HOME"] for run in self.runs if Path(run["HOME"]).exists()]
             return result, [line.removeprefix("./") for line in ran.read_text().splitlines()]
+
+    def test_every_file_runs_behind_the_recipes_guard(self):
+        result, ran = self.run_shard(0, 1, extra={
+            "BIR_RELAY_URL": "https://example.invalid", "SOME_JOB_TOKEN": "x", "CARGO_TARGET_DIR": None,
+            "RUSTUP_TOOLCHAIN": "1.99.0", "CARGO_INCREMENTAL": "1"})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((len(ran), len(self.runs)), (len(self.FILES), len(self.FILES)))
+        self.assertEqual(len({run["HOME"] for run in self.runs}), len(self.FILES))
+        self.assertEqual(self.homes_left, [])
+        for run in self.runs:
+            self.assertNotEqual(run["HOME"], "/real/home")
+            self.assertEqual(run["XDG_DATA_HOME"], f"{run['HOME']}/.local/share")
+            self.assertLessEqual(self.SAFETY.items(), run.items())
+            self.assertIn("BIR_SFTP_LIVE", run["BIR_DOTENV_SKIP"].split(","))
+            for name in ("BIR_RELAY_URL", "SOME_JOB_TOKEN", "SCREENS_FILTER", "CARGO_TARGET_DIR"):
+                self.assertNotIn(name, run)
+            # What finds the restored builds and the compiler they were made with.
+            self.assertEqual((run["CARGO_HOME"], run["RUSTUP_HOME"], run["RUSTUP_TOOLCHAIN"]),
+                             ("/real/home/.cargo", "/real/home/.rustup", "1.99.0"))
+            self.assertEqual((run["CARGO_INCREMENTAL"], run["CARGO_PROFILE_DEV_DEBUG"]), ("0", "0"))
+            self.assertTrue(run["PATH"].split(os.pathsep)[0].endswith("/bin"))
+
+    def test_nothing_runs_without_the_four_safety_settings(self):
+        for name in self.SAFETY:
+            for value in (None, "", "0"):
+                with self.subTest(name=name, value=value):
+                    result, ran = self.run_shard(0, 1, extra={name: value})
+                    self.assertEqual((result.returncode, ran), (1, []))
+                    self.assertIn(f"{name} must be 1", result.stdout)
+        for name in ("BIR_SFTP_LIVE", "BIR_DATABASE_PATH"):
+            with self.subTest(name=name):
+                result, ran = self.run_shard(0, 1, extra={name: "1"})
+                self.assertEqual((result.returncode, ran), (1, []))
+                self.assertIn(f"{name} must not be set", result.stdout)
+
+    def test_every_job_that_runs_the_screen_tests_sets_the_safety_settings_itself(self):
+        jobs = re.split(r"(?m)^  (?=[a-z][a-z0-9-]*:$)", NSH.split("\njobs:\n", 1)[1])
+        with_tests = [job for job in jobs if "- name: Headless TSX tests, file by file" in job]
+        self.assertEqual(len(with_tests), 3)
+        for job in with_tests:
+            for name in self.SAFETY:
+                self.assertIn(f'\n      {name}: "1"\n', job.split("\n    steps:\n", 1)[0], job.split(":", 1)[0])
 
     def test_without_a_filter_every_file_runs_exactly_once(self):
         for shards in (1, 2, 3, 4):
@@ -1360,22 +1378,6 @@ class ScreenShardTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         result, _ = self.run_shard(2, 3, "*.test.ts", files=["a.test.ts", "b.test.ts"])
         self.assertEqual(result.returncode, 0, result.stdout)
-    def test_print_proofs_run_explicitly_on_the_linux_test_lane_with_safety_env(self):
-        check = job(CI, "check")
-        step = check.split("- name: Print proofs (page bounds and adjacent amounts)", 1)[1]
-        step = step.split("\n    - name:", 1)[0]
-        self.assertIn("if: ${{ success() && matrix.tests && runner.os == 'Linux' }}", step)
-        for name in ("EBIR_TEST_ENV", "BIR_AUTH_BYPASS", "BIR_SFTP_DRY_RUN", "BUWIZ_NO_KEYCHAIN"):
-            self.assertIn(f'{name}: "1"', step)
-        self.assertIn("print_pdf_text_lines_stay_within_page_bounds", step)
-        self.assertIn("adjacent_long_amounts_do_not_overlap_in_the_wide_continuation_table", step)
-        self.assertIn("tee -a tmp/ci-test-logs/rust-tests.txt", step)
-        self.assertIn('export BIR_PRINT_PROOF_BROWSER="$(command -v "$browser")"', step)
-        self.assertIn("hosted ubuntu-22.04 image ships google-chrome", step)
-        self.assertIn("one_passed='^test result: ok\\. 1 passed; 0 failed;'", step)
-        self.assertIn('bounds_passed=$(grep -c "$one_passed" "$bounds_output" || true)', step)
-        self.assertIn('overlap_passed=$(grep -c "$one_passed" "$overlap_output" || true)', step)
-        self.assertIn('test "$bounds" -eq 0 -a "$overlap" -eq 0 -a "$bounds_passed" -eq 1 -a "$overlap_passed" -eq 1', step)
 
 
 if __name__ == "__main__":

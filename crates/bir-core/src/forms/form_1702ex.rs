@@ -391,7 +391,7 @@ fn capitalize(value: &str) -> String {
 }
 
 /// Split `text` into pieces of at most `width` characters, as `loadBGData`
-/// fills the name (60) and address (80) lines.
+/// fills the name (60) lines.
 fn split_lines(text: &str, width: usize) -> [String; 3] {
     let chars: Vec<char> = text.chars().collect();
     let piece = |from: usize, to: usize| -> String {
@@ -880,7 +880,10 @@ impl Form1702ExDraft {
         put("txtPg1Pt1I8RegisteredName3", name[2].clone());
         put("txtPg2RegisteredName", name[0].clone());
         put("txtPg3RegisteredName", name[0].clone());
-        let address = split_lines(&self.registered_address.trim().to_uppercase(), 80);
+        let address: [String; 3] = super::profile_lines::address_boxes(
+            "1702EX",
+            &self.registered_address.trim().to_uppercase(),
+        );
         put("txtPg1Pt1I9RegisteredAddress", address[0].clone());
         put("txtPg1Pt1I9RegisteredAddress2", address[1].clone());
         put("txtPg1Pt1I9RegisteredAddress3", address[2].clone());
@@ -1478,14 +1481,14 @@ impl Form1702ExDraft {
             );
         }
         let name = self.registered_name.trim();
-        if name.is_empty() || name.chars().count() > 180 {
+        if name.is_empty() {
             err(
                 "registered_name",
                 "Please enter a valid name on Page 1 Item 8",
             );
         }
         let address = self.registered_address.trim();
-        if address.is_empty() || address.chars().count() > 240 {
+        if address.is_empty() {
             err(
                 "registered_address",
                 "Please enter a valid Registered Address on Page 1 Item 9.",
@@ -1810,7 +1813,6 @@ impl Form1702ExDraft {
             ("legal_basis", &self.legal_basis, 31),
             ("promotion_agency", &self.promotion_agency, 47),
             ("registered_activity", &self.registered_activity, 30),
-            ("line_of_business", &self.line_of_business, 100),
         ] {
             if text.chars().count() > limit {
                 err(field, &format!("At most {limit} characters."));

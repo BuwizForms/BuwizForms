@@ -3,8 +3,8 @@
 The one font source for the sheet canvas and the PDF/raster painters.
 
 - `arimo-latin-wght-{normal,italic}.ttf` — Arimo, variable font, `wght` axis;
-  latin subset, decompressed from the woff2 in `html-frozen/fonts/`
-  (same font software; conversion with fonttools, byte-identical outlines).
+  latin subset, decompressed from woff2 with fonttools
+  (same font software, byte-identical outlines).
 - `tinos-latin-{400,700}-normal.ttf` — Tinos static, latin subset, same provenance.
 - `arimo-symbols-fallback-{normal,italic}.ttf` — variable Arimo fallback
   subsets (U+039C, U+0178 and U+25CF BLACK CIRCLE), subset with fonttools from upstream Arimo.

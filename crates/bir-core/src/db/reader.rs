@@ -10,10 +10,8 @@
 use std::path::PathBuf;
 
 use rusqlite::{Connection, OpenFlags};
-#[cfg(feature = "sqlcipher")]
-use zeroize::Zeroizing;
 
-use super::{Database, DbError, wrong_format_error};
+use super::{Database, DbError};
 
 /// A reader rarely sees `SQLITE_BUSY` in WAL mode (recovery after a crash, a
 /// truncating checkpoint). It errors after this rather than stalling the UI
@@ -21,19 +19,15 @@ use super::{Database, DbError, wrong_format_error};
 const READER_BUSY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(1);
 
 impl Database {
-    /// Open a read-only connection to this database's file, keyed with the
-    /// key [`Database::open`] already read: no second keychain read, no
-    /// prompt. `Ok(None)` for an in-memory database, which has no file a
-    /// second connection could open. Plain SQLite has no key to apply, but
-    /// keeps the same reader lifetime rule.
+    /// Open a read-only connection to this database's file. `Ok(None)` for an
+    /// in-memory database, which has no file a second connection could open.
     ///
     /// The connection is opened read-only and `PRAGMA query_only = ON`, so a
     /// write sent to it fails with an error rather than writing. It runs no
     /// migration and holds no owner lock: the writer did and does.
     ///
-    /// Every engine thread needs a reader of its own on the same room, so the writer keeps
-    /// the key in its zeroizing wrapper until the writer closes; dropping it after the first
-    /// reader made a second engine fall back onto the writer's lock (#927).
+    /// Every engine thread needs a reader of its own on the same room, so the writer gives as
+    /// many as are asked for until it closes (#927).
     pub fn open_reader(&mut self) -> Result<Option<Database>, DbError> {
         let Some(path) = self
             .conn
@@ -43,26 +37,18 @@ impl Database {
         else {
             return Ok(None);
         };
-        let Some(key) = self.reader_key.as_ref() else {
+        if !self.may_open_reader {
             return Err(DbError::Other(
-                "a read-only connection needs the key the database was opened with; \
-                 it was already used or this database was not opened with Database::open"
+                "a read-only connection needs a database that was opened with Database::open"
                     .into(),
             ));
-        };
+        }
         let conn = Connection::open_with_flags(
             &path,
             OpenFlags::SQLITE_OPEN_READ_ONLY
                 | OpenFlags::SQLITE_OPEN_NO_MUTEX
                 | OpenFlags::SQLITE_OPEN_URI,
         )?;
-        #[cfg(feature = "sqlcipher")]
-        conn.execute_batch(&Zeroizing::new(format!(
-            "PRAGMA key = \"x'{}'\";",
-            key.as_str()
-        )))?;
-        #[cfg(not(feature = "sqlcipher"))]
-        let _ = key;
         conn.busy_timeout(READER_BUSY_TIMEOUT)?;
         conn.execute_batch("PRAGMA query_only = ON;")?;
         let _: i64 = conn
@@ -71,14 +57,14 @@ impl Database {
                 rusqlite::Error::SqliteFailure(failure, _)
                     if failure.code == rusqlite::ErrorCode::NotADatabase =>
                 {
-                    wrong_format_error(&path)
+                    DbError::NotPlainSqlite(path.clone())
                 }
                 _ => DbError::Sqlite(error),
             })?;
         Ok(Some(Database {
             conn,
             _owner_lock: None,
-            reader_key: None,
+            may_open_reader: false,
         }))
     }
 
@@ -105,7 +91,7 @@ mod tests {
     const BOUND: Duration = Duration::from_millis(250);
     const HOLD: Duration = Duration::from_secs(2);
 
-    /// A file-backed database (the unit-test key, never the keychain) with
+    /// A file-backed database with
     /// one committed setting, and its reader.
     fn writer_and_reader(dir: &tempfile::TempDir) -> (Arc<Mutex<Database>>, Database) {
         let mut writer = Database::open(dir.path().join("bir_data.db")).unwrap();
@@ -207,11 +193,10 @@ mod tests {
     }
 
     #[test]
-    fn one_open_keys_a_reader_for_each_engine_thread() {
+    fn one_open_gives_a_reader_to_each_engine_thread() {
         let dir = tempfile::tempdir().unwrap();
         let mut writer = Database::open(dir.path().join("bir_data.db")).unwrap();
         assert!(writer.open_reader().unwrap().is_some());
-        assert!(writer.reader_key.is_some());
         assert!(writer.open_reader().unwrap().is_some());
     }
 

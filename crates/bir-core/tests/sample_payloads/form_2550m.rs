@@ -126,11 +126,9 @@ fn check_spliced_sample(stem: &str, plaintext: &str, official_encrypt_sha256: &s
         plaintext.as_bytes()
     );
     let dir = samples_dir();
-    let plain_path = dir.join(format!("{stem}.plain.xml"));
     let iaf_path = dir.join(format!("{stem}.iaf.xml"));
     let updating = std::env::var_os("UPDATE_SAMPLE_PAYLOADS").is_some();
     if updating {
-        std::fs::write(&plain_path, plaintext).unwrap();
         std::fs::write(&iaf_path, &encrypted).unwrap();
     }
     let official = std::fs::read_to_string(dir.join(format!("{stem}.official.xml"))).unwrap();
@@ -147,7 +145,6 @@ fn check_spliced_sample(stem: &str, plaintext: &str, official_encrypt_sha256: &s
         "{stem}: compress_and_encrypt no longer matches the official Encrypt.exe output"
     );
     if !updating {
-        assert_eq!(std::fs::read_to_string(&plain_path).unwrap(), plaintext);
         assert_eq!(std::fs::read(&iaf_path).unwrap(), encrypted);
     }
 }

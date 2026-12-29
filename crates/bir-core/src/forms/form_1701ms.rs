@@ -1284,7 +1284,7 @@ impl Form1701MsDraft {
         // loadBGData: page 2 shows the name up to its first comma.
         text(
             "Pg2TaxPayer",
-            name.split(',').next().unwrap_or("").to_string(),
+            super::profile_lines::later_page_name(&name).to_string(),
         );
         text("txtTaxpayerNo8a", name);
         text("txtEmaila", self.email.trim().to_string());
@@ -1473,7 +1473,7 @@ impl Form1701MsDraft {
     }
 
     /// The field map plus the `derived:` values the printed 1701-MS sheet
-    /// shows (`html-frozen/1701ms-2024/writer-cells.json`): identity, Items
+    /// shows (`sheets/1701ms-2024.json`): identity, Items
     /// 13–18, every Part II, IV, V and VI amount in both columns and the
     /// Item 31 amounts. Print only; none of the `derived:` keys is submitted.
     ///
@@ -1509,10 +1509,7 @@ impl Form1701MsDraft {
         put("tin_digits", super::print_map::header_tin(&self.tin));
         put(
             "page2_name",
-            self.taxpayer_name
-                .split(',')
-                .next()
-                .unwrap_or_default()
+            super::profile_lines::later_page_name(&self.taxpayer_name)
                 .trim()
                 .to_uppercase(),
         );
@@ -1722,11 +1719,12 @@ impl Form1701MsDraft {
                     "Please enter a valid RDO code for Spouse on Item 7",
                 );
             }
-            if info.name.trim().is_empty() || info.name.trim().chars().count() > 60 {
-                err(
-                    "spouse_info.name",
-                    "Please enter a valid Name for Spouse on Item 8",
-                );
+            if let Some(why) = crate::validation::text_refusal(
+                &info.name,
+                60,
+                "Please enter a valid Name for Spouse on Item 8",
+            ) {
+                err("spouse_info.name", &why);
             }
             let email = info.email.trim();
             if let Some(why) = crate::validation::email_refusal(
@@ -1871,7 +1869,7 @@ impl Form1701MsDraft {
             err("rdo_code", "Please enter a valid RDO code on Item 7");
         }
         let name = self.taxpayer_name.trim();
-        if name.is_empty() || name.chars().count() > 60 {
+        if name.is_empty() {
             err(
                 "taxpayer_name",
                 "Please enter a valid Taxpayer Name on Item 8",

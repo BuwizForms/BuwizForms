@@ -488,14 +488,6 @@ impl Form1707Draft {
         )
     }
 
-    /// The registered address as `loadBGData` splits it: 80 + 80 characters.
-    fn address_parts(&self) -> (String, String) {
-        let address: Vec<char> = self.registered_address.chars().collect();
-        let first: String = address.iter().take(80).collect();
-        let second: String = address.iter().skip(80).take(80).collect();
-        (first.to_uppercase(), second.to_uppercase())
-    }
-
     /// The print sheet's field map: the upload map plus `derived:` keys
     /// that only shape the print.
     ///
@@ -592,7 +584,8 @@ impl Form1707Draft {
         let name = self.taxpayer_name.to_uppercase();
         put("ProfileName", name.clone());
         put("txtPg2RegisteredName", name);
-        let (address1, address2) = self.address_parts();
+        let [address1, address2] =
+            super::profile_lines::address_boxes("1707", &self.registered_address.to_uppercase());
         put("ProfileAddress1", address1);
         put("ProfileAddress2", address2);
         put("ProfileZipCode", self.zip_code.clone());
@@ -978,11 +971,18 @@ impl Form1707Draft {
         if self.taxpayer_name.trim().is_empty() {
             err("taxpayer_name", "Name field on Page 1 Item 6 is required.");
         }
-        if self.registered_address.trim().is_empty() {
-            err(
-                "registered_address",
-                "Registered Address field on Page 1 Item 7 is required.",
-            );
+        // The page files two lines of 80 letters and drops the rest.
+        let address = self.registered_address.trim();
+        if let Some(why) = crate::validation::text_refusal(
+            address,
+            160,
+            if address.is_empty() {
+                "Registered Address field on Page 1 Item 7 is required."
+            } else {
+                "Item 7 holds at most 160 characters (two lines of 80)."
+            },
+        ) {
+            err("registered_address", &why);
         }
         if self.zip_code.trim().is_empty() {
             err("zip_code", "Zip Code field on Page 1 Item 7A is required.");
@@ -1618,6 +1618,15 @@ mod tests {
             &|d| d.registered_address.clear(),
             "Registered Address field on Page 1 Item 7 is required.",
         );
+        check(
+            &|d| d.registered_address = "A".repeat(161),
+            "Item 7 holds at most 160 characters (two lines of 80). \
+             (The text has 161 characters; this box takes at most 160.)",
+        );
+        let mut draft = sample();
+        draft.registered_address = "A".repeat(160);
+        let found = messages(&draft);
+        assert!(!found.iter().any(|m| m.starts_with("Item 7")), "{found:?}");
         check(
             &|d| d.zip_code.clear(),
             "Zip Code field on Page 1 Item 7A is required.",

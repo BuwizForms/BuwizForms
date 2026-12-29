@@ -70,6 +70,8 @@ mod rows_excise;
 mod rows_income_q;
 mod rows_monthly;
 mod rows_withholding;
+#[cfg(test)]
+mod sheet_joins;
 mod start_date;
 
 /// TypeScript appended to the `bir` module's declarations.
@@ -1987,8 +1989,9 @@ fn kind_of(form_code: &str) -> Result<AgentFormKind, HostError> {
 }
 
 /// The period a form's page opens for: month 1-12, quarter 1-4, `0` for an
-/// annual return, the open-ended key (at least 1) otherwise.
-fn page_period(code: &str, period: i64) -> Result<u8, String> {
+/// annual return, the open-ended key (at least 1) otherwise. An assistant's
+/// call and a filing sent to this device open a return by the same rule.
+pub(crate) fn page_period(code: &str, period: i64) -> Result<u8, String> {
     let frequency = bir_core::forms::find_form(code)
         .map(|form| form.frequency.clone())
         .unwrap_or(FilingFrequency::Annual);
@@ -2203,7 +2206,7 @@ pub fn load_draft(
             let mut draft = draft.unwrap_or_else(|| {
                 form_2550q::Form2550QDraft::new_from_profile(profile, year, quarter)
             });
-            bir_core::form_rules::prepare_form_2550q_live_row_identities(&mut draft)
+            bir_core::forms::form_2550q_raw::prepare_form_2550q_live_row_identities(&mut draft)
                 .map_err(|error| format!("the 2550Q draft's row identities are unsafe: {error}"))?;
             serde_json::to_value(draft).map_err(|error| error.to_string())
         }),
@@ -3300,13 +3303,13 @@ fn errors_json(kind: AgentFormKind, errors: &[(String, String)]) -> Value {
                     keys = rows_annual_corporate::popup_row_keys(kind, field, message, on_screen);
                 }
                 // The printed item numbers where BIR's message names its
-                // program's own (decision D6; PR 9's, PR 10's and PR 11's forms).
-                // An email's reason stands after that message.
-                let end = message.find(bir_core::validation::EMAIL_REASON);
-                let (message, reason) = message.split_at(end.unwrap_or(message.len()));
+                // program's own (decision D6; PR 9's, PR 10's and PR 11's forms, and the monthly ones).
+                // An email's reason and a long text's length stand after that message.
+                let (message, reason) = bir_core::validation::sentence_and_reason(message);
                 let message = rows_as_needed::printed_message(kind, message)
                     .or_else(|| rows_donor_estate::printed_message(kind, message))
                     .or_else(|| rows_excise::printed_message(kind, message))
+                    .or_else(|| rows_monthly::printed_message(kind, message))
                     .unwrap_or(message);
                 let message = &format!("{message}{reason}");
                 // The annual individual returns draw a message under the
@@ -3382,6 +3385,18 @@ fn values_json(kind: AgentFormKind, draft: &Value) -> Result<Value, String> {
             && !text.trim().is_empty()
         {
             map.insert(entry.key.clone(), text.trim().to_string());
+        }
+    }
+    // An address the file cuts over two boxes is one box here where the page
+    // has no second: it shows the whole address.
+    for entry in &def.boxes {
+        let second = format!("{}2", entry.key);
+        if entry.key.ends_with("Address")
+            && !def.boxes.iter().any(|other| other.key == second)
+            && let Some(rest) = map.get(&second).filter(|rest| !rest.is_empty()).cloned()
+            && let Some(first) = map.get_mut(&entry.key)
+        {
+            first.push_str(&rest);
         }
     }
     // A box the official runtime stores escape()d (1601EQ's line of
@@ -6139,9 +6154,10 @@ fn screen_form_fill(arguments: &HostArguments) -> HostResult {
         if kind == AgentFormKind::Queueable(QueueableKind::Form2550Q) {
             let mut typed: bir_core::forms::form_2550q::Form2550QDraft =
                 serde_json::from_value(draft.clone()).map_err(|e| host_error(e.to_string()))?;
-            bir_core::form_rules::prepare_form_2550q_live_row_identities(&mut typed).map_err(
-                |e| host_error(format!("the 2550Q draft's row identities are unsafe: {e}")),
-            )?;
+            bir_core::forms::form_2550q_raw::prepare_form_2550q_live_row_identities(&mut typed)
+                .map_err(|e| {
+                    host_error(format!("the 2550Q draft's row identities are unsafe: {e}"))
+                })?;
             draft = serde_json::to_value(typed).map_err(|e| host_error(e.to_string()))?;
         }
         // A write that moved the record its penalties resolve from (a typed
@@ -7818,6 +7834,46 @@ pub(crate) fn mark_inline_clearances_seen(
     }
 }
 
+/// The page's save of a return that is not an amendment.
+fn save_as_the_page(
+    db: &Database,
+    kind: AgentFormKind,
+    draft: &mut Value,
+    inline_clearances: &BTreeSet<String>,
+) -> Result<i64, String> {
+    settle_as_the_page(db, kind, draft)?;
+    refuse_replacing_a_stored_return(db, kind, draft)?;
+    let before_notices = pending_notices_before_save(db, draft);
+    let incoming = draft.clone();
+    let id = agent::save_draft_with_clearance_context(
+        kind,
+        db,
+        draft,
+        incoming,
+        inline_clearances.clone(),
+    )?;
+    mark_inline_clearances_seen(db, id, before_notices, inline_clearances);
+    clear_inline_clearances(id);
+    Ok(id)
+}
+
+/// What the page's save works out again before it stores a return, with
+/// nothing typed: the trigger date's flag and the penalties.
+pub(crate) fn settle_as_the_page(
+    db: &Database,
+    kind: AgentFormKind,
+    draft: &mut Value,
+) -> Result<(), String> {
+    settle_trigger_flag(db, kind, draft)?;
+    reapply_penalty_context(db, kind, draft)
+}
+
+/// The window's save of a return as it holds it.
+#[cfg(all(test, feature = "agent"))]
+pub(crate) fn saved_by_the_page(db: &Database, kind: AgentFormKind, draft: &Value) {
+    save_as_the_page(db, kind, &mut draft.clone(), &BTreeSet::new()).unwrap();
+}
+
 fn screen_form_save(arguments: &HostArguments) -> HostResult {
     let kind = kind_of(arguments.string(0)?)?;
     let mut draft = draft_argument(arguments, 1)?;
@@ -7874,26 +7930,7 @@ fn screen_form_save(arguments: &HostArguments) -> HostResult {
                 }
                 saved
             }
-            None => {
-                settle_trigger_flag(db, kind, &mut draft).map_err(host_error)?;
-                reapply_penalty_context(db, kind, &mut draft).map_err(host_error)?;
-                refuse_replacing_a_stored_return(db, kind, &draft).map_err(host_error)?;
-                let before_notices = pending_notices_before_save(db, &draft);
-                let incoming = draft.clone();
-                let saved = agent::save_draft_with_clearance_context(
-                    kind,
-                    db,
-                    &mut draft,
-                    incoming,
-                    inline_clearances.clone(),
-                )
-                .map_err(host_error);
-                if let Ok(id) = saved {
-                    mark_inline_clearances_seen(db, id, before_notices, &inline_clearances);
-                    clear_inline_clearances(id);
-                }
-                saved
-            }
+            None => save_as_the_page(db, kind, &mut draft, &inline_clearances).map_err(host_error),
         }
     })?;
     let status = agent::identity(kind, &draft).map_err(host_error)?.status;
@@ -8500,350 +8537,6 @@ fn flattened_lifecycle_for_print(draft: &Value) -> Value {
     normalized
 }
 
-/// How an official-XML sample became form state for the print oracle.
-#[cfg(feature = "print-oracle")]
-#[derive(Debug, Clone, serde::Serialize)]
-pub struct OfficialPrintImportReport {
-    /// `official-xml importer` for a form with a reviewed typed importer, otherwise `screen fill`.
-    pub importer: String,
-    /// Keys the screen-fill path accepted. Empty for a typed importer.
-    pub applied_keys: Vec<String>,
-    /// Keys skipped before writing because they are upload metadata, computed output or an unchosen radio.
-    pub skipped_keys: BTreeMap<String, String>,
-    /// Keys the form state's own gates or bindings refused.
-    pub refused_keys: BTreeMap<String, String>,
-    /// Whether nonsemantic upload enrollment metadata was normalized before a typed import.
-    pub normalized_enrollment_metadata: bool,
-    /// Why a typed importer was not used, when one exists but rejected the payload.
-    pub importer_error: Option<String>,
-}
-
-/// The exact static print HTML and the print-map inputs that produced it.
-#[cfg(feature = "print-oracle")]
-#[derive(Debug, Clone, serde::Serialize)]
-pub struct OfficialPrintDocument {
-    pub html: String,
-    /// The editable print HTML before the static-print transform.
-    pub editable_html: String,
-    pub fields: BTreeMap<String, String>,
-    /// The exact printed official-zero keys `apply_print_zero_defaults` can set.
-    pub zero_default_keys: BTreeSet<String>,
-    pub receipt_page: bool,
-    pub test_send: bool,
-    /// The form state `print_map` read, including modal and schedule rows.
-    pub draft: Value,
-    pub import: OfficialPrintImportReport,
-    pub writer: String,
-}
-
-/// The official submit plaintext as BIR's own writer emits it: field IDs are
-/// opaque text, so quirks such as an apostrophe in 1801 schedule keys do not
-/// reject the payload. Values keep JavaScript escape() decoding.
-#[cfg(feature = "print-oracle")]
-fn parse_official_payload_compat(xml: &str) -> Result<BTreeMap<String, String>, String> {
-    let mut map = BTreeMap::new();
-    let mut rest = xml;
-    while let Some(open) = rest.find("<div>") {
-        rest = &rest[open + 5..];
-        let Some(close) = rest.find("</div>") else {
-            break;
-        };
-        let body = &rest[..close];
-        rest = &rest[close + 6..];
-        let Some(eq) = body.find('=') else {
-            continue;
-        };
-        let key = &body[..eq];
-        let after_eq = &body[eq + 1..];
-        let suffix = format!("{key}=");
-        let raw = after_eq.strip_suffix(&suffix).unwrap_or(after_eq);
-        let value = bir_core::official_xml::js_unescape(raw).unwrap_or_else(|| raw.to_string());
-        map.insert(key.to_owned(), value);
-    }
-    if map.is_empty() {
-        return Err("BIR payload contains no field divs".to_string());
-    }
-    Ok(map)
-}
-
-#[cfg(feature = "print-oracle")]
-fn official_import_value<T: serde::Serialize>(
-    result: Result<T, Vec<(String, String)>>,
-    form: &str,
-) -> Result<Value, String> {
-    result
-        .map_err(|errors| {
-            format!(
-                "{form} official XML does not import: {} field(s) rejected",
-                errors.len()
-            )
-        })
-        .and_then(|draft| serde_json::to_value(draft).map_err(|error| error.to_string()))
-}
-
-#[cfg(feature = "print-oracle")]
-fn imported_official_draft(kind: AgentFormKind, xml: &str) -> Option<Result<Value, String>> {
-    use bir_core::forms::*;
-    let mut normalized = None;
-    if let Ok(mut fields) = bir_core::bir_xml::parse_bir_xml_checked(xml)
-        && fields.get("txtEnroll").is_some_and(|value| value != "Y")
-    {
-        fields.insert("txtEnroll".to_string(), "Y".to_string());
-        normalized = Some(bir_core::bir_xml::generate_bir_xml(&fields));
-    }
-    let xml = normalized.as_deref().unwrap_or(xml);
-    let imported = match kind {
-        AgentFormKind::Form1601C => official_import_value(
-            form_1601c::Form1601CDraft::from_bir_xml_payload(xml),
-            "1601C",
-        ),
-        AgentFormKind::Form2551Q => return None,
-        AgentFormKind::Queueable(queueable) => match queueable {
-            QueueableKind::Form0605 => {
-                official_import_value(form_0605::Form0605Draft::from_bir_xml_payload(xml), "0605")
-            }
-            QueueableKind::Form0619E => official_import_value(
-                form_0619e::Form0619EDraft::from_bir_xml_payload(xml),
-                "0619E",
-            ),
-            QueueableKind::Form0619F => official_import_value(
-                form_0619f::Form0619FDraft::from_bir_xml_payload(xml),
-                "0619F",
-            ),
-            QueueableKind::Form1701 => {
-                official_import_value(form_1701::Form1701Draft::from_bir_xml_payload(xml), "1701")
-            }
-            QueueableKind::Form1701Q => official_import_value(
-                form_1701q::Form1701QDraft::from_bir_xml_payload(xml),
-                "1701Q",
-            ),
-            QueueableKind::Form1702MX => official_import_value(
-                form_1702mx::Form1702MXDraft::from_bir_xml_payload(xml),
-                "1702MX",
-            ),
-            QueueableKind::Form1702RT => official_import_value(
-                form_1702rt::Form1702RTDraft::from_bir_xml_payload(xml),
-                "1702RT",
-            ),
-            QueueableKind::Form2550Q => official_import_value(
-                form_2550q::Form2550QDraft::from_bir_xml_payload(xml),
-                "2550Q",
-            ),
-            _ => return None,
-        },
-    };
-    Some(imported)
-}
-
-/// Upload-only text transforms that cannot be inverted into the typed input.
-/// These forms uppercase the email only for submission; print uses the typed draft value.
-#[cfg(feature = "print-oracle")]
-fn lossy_upload_transform_key(key: &str) -> bool {
-    matches!(
-        key,
-        "frm1700:txtPg1I10Email" | "frm1800v2018:txtEmail" | "frm1801v2018:txtEmail"
-    )
-}
-
-#[cfg(feature = "print-oracle")]
-fn upload_metadata_key(key: &str) -> bool {
-    matches!(
-        key,
-        "txtFinalFlag"
-            | "txtEnroll"
-            | "ebirOnlineConfirmUsername"
-            | "ebirOnlineUsername"
-            | "ebirOnlineSecret"
-            | "driveSelectTPExport"
-            | "dateFiled"
-    )
-}
-
-/// Build the document today's Print button sends to the hidden WKWebView from an official save XML.
-///
-/// Forms with a reviewed typed XML importer use it. The other forms start from the same draft a page
-/// opens, write the payload's user-editable keys through the screen-edit pipeline, compute, then use
-/// `print_map` and `bir_module::preview_document` exactly as printing does.
-#[cfg(feature = "print-oracle")]
-pub fn official_print_document(
-    db: &Database,
-    kind: AgentFormKind,
-    profile: &TaxpayerProfile,
-    year: u16,
-    period: u8,
-    xml: &str,
-) -> Result<OfficialPrintDocument, String> {
-    let mut importer_error = None;
-    let typed_draft = match imported_official_draft(kind, xml) {
-        Some(Ok(draft)) => Some(draft),
-        Some(Err(error)) => {
-            importer_error = Some(error);
-            None
-        }
-        None => None,
-    };
-    let normalized_enrollment_metadata = bir_core::bir_xml::parse_bir_xml_checked(xml)
-        .ok()
-        .and_then(|fields| fields.get("txtEnroll").cloned())
-        .is_some_and(|value| value != "Y");
-    let (draft, import) = if let Some(draft) = typed_draft {
-        (
-            draft,
-            OfficialPrintImportReport {
-                importer: "official-xml importer".to_string(),
-                applied_keys: Vec::new(),
-                skipped_keys: BTreeMap::new(),
-                refused_keys: BTreeMap::new(),
-                normalized_enrollment_metadata,
-                importer_error: None,
-            },
-        )
-    } else {
-        let fields = parse_official_payload_compat(xml)
-            .map_err(|error| format!("invalid official XML: {error}"))?;
-        let mut draft = load_draft(db, kind, profile, year, period, true, None)?;
-        let def = kind.definition();
-        let mut edits = Map::new();
-        let mut skipped = BTreeMap::new();
-        for (key, value) in fields {
-            if upload_metadata_key(&key) {
-                skipped.insert(key, "upload metadata".to_string());
-                continue;
-            }
-            if lossy_upload_transform_key(&key) {
-                skipped.insert(
-                    key,
-                    "lossy upload-only capitalization; typed case retained".to_string(),
-                );
-                continue;
-            }
-            if let Some(entry) = def.box_def(&key) {
-                if entry.computed {
-                    skipped.insert(key, "computed output".to_string());
-                    continue;
-                }
-                if entry.is_radio() && value == "false" {
-                    skipped.insert(key, "unchosen radio".to_string());
-                    continue;
-                }
-            }
-            let value = if def.bindings.get(&key).is_some_and(|bound| {
-                matches!(
-                    bound.binding,
-                    agent::Binding::Amount { .. } | agent::Binding::Whole { .. }
-                )
-            }) {
-                value.replace(',', "")
-            } else {
-                value
-            };
-            edits.insert(key, Value::String(value));
-        }
-        let unlocked: BTreeSet<String> = edits
-            .keys()
-            .filter(|key| {
-                def.bindings.get(*key).is_some_and(|bound| {
-                    bound.lock == Some(agent::Lock::Profile)
-                        || agent::binding_paths(&bound.binding)
-                            .iter()
-                            .any(|path| path.contains("/penalty_overrides/"))
-                })
-            })
-            .cloned()
-            .collect();
-        let keys: Vec<String> = edits.keys().cloned().collect();
-        let rejected = apply_screen_edits(kind, &mut draft, &edits, true, &unlocked)
-            .map_err(|error| error.message().to_string())?;
-        agent::compute(kind, &mut draft).map_err(|error| error.to_string())?;
-        let refused: BTreeMap<String, String> = rejected
-            .iter()
-            .map(|(key, value)| (key.clone(), value.as_str().unwrap_or_default().to_string()))
-            .collect();
-        let applied = keys
-            .into_iter()
-            .filter(|key| !refused.contains_key(key))
-            .collect();
-        (
-            draft,
-            OfficialPrintImportReport {
-                importer: if importer_error.is_some() {
-                    "screen fill after official-xml importer refusal".to_string()
-                } else {
-                    "screen fill".to_string()
-                },
-                applied_keys: applied,
-                skipped_keys: skipped,
-                refused_keys: refused,
-                normalized_enrollment_metadata,
-                importer_error,
-            },
-        )
-    };
-    print_document_for_draft(db, kind, &draft, import)
-}
-
-/// Build the exact static print document for form state already loaded as a draft.
-#[cfg(feature = "print-oracle")]
-pub fn print_document_for_draft(
-    db: &Database,
-    kind: AgentFormKind,
-    draft: &Value,
-    import: OfficialPrintImportReport,
-) -> Result<OfficialPrintDocument, String> {
-    print_document_for_draft_inner(db, kind, draft, &[], import)
-}
-
-/// Build the print document for a Form library sample whose held boxes print blank. The keys are
-/// cleared after `print_map`, exactly where `page_print_map` clears a sample's held boxes.
-#[cfg(feature = "print-oracle")]
-pub fn print_document_for_sample_draft(
-    db: &Database,
-    kind: AgentFormKind,
-    draft: &Value,
-    held_keys: &[String],
-    import: OfficialPrintImportReport,
-) -> Result<OfficialPrintDocument, String> {
-    print_document_for_draft_inner(db, kind, draft, held_keys, import)
-}
-
-#[cfg(feature = "print-oracle")]
-fn print_document_for_draft_inner(
-    db: &Database,
-    kind: AgentFormKind,
-    draft: &Value,
-    held_keys: &[String],
-    import: OfficialPrintImportReport,
-) -> Result<OfficialPrintDocument, String> {
-    let slug = crate::bir_module::print_slug_for(kind.form_code())
-        .ok_or_else(|| format!("{} has no print sheet", kind.form_code()))?;
-    let print_map =
-        print_map_detailed(db, kind, draft).map_err(|error| error.message().to_string())?;
-    let mut fields = print_map.fields;
-    let receipt = print_map.receipt;
-    let test_send = print_map.test_send;
-    let zero_default_keys = print_map.zero_default_keys;
-    for key in held_keys {
-        if let Some(value) = fields.get_mut(key) {
-            value.clear();
-        }
-    }
-    let receipt_page = receipt.is_some();
-    let (editable_html, html) =
-        crate::bir_module::preview_document_parts(slug, &fields, receipt.as_ref(), test_send)
-            .map_err(|error| error.to_string())?;
-    Ok(OfficialPrintDocument {
-        html,
-        editable_html,
-        fields,
-        zero_default_keys,
-        receipt_page,
-        test_send,
-        draft: draft.clone(),
-        import,
-        writer: "screen_form_module::print_map + bir_module::preview_document_parts".to_string(),
-    })
-}
-
 /// The print sheet's field map and receipt page for a draft as saved.
 type PrintMapResult = Result<
     (
@@ -8858,8 +8551,6 @@ struct PrintMapOutput {
     fields: BTreeMap<String, String>,
     receipt: Option<bir_sheet::ReceiptPage>,
     test_send: bool,
-    #[cfg(feature = "print-oracle")]
-    zero_default_keys: BTreeSet<String>,
 }
 
 /// The receipt a draft names: its number, with the file and the time that show
@@ -8878,8 +8569,6 @@ struct PrintFields {
     fields: BTreeMap<String, String>,
     receipt: NamedReceipt,
     test_send: bool,
-    #[cfg(feature = "print-oracle")]
-    zero_default_keys: BTreeSet<String>,
 }
 
 fn print_map_detailed(
@@ -8898,8 +8587,6 @@ fn print_map_detailed(
         ),
         fields: printed.fields,
         test_send: printed.test_send,
-        #[cfg(feature = "print-oracle")]
-        zero_default_keys: printed.zero_default_keys,
     })
 }
 
@@ -8955,34 +8642,21 @@ fn print_fields(kind: AgentFormKind, draft: &Value) -> Result<PrintFields, HostE
         }
     };
     let (mut fields, receipt, test_send) = res?;
-    #[cfg(feature = "print-oracle")]
-    let mut zero_default_keys = BTreeSet::new();
     if let Some(slug) = crate::bir_module::print_slug_for(kind.form_code()) {
         let printed_keys = bir_sheet::printed_writer_keys(slug);
-        #[cfg(feature = "print-oracle")]
-        let zero_key_candidates =
-            bir_core::official_xml::print_zero_default_keys(kind.form_code(), &printed_keys);
         bir_core::official_xml::apply_print_zero_defaults(
             kind.form_code(),
             &printed_keys,
             &mut fields,
         );
-        #[cfg(feature = "print-oracle")]
-        {
-            zero_default_keys = zero_key_candidates;
-        }
     }
     // A schedule row the return does not hold prints nothing, its zero
     // defaults included; the filed XML keeps the official layout's rows.
     printed_rows::blank_rows_not_held(kind.form_code(), &mut fields);
-    #[cfg(feature = "print-oracle")]
-    zero_default_keys.retain(|key| fields.get(key).is_some_and(|value| !value.is_empty()));
     Ok(PrintFields {
         fields,
         receipt,
         test_send,
-        #[cfg(feature = "print-oracle")]
-        zero_default_keys,
     })
 }
 
@@ -9148,7 +8822,7 @@ fn screen_form_print_sample(arguments: &HostArguments) -> HostResult {
 }
 
 /// Live sync form -> preview: apply the page's staged edits to a copy of the
-/// draft, fill the frozen sheet in memory, staticize it, and hand it to the
+/// draft, fill the form's sheet in memory, and hand it to the
 /// open preview window for this form (which re-renders only changed sheets).
 /// A Form library sample's preview follows it the same way, held boxes blank.
 fn screen_form_preview_sync(arguments: &HostArguments) -> HostResult {
@@ -9673,6 +9347,7 @@ mod tests {
     use std::pin::pin;
     use std::task::{Context, Poll, Waker};
 
+    use super::sheet_joins::{self, comb_slots, sheet_cell, sheet_text, writer_cells};
     use super::*;
     use crate::bir_module::{module, use_ephemeral_database};
 
@@ -9768,23 +9443,35 @@ mod tests {
     mod ticks_on_paper;
     // What a changed answer takes off the filed return is off the paper too, on every form.
     mod emptied_boxes_on_paper;
+    // What single items show on the paper, and the smallest type of a text.
+    mod values_on_paper;
     // The longest text each box takes is whole on the paper, on every form.
     mod whole_texts_on_paper;
     // What is typed over a text of the tax profile is whole everywhere, on every form.
     mod profile_boxes;
+    // The name and address of the tax profile are filed as BIR's page files them, on every form.
+    mod filed_profile_texts;
 
     const TIN: &str = "12345678800000";
     const YEAR: i64 = 2026;
 
     /// A fictional corporation that withholds and is VAT-registered.
     fn install_profile() {
+        install_profile_of("Example Trading Corp", "1 Example Street, Quezon City");
+    }
+
+    fn install_profile_of(name: &str, address: &str) {
+        install_profile_with(name, address, "Wholesale trading");
+    }
+
+    fn install_profile_with(name: &str, address: &str, business: &str) {
         let profile: TaxpayerProfile = serde_json::from_value(json!({
             "id": null,
-            "full_name": "Example Trading Corp",
+            "full_name": name,
             "tin": {"segment1": "123", "segment2": "456", "segment3": "788", "branch": "00000"},
             "rdo_code": "039",
-            "line_of_business": "Wholesale trading",
-            "registered_address": "1 Example Street, Quezon City",
+            "line_of_business": business,
+            "registered_address": address,
             "zip_code": "1100",
             "phone": "0281234567",
             "email": "books@example.com",
@@ -13942,42 +13629,6 @@ mod tests {
         ("1603Q", "1603q-2018"),
     ];
 
-    fn q3_writer_cells(slug: &str) -> Value {
-        let path = format!(
-            "{}/../../html-frozen/{slug}/writer-cells.json",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        serde_json::from_str(&std::fs::read_to_string(&path).expect("writer-cells"))
-            .expect("writer-cells json")
-    }
-
-    /// The frozen sheet's printed words, one space between text runs.
-    fn q3_sheet_text(slug: &str) -> String {
-        let path = format!(
-            "{}/../../html-frozen/{slug}/index.html",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let html = std::fs::read_to_string(&path).expect("frozen sheet");
-        let mut text = String::new();
-        let mut tag = false;
-        for c in html.chars() {
-            match c {
-                '<' => {
-                    tag = true;
-                    text.push(' ');
-                }
-                '>' => tag = false,
-                _ if !tag => text.push(c),
-                _ => {}
-            }
-        }
-        text.replace("&amp;", "&")
-            .replace('\u{2019}', "'")
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ")
-    }
-
     /// Every drawn field of a form: `(part name, item no, item label, field)`.
     fn q3_drawn(code: &str) -> Vec<(String, String, String, Value)> {
         let form = schema_entry(code).unwrap();
@@ -14017,7 +13668,7 @@ mod tests {
 
     /// R3: every box the sheet prints with an item number sits under that
     /// item on the page, and each quarter option reads as printed. The
-    /// oracle is html-frozen/<slug>/writer-cells.json's printed captions.
+    /// oracle is sheets/<slug>.json's printed captions.
     #[test]
     fn q3_withholding_boxes_sit_under_their_printed_item_numbers() {
         // writer-cells prints item 12 for 1603Q's Item 13 radios, whose
@@ -14027,7 +13678,7 @@ mod tests {
         let number = regex_lite_number;
         for (code, slug) in Q3_FORMS {
             let drawn = q3_drawn(code);
-            let cells = q3_writer_cells(slug);
+            let cells = writer_cells(slug);
             let mut checked = 0;
             for join in ["joins", "money_joins", "xbox_joins"]
                 .iter()
@@ -14056,7 +13707,7 @@ mod tests {
             }
             assert!(checked >= 20, "{code}: {checked} boxes checked");
         }
-        let sheet = q3_sheet_text("1603q-2018");
+        let sheet = sheet_text("1603q-2018");
         assert!(
             sheet
                 .contains("13 13A If yes, specify Yes No Special Law or International Tax Treaty?")
@@ -14140,7 +13791,7 @@ mod tests {
                 .unwrap()
                 .0;
             let slug = Q3_FORMS.iter().find(|(c, _)| *c == code).unwrap().1;
-            let cells = q3_writer_cells(slug);
+            let cells = writer_cells(slug);
             for join in cells["joins"].as_array().unwrap() {
                 let key = join["writer_key"].as_str().unwrap();
                 let printed = join["printed"].as_str().unwrap();
@@ -14190,7 +13841,7 @@ mod tests {
             .unwrap();
         assert_eq!(item["f"], json!([]));
         assert!(item["note"].as_str().unwrap().contains("no box"));
-        let sheet = q3_sheet_text("1601eq-2019");
+        let sheet = sheet_text("1601eq-2019");
         assert!(sheet.contains("24 Other Payments Made (please attach proof of payments"));
         assert!(
             item["l"]
@@ -14198,7 +13849,7 @@ mod tests {
                 .unwrap()
                 .starts_with("Other Payments Made (please attach proof of payments")
         );
-        let rule = q3_writer_cells("1601eq-2019")["rule"]
+        let rule = writer_cells("1601eq-2019")["rule"]
             .as_str()
             .unwrap()
             .to_string();
@@ -14215,7 +13866,7 @@ mod tests {
             ("1601FQ", "1601-fq-2020", "frm1601FQ:txtLineBus"),
             ("1603Q", "1603q-2018", "frm1603Q:txtLineBus"),
         ] {
-            let cells = q3_writer_cells(slug);
+            let cells = writer_cells(slug);
             let joined = ["joins", "money_joins", "xbox_joins"]
                 .iter()
                 .flat_map(|list| cells[*list].as_array().unwrap())
@@ -14270,7 +13921,7 @@ mod tests {
             ),
             ("1603q-2018", "9 Registered Address"),
         ] {
-            assert!(q3_sheet_text(slug).contains(printed), "{slug}: {printed}");
+            assert!(sheet_text(slug).contains(printed), "{slug}: {printed}");
         }
         // 13A lists the reliefs by name; its official blank 0 (Item 13 not
         // Yes, writer-cells not_joined "0 none, 1 special rate, 2 treaty, 3
@@ -14297,7 +13948,7 @@ mod tests {
         }
         // 1602Q item 28's options are the printed ones (writer-cells
         // xbox_joins "If over-remittance: <option>").
-        let cells = q3_writer_cells("1602q-2019");
+        let cells = writer_cells("1602q-2019");
         for join in cells["xbox_joins"].as_array().unwrap() {
             let printed = join["printed"].as_str().unwrap();
             if let Some(option) = printed.strip_prefix("If over-remittance: ") {
@@ -14785,7 +14436,7 @@ mod tests {
                 "frm1603Q:Sched1:txtTaxWithheld2"
             ])
         );
-        let sheet = q3_sheet_text("1603q-2018");
+        let sheet = sheet_text("1603q-2018");
         for (row, label) in table["row_labels"]["rows"]
             .as_array()
             .unwrap()
@@ -15299,7 +14950,7 @@ mod tests {
                 "{key}"
             );
         }
-        let cells = q3_writer_cells("1603q-2018");
+        let cells = writer_cells("1603q-2018");
         let preprinted = cells["not_joined"]
             .as_array()
             .unwrap()
@@ -17297,7 +16948,7 @@ mod tests {
                         Some(slug) => {
                             let (fields, _, _) =
                                 with_database(|db| print_map(db, kind, &saved["draft"])).unwrap();
-                            bir_print::frozen_html::filled_document(slug, &fields).expect("prints");
+                            sheet_joins::paper(slug, &fields);
                         }
                         None => assert!(
                             PRINT_SHEET_REVIEWED_ABSENT
@@ -22098,34 +21749,6 @@ mod tests {
                 // again changes nothing (no space is ever inserted).
                 let filled =
                     fill_unlocked(code, &opened["draft"], json!({ &head: long }), &unlocked);
-                // 1601C's two fields file 100 + 50 characters at most: the
-                // 158 are refused on the box (tests::monthly::
-                // form_1601c_address_lines_are_one_pool covers its pool).
-                if code == "1601C" {
-                    assert_eq!(
-                        filled["rejected"][&head],
-                        combs::TWO_FIELD_TOO_LONG,
-                        "{code}"
-                    );
-                    // An address the two fields file: the XML carries it.
-                    let fits = &long[..90];
-                    let typed =
-                        fill_unlocked(code, &opened["draft"], json!({ &head: fits }), &unlocked);
-                    assert_eq!(typed["rejected"], json!({}), "{code}");
-                    assert_eq!(
-                        squeezed(&xml_pool(kind, &typed["draft"], &keys)),
-                        squeezed(fits),
-                        "{code}: the XML carries it"
-                    );
-                    found.insert(
-                        code,
-                        (
-                            keys,
-                            pool.slots.iter().map(|n| *n as u64).collect::<Vec<_>>(),
-                        ),
-                    );
-                    continue;
-                }
                 assert_eq!(filled["rejected"], json!({}), "{code}");
                 assert_eq!(
                     filled["pools"][&head], long,
@@ -22222,13 +21845,9 @@ mod tests {
     }
 
     /// The print cell (first `html_id`) of each writer key, read from the
-    /// sheet's writer-cells.json.
+    /// sheet's writer_cells.
     fn print_cells_of(slug: &str, keys: &[String]) -> Vec<String> {
-        let path = format!(
-            "{}/../../html-frozen/{slug}/writer-cells.json",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let cells: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let cells = writer_cells(slug);
         keys.iter()
             .map(|key| {
                 cells["joins"]
@@ -22243,174 +21862,36 @@ mod tests {
             .collect()
     }
 
-    /// A sheet cell's printed width (pt), read from its `<div id>` style.
-    fn cell_width(slug: &str, cell: &str) -> f64 {
-        let path = format!(
-            "{}/../../html-frozen/{slug}/index.html",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let html = std::fs::read_to_string(path).unwrap();
-        let at = html.find(&format!("<div id=\"{cell}\"")).unwrap();
-        let tag = &html[at..at + html[at..].find('>').unwrap()];
-        tag.split(";width:")
-            .nth(1)
-            .unwrap()
-            .split("pt")
-            .next()
-            .unwrap()
-            .parse()
-            .unwrap()
-    }
-
-    /// A sheet's HTML without its `<template>` contents: the band rows kept
-    /// for cloning are never drawn, so their cells are not the sheet's.
-    fn drawn_html(html: &str) -> String {
-        let mut out = String::with_capacity(html.len());
-        let mut rest = html;
-        while let Some(open) = rest.find("<template") {
-            out.push_str(&rest[..open]);
-            match rest[open..].find("</template>") {
-                Some(close) => rest = &rest[open + close + "</template>".len()..],
-                None => return out,
-            }
-        }
-        out.push_str(rest);
-        out
-    }
-
-    /// The `id` attribute of a `<div` tag's attributes (`tag` follows
-    /// `"<div "`): the attribute named `id` itself, not `data-cell-id`.
-    fn div_id(tag: &str) -> Option<&str> {
-        let at = if tag.starts_with("id=\"") {
-            4
-        } else {
-            tag.find(" id=\"")? + 5
-        };
-        Some(&tag[at..at + tag[at..].find('"')?])
-    }
-
-    /// Every comb cell of a filled sheet, page by page in cell order, as it
-    /// prints (`printed_cell`): its boxes, or the plain line over them.
-    fn printed_cells_in_order(slug: &str, document: &str) -> String {
-        let path = format!(
-            "{}/../../html-frozen/{slug}/index.html",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let html = drawn_html(&std::fs::read_to_string(path).unwrap());
-        let mut cells: Vec<(u32, u32, String)> = html
-            .split("<div ")
-            .skip(1)
-            .filter_map(|rest| {
-                let tag = &rest[..rest.find('>')?];
-                let id = div_id(tag)?;
-                if !tag.contains("data-field-kind=\"comb\"") {
-                    return None;
-                }
-                let (page, cell) = id.strip_prefix('p')?.split_once('c')?;
-                Some((page.parse().ok()?, cell.parse().ok()?, id.to_string()))
-            })
-            .collect();
-        cells.sort();
-        let printed = bir_print::frozen_html::printed_cells(document);
-        cells
-            .iter()
-            .map(|(_, _, id)| printed.get(id).map(|(text, _)| text.as_str()).unwrap_or(""))
-            .collect::<Vec<_>>()
-            .join(" ")
-    }
-
-    /// A sheet's comb cells and their boxes, read from its HTML.
-    fn comb_slots(slug: &str) -> BTreeMap<String, usize> {
-        let path = format!(
-            "{}/../../html-frozen/{slug}/index.html",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let html = drawn_html(&std::fs::read_to_string(path).unwrap());
-        html.split("<div ")
-            .skip(1)
-            .filter_map(|rest| {
-                let tag = &rest[..rest.find('>')?];
-                if !tag.contains("data-field-kind=\"comb\"") {
-                    return None;
-                }
-                let id = div_id(tag)?;
-                let at = tag.find("data-comb-slots=\"")? + "data-comb-slots=\"".len();
-                let slots = tag[at..].split('"').next()?.parse().ok()?;
-                Some((id.to_string(), slots))
-            })
-            .collect()
-    }
+    /// The name in the header of each later page, as page 1 prints it.
+    const REPEATED_NAMES: &[&str] = &[
+        "frm1702RT:txtPg2RegisteredName",
+        "frm1702RT:txtPg3RegisteredName",
+        "frm1702RT:txtPg4RegisteredName",
+    ];
 
     /// Nothing the print map carries is cut on the sheet: every text join
-    /// whose value runs past its comb's boxes prints whole there (an item
-    /// over stacked lines, across its lines). Returns what was cut.
+    /// whose value runs past its comb's boxes is whole on the paper, over the
+    /// lines of its item one after the other. Returns what was cut.
     fn cut_on_the_sheet(
         slug: &str,
         fields: &BTreeMap<String, String>,
-        document: &str,
+        paper: &bir_sheet::FilledSheet,
     ) -> Vec<String> {
-        let path = format!(
-            "{}/../../html-frozen/{slug}/writer-cells.json",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let cells: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         let slots = comb_slots(slug);
-        let stacked = bir_print::frozen_html::stacked_lines(slug).unwrap();
-        let mut key_of: BTreeMap<String, String> = BTreeMap::new();
+        let printed = squeezed(&sheet_joins::combs_on_paper(paper).join(" "));
         let mut cut = Vec::new();
-        for join in cells["joins"].as_array().unwrap() {
+        for join in writer_cells(slug)["joins"].as_array().unwrap() {
             let key = join["writer_key"].as_str().unwrap();
-            let ids = join["html_id"].as_str().into_iter().chain(
-                join["html_ids"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(Value::as_str),
-            );
-            for id in ids {
-                key_of.insert(id.to_string(), key.to_string());
-            }
-        }
-        let value = |cell: &str| {
-            key_of
-                .get(cell)
-                .and_then(|key| fields.get(key))
-                .cloned()
-                .unwrap_or_default()
-        };
-        let all = bir_print::frozen_html::printed_cells(document);
-        let printed = |cell: &str| {
-            all.get(cell)
-                .map(|(text, _)| text.clone())
-                .unwrap_or_default()
-        };
-        let over = |cell: &str| {
-            slots
-                .get(cell)
-                .is_some_and(|n| value(cell).chars().count() > *n)
-        };
-        for lines in &stacked {
-            if lines.iter().any(|cell| over(cell)) {
-                let want: String = lines.iter().map(|cell| value(cell)).collect();
-                let got: String = lines.iter().map(|cell| printed(cell)).collect();
-                if squeezed(&got) != squeezed(&want) {
-                    cut.push(format!("{lines:?}: {want:?} printed {got:?}"));
-                }
-            }
-        }
-        for cell in key_of.keys() {
-            if stacked.iter().flatten().any(|c| c == cell) || !over(cell) {
-                continue;
-            }
-            let cell_printed = printed(cell);
-            let rule3_truncated = cell_printed.ends_with("...")
-                && document.contains("data-overflow-warning=\"text-truncated\"");
-            if !rule3_truncated && squeezed(&cell_printed) != squeezed(&value(cell)) {
-                cut.push(format!(
-                    "{cell}: {:?} printed {:?}",
-                    value(cell),
-                    cell_printed
-                ));
+            let value = fields.get(key).map(String::as_str).unwrap_or_default();
+            let ids = (join["html_ids"].as_array().into_iter().flatten()).filter_map(Value::as_str);
+            let past_its_boxes = ids
+                .filter_map(|id| slots.get(id))
+                .any(|boxes| value.chars().count() > *boxes);
+            if past_its_boxes
+                && !REPEATED_NAMES.contains(&key)
+                && !printed.contains(&squeezed(value))
+            {
+                cut.push(format!("{key}: {value:?}"));
             }
         }
         cut
@@ -22446,10 +21927,10 @@ mod tests {
                 draft
             };
             let (fields, _, _) = with_database(|db| print_map(db, kind, &draft)).unwrap();
-            let document = bir_print::frozen_html::filled_document(slug, &fields).unwrap();
-            let printed = bir_print::frozen_html::printed_cells(&document);
-            let parts: Vec<&(String, Option<f64>)> =
-                lines.iter().map(|cell| &printed[*cell]).collect();
+            let paper = sheet_joins::paper(slug, &fields);
+            let parts: Vec<(String, Option<f64>)> = (lines.iter())
+                .map(|cell| sheet_joins::on_paper_sized(&paper, cell))
+                .collect();
             if len <= 38 {
                 assert_eq!(parts[0].0.trim_end(), text, "in the first line's boxes");
                 assert!(parts.iter().all(|(_, size)| size.is_none()));
@@ -22467,16 +21948,13 @@ mod tests {
                 assert!(!parts[1].0.trim().is_empty(), "{len}: the second line used");
                 continue;
             }
-            let whole: Vec<String> = parts
-                .iter()
-                .map(|(t, _)| t.replace("&#10;", " ").replace('\n', " "))
-                .collect();
+            let whole: Vec<String> = parts.iter().map(|(t, _)| t.replace('\n', " ")).collect();
             assert_eq!(whole.join(" "), text, "{len}: the whole address, in order");
             let sizes: Vec<f64> = parts.iter().map(|(_, size)| size.unwrap()).collect();
             assert!(sizes.iter().all(|s| *s >= 7.5 && *s <= 9.0));
             let room: f64 = lines
                 .iter()
-                .map(|cell| (cell_width(slug, cell) - 2.0) / (0.58 * 9.0))
+                .map(|cell| (sheet_cell(slug, cell).w - 2.0) / (0.58 * 9.0))
                 .sum();
             assert_eq!(
                 sizes.iter().any(|s| *s < 9.0) || parts.iter().any(|(t, _)| t.contains('\n')),
@@ -23130,19 +22608,24 @@ mod tests {
                 assert_eq!(filled["rejected"], json!({}), "{code} {key}");
                 let (fields, _, _) =
                     with_database(|db| print_map(db, kind, &filled["draft"])).unwrap();
-                let document = bir_print::frozen_html::filled_document(slug, &fields).unwrap();
-                let printed = squeezed(&printed_cells_in_order(slug, &document));
-                let truncated_to_sheet = document
-                    .contains("data-overflow-warning=\"text-truncated\"")
-                    && document.contains(&format!(
-                        "data-writer-value=\"{}\"",
-                        text.to_ascii_uppercase()
-                    ));
+                let paper = sheet_joins::paper(slug, &fields);
+                let printed = squeezed(&sheet_joins::combs_on_paper(&paper).join(" "));
+                // The name in the header of a later page repeats page 1's on
+                // one line, and may end in "...".
+                let shortened = REPEATED_NAMES.contains(key).then(|| {
+                    let cell = &print_cells_of(slug, &[key.to_string()])[0];
+                    sheet_joins::on_paper(&paper, cell)
+                });
+                let shortened = shortened
+                    .as_deref()
+                    .and_then(|text| text.strip_suffix("..."));
                 assert!(
-                    printed.contains(&squeezed(&text)) || truncated_to_sheet,
-                    "{code} {key}: the whole {length} characters print or continue on additional sheet"
+                    printed.contains(&squeezed(&text))
+                        || shortened
+                            .is_some_and(|start| start.len() > 40 && text.starts_with(start)),
+                    "{code} {key}: the whole {length} characters print"
                 );
-                let cut = cut_on_the_sheet(slug, &fields, &document);
+                let cut = cut_on_the_sheet(slug, &fields, &paper);
                 assert!(cut.is_empty(), "{code} {key}: {cut:#?}");
                 whole += 1;
             }
@@ -23167,7 +22650,6 @@ mod tests {
     fn a_long_pooled_address_prints_whole_on_every_pooled_form() {
         setup();
         let mut forms = Vec::new();
-        let mut refusals = Vec::new();
         for kind in AgentFormKind::all() {
             let code = kind.form_code();
             let Some(slug) = crate::bir_module::print_slug_for(code) else {
@@ -23209,29 +22691,31 @@ mod tests {
                     let draft = &filled["draft"];
                     let kept = squeezed(&xml_pool(kind, draft, &pool.keys));
                     let (fields, _, _) = with_database(|db| print_map(db, kind, draft)).unwrap();
-                    let document = bir_print::frozen_html::filled_document(slug, &fields).unwrap();
+                    let paper = sheet_joins::paper(slug, &fields);
                     let printed: Vec<(String, Option<f64>)> = cells
                         .iter()
-                        .map(|cell| bir_print::frozen_html::printed_cell(&document, cell))
+                        .map(|cell| sheet_joins::on_paper_sized(&paper, cell))
                         .collect();
                     let text: String = printed.iter().map(|(t, _)| t.as_str()).collect();
                     // The return files the address: as typed, or, where the
                     // form's own field map cuts it (1600PT/VT, 2200C/M/P and
                     // 2552 keep 160 characters, as the official form does),
-                    // that much. 0619E and 0619F file nothing when BIR's own
-                    // cut at character 127 lands inside an escape: the
-                    // check refuses the return and says why.
+                    // that much. 0619E and 0619F file it over two boxes,
+                    // whole also where the cut would land inside an escape:
+                    // it is made just before that character.
                     let typed = squeezed(&typed);
                     assert!(typed.starts_with(&kept), "{code} {len}: files {kept}");
-                    if kept.is_empty() {
-                        let errors = validated(code, draft)["errors"].to_string();
-                        assert!(
-                            ["0619E", "0619F"].contains(&code)
-                                && errors
-                                    .contains("BIR's program splits this address at character 127"),
-                            "{code} {len}: the XML files no address and nothing says why: {errors}"
-                        );
-                        refusals.push(format!("{code} {len}"));
+                    assert!(!kept.is_empty(), "{code} {len}: files no address");
+                    if ["0619E", "0619F"].contains(&code) {
+                        assert_eq!(kept, typed, "{code} {len}: both boxes hold it all");
+                        if len == 200 {
+                            for key in &pool.keys {
+                                let filed = xml_pool(kind, draft, std::slice::from_ref(key));
+                                assert!(!filed.is_empty(), "{code} {len}: {key} is filled");
+                            }
+                            let errors = validated(code, draft)["errors"].to_string();
+                            assert!(!errors.contains("ddress"), "{code} {len}: {errors}");
+                        }
                     }
                     assert_eq!(squeezed(&text), typed, "{code} {len}: nothing is lost");
                     let sizes: Vec<f64> = printed.iter().filter_map(|(_, size)| *size).collect();
@@ -23252,7 +22736,7 @@ mod tests {
                     // width / (0.58 * 9) characters across the lines.
                     let room: f64 = cells
                         .iter()
-                        .map(|cell| (cell_width(slug, cell) - 2.0) / (0.58 * 9.0))
+                        .map(|cell| (sheet_cell(slug, cell).w - 2.0) / (0.58 * 9.0))
                         .sum();
                     let chars = text.chars().count() + cells.len() - 1;
                     if chars as f64 > room {
@@ -23266,12 +22750,6 @@ mod tests {
                 }
             }
         }
-        refusals.sort_unstable();
-        assert_eq!(
-            refusals,
-            ["0619E 200", "0619F 200"],
-            "refused where the cut lands in an escape"
-        );
         forms.sort_unstable();
         assert_eq!(
             forms,
@@ -25250,7 +24728,7 @@ mod tests {
         .expect("get_form_draft");
         assert_eq!(stored[check.0].as_f64(), Some(check.1), "{code}: {stored}");
 
-        // form_print_html's own steps, short of launching a browser.
+        // The steps of the print preview, short of drawing it.
         let kind = AgentFormKind::from_code(code).unwrap();
         let fields = match kind {
             AgentFormKind::Form1601C => {
@@ -25263,8 +24741,7 @@ mod tests {
             }),
             AgentFormKind::Form2551Q => unreachable!(),
         };
-        bir_print::frozen_html::filled_document_with_receipt(slug, &fields, None)
-            .expect("print sheet fills");
+        sheet_joins::paper(slug, &fields);
 
         // queue_form_draft loads it and runs the queue's own checks: either
         // it queues, or it refuses on validation (never on reading the row).
@@ -25401,13 +24878,9 @@ mod tests {
 
     /// Each box the print sheet joins at a numbered caption, with that
     /// printed number (`31A VATable Sales` -> `31A`), from the sheet's
-    /// writer-cells.json: an oracle written from the printed page.
+    /// writer_cells: an oracle written from the printed page.
     fn printed_numbers(slug: &str) -> Vec<(String, String)> {
-        let path = format!(
-            "{}/../../html-frozen/{slug}/writer-cells.json",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let cells: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let cells = writer_cells(slug);
         let mut out = Vec::new();
         for list in ["joins", "money_joins", "xbox_joins", "date_joins"] {
             for cell in cells[list].as_array().into_iter().flatten() {
@@ -25473,7 +24946,7 @@ mod tests {
     /// Rule 3 on 2551Q (R3.0, R3.1, R3.2, R3.3, manual-1, manual-2): every
     /// box in the part and item the sheet prints it at, nothing in an
     /// "Additional details" group, no control lost. Oracles: the printed
-    /// item numbers in order, read off html-frozen/2551q-2018 by hand, and
+    /// item numbers in order, read off sheets/2551q-2018.json by hand, and
     /// each box's printed caption in the sheet's writer-cells joins.
     #[test]
     fn form_2551q_boxes_sit_in_their_printed_parts_and_items() {
@@ -25574,7 +25047,7 @@ mod tests {
     /// Rule 3 on 2550Q (R3.0-R3.5, manual-0, -2, -3, -4, -5, -6): Part I to
     /// Part V in printed order, Items 31-61 numbered in Part IV, the
     /// schedules in Part V, item 7 TIN then branch code, one email box,
-    /// printed labels. Oracles as for 2551Q (html-frozen/2550q-2024).
+    /// printed labels. Oracles as for 2551Q (sheets/2550q-2024.json).
     #[test]
     fn form_2550q_boxes_sit_in_their_printed_parts_and_items() {
         setup();
@@ -25968,33 +25441,40 @@ mod tests {
     /// 123-456-788-00000 and email, typed here by hand.
     #[test]
     fn page_one_tin_prints_from_the_draft_on_2551q_and_2550q() {
-        use bir_print::frozen_html::{filled_document, printed_text};
         setup();
         let opened = open("2551Q", 3);
         let draft: bir_core::forms::form_2551q::Form2551QDraft =
             serde_json::from_value(opened["draft"].clone()).unwrap();
-        let sheet = filled_document("2551q-2018", &draft.to_print_field_map()).unwrap();
+        let sheet = sheet_joins::paper("2551q-2018", &draft.to_print_field_map());
         for (name, shown) in [
             ("frm2551Qv2018:txtTIN1", "123"),
             ("frm2551Qv2018:txtTIN2", "456"),
             ("frm2551Qv2018:txtTIN3", "788"),
             ("frm2551Qv2018:txtBranchCode", "00000"),
         ] {
-            assert_eq!(printed_text(&sheet, name), shown, "2551Q {name}");
+            assert_eq!(
+                sheet_joins::on_paper_named(&sheet, name),
+                shown,
+                "2551Q {name}"
+            );
         }
         let opened = open("2550Q", 3);
         let draft: bir_core::forms::form_2550q::Form2550QDraft =
             serde_json::from_value(opened["draft"].clone()).unwrap();
-        let sheet = filled_document("2550q-2024", &draft.print_field_map()).unwrap();
+        let sheet = sheet_joins::paper("2550q-2024", &draft.print_field_map());
         for (name, shown) in [
             ("frm2550qv2024:txtTIN1", "123"),
             ("frm2550qv2024:txtTIN2", "456"),
             ("frm2550qv2024:txtTIN3", "788"),
         ] {
-            assert_eq!(printed_text(&sheet, name), shown, "2550Q {name}");
+            assert_eq!(
+                sheet_joins::on_paper_named(&sheet, name),
+                shown,
+                "2550Q {name}"
+            );
         }
         // writer-cells joins taxpayerEmailAddress to cell p1c48 (item 12).
-        assert_eq!(printed_text(&sheet, "p1c48"), "books@example.com");
+        assert_eq!(sheet_joins::on_paper(&sheet, "p1c48"), "books@example.com");
         assert_eq!(
             opened["values"]["frm2550qv2024:taxpayerEmailAddress"],
             "books@example.com"
@@ -26105,14 +25585,13 @@ mod tests {
         }
     }
 
-    /// The fidelity gate's blank corpus is not a hand-written parallel map:
+    /// The blank print inputs are not a hand-written parallel map:
     /// every fixture is byte-for-byte the input the production print chain
     /// builds as a `PrintState` today, apart from the process-local revision.
     #[test]
     fn blank_print_input_fixtures_match_production_print_state() {
         use_ephemeral_database();
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../scripts/fidelity_gate/blank-print-input");
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/blank-print-input");
         let mut paths: Vec<_> = std::fs::read_dir(&root)
             .unwrap_or_else(|error| panic!("read {}: {error}", root.display()))
             .map(|entry| entry.expect("fixture entry").path())
@@ -26122,7 +25601,7 @@ mod tests {
             })
             .collect();
         paths.sort();
-        assert_eq!(paths.len(), 44, "the blank fidelity corpus is complete");
+        assert_eq!(paths.len(), 44, "a blank input for every form");
         for path in paths {
             let fixture: Value = serde_json::from_str(
                 &std::fs::read_to_string(&path)

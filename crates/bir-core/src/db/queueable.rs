@@ -496,7 +496,7 @@ impl Database {
                 write_settings_in_transaction(&tx, writes)?;
             }
             tx.commit()?;
-            let _ = self.request_google_calendar_sync();
+            crate::background_cron::wake();
             return Ok(moved);
         }
         let mut stored_json = None;
@@ -557,7 +557,7 @@ impl Database {
             write_settings_in_transaction(&tx, writes)?;
         }
         tx.commit()?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(id)
     }
 
@@ -639,7 +639,7 @@ impl Database {
             return Ok(false);
         }
         tx.commit()?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(true)
     }
 
@@ -890,7 +890,7 @@ impl Database {
             write_settings_in_transaction(&tx, writes)?;
         }
         tx.commit()?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(RevertedForAmendment {
             draft,
             previous_status,
@@ -978,7 +978,7 @@ impl Database {
             )));
         }
         tx.commit()?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(AbandonedClaimRelease::Released {
             previous_status: FilingStatus::Queued,
             previous_claim_present: true,
@@ -1046,7 +1046,7 @@ impl Database {
             )));
         }
         tx.commit()?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(draft)
     }
 
@@ -1418,7 +1418,7 @@ impl Database {
             )));
         }
         tx.commit()?;
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(id)
     }
 
@@ -1494,7 +1494,7 @@ impl Database {
         if let Some(tx) = transaction {
             tx.commit()?;
         }
-        let _ = self.request_google_calendar_sync();
+        crate::background_cron::wake();
         Ok(id)
     }
 
@@ -1958,8 +1958,7 @@ mod tests {
 
     fn mark_receipt_mailbox(db: &Database, receipt: &SubmissionReceipt, mailbox: &str) {
         save_profile_with_inbox(db);
-        db.persist_google_oauth_for_inbox(mailbox, "access-fixture", "refresh-fixture", None)
-            .unwrap();
+        db.verify_mailbox_for_tests(mailbox);
         db.save_receipt_mail_message(
             receipt.id.unwrap(),
             123,
@@ -2695,8 +2694,7 @@ mod tests {
         let mailbox = "sample@example.com";
         let id = receipt.id.unwrap();
         save_profile_with_inbox(db);
-        db.persist_google_oauth_for_inbox(mailbox, "access-fixture", "refresh-fixture", None)
-            .unwrap();
+        db.verify_mailbox_for_tests(mailbox);
         db.save_receipt_mail_message_with_id(id, 123, id as u32, mailbox, Some(message))
             .unwrap();
         receipt

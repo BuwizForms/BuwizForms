@@ -75,7 +75,7 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
         self.assertIn('git rev-parse "refs/tags/$GITHUB_REF_NAME^{commit}"', preflight)
         self.assertIn('= "$GITHUB_SHA"', preflight)
         self.assertIn(
-            "git ls-files --error-unmatch Cargo.lock package-lock.json",
+            "git ls-files --error-unmatch Cargo.lock",
             preflight,
         )
         self.assertIn(r"^v[0-9]+\.[0-9]+\.[0-9]+$", preflight)
@@ -163,7 +163,7 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
         self.assertNotIn('NSH_VERSION="$(awk', preflight)
         self.assertIn('"$TAG_VERSION" != "$NSH_VERSION"', preflight)
         self.assertIn("nsh/nsh.json version $NSH_VERSION", preflight)
-        self.assertIn("Cargo.lock package-lock.json nsh/Cargo.lock", preflight)
+        self.assertIn("Cargo.lock nsh/Cargo.lock", preflight)
         self.assertEqual(self.justfile.count("scripts/set_release_version.py"), 2)
         build_macos = self.job("build-macos", self.macos_workflow)
         self.assertIn("needs: preflight", build_macos)
@@ -176,6 +176,21 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
         without_publish = self.macos_workflow.replace(publish, "")
         self.assertNotIn("contents: write", without_publish)
         self.assertIn("contents: read", self.macos_workflow)
+
+    def test_a_manual_macos_run_signs_and_checks_but_keeps_no_file(self) -> None:
+        steps = self.job("build-macos", self.macos_workflow).split("\n      - name: ")[1:]
+        uploads = [step for step in steps if "actions/upload-artifact" in step]
+        self.assertEqual(self.macos_workflow.count("actions/upload-artifact"), 1)
+        self.assertEqual(len(uploads), 1)
+        self.assertIn("\n        if: needs.preflight.outputs.publish == 'true'\n", uploads[0])
+        # What a manual run is for: these have no condition.
+        for name in ("Package signed and notarized DMG", "Check the update archive passes"):
+            step = next(step for step in steps if step.startswith(name))
+            self.assertNotIn("\n        if:", step)
+        preflight = self.job("preflight", self.macos_workflow)
+        tag, manual = preflight.split('"publish=true"', 1)
+        self.assertIn('"$GITHUB_EVENT_NAME" = "push"', tag)
+        self.assertIn('"publish=false"', manual)
 
     def test_macos_public_artifact_is_signed_notarized_and_verified(self) -> None:
         macos = self.job("build-macos", self.macos_workflow)
@@ -303,36 +318,11 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
         public_release = self.job("release")
         for artifact in ("*-Setup.exe", "*.msi", "*-windows-x86_64.zip", "SHA256SUMS-windows-x64.txt"):
             self.assertIn(f"artifacts/**/{artifact}", public_release)
-        # The Store's .msix is unsigned and cannot be sideloaded: never on the public release, nor its sums
-        # (windows_candidate_certification.py: public_release_allows_msix is False).
+        # The Store's .msix is unsigned and cannot be sideloaded: never on the public release, nor its sums.
         files = public_release.split("files: |", maxsplit=1)[1].split("\n\n", maxsplit=1)[0]
         self.assertNotIn(".msix", files)
         self.assertNotIn("SHA256SUMS-windows-*", files)
         self.assertNotIn("windows-store", files)
-
-    def test_every_platform_audits_its_packages_against_store_gmail(self) -> None:
-        # Every platform's packages are audited against STORE_GMAIL after the detector's positive control. That no
-        # build gets the client without the switch is test_store_gmail.py's
-        # test_no_release_build_gets_the_google_client_without_the_switch, the one place that rule is stated.
-        for name, text, step in (
-            ("release-linux.yml", self.linux_release_workflow, "- name: Check the Linux packages against STORE_GMAIL"),
-            ("release-macos.yml", self.macos_workflow, "- name: Check the macOS archives against STORE_GMAIL"),
-        ):
-            with self.subTest(workflow=name):
-                check = text.split(step, maxsplit=1)[1].split("- name:", maxsplit=1)[0]
-                self.assertIn("expect=--absent", check)
-                self.assertIn("expect=--present", check)
-                self.assertIn('audit_google_client.py "$expect"', check)
-                self.assertLess(check.index("audit_google_client.py --self-test"), check.index('audit_google_client.py "$expect"'))
-        linux = self.linux_release_workflow
-        self.assertLess(
-            linux.index("- name: Build Linux packages"), linux.index("- name: Check the Linux packages against STORE_GMAIL")
-        )
-        macos = self.macos_workflow
-        self.assertLess(
-            macos.index("REQUIRE_NOTARIZATION=1 bash scripts/package_macos_release.sh"),
-            macos.index("- name: Check the macOS archives against STORE_GMAIL"),
-        )
 
     def test_linux_arm64_runner_build_uses_parallel_thin_lto(self) -> None:
         script = self.linux_build_script
@@ -344,15 +334,15 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
             script.index('nsh package --target linux'),
         )
 
-    def test_the_store_msix_gets_the_google_client_only_with_store_gmail(self) -> None:
+    def test_the_store_msix_has_a_job_of_its_own_without_a_certificate(self) -> None:
         store = self.job("build-windows-store")
         self.assertIn("uses: ./.github/workflows/release-windows.yml", store)
         self.assertIn("store: true", store)
         self.assertIn("release: ${{ github.event_name == 'push' }}", store)
-        # Named secrets, never inherit: no signing certificate, and the client only behind the variable.
+        # Named secrets, never inherit: no signing certificate.
         self.assertNotIn("secrets: inherit", store)
         self.assertNotIn("WINDOWS_CERTIFICATE", store)
-        # The direct downloads take their secrets whole; their build gates the client on the same switch.
+        # The direct downloads take their secrets whole.
         self.assertIn("secrets: inherit", self.job("build-windows"))
         self.assertNotIn("store:", self.job("build-windows"))
 
@@ -361,38 +351,25 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
             self.assertIn(f"inputs.release && !inputs.store && secrets.{secret}", windows)
         self.assertIn("-MsixOnly:$${{ inputs.store }} -NoMsix:$${{ inputs.release && !inputs.store }}", windows)
 
-        check = windows.split("- name: Check the Store package against STORE_GMAIL", maxsplit=1)[1]
-        check = check.split("- name:", maxsplit=1)[0]
-        self.assertIn("if: ${{ inputs.store }}", check)
-        # The same condition that gave the build the client decides which way the package is checked.
-        self.assertIn("GMAIL_BUILT_IN: ${{ inputs.release && vars.STORE_GMAIL == '1' }}", check)
-        self.assertIn("$expect = '--absent'", check)
-        self.assertIn("$expect = '--present'", check)
-        self.assertLess(check.index("audit_google_client.py --self-test"), check.index("audit_google_client.py $expect"))
-        self.assertLess(
-            windows.index("- name: Package and audit the NSH Windows installers"),
-            windows.index("- name: Check the Store package against STORE_GMAIL"),
-        )
         store_upload = windows.split("- name: Upload the Store package", maxsplit=1)[1]
         self.assertIn("if: ${{ inputs.store }}", store_upload)
         self.assertIn("name: windows-store", store_upload)
         self.assertIn("SHA256SUMS-windows-store-x64.txt", store_upload)
         self.assertIn("SHA256SUMS-windows-store-x64.txt", self.nsh_windows_package)
-        control = windows.split("- name: Check the direct downloads against STORE_GMAIL", maxsplit=1)[1]
-        control = control.split("- name:", maxsplit=1)[0]
-        self.assertIn("if: ${{ inputs.release && !inputs.store }}", control)
-        self.assertIn("GMAIL_BUILT_IN: ${{ inputs.release && vars.STORE_GMAIL == '1' }}", control)
-        self.assertIn("$expect = '--absent'", control)
-        self.assertIn("$expect = '--present'", control)
-        self.assertLess(control.index("audit_google_client.py --self-test"), control.index("audit_google_client.py $expect"))
-        self.assertIn("*-windows-x86_64.zip", control)
-        has_client = "HAS_CLIENT: ${{ secrets.GOOGLE_CLIENT_ID != '' && secrets.GOOGLE_CLIENT_SECRET != '' }}"
-        for step in (control, check):
-            # Each audit's exit code stops the step where it runs; empty secrets are named, not a bare "not found".
-            audits = step.count("python scripts/audit_google_client.py")
-            self.assertEqual(step.count("if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }"), audits)
-            self.assertIn(has_client, step)
-            self.assertIn("::error title=Google OAuth client secrets are empty::", step)
+
+    def test_no_windows_file_is_uploaded_before_it_was_installed_and_started(self) -> None:
+        windows = self.windows_job("installers")
+        name = "- name: Install and start the finished files"
+        step = windows.split(name, maxsplit=1)[1].split("\n      - ", maxsplit=1)[0]
+        # In every run, a release's too: no condition, and no way to go on after a failure.
+        self.assertNotIn("if:", step)
+        self.assertNotIn("continue-on-error", step)
+        self.assertIn("'.exe', '.msi', '.zip', '.msix'", step)
+        self.assertIn("./scripts/smoke_windows_release.ps1 -Files $files.FullName -RequireActivation", step)
+        self.assertLess(windows.index("- name: Package and audit the NSH Windows installers"), windows.index(name))
+        for upload in ("- name: Upload Windows Artifact", "- name: Upload the Store package"):
+            self.assertLess(windows.index(name), windows.index(upload))
+        self.assertIn("needs: [preflight, build-windows, build-windows-store, build-linux]", self.job("release"))
 
     def test_msix_packaging_and_smoke_scripts_enforce_runtime_and_registration_policies(
         self,
@@ -440,9 +417,9 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
         check = self.job("check", self.ci_workflow)
         # `changes` picks the systems (scripts/ci_plan.py); the test lane can run all three.
         plan = (REPOSITORY_ROOT / "scripts/ci_plan.py").read_text()
-        self.assertIn('"macos": {"os": "macos-15", "target": "aarch64-apple-darwin"}', plan)
-        self.assertIn('"linux": {"os": "ubuntu-22.04", "target": "x86_64-unknown-linux-gnu"}', plan)
-        self.assertIn('"windows": {"os": "windows-latest", "target": "x86_64-pc-windows-msvc"}', plan)
+        self.assertIn('"macos": {"os": "macos-15", "runner": "blacksmith-6vcpu-macos-15", "target": "aarch64-apple-darwin"}', plan)
+        self.assertIn('"linux": {"os": "ubuntu-22.04", "runner": "blacksmith-4vcpu-ubuntu-2204", "target": "x86_64-unknown-linux-gnu"}', plan)
+        self.assertIn('"windows": {"os": "windows-latest", "runner": "blacksmith-4vcpu-windows-2025", "target": "x86_64-pc-windows-msvc"}', plan)
         self.assertEqual(
             check.count('install_pinned_prebuilt_tool just "$(prebuilt_pin JUST_VERSION)"'),
             1,
@@ -592,6 +569,8 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
             "testflight-upload",
             "ios-appstore",
             "ios-appstore-upload",
+            "ios-appstore-version",
+            "_ios-publish",
             "play-bundle",
             "play-sign",
         ):
@@ -614,7 +593,7 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
         match = re.search(r"(?ms)^_package-mac-appstore\s.*?(?=^[a-z_\[]|\Z)", self.justfile)
         body = match.group(0) if match else ""
         self.assertIn("export NSH_MAS_AGENT=0", body)
-        for upload in ("testflight-upload", "ios-appstore-upload"):
+        for upload in ("testflight-upload", "_ios-publish"):
             match = re.search(rf"(?ms)^{upload}.*?(?=^[a-z_\[]|\Z)", self.justfile)
             body = match.group(0) if match else ""
             with self.subTest(recipe=upload):

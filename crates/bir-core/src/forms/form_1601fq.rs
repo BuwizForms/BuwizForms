@@ -19,11 +19,11 @@ use super::penalty_items::PenaltyItems;
 use super::penalty_items::PenaltyState;
 use std::collections::{BTreeMap, BTreeSet};
 
-use bir_rules::StableInstanceId;
 use serde::{Deserialize, Serialize};
 
 use super::official_inputs::has_cent_precision;
 use super::queueable::{QueueableForm, SubmissionLifecycle};
+use super::row_identity::StableInstanceId;
 use super::{FilingPeriod, FormValidator};
 use crate::official_xml::{
     Codec, Entry, OfficialLayout, Part, official_amount, parse_official_amount,
@@ -1126,9 +1126,10 @@ impl Form1601FqDraft {
         put(&p("txtBranchCode"), branch.clone());
         put(&p("txtRDOCode"), self.rdo_code.trim().to_string());
         put(&p("txtTaxpayerName"), text(&self.taxpayer_name));
-        // Address lines 1 and 2 are written back to back into one value.
-        put(&p("txtAddress"), text(&self.registered_address));
-        put(&p("txtAddress2"), String::new());
+        let [address, address_2] =
+            super::profile_lines::address_boxes("1601FQ", &text(&self.registered_address));
+        put(&p("txtAddress"), address);
+        put(&p("txtAddress2"), address_2);
         put(&p("txtZipCode"), self.zip_code.trim().to_string());
         put(&p("txtTelNum"), self.contact_number.trim().to_string());
         put(
@@ -1395,7 +1396,7 @@ impl Form1601FqDraft {
             err("rdo_code", "Please enter a valid RDO Code on Item 7.");
         }
         let name = self.taxpayer_name.trim();
-        if name.is_empty() || name.chars().count() > 50 {
+        if name.is_empty() {
             err(
                 "taxpayer_name",
                 "Please enter a valid Taxpayer Name on Item 8.",
@@ -1409,8 +1410,7 @@ impl Form1601FqDraft {
             );
         }
         let address = self.registered_address.trim();
-        // Address lines of 100 and 50 characters.
-        if address.is_empty() || address.chars().count() > 150 {
+        if address.is_empty() {
             err(
                 "registered_address",
                 "Please enter Taxpayer's Registered Address on Item 9.",

@@ -8,11 +8,12 @@ import { app, store, today } from "../../shell";
 import {
   AppButton, Chip, CheckboxLabel, EmptyRow, IconButton, Line, ListGroup, PressCell, Segmented, Sheet, Text, TextField,
 } from "../../ui";
+import { AddToCalendar } from "./AddToCalendar";
 import { DueRow } from "./DueRow";
 import { calendarState } from "./filters";
 import { Dot, taxpayerOptions, TaxYearNote } from "./parts";
 import {
-  byWhoAndHowOften, type Cell, dayTone, FREQ_OPTIONS, type Freq, gridCells, gridRange, inMonthCount, longDay, plural, rowKey, upcomingRange,
+  byWhoAndHowOften, type Cell, dayTone, FREQ_OPTIONS, type Freq, gridCells, gridRange, inMonth, inMonthCount, longDay, plural, rowKey, upcomingRange,
   upcomingRows, WEEKDAYS,
 } from "./rows";
 
@@ -221,6 +222,7 @@ export function NarrowCalendar() {
             </Each>
           </View>
         </View>
+        <AddToCalendar rows={inMonth(y(), m(), rows())} year={y()} month={m() + 1} />
         <TaxYearNote />
         <View class="mt-2 w-full flex-row items-center gap-2">
           <Text testID="calendar-upcoming-title" variant="title" class="flex-1">

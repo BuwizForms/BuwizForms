@@ -1647,14 +1647,14 @@ impl Form2550MDraft {
             err("rdo_code", "Please enter a valid RDO Code on Item 5.");
         }
         let lob = self.line_of_business.trim();
-        if lob.is_empty() || lob.chars().count() > 60 {
+        if lob.is_empty() {
             err(
                 "line_of_business",
                 "Please enter a valid Line of Business on Item 6.",
             );
         }
         let name = self.taxpayer_name.trim();
-        if name.is_empty() || name.chars().count() > 60 {
+        if name.is_empty() {
             err(
                 "taxpayer_name",
                 "Please enter a valid Taxpayer Name on Item 7.",
@@ -1677,11 +1677,6 @@ impl Form2550MDraft {
             err(
                 "registered_address",
                 "Please enter Taxpayer's Registered Address on Item 9.",
-            );
-        } else if address.chars().count() > 150 {
-            err(
-                "registered_address",
-                "Item 9 Registered Address holds at most 150 characters.",
             );
         }
         let zip = self.zip_code.trim();

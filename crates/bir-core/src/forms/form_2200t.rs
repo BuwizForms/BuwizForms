@@ -1095,14 +1095,14 @@ impl Form2200TDraft {
             err("rdo_code", "Please enter a valid RDO Code on Item 5.");
         }
         let name = self.taxpayer_name.trim();
-        if name.is_empty() || name.chars().count() > 70 {
+        if name.is_empty() {
             err(
                 "taxpayer_name",
                 "Please enter a valid Taxpayer's Name on Item 6.",
             );
         }
         let address = self.registered_address.trim();
-        if address.is_empty() || address.chars().count() > 150 {
+        if address.is_empty() {
             err(
                 "registered_address",
                 "Please enter Taxpayer's Registered Address on Item 7.",

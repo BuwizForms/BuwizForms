@@ -9,7 +9,7 @@ WebKitGTK **6.0 / 2.42+**, GStreamer base/good plug-ins, D-Bus and fonts are req
 Ubuntu 22.04 and Debian 12 are not supported by these binaries. Build each architecture
 on its own runner (`ubuntu-24.04`, `ubuntu-24.04-arm`). Arch packages are x64 only.
 The NSH checkout must remain beside buwiz-forms at the pin in `.github/workflows/nsh.yml`.
-See [NSH development](nsh.md) and [machine setup](devin-environment.md) for source builds.
+See [NSH development](nsh.md) and [machine setup](machine-setup.md) for source builds.
 
 Never use a real filing database or credentials for a packaging smoke test. Set:
 
@@ -64,7 +64,7 @@ production account or filing services. See [Cloud account](../cloud-account.md).
 ## Download and verify
 
 Download the chosen file and `SHA256SUMS-linux-<arch>.txt` from the same release at
-<https://github.com/eBIRForms/eBIRForms/releases>. `<arch>` is `x64` or `arm64`;
+<https://github.com/BuwizForms/BuwizForms/releases>. `<arch>` is `x64` or `arm64`;
 `<v>` has no leading `v`. Verify that file's entry with `sha256sum -c` before install
 (other missing downloads in the checksum list may be ignored with `--ignore-missing`).
 Checksums detect corruption, not a malicious release publisher.

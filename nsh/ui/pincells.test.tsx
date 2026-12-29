@@ -2,6 +2,7 @@
 // gpui-agent's `type` needs an input AT the id, hexuria/gpui-agent#135); the kit's edit rule (a whole code at once replaces,
 // fewer digits append); the caret (steady with reduced motion, solid for 300 ms after an edit); the masked mode; disabled.
 import { expect, open, test } from "nsh/test";
+import { emptyCells } from "./emptyCells";
 import { cellCorrectionSettles, cellEdit } from "./fields";
 
 const ENTRY = "./pincells.fixture.tsx";
@@ -32,7 +33,7 @@ for (const size of [
     expect(app.texts()).toContain("Done: 987654");
     // A paste of a whole code over a partial one replaces, never joins: "12" + paste "987654" is "987654",
     // sent once — the kit's edit() (otp_input.rs), or a wrong "129876" goes out as one of five tries.
-    await app.clear("id:p");
+    await emptyCells(app, "id:p");
     await app.type("id:p", "12");
     await app.paste("id:p", { text: "987654" });
     expect(app.value("id:p")).toBe("987654");
@@ -40,12 +41,12 @@ for (const size of [
     await app.paste("id:p", { text: "135790" });
     expect(app.value("id:p")).toBe("135790");
     // The autofill's shape (one-time-code, separators): six digits at once replace as well.
-    await app.clear("id:p");
+    await emptyCells(app, "id:p");
     await app.type("id:p", "12");
     await app.paste("id:p", { text: "987-654" });
     expect(app.value("id:p")).toBe("987654");
     // Fewer digits than the length are appended to what the boxes hold.
-    await app.clear("id:p");
+    await emptyCells(app, "id:p");
     await app.type("id:p", "12");
     await app.paste("id:p", { text: "34" });
     expect(app.value("id:p")).toBe("1234");
@@ -177,15 +178,15 @@ for (const size of [
     const app = await open(ENTRY, size.options);
     await app.waitFor("id:p");
     await app.type("id:p", "1234");
-    // Upstream 0.8's headless keyboard carries the platform select-all: mod+A selects the code,
-    // so the digit replaces it. It still arms no edit swallow: out and back in, the next digit appends.
+    // The boxes keep the caret at their end, also against select-all: the digit is added, not put in place of the code.
+    // It arms no edit swallow: out and back in, the next digit appends.
     await app.keyboard.press("mod+a");
     await app.keyboard.press("9");
-    expect(app.value("id:p")).toBe("9");
+    expect(app.value("id:p")).toBe("12349");
     await app.keyboard.press("tab");
     await app.keyboard.press("shift+tab");
     await app.keyboard.press("8");
-    expect(app.value("id:p")).toBe("98");
+    expect(app.value("id:p")).toBe("123498");
   });
 
   test(`${size.name}: a code the app clears is the next edit's empty base`, async () => {

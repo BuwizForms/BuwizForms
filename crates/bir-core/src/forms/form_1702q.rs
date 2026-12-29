@@ -1342,14 +1342,14 @@ impl Form1702qDraft {
             err("rdo_code", "Please enter a valid RDO Code on Item 7.");
         }
         let name = self.taxpayer_name.trim();
-        if name.is_empty() || name.chars().count() > 100 {
+        if name.is_empty() {
             err(
                 "taxpayer_name",
                 "Please enter a valid Taxpayer Name on Item 8.",
             );
         }
         let address = self.registered_address.trim();
-        if address.is_empty() || address.chars().count() > 130 {
+        if address.is_empty() {
             err(
                 "registered_address",
                 "Please enter Taxpayer's Registered Address on Item 9.",
@@ -1402,12 +1402,6 @@ impl Form1702qDraft {
         let email = self.email.trim();
         if let Some(why) = crate::validation::email_asked(email, Some("11")) {
             err("email", &why);
-        }
-        if self.line_of_business.trim().chars().count() > 50 {
-            err(
-                "line_of_business",
-                "Line of business holds at most 50 characters.",
-            );
         }
         if self.tax_relief_specify.chars().count() > 100 {
             err(
@@ -1781,7 +1775,7 @@ mod tests {
             d.recompute();
             assert_eq!(d.total_taxable_income, income);
             assert_eq!(d.regular_rate_display(), "0.5");
-            // docs/proof/814/mshta-sweep-after.md B1: real mshta files
+            // Measured in the official program: real mshta files
             // 1.00, 3.00 and 3.00 for x = 0.495, 2.495 and 2.5.
             assert_eq!(d.regular_tax_due, expected);
         }

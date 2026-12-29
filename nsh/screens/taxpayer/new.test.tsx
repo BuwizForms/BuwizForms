@@ -1,6 +1,7 @@
 // New taxpayer and New branch at desktop size: the TIN, name and type, "Start from" a setup or a copy, the RDO and ZIP
 // pickers, errors once a field was left or after Create, the host's refusal; a branch with the next free code.
 import { expect, open, test } from "nsh/test";
+import { emptyCells } from "../../ui/emptyCells";
 
 const ENTRY = "../../TaxpayerDemo.tsx";
 const WIDE = { width: 1440, height: 900, platform: "macos" as const };
@@ -15,7 +16,7 @@ test("desktop: New taxpayer says what is missing on Create, a TIN in use at once
   expect(app.texts()).toContain("Type the registered name.");
   await app.type("id:new-tp-tin", "000123453");
   await app.waitFor("text:TIN 000-123-453 is already Juana Santos.");
-  await app.clear("id:new-tp-tin");
+  await emptyCells(app, "id:new-tp-tin");
   await app.type("id:new-tp-tin", "000111240");
   await app.waitFor("text:TIN 000-123-453 is already Juana Santos.", { state: "gone" });
   await app.type("id:new-tp-name", "Sample Owner");
@@ -117,12 +118,12 @@ test("desktop: New branch suggests the next code, follows the head office, and o
   expect(app.enabled("id:new-branch-phone")).toBe(false);
   await app.press("id:new-branch-save");
   await app.waitFor("text:Type a branch name, like Cebu branch.");
-  await app.clear("id:new-branch-code");
+  await emptyCells(app, "id:new-branch-code");
   await app.type("id:new-branch-code", "12");
   await app.type("id:new-branch-name", "Cebu branch");
   await app.press("id:new-branch-save");
   await app.waitFor("text:Branch code is 5 digits, like 00001.");
-  await app.clear("id:new-branch-code");
+  await emptyCells(app, "id:new-branch-code");
   await app.type("id:new-branch-code", "00001");
   await app.press("id:new-branch-inherit-phone");
   await app.type("id:new-branch-phone", "0322000000");

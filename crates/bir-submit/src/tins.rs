@@ -2292,7 +2292,8 @@ mod tests {
             let Err(error) = sent else {
                 panic!("the ticket was refused");
             };
-            assert!(matches!(error, crate::SendError::NotSent(_)), "{error:?}");
+            let refused = matches!(error, crate::SendError::Refused(_));
+            assert_eq!(refused, invalidates, "{error:?}");
             assert_eq!(error.refusal().is_some(), invalidates, "{error:?}");
             assert!(submitter.account_tins(60).await.is_ok());
             assert_eq!(

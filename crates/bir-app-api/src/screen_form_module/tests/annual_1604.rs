@@ -1,7 +1,7 @@
 //! PR 6: the annual information returns (1604C, 1604F, 1604E) against
 //! their printed sheets. The oracles are the frozen sheets' own files
-//! (html-frozen/<slug>/writer-cells.json captions and joins, index.html's
-//! printed text and cell positions), the official keys, and hand lists
+//! (sheets/<slug>.json captions and joins, the paper
+//! filled from them), the official keys, and hand lists
 //! from the sheets; never this module's own refusal.
 
 use super::*;
@@ -29,18 +29,6 @@ const MONTHS: [&str; 12] = [
 ];
 const QUARTERS: [&str; 4] = ["1st Quarter", "2nd Quarter", "3rd Quarter", "4th Quarter"];
 
-fn frozen(slug: &str, file: &str) -> String {
-    let path = format!(
-        "{}/../../html-frozen/{slug}/{file}",
-        env!("CARGO_MANIFEST_DIR")
-    );
-    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"))
-}
-
-fn writer_cells(slug: &str) -> Value {
-    serde_json::from_str(&frozen(slug, "writer-cells.json")).expect("writer-cells json")
-}
-
 /// Every join of a sheet: `(writer key, html id, printed caption)`.
 fn joins(slug: &str) -> Vec<(String, String, String)> {
     let cells = writer_cells(slug);
@@ -57,47 +45,13 @@ fn joins(slug: &str) -> Vec<(String, String, String)> {
         .collect()
 }
 
-/// The printed caption writer-cells.json gives `key`.
+/// The printed caption writer_cells gives `key`.
 fn printed_at(slug: &str, key: &str) -> String {
     joins(slug)
         .into_iter()
         .find(|(k, _, _)| k == key)
         .map(|(_, _, printed)| printed)
         .unwrap_or_else(|| panic!("{slug}: {key} is joined"))
-}
-
-/// The frozen sheet's printed words, one space between text runs.
-fn sheet_text(slug: &str) -> String {
-    let html = frozen(slug, "index.html");
-    let mut text = String::new();
-    let mut tag = false;
-    for c in html.chars() {
-        match c {
-            '<' => {
-                tag = true;
-                text.push(' ');
-            }
-            '>' => tag = false,
-            _ if !tag => text.push(c),
-            _ => {}
-        }
-    }
-    text.replace("&amp;", "&")
-        .replace('\u{2019}', "'")
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-/// A printed cell's left edge on the frozen sheet, in points.
-fn left_edge(slug: &str, id: &str) -> f64 {
-    let html = frozen(slug, "index.html");
-    let at = html
-        .find(&format!("<div id=\"{id}\""))
-        .unwrap_or_else(|| panic!("{slug}: cell {id}"));
-    let tag = &html[at..at + html[at..].find('>').unwrap()];
-    let x = tag.split("left:").nth(1).unwrap();
-    x.split("pt").next().unwrap().parse().unwrap()
 }
 
 /// Every drawn box: `(part name, item no, item label, key, type)`.
@@ -163,8 +117,8 @@ fn printed(code: &str, draft: &Value) -> BTreeMap<String, String> {
 }
 
 /// The print document of `draft` (the in-app preview's own fill).
-fn document(code: &str, slug: &str, draft: &Value) -> String {
-    bir_print::frozen_html::filled_document(slug, &printed(code, draft)).unwrap()
+fn document(code: &str, slug: &str, draft: &Value) -> bir_sheet::FilledSheet {
+    sheet_joins::paper(slug, &printed(code, draft))
 }
 
 fn part<'a>(code: &str, name: &str) -> &'a Value {
@@ -179,7 +133,7 @@ fn part<'a>(code: &str, name: &str) -> &'a Value {
 /// R3 (1604C R3.0, manual-0, manual-2; 1604F R3.0, manual-2; 1604E R3.0):
 /// every box the sheet prints under an item number is drawn under that
 /// number, and no drawn box sits in an unnumbered "Additional details"
-/// group. The oracle is writer-cells.json's printed captions, plus the
+/// group. The oracle is writer_cells' printed captions, plus the
 /// sheet's 7A ZIP Code on 1604F, whose ZIP prints inside the second address
 /// comb ("7 Registered Address (second line, 31 fillable slots) and 7A ZIP
 /// Code (last 4 slots)").
@@ -391,7 +345,7 @@ fn schedules() -> Vec<(
 /// R3.0: Part II is its own part; each schedule is one table titled as
 /// printed, a row per printed month or quarter with that caption, its
 /// columns the printed ones in the sheet's order, and its TOTAL row under
-/// it. Oracle: every cell's writer-cells.json caption ("Schedule 2 January
+/// it. Oracle: every cell's writer_cells caption ("Schedule 2 January
 /// Drawee Bank/Bank Code/Agency", "Part II continuation March Penalties")
 /// names the row and column the page draws it in, and the columns' left
 /// edges on the frozen sheet rise left to right within each printed block.
@@ -469,7 +423,7 @@ fn pr6_part_ii_schedules_follow_the_printed_rows_and_columns() {
             vec![&row0[..]]
         };
         for block in blocks {
-            let edges: Vec<f64> = block.iter().map(|k| left_edge(slug, &id(k))).collect();
+            let edges: Vec<f64> = block.iter().map(|k| sheet_cell(slug, &id(k)).x).collect();
             assert!(
                 edges.windows(2).all(|w| w[0] < w[1]),
                 "{code} {title}: {block:?} {edges:?}"
@@ -505,7 +459,7 @@ fn pr6_part_ii_schedules_follow_the_printed_rows_and_columns() {
 
 /// Lesson 7: a Part II row typed on the page goes through the form's setter
 /// (its row total and the TOTAL row recompute) and prints in the sheet's
-/// cells for that month or quarter (writer-cells.json joins).
+/// cells for that month or quarter (writer_cells joins).
 #[test]
 fn pr6_part_ii_rows_compute_and_print_where_the_sheet_prints_them() {
     setup();
@@ -586,13 +540,13 @@ fn pr6_part_ii_rows_compute_and_print_where_the_sheet_prints_them() {
         for (key, want) in &computed {
             assert_eq!(filled["values"][*key], *want, "{code} {key}");
         }
-        let html = document(code, slug, &filled["draft"]);
+        let paper = document(code, slug, &filled["draft"]);
         for (key, _, printed) in joins(slug) {
             let Some(typed) = edits.get(&key).and_then(Value::as_str) else {
                 continue;
             };
             let (_, id, _) = joins(slug).into_iter().find(|(k, _, _)| *k == key).unwrap();
-            let shown = bir_print::frozen_html::printed_text(&html, &id);
+            let shown = sheet_joins::on_paper(&paper, &id);
             let typed_amount = typed.parse::<f64>().ok();
             match typed_amount {
                 Some(n) if !typed.contains('/') => assert_eq!(
@@ -609,7 +563,7 @@ fn pr6_part_ii_rows_compute_and_print_where_the_sheet_prints_them() {
 /// 1604C R2.2, preview.0, manual-0: Item 5 RDO Code is drawn, filled from
 /// the profile and locked with Edit like the other profile boxes; the edit
 /// stays on this return and prints in the sheet's item 5 cell
-/// (writer-cells.json joins rdoCode at "5 RDO Code").
+/// (writer_cells joins rdoCode at "5 RDO Code").
 #[test]
 fn pr6_form_1604c_item_5_rdo_comes_from_the_profile_and_prints() {
     setup();
@@ -631,15 +585,15 @@ fn pr6_form_1604c_item_5_rdo_comes_from_the_profile_and_prints() {
         .into_iter()
         .find(|(k, _, _)| k == key)
         .unwrap();
-    let html = document("1604C", "1604c-2018", &opened["draft"]);
-    assert_eq!(bir_print::frozen_html::printed_text(&html, &cell), "039");
+    let paper = document("1604C", "1604c-2018", &opened["draft"]);
+    assert_eq!(sheet_joins::on_paper(&paper, &cell), "039");
     let refused = fill("1604C", &opened["draft"], json!({ key: "040" }));
     assert!(refused["rejected"].get(key).is_some());
     let edited = fill_unlocked("1604C", &opened["draft"], json!({ key: "040" }), &[key]);
     assert_eq!(edited["rejected"], json!({}));
     assert_eq!(edited["draft"]["rdo_code"], "040");
-    let html = document("1604C", "1604c-2018", &edited["draft"]);
-    assert_eq!(bir_print::frozen_html::printed_text(&html, &cell), "040");
+    let paper = document("1604C", "1604c-2018", &edited["draft"]);
+    assert_eq!(sheet_joins::on_paper(&paper, &cell), "040");
     let profile = with_database(|db| {
         db.get_profile_by_tin(TIN)
             .map_err(|e| HostError::new(e.to_string()))
@@ -722,14 +676,13 @@ fn pr6_profile_boxes_are_in_their_items_and_open_with_edit() {
             &[item6],
         );
         assert_eq!(edited["rejected"], json!({}), "{code}");
-        let html = document(code, slug, &edited["draft"]);
+        let paper = document(code, slug, &edited["draft"]);
         assert!(
-            bir_print::frozen_html::printed_text(&html, &name_cell)
-                .eq_ignore_ascii_case("Another Name Corp"),
+            sheet_joins::on_paper(&paper, &name_cell).eq_ignore_ascii_case("Another Name Corp"),
             "{code}: page 2's name follows item 6"
         );
         assert_eq!(
-            bir_print::frozen_html::printed_text(&html, &tin_cell),
+            sheet_joins::on_paper(&paper, &tin_cell),
             "12345678800000",
             "{code}: page 2's TIN"
         );
@@ -737,7 +690,7 @@ fn pr6_profile_boxes_are_in_their_items_and_open_with_edit() {
 }
 
 /// 1604F manual-1: item 10 shows one email box, the one the sheet prints
-/// (writer-cells.json joins frm1604f:email at "10 Email Address"; not_joined
+/// (writer_cells joins frm1604f:email at "10 Email Address"; not_joined
 /// names txtEmail "duplicate of frm1604f:email (same value)"). The XML
 /// still writes both, the same.
 #[test]
@@ -774,7 +727,7 @@ fn pr6_form_1604f_item_10_shows_one_email() {
 
 /// Everything the printed layout leaves out goes to "Not on the printed
 /// sheet", and only the line of business is drawn there (1604F, 1604E;
-/// writer-cells.json not_joined: "not on the paper form"). 1604E R5.2: no
+/// writer_cells not_joined: "not on the paper form"). 1604E R5.2: no
 /// TIN parts are drawn outside item 4 (the page 2 copies are not drawn).
 #[test]
 fn pr6_only_named_boxes_are_drawn_off_the_printed_sheet() {
@@ -1103,8 +1056,8 @@ fn pr6_item_5_rdo_is_one_catalog_select_on_all_three() {
         assert_eq!(edited["rejected"], json!({}), "{code}");
         assert_eq!(edited["draft"]["rdo_code"], "040");
         let (_, cell, _) = joins(slug).into_iter().find(|(k, _, _)| k == key).unwrap();
-        let html = document(code, slug, &edited["draft"]);
-        assert_eq!(bir_print::frozen_html::printed_text(&html, &cell), "040");
+        let paper = document(code, slug, &edited["draft"]);
+        assert_eq!(sheet_joins::on_paper(&paper, &cell), "040");
         // A legacy value the catalog does not list.
         assert!(!options.iter().any(|o| o["value"] == "9Z9"));
         let mut legacy = opened["draft"].clone();
@@ -1117,8 +1070,8 @@ fn pr6_item_5_rdo_is_one_catalog_select_on_all_three() {
             "{code}: never changed on open"
         );
         assert_eq!(reopened["values"][key], "9Z9", "{code}: shown as stored");
-        let html = document(code, slug, &reopened["draft"]);
-        assert_eq!(bir_print::frozen_html::printed_text(&html, &cell), "9Z9");
+        let paper = document(code, slug, &reopened["draft"]);
+        assert_eq!(sheet_joins::on_paper(&paper, &cell), "9Z9");
         let values = values_json(kind_of(code).unwrap(), &reopened["draft"]).unwrap();
         assert_eq!(values[key], "9Z9", "{code}: the field map files it");
         // An unrelated edit keeps it.
@@ -1312,12 +1265,8 @@ fn pr6_part_ii_dates_clear_and_legacy_text_stays() {
         assert_eq!(cleared["rejected"], json!({}), "{code}: a clear is taken");
         assert_eq!(cleared["draft"].pointer(path), Some(&json!("")), "{code}");
         assert_eq!(cleared["values"][key], "", "{code}");
-        let html = document(code, slug, &cleared["draft"]);
-        assert_eq!(
-            bir_print::frozen_html::printed_text(&html, &cell),
-            "",
-            "{code}"
-        );
+        let paper = document(code, slug, &cleared["draft"]);
+        assert_eq!(sheet_joins::on_paper(&paper, &cell), "", "{code}");
         // Other text: a whole MM/DD/YYYY date or refused.
         for text in ["4/10/26", "04/10/26", "April", "04/2026"] {
             let refused = fill(code, &typed["draft"], json!({ key: text }));
@@ -1346,12 +1295,8 @@ fn pr6_part_ii_dates_clear_and_legacy_text_stays() {
             reopened["values"][key], "4/10/26",
             "{code}: shown as stored"
         );
-        let html = document(code, slug, &reopened["draft"]);
-        assert_eq!(
-            bir_print::frozen_html::printed_text(&html, &cell),
-            "4/10/26",
-            "{code}"
-        );
+        let paper = document(code, slug, &reopened["draft"]);
+        assert_eq!(sheet_joins::on_paper(&paper, &cell), "4/10/26", "{code}");
         let other = fill(code, &reopened["draft"], json!({}));
         assert_eq!(
             other["draft"].pointer(path),
@@ -1525,7 +1470,7 @@ const PRINTED_VIA: [(&str, &str, &str, &str); 3] = [
     ),
 ];
 
-/// The printed item numbers of the boxes `keys` (writer-cells.json
+/// The printed item numbers of the boxes `keys` (writer_cells
 /// captions): a joined box's caption's own number, a derived one's the
 /// number before its words.
 fn printed_items_of(code: &str, slug: &str, keys: &Value) -> BTreeSet<String> {
@@ -1557,7 +1502,7 @@ fn printed_items_of(code: &str, slug: &str, keys: &Value) -> BTreeSet<String> {
 
 /// Maintainer decision D6 (2026-10-18) for 1604F and 1604C: a message
 /// names the item number the printed sheet gives its box. The oracle is
-/// html-frozen/<slug>/writer-cells.json's captions, never the page schema.
+/// sheets/<slug>.json's captions, never the page schema.
 /// With every Part I box the profile fills cleared, each message citing an
 /// item cites one its boxes print under; the rewrites are listed exactly,
 /// and the official wording they replace no longer shows.

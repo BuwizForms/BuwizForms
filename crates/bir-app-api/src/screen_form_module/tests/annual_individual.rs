@@ -1,6 +1,6 @@
 //! PR 7: 1700, 1701, 1701A and 1701MS against their printed sheets. Each
 //! check reads an oracle the host does not compute: the frozen sheets'
-//! printed captions and text (`html-frozen/<slug>/`), the forms' own field
+//! printed captions and text (`sheets/<slug>.json`), the forms' own field
 //! and print maps, the rules corpus, and hand lists.
 
 use super::*;
@@ -16,7 +16,7 @@ fn repo_json(path: &str) -> Value {
 
 /// Writer key -> printed caption, from a frozen sheet's writer cells.
 fn captions(slug: &str) -> BTreeMap<String, String> {
-    let cells = repo_json(&format!("html-frozen/{slug}/writer-cells.json"));
+    let cells = writer_cells(slug);
     let mut out = BTreeMap::new();
     for list in [
         "joins",
@@ -36,24 +36,9 @@ fn captions(slug: &str) -> BTreeMap<String, String> {
     out
 }
 
-/// The sheet's text: every text run of its index.html, whitespace collapsed
-/// and the typographic dashes and quotes read as plain ones.
-fn sheet_text(slug: &str) -> String {
-    let html = repo_file(&format!("html-frozen/{slug}/index.html"));
-    let mut text = String::new();
-    let mut in_tag = false;
-    for c in html.chars() {
-        match c {
-            '<' => {
-                in_tag = true;
-                text.push(' ');
-            }
-            '>' => in_tag = false,
-            c if !in_tag => text.push(c),
-            _ => {}
-        }
-    }
-    normal(&text.replace("&amp;", "&"))
+/// The sheet's printed words, lower case, with plain dashes and quotes.
+fn normal_sheet_text(slug: &str) -> String {
+    normal(&sheet_text(slug))
 }
 
 fn normal(text: &str) -> String {
@@ -71,7 +56,7 @@ fn printed(code: &str, draft: &Value) -> BTreeMap<String, String> {
 }
 
 fn html_cell(slug: &str, writer_key: &str) -> String {
-    let cells = repo_json(&format!("html-frozen/{slug}/writer-cells.json"));
+    let cells = writer_cells(slug);
     for list in [
         "joins",
         "money_joins",
@@ -93,14 +78,8 @@ fn html_cell(slug: &str, writer_key: &str) -> String {
 }
 
 /// The print document of `draft` (the in-app preview's own fill).
-fn document(slug: &str, code: &str, draft: &Value) -> String {
-    bir_print::frozen_html::filled_document(slug, &printed(code, draft)).unwrap()
-}
-
-/// `document` after the app's own print preparation and static field render.
-fn app_print_document(slug: &str, code: &str, draft: &Value) -> String {
-    let html = document(slug, code, draft);
-    crate::static_html::staticize(&crate::print_sheet::prepare_html_for(slug, &html, true))
+fn document(slug: &str, code: &str, draft: &Value) -> bir_sheet::FilledSheet {
+    sheet_joins::paper(slug, &printed(code, draft))
 }
 
 fn field_map(code: &str, draft: &Value) -> BTreeMap<String, String> {
@@ -457,7 +436,7 @@ fn annual_forms_read_the_printed_captions() {
         ("1701A", "1701a-2018"),
         ("1701MS", "1701ms-2024"),
     ] {
-        let text = sheet_text(slug);
+        let text = normal_sheet_text(slug);
         for (part, item) in items(code) {
             let no = item["no"].as_str().unwrap_or_default();
             let label = item["l"].as_str().unwrap_or_default();
@@ -575,7 +554,7 @@ fn annual_forms_read_the_printed_captions() {
         let label = normal(item["l"].as_str().unwrap());
         // 1701A sets the "th" of "4th Quarter" as a raised run of its own,
         // so the sheet's text reads "4 Quarter" there.
-        let text = sheet_text(slug);
+        let text = normal_sheet_text(slug);
         assert!(
             text.contains(&label) || text.contains(&label.replace(" 4th ", " 4 ")),
             "{code}: {label:?}"
@@ -904,9 +883,12 @@ fn form_1701ms_item_34_is_the_tin_of_the_representative() {
     assert_eq!(fields[0]["t"], "text");
     assert_eq!(fields[0]["m"], 14);
     assert_eq!(item_of("frm1701MS:printedName")["no"], "33");
-    assert!(sheet_text("1701ms-2024").contains(&normal(caption)));
+    assert!(normal_sheet_text("1701ms-2024").contains(&normal(caption)));
     let assistant = kind_of("1701MS").unwrap().definition();
-    assert_eq!(assistant.box_def(key).unwrap().label, caption);
+    assert_eq!(
+        assistant.box_def(key).unwrap().label,
+        format!("34 {caption}")
+    );
 
     let mut page = opened("1701MS");
     for text in ["TO FOLLOW", "123-456-789-000", "12345678900000"] {
@@ -1585,11 +1567,11 @@ fn ms_short_period_item_6_is_kept_when_the_gate_closes() {
         reopened["values"]["frm1701MS:txtTaxPaidPreviouslyFiledNo6b"],
         "555"
     );
-    let html = app_print_document("1701ms-2024", "1701MS", &reopened["draft"]);
+    let paper = document("1701ms-2024", "1701MS", &reopened["draft"]);
     for (writer_key, expected) in [("derived:tp_p5_6", "444"), ("derived:sp_p5_6", "555")] {
         let cell = html_cell("1701ms-2024", writer_key);
         assert_eq!(
-            crate::static_html::cell_text(&html, &cell).trim(),
+            sheet_joins::on_paper(&paper, &cell).trim(),
             expected,
             "print cell for {writer_key}"
         );
@@ -1700,10 +1682,10 @@ fn a_joint_off_item_61b_is_kept_and_62b_is_cleared() {
     assert_eq!(reopened["draft"], saved["draft"], "reopens as stored");
     assert_eq!(reopened["values"]["frm1701A:txt61B"], "666.00");
     assert_eq!(reopened["values"]["frm1701A:txt62B"], "0.00");
-    let html = app_print_document("1701a-2018", "1701A", &reopened["draft"]);
+    let paper = document("1701a-2018", "1701A", &reopened["draft"]);
     let cell = html_cell("1701a-2018", "derived:amount_61B");
     assert_eq!(
-        crate::static_html::cell_text(&html, &cell).trim(),
+        sheet_joins::on_paper(&paper, &cell).trim(),
         "666",
         "Item 61B prints in column B"
     );
@@ -1717,7 +1699,7 @@ fn a_joint_off_item_61b_is_kept_and_62b_is_cleared() {
     ] {
         let cell = html_cell("1701a-2018", writer_key);
         assert_eq!(
-            crate::static_html::cell_text(&html, &cell).trim(),
+            sheet_joins::on_paper(&paper, &cell).trim(),
             expected,
             "{writer_key} keeps Item 30 reconciled on paper"
         );
@@ -1846,7 +1828,7 @@ fn annual_forms_have_no_additional_details_groups() {
         ("1701A", "1701a-2018"),
         ("1701MS", "1701ms-2024"),
     ] {
-        let text = sheet_text(slug);
+        let text = normal_sheet_text(slug);
         for (part, item) in items(code) {
             let boxes = item["f"]
                 .as_array()
@@ -2245,7 +2227,7 @@ fn a_1701_draft_stored_before_pr7_saves_back_byte_for_byte() {
 
 /// Maintainer decision D6 (2026-10-18): a message names the printed item
 /// number. The oracle is the frozen sheet's own captions
-/// (html-frozen/<slug>/writer-cells.json, read by the rule 6 tag check's
+/// (sheets/<slug>.json, read by the rule 6 tag check's
 /// `printed_items`), not the page schema: for each item an official message
 /// cites (on a fresh return and a joint one, where most of their checks
 /// speak), one of the boxes the message sits on prints under that item, and
@@ -2384,9 +2366,9 @@ fn cited(message: &str) -> Vec<(Option<String>, String)> {
 // ------------------------------------------------------- PR 7 review
 
 /// 1701MS item 18's II012 is "Business Income-Graduated IT Rates"
-/// (html-frozen/1701ms-2024/guide.html): in either column it puts the
+/// (BIR's 1701ms-2024 guide): in either column it puts the
 /// column on graduated rates, and the business tax files at those rates.
-/// Oracle: the 2023-onwards graduated table (guide.html Table 2) on
+/// Oracle: the 2023-onwards graduated table (rules/guides/1701ms-2024.txt, Table 2) on
 /// P600,000 sales with the 40% OSD: P360,000 taxable, 15% of the P110,000
 /// over P250,000 = P16,500.
 #[test]
@@ -4086,7 +4068,7 @@ fn form_1701_schedules_4_and_6_follow_the_itemized_gate() {
 
 /// The whole table: every Schedule 3.A/4/6 input box, in every regime, both
 /// columns, single and joint. Expected state is the official rule the
-//  compute chain enforces (see form-review/check/1701-gates): graduated
+/// compute chain enforces: graduated
 /// boxes open under graduated rates either method, itemized boxes only
 /// graduated + itemized, column B only on a joint return with the spouse in
 /// the regime. At main this fails on 61 boxes.

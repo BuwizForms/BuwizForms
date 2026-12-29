@@ -1063,9 +1063,10 @@ impl Form1601EqDraft {
             &p("txtLineBus"),
             crate::official_xml::js_escape(self.line_of_business.trim()),
         );
-        // Address lines 1 and 2 are written back to back into one value.
-        put(&p("txtAddress"), text(&self.registered_address));
-        put(&p("txtAddress2"), String::new());
+        let [address, address_2] =
+            super::profile_lines::address_boxes("1601EQ", &text(&self.registered_address));
+        put(&p("txtAddress"), address);
+        put(&p("txtAddress2"), address_2);
         put(&p("txtZipCode"), self.zip_code.trim().to_string());
         put(&p("txtTelNum"), self.contact_number.trim().to_string());
         put(
@@ -1305,7 +1306,7 @@ impl Form1601EqDraft {
             err("rdo_code", "Please enter a valid RDO Code on Item 7.");
         }
         let name = self.taxpayer_name.trim();
-        if name.is_empty() || name.chars().count() > 50 {
+        if name.is_empty() {
             err(
                 "taxpayer_name",
                 "Please enter a valid Taxpayer Name on Item 8.",
@@ -1319,8 +1320,7 @@ impl Form1601EqDraft {
             );
         }
         let address = self.registered_address.trim();
-        // Two address lines of 150 characters each.
-        if address.is_empty() || address.chars().count() > 300 {
+        if address.is_empty() {
             err(
                 "registered_address",
                 "Please enter Taxpayer's Registered Address on Item 9.",
@@ -1335,12 +1335,6 @@ impl Form1601EqDraft {
             crate::validation::email_refusal(email, "Please enter valid Email Address on Item 12.")
         {
             err("email", &why);
-        }
-        if self.line_of_business.trim().chars().count() > 150 {
-            err(
-                "line_of_business",
-                "Line of business holds at most 150 characters.",
-            );
         }
 
         // Part II ATCs.

@@ -1,7 +1,7 @@
 {
   "name": "Buwiz Forms",
   "id": "dev.goldcoders.bir",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "build": 35,
   "rust": ".",
   "icon": {
@@ -76,7 +76,7 @@
     }
   },
   "updater": {
-    "github": "eBIRForms/eBIRForms",
+    "github": "BuwizForms/BuwizForms",
     "publicKey": "azPTfgyyZg7ggQ6w52Rx/Ma9BLfMVjnTvqOflxfMhsc="
   },
   "appearance": "system",
@@ -139,7 +139,7 @@
       ]
     },
     "nsh-extra": {
-      "version": "^0.8.1",
+      "version": "^0.11.1",
       "features": [
         "camera",
         "share"

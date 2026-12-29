@@ -6,7 +6,7 @@ For whoever (a person or a coding agent) picks this up cold on a Windows machine
 
 ## 1. What this is and the state today
 
-The NSH app lives in `nsh/` of eBIRForms/eBIRForms: TSX screens over one Rust crate (`nsh/src`), on Native Shell (NSH) 0.5.1, which is the hexuria/nsh fork at commit `87e0a4ea44256e59c15736c2f95b4d0e9ba91ae8` (branch `buwiz`; the pin is `NSH_PINNED_REF` in `.github/workflows/nsh.yml`). It is the desktop replacement for the older app in `app/` and the retired gpui shell crate (which you never touch). It was written on `feat/nsh-tsx` (head commit `11675f95d982b6ebd480dfbe0bb1ef000cd9d02e` when this was written), which PR #221 squash-merged into `main` on 2026-11-17: `main` holds the app now. On the owner's Mac (Apple silicon) the app is verified: type check, build, Rust tests, a full headless TSX run (1135 tests passed at commit 4e3a7085 per the PR body; the count at the head commit is not verified), real-window screenshots of every screen, all 43 forms open from the library. On Windows the app builds and runs at this pin: on Windows Server 2022 by hand (2026-11-17), `nsh check -v` and `nsh build` pass, the Windows development host (NSH's Win32 backend with its development features) builds, and the window opens. CI's `NSH app (Windows)` job (`.github/workflows/nsh.yml`, `windows-2025`) builds the `nsh` command line from the pin, runs `nsh check -v` and `nsh build`, and builds that host (PR #223). The crate's Rust tests pass on Windows too (93, by hand on 2026-11-17, after W7); not run there yet: the full headless TSX run and the real-window tests. Windows CI also covers the older workspace crates (`bir-core`, `bir-app-api` and others on `windows-latest` in `.github/workflows/ci.yml`). Print and Save as PDF work on Windows (WebView2, 2026-11-18; the PDF checked by a test in a desktop session, the print dialog not yet tried by a person). Everything else is "written, compiles, never run".
+The NSH app lives in `nsh/` of BuwizForms/BuwizForms: TSX screens over one Rust crate (`nsh/src`), on Native Shell (NSH) 0.5.1, which is the hexuria/nsh fork at commit `87e0a4ea44256e59c15736c2f95b4d0e9ba91ae8` (branch `buwiz`; the pin is `NSH_PINNED_REF` in `.github/workflows/nsh.yml`). It is the desktop replacement for the older app in `app/` and the retired gpui shell crate (which you never touch). It was written on `feat/nsh-tsx` (head commit `11675f95d982b6ebd480dfbe0bb1ef000cd9d02e` when this was written), which PR #221 squash-merged into `main` on 2026-11-17: `main` holds the app now. On the owner's Mac (Apple silicon) the app is verified: type check, build, Rust tests, a full headless TSX run (1135 tests passed at commit 4e3a7085 per the PR body; the count at the head commit is not verified), real-window screenshots of every screen, all 43 forms open from the library. On Windows the app builds and runs at this pin: on Windows Server 2022 by hand (2026-11-17), `nsh check -v` and `nsh build` pass, the Windows development host (NSH's Win32 backend with its development features) builds, and the window opens. CI's `NSH app (Windows)` job (`.github/workflows/nsh.yml`, `windows-2025`) builds the `nsh` command line from the pin, runs `nsh check -v` and `nsh build`, and builds that host (PR #223). The crate's Rust tests pass on Windows too (93, by hand on 2026-11-17, after W7); not run there yet: the full headless TSX run and the real-window tests. Windows CI also covers the older workspace crates (`bir-core`, `bir-app-api` and others on `windows-latest` in `.github/workflows/ci.yml`). Print and Save as PDF work on Windows (WebView2, 2026-11-18; the PDF checked by a test in a desktop session, the print dialog not yet tried by a person). Everything else is "written, compiles, never run".
 
 ## 2. Guard rails (rules, not advice)
 
@@ -26,7 +26,7 @@ The NSH app lives in `nsh/` of eBIRForms/eBIRForms: TSX screens over one Rust cr
 3. **No signing keys, store uploads, or live updates for dev tests.** Use the packaging section below only on a disposable Windows machine. Do not install over someone else's copy or apply an update from the public feed in a test. The repository signs production files in CI when the certificate is configured; no release credentials go on a test machine.
 4. **Demo taxpayer only.** Use only Juana Santos, TIN 000-123-453-00000 (`nsh/bir/testing.ts` makes her). Tests, screenshots and anything you commit name only her or generated data. If the owner brings real data, the owner puts a copy of a database file at `%USERPROFILE%\BuwizNsh\agents\<track>.db` and you point `BIR_DATABASE_PATH` there; you never open the original, never copy real names, TINs or amounts into the repository, a PR, a log you attach or a report, and pictures of real data stay under `%USERPROFILE%\BuwizNsh\evidence\` and are never attached to a PR.
 5. **Draft PRs, never merge.** Work on a branch off `feat/nsh-tsx`, open a draft PR against `feat/nsh-tsx`, and never merge anything, yours or anyone's. Never push to `feat/nsh-tsx` or `main` directly, never force-push.
-6. **Never weaken a validator, a threshold or an existing assertion** to make something pass (`rules/agent-boundaries/SKILL.md`). A test that is wrong for this OS is fixed by making it assert what is true on this OS and saying so in the PR; it is never loosened. The database guard in `nsh/src/guards.rs` is a safety guard: on Windows the job is to make it as strict as on Unix, never to relax it.
+6. **Never weaken a validator, a threshold or an existing assertion** to make something pass. A test that is wrong for this OS is fixed by making it assert what is true on this OS and saying so in the PR; it is never loosened. The database guard in `nsh/src/guards.rs` is a safety guard: on Windows the job is to make it as strict as on Unix, never to relax it.
 7. **Boundaries.** The NSH checkout is read-only: never edit it, never patch NSH to fit the app. If an installed eBIRForms (any version) or any process named eBIRForms or bir is on this machine and you did not start it, do not launch, focus, script or stop it. Stop only processes you started. No OS-wide GUI automation (no AutoHotkey, UI Automation or SendInput scripts, no desktop-wide screen capture): the only automation allowed is the app's own test API (`nsh test --target windows`). Do not run `just` with no arguments or `just check`: both start with `cargo fmt --all` (`justfile` lines 24 and 157-172). Never format a whole crate; format only the lines you write, in the style around them (`nsh/` is not kept rustfmt-clean: commit 4b192967 undid a formatter's rewrite of six files).
 
 ## 3. Machine setup
@@ -87,7 +87,7 @@ With that cargo, `CARGO_TARGET_DIR` is ignored and builds land under `%USERPROFI
 ```powershell
 New-Item -ItemType Directory -Force C:\w | Out-Null
 Set-Location C:\w
-git clone https://github.com/eBIRForms/eBIRForms.git
+git clone https://github.com/BuwizForms/BuwizForms.git buwiz-forms
 git -C buwiz-forms switch feat/nsh-tsx
 git clone https://github.com/hexuria/nsh.git
 git -C nsh checkout --detach 87e0a4ea44256e59c15736c2f95b4d0e9ba91ae8
@@ -188,13 +188,13 @@ Pass: exit code 0, no warning lines (every warning is a finding), and `nsh\.nsh\
 Step "03-rust-tests" { cargo test --manifest-path Cargo.toml --no-fail-fast }
 ```
 
-Pass: every `test result` line says `ok` and 0 failed. Nobody has run these on Windows; write down each failure with its first assertion line. The test `bir_core_is_built_as_plain_sqlite_with_the_nsh_data_folder` (`nsh/src/lib.rs:154`) fails if bir-core was built with sqlcipher; the gate is `cargo tree -e features -i libsqlite3-sys --manifest-path Cargo.toml`, which must show no `bundled-sqlcipher` (comment in `nsh/Cargo.toml`).
+Pass: every `test result` line says `ok` and 0 failed. Nobody has run these on Windows; write down each failure with its first assertion line. The test `bir_core_keeps_plain_sqlite_in_the_nsh_data_folder` (`nsh/src/lib.rs`) checks that a new database is plain SQLite in the app's own folder.
 
 **4.4 Plain-SQLite core tests** (`just core-plain-test` is `[unix]`; this is its PowerShell form, from the repository root; CI runs it on Ubuntu only):
 
 ```powershell
 Set-Location $Repo
-Step "04-core-plain" { cargo test -p bir-core --no-default-features; cargo test -p bir-app-api --no-default-features }
+Step "04-core-plain" { cargo test -p bir-core; cargo test -p bir-app-api }
 ```
 
 Pass: both finish with 0 failed. (For orientation: `cargo test -p bir-app-api` with default features passed 666 tests on the Mac per the PR body; the plain count is not known.)
@@ -334,7 +334,7 @@ A branch per topic (the guard, the print URL, the wording), each with its own dr
 
 ## 9. The application menu (branch `feat/app-menu`)
 
-The owner approved one design for the menu on every desktop; macOS was built and run on the Mac, Windows was not (it cannot be built from the Mac). The app's part is `eBIRForms/eBIRForms` PR #230 (branch `feat/app-menu`, on `main`). NSH's part is hexuria/nsh#14 (the KDE Global Menu, merged into NSH's `buwiz` as `8e59996b6`) and hexuria/nsh#16 (branch `feat/menu-tray-availability`: `Menu.inGlobalMenu()`, `Tray.available()`). The app's NSH pin (`NSH_PINNED_REF` in `.github/workflows/nsh.yml`) is #16's pushed head until #16 merges, then moves to that merge commit: build against the pin (check it out in the sibling `nsh` as in the build section). On Windows #16 gives `Tray.available()` true and `Menu.inGlobalMenu()` false.
+The owner approved one design for the menu on every desktop; macOS was built and run on the Mac, Windows was not (it cannot be built from the Mac). The app's part is `BuwizForms/BuwizForms` PR #230 (branch `feat/app-menu`, on `main`). NSH's part is hexuria/nsh#14 (the KDE Global Menu, merged into NSH's `buwiz` as `8e59996b6`) and hexuria/nsh#16 (branch `feat/menu-tray-availability`: `Menu.inGlobalMenu()`, `Tray.available()`). The app's NSH pin (`NSH_PINNED_REF` in `.github/workflows/nsh.yml`) is #16's pushed head until #16 merges, then moves to that merge commit: build against the pin (check it out in the sibling `nsh` as in the build section). On Windows #16 gives `Tray.available()` true and `Menu.inGlobalMenu()` false.
 
 ### 9.1 What Windows shows
 

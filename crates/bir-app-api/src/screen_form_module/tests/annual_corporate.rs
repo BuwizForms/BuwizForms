@@ -1,7 +1,7 @@
 //! PR 8: the annual corporate income tax returns (1702RT, 1702MX, 1702EX)
 //! and 1707A against their printed sheets. The oracles are the frozen
-//! sheets' own files (html-frozen/<slug>/writer-cells.json captions and
-//! joins, index.html's printed text), the official runtime-control
+//! sheets' own files (sheets/<slug>.json captions and
+//! joins, the paper filled from them), the official runtime-control
 //! inventories, the official keys, and hand lists from the sheets; never
 //! this module's own refusal.
 
@@ -21,36 +21,6 @@ fn slug_of(code: &str) -> &'static str {
 
 fn root() -> String {
     format!("{}/../..", env!("CARGO_MANIFEST_DIR"))
-}
-
-fn writer_cells(slug: &str) -> Value {
-    let path = format!("{}/html-frozen/{slug}/writer-cells.json", root());
-    serde_json::from_str(&std::fs::read_to_string(&path).expect("writer-cells"))
-        .expect("writer-cells json")
-}
-
-/// The frozen sheet's printed words, one space between text runs.
-fn sheet_text(slug: &str) -> String {
-    let path = format!("{}/html-frozen/{slug}/index.html", root());
-    let html = std::fs::read_to_string(&path).expect("frozen sheet");
-    let mut text = String::new();
-    let mut tag = false;
-    for c in html.chars() {
-        match c {
-            '<' => {
-                tag = true;
-                text.push(' ');
-            }
-            '>' => tag = false,
-            _ if !tag => text.push(c),
-            _ => {}
-        }
-    }
-    text.replace("&amp;", "&")
-        .replace('\u{2019}', "'")
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
 }
 
 /// The official runtime's control inventory: id -> disabled at load.
@@ -151,7 +121,7 @@ fn printed_number(printed: &str) -> Option<String> {
         .then(|| head.to_string())
 }
 
-/// writer-cells.json `(writer key, printed caption)` of every join; a
+/// writer_cells `(writer key, printed caption)` of every join; a
 /// `derived:amount:<control>` join (1702EX) is that control's box.
 fn printed_captions(code: &str, slug: &str) -> Vec<(String, String)> {
     let cells = writer_cells(slug);
@@ -182,15 +152,8 @@ fn printed(code: &str, draft: &Value) -> BTreeMap<String, String> {
 }
 
 /// The print document of `draft` (the in-app preview's own fill).
-fn document(code: &str, draft: &Value) -> String {
-    bir_print::frozen_html::filled_document(slug_of(code), &printed(code, draft)).unwrap()
-}
-
-/// `document` after the app's own print preparation and static field render.
-fn app_print_document(code: &str, draft: &Value) -> String {
-    let slug = slug_of(code);
-    let html = document(code, draft);
-    crate::static_html::staticize(&crate::print_sheet::prepare_html_for(slug, &html, true))
+fn document(code: &str, draft: &Value) -> bir_sheet::FilledSheet {
+    sheet_joins::paper(slug_of(code), &printed(code, draft))
 }
 
 /// The html cell a writer key's join targets.
@@ -241,7 +204,7 @@ fn pick(keys: &[&str], picked: &str) -> Value {
 }
 
 /// R3 (every form): each box the sheet prints under an item number is
-/// drawn under that number. The oracle is writer-cells.json's printed
+/// drawn under that number. The oracle is writer_cells' printed
 /// captions (a caption starting with its item number).
 #[test]
 fn pr8_boxes_sit_under_their_printed_item_numbers() {
@@ -326,7 +289,7 @@ fn a(stem: &str) -> String {
 
 /// 1707A R3.0, R3.1, R3.2, R3.5, R5.2, manual-0, manual-2: each printed
 /// item holds only its own boxes, in the sheet's order (hand list from
-/// html-frozen/1707a-2021/index.html: items 1-5, Part I 6-12A, Part II
+/// sheets/1707a-2021.json: items 1-5, Part I 6-12A, Part II
 /// 13-21); the TIN item is a TIN comb; the penalties are 20A-20C.
 #[test]
 fn pr8_form_1707a_items_hold_their_printed_boxes() {
@@ -417,7 +380,7 @@ fn pr8_form_1707a_items_hold_their_printed_boxes() {
 
 /// Item 7 RDO Code on every form (1702RT preview.0; 1702MX preview.0;
 /// 1702EX R2.2, preview.0, manual-1; 1707A R2.2, preview.0, manual-0): the
-/// box drawn at item 7 is the one writer-cells.json joins at "7 RDO Code",
+/// box drawn at item 7 is the one writer_cells joins at "7 RDO Code",
 /// filled from the profile and locked with Edit, with the RDO list; the
 /// edit stays on this return, prints in that cell, and never reaches the
 /// profile. The duplicate the extracted schema drew instead is not drawn.
@@ -477,7 +440,7 @@ fn pr8_item_7_rdo_comes_from_the_profile_and_prints_on_every_form() {
         );
         let cell = html_cell(slug, key);
         assert_eq!(
-            bir_print::frozen_html::printed_text(&document(code, &opened["draft"]), &cell),
+            sheet_joins::on_paper(&document(code, &opened["draft"]), &cell),
             "039",
             "{code}"
         );
@@ -487,7 +450,7 @@ fn pr8_item_7_rdo_comes_from_the_profile_and_prints_on_every_form() {
         assert_eq!(edited["rejected"], json!({}), "{code}");
         assert_eq!(edited["draft"]["rdo_code"], "040", "{code}");
         assert_eq!(
-            bir_print::frozen_html::printed_text(&document(code, &edited["draft"]), &cell),
+            sheet_joins::on_paper(&document(code, &edited["draft"]), &cell),
             "040",
             "{code}"
         );
@@ -521,7 +484,7 @@ fn pr8_form_1707a_page_2_tin_prints_from_the_tin() {
         map["derived:tin_digits"]
     );
     let cell = html_cell("1707a-2021", "derived:tin_digits");
-    let shown = bir_print::frozen_html::printed_text(&document("1707A", &opened["draft"]), &cell);
+    let shown = sheet_joins::on_paper(&document("1707A", &opened["draft"]), &cell);
     assert!(shown.starts_with("123456788"), "{shown}");
 }
 
@@ -552,7 +515,7 @@ fn pr8_form_1707a_item_12_is_the_returns_tax_relief() {
     let typed = fill("1707A", &picked["draft"], json!({ &specify: "PEZA" }));
     assert_eq!(typed["draft"]["tax_relief"], "PEZA");
     assert!(typed["removes"].is_null());
-    let html = document("1707A", &typed["draft"]);
+    let paper = document("1707A", &typed["draft"]);
     let yes_cell = writer_cells("1707a-2021")["xbox_joins"]
         .as_array()
         .unwrap()
@@ -562,7 +525,7 @@ fn pr8_form_1707a_item_12_is_the_returns_tax_relief() {
         .as_str()
         .unwrap()
         .to_string();
-    assert_eq!(bir_print::frozen_html::printed_text(&html, &yes_cell), "X");
+    assert_eq!(sheet_joins::on_paper(&paper, &yes_cell), "X");
     // No clears 12A: the page is told first, and Yes is the answer again
     // until it continues.
     let cleared = fill("1707A", &typed["draft"], pick(&[&yes, &no], &no));
@@ -706,7 +669,7 @@ fn pr8_form_1707a_row_4_and_column_e_say_what_fills_them() {
 }
 
 /// 1707A R3.3, R3.4: item 9's caption is printed whole and item 12's
-/// options are "Yes" and "No" (html-frozen/1707a-2021/index.html).
+/// options are "Yes" and "No" (sheets/1707a-2021.json).
 #[test]
 fn pr8_form_1707a_labels_read_as_printed() {
     let nine = placed("1707A", &a("txtI9RegisteredAddress"));
@@ -751,7 +714,7 @@ fn field_label(code: &str, key: &str) -> String {
         .unwrap_or_else(|| panic!("{code} {key} is a field"))
 }
 
-/// The printed caption writer-cells.json gives a key.
+/// The printed caption writer_cells gives a key.
 fn caption_of(code: &str, key: &str) -> String {
     printed_captions(code, slug_of(code))
         .into_iter()
@@ -1082,7 +1045,7 @@ fn ex(stem: &str) -> String {
 }
 
 /// 1702EX R3.0-R3.3, R3.5, R2.0, manual-1: each printed item holds only
-/// its own boxes (hand list from html-frozen/1702ex-2018/index.html); the
+/// its own boxes (hand list from sheets/1702ex-2018.json); the
 /// overpayment choice sits under item 22, where the sheet prints it; the
 /// line of business, which the sheet does not print, is the only box off
 /// the printed sheet; every profile box is in its Part I item and offers
@@ -1212,7 +1175,7 @@ fn pr8_form_1702ex_contact_number_is_a_phone_from_the_profile() {
     assert_eq!(caption_of("1702EX", &key), "11 Contact Number");
     let cell = html_cell("1702ex-2018", &key);
     assert_eq!(
-        bir_print::frozen_html::printed_text(&document("1702EX", &edited["draft"]), &cell),
+        sheet_joins::on_paper(&document("1702EX", &edited["draft"]), &cell),
         "09171234567"
     );
     assert_eq!(
@@ -1375,12 +1338,9 @@ fn pr8_form_1702ex_other_credits_and_schedule_rows_take_entries() {
         filled["draft"]["other_credits"][0]["description"],
         "CREDIT A"
     );
-    let html = document("1702EX", &filled["draft"]);
+    let paper = document("1702EX", &filled["draft"]);
     let cell = html_cell("1702ex-2018", &ex("txtPg2Pt4I48OtherTaxCrPmtDesc"));
-    assert_eq!(
-        bir_print::frozen_html::printed_text(&html, &cell),
-        "CREDIT A"
-    );
+    assert_eq!(sheet_joins::on_paper(&paper, &cell), "CREDIT A");
 }
 
 /// 1702EX item 49, the second other tax credit: open once item 48 has a
@@ -1451,9 +1411,9 @@ fn item_49_of_1702ex_opens_after_item_48_and_counts() {
     let filed = agent::field_map(kind_of("1702EX").unwrap(), &again["draft"]).unwrap();
     assert_eq!(filed[desc], "CREDIT B");
     assert_eq!(filed[amt], "700.00");
-    let html = document("1702EX", &again["draft"]);
+    let paper = document("1702EX", &again["draft"]);
     assert_eq!(
-        bir_print::frozen_html::printed_text(&html, &html_cell("1702ex-2018", desc)),
+        sheet_joins::on_paper(&paper, &html_cell("1702ex-2018", desc)),
         "CREDIT B"
     );
 }
@@ -1491,14 +1451,14 @@ fn p4_8_a_stored_1702ex_keeps_filing_its_shut_rows() {
             assert_eq!(opened["locks"][key], Value::Null, "{key} is open");
         }
         // And prints as stored.
-        let html = document("1702EX", &opened["draft"]);
+        let paper = document("1702EX", &opened["draft"]);
         for (key, text) in [
             ("txtPg2Pt4I49OtherTaxCrPmtDesc", "CREDIT B"),
             ("txtPg3Pt6S2I3Description", "RESEARCH"),
         ] {
             let cell = html_cell("1702ex-2018", &ex(key));
             assert_eq!(
-                bir_print::frozen_html::printed_text(&html, &cell),
+                sheet_joins::on_paper(&paper, &cell),
                 text,
                 "{key} prints as stored"
             );
@@ -1837,9 +1797,8 @@ fn pr8_form_1702rt_dates_are_typed_dates() {
         .find(|j| j["writer_key"] == rt("txtPg1Pt1I10").as_str())
         .unwrap()
         .clone();
-    let html = document("1702RT", &typed["draft"]);
-    let part =
-        |field: &str| bir_print::frozen_html::printed_text(&html, join[field].as_str().unwrap());
+    let paper = document("1702RT", &typed["draft"]);
+    let part = |field: &str| sheet_joins::on_paper(&paper, join[field].as_str().unwrap());
     assert_eq!(
         (part("mm_html_id"), part("dd_html_id"), part("yyyy_html_id")),
         ("03".into(), "15".into(), "2016".into())
@@ -1898,7 +1857,7 @@ fn pr8_form_1702rt_overpayment_choice_is_the_drafts() {
         .unwrap()
         .to_string();
     assert_eq!(
-        bir_print::frozen_html::printed_text(&document("1702RT", &picked["draft"]), &cell),
+        sheet_joins::on_paper(&document("1702RT", &picked["draft"]), &cell),
         "X"
     );
     // Not an overpayment: the form's compute clears the choice.
@@ -2503,7 +2462,7 @@ fn mx_disabled_schedule_3_item_27_is_kept_through_reopen_print_and_payload() {
     let saved = save("1702MX", &completed["draft"]);
     let reopened = open_for(TIN, "1702MX", 2024, 0);
     assert_eq!(reopened["draft"], saved["draft"], "reopens as stored");
-    let html = app_print_document("1702MX", &reopened["draft"]);
+    let paper = document("1702MX", &reopened["draft"]);
     for (index, key) in item_27.iter().enumerate() {
         assert_eq!(
             reopened["draft"]["schedule_3"]["items_20_to_33"][7]
@@ -2513,7 +2472,7 @@ fn mx_disabled_schedule_3_item_27_is_kept_through_reopen_print_and_payload() {
         );
         let cell = html_cell(slug_of("1702MX"), key);
         assert_eq!(
-            crate::static_html::cell_text(&html, &cell),
+            sheet_joins::on_paper(&paper, &cell),
             ((index + 1) * 111).to_string(),
             "print cell for {key}"
         );
@@ -2613,7 +2572,7 @@ fn pr8_form_1702mx_answers_that_clear_typed_boxes_ask_first() {
     let saved = save("1702MX", &closed["draft"]);
     let reopened = open("1702MX", 0);
     assert_eq!(reopened["draft"], saved["draft"], "reopens as stored");
-    let html = app_print_document("1702MX", &reopened["draft"]);
+    let paper = document("1702MX", &reopened["draft"]);
     for (index, key) in item_27.iter().enumerate() {
         assert!(
             !shows_nothing(&reopened["values"], key),
@@ -2621,7 +2580,7 @@ fn pr8_form_1702mx_answers_that_clear_typed_boxes_ask_first() {
         );
         let cell = html_cell(slug_of("1702MX"), key);
         assert_eq!(
-            crate::static_html::cell_text(&html, &cell),
+            sheet_joins::on_paper(&paper, &cell),
             ((index + 1) * 111).to_string(),
             "print cell for {key}"
         );
@@ -3445,7 +3404,7 @@ fn form_1702mx_rows_and_taxes_the_page_opens_are_the_filers() {
     let saved = save("1702MX", &all["draft"]);
     let reopened = open_for(TIN, "1702MX", 2024, 0);
     assert_eq!(reopened["draft"], saved["draft"], "reopens as stored");
-    let html = app_print_document("1702MX", &reopened["draft"]);
+    let paper = document("1702MX", &reopened["draft"]);
     let stored: bir_core::forms::form_1702mx::Form1702MXDraft =
         serde_json::from_value(reopened["draft"].clone()).unwrap();
     let payload = bir_core::official_xml::write(
@@ -3461,7 +3420,7 @@ fn form_1702mx_rows_and_taxes_the_page_opens_are_the_filers() {
         assert!(!schema_computed("1702MX", key), "{key} is typed");
         let holds = reopened["values"][key].as_str().unwrap();
         let cell = html_cell(slug_of("1702MX"), key);
-        let paper = crate::static_html::cell_text(&html, &cell);
+        let paper = sheet_joins::on_paper(&paper, &cell);
         assert_eq!(
             paper.replace([',', ' '], "").to_uppercase(),
             typed.replace(' ', "").to_uppercase(),

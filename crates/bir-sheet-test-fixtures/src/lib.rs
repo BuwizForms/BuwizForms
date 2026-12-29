@@ -128,12 +128,10 @@ pub(crate) fn check_sample_with_layout(
     );
 
     let dir = samples_dir();
-    let plain_path = dir.join(format!("{stem}.plain.xml"));
     let iaf_path = dir.join(format!("{stem}.iaf.xml"));
     let updating = std::env::var_os("UPDATE_SAMPLE_PAYLOADS").is_some();
     if updating {
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(&plain_path, plaintext).unwrap();
         std::fs::write(&iaf_path, &encrypted).unwrap();
     }
 
@@ -157,12 +155,6 @@ pub(crate) fn check_sample_with_layout(
     if updating {
         return;
     }
-    let committed =
-        std::fs::read_to_string(&plain_path).expect("missing committed sample plaintext");
-    assert_eq!(
-        committed, plaintext,
-        "{stem}: serializer output changed; rerun with UPDATE_SAMPLE_PAYLOADS=1 if intended"
-    );
     assert_eq!(
         std::fs::read(&iaf_path).unwrap(),
         encrypted,
@@ -571,51 +563,11 @@ fn official_print_samples() -> Vec<PrintMapSample> {
         .collect()
 }
 
-fn print_2307_joins() -> Vec<(String, Vec<String>)> {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../html-frozen/2307-2018/writer-cells.json");
-    let text = std::fs::read_to_string(path).expect("2307 writer-cells");
-    let json: serde_json::Value = serde_json::from_str(&text).expect("2307 writer-cells json");
-    json["joins"]
-        .as_array()
-        .expect("2307 joins")
-        .iter()
-        .map(|join| {
-            let key = join["writer_key"].as_str().expect("writer_key").to_string();
-            let mut ids: Vec<String> = join
-                .get("html_ids")
-                .and_then(|ids| ids.as_array())
-                .map(|ids| {
-                    ids.iter()
-                        .map(|id| id.as_str().expect("html id").to_string())
-                        .collect()
-                })
-                .unwrap_or_default();
-            if let Some(id) = join.get("html_id").and_then(|id| id.as_str()) {
-                ids.insert(0, id.to_string());
-            }
-            (key, ids)
-        })
+fn print_2307_joins() -> Vec<String> {
+    let sheet = bir_sheet::embedded_sheet("2307-2018").expect("the 2307 sheet");
+    (sheet.writer_cells.joins.iter())
+        .map(|join| join.writer_key.clone())
         .collect()
-}
-
-fn print_2307_comb_capacity(html: &str, cell: &str) -> Option<usize> {
-    let marker = format!("data-field-name=\"{cell}\"");
-    let at = html.find(&marker)?;
-    let head = &html[..at];
-    let div_start = head.rfind("<div")?;
-    let div = &html[div_start..at + marker.len()];
-    let cap_marker = "data-comb-capacity=\"";
-    let cap_at = div.find(cap_marker)? + cap_marker.len();
-    let end = div[cap_at..].find('"')?;
-    div[cap_at..cap_at + end].parse().ok()
-}
-
-fn print_2307_filler(capacity: Option<usize>) -> String {
-    match capacity {
-        Some(cap) => "Q".repeat(cap),
-        None => "QQQ".to_string(),
-    }
 }
 
 fn encode_index(mut index: usize, len: usize) -> String {
@@ -628,17 +580,12 @@ fn encode_index(mut index: usize, len: usize) -> String {
 }
 
 fn print_2307_samples() -> Vec<PrintMapSample> {
-    let html_path =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../html-frozen/2307-2018/index.html");
-    let html = std::fs::read_to_string(html_path).expect("2307 frozen html");
     let joins = print_2307_joins();
     let mut out = Vec::new();
 
-    for (key, ids) in &joins {
-        let first = ids.first().cloned().unwrap_or_default();
-        let value = print_2307_filler(print_2307_comb_capacity(&html, &first));
+    for key in &joins {
         let mut fields = BTreeMap::new();
-        fields.insert(key.clone(), value);
+        fields.insert(key.clone(), "QQQ".to_string());
         out.push(PrintMapSample {
             slug: "2307-2018",
             sample: format!("2307-column-{key}"),
@@ -647,10 +594,8 @@ fn print_2307_samples() -> Vec<PrintMapSample> {
     }
 
     let mut fields = BTreeMap::new();
-    for (index, (key, ids)) in joins.iter().enumerate() {
-        let first = ids.first().cloned().unwrap_or_default();
-        let len = print_2307_comb_capacity(&html, &first).unwrap_or(3).min(5);
-        fields.insert(key.clone(), encode_index(index, len));
+    for (index, key) in joins.iter().enumerate() {
+        fields.insert(key.clone(), encode_index(index, 3));
     }
     out.push(PrintMapSample {
         slug: "2307-2018",

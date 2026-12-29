@@ -79,10 +79,6 @@ test_errors.txt
 *.py[cod]
 /.ruff_cache/
 
-# Validation codegen transaction leftovers
-/crates/bir-rules/src/generated.bir-rules-codegen-backup-*/
-/crates/bir-rules/src/generated.bir-rules-codegen-staging-*/
-
 # One-off scratch files
 scratch*.js
 scratch*.rs
@@ -93,7 +89,6 @@ test_windows.rs
 # Node JS
 node_modules/
 /assets/form-renderer/
-/assets/form-renderer-build-identity.json
 /test-results/form-renderer/
 
 # Stow directory (managed separately)
@@ -111,25 +106,13 @@ node_modules/
 
 # Private agent configuration and internal research: stowed, not published.
 # These stay on disk so local tooling keeps working; they are tracked in the
-# stow repository instead. Build-critical files formerly under docs/ and
-# .codex/ now live in schemas/validation-rules/, scripts/reference/ and
-# rules/agent-boundaries/ (see .stow-README.md).
+# stow repository instead.
 #
-# Published on purpose: the root AGENTS.md and CLAUDE.md, the crew's skill and
-# its generated agent files (.claude/agents, .claude/skills, .devin/agents),
-# and everything under crew/. `crew lint` keeps private details out of them.
-# A person's own additions go in AGENTS.local.md / CLAUDE.local.md (both agent
-# CLIs read those), the crew's live state in .crew/, their settings in
-# crew.local.ini: none of these is ever committed here.
+# Published on purpose: the root AGENTS.md and CLAUDE.md. A person's own additions go in
+# AGENTS.local.md / CLAUDE.local.md, never committed here; the .crew/ and
+# crew.local.ini a checkout may still hold are private too.
 /.claude/*
-!/.claude/agents/
-/.claude/agents/*
-!/.claude/agents/crew-*.md
-!/.claude/skills/
-/.claude/skills/*
-!/.claude/skills/crew/
-/.devin/agents/*
-!/.devin/agents/crew-*.md
+/.devin/
 /.codex/
 /.crew/
 /crew.local.ini
@@ -150,15 +133,7 @@ node_modules/
 *.p8
 .archives
 
-# Regenerable intermediates from a local formgen run. Generated/corrected HTML
-# and tools/formgen live in hexuria/buwiz-forms-html. This product repo keeps
-# only html-frozen/ for fill/print.
 /build/
-/forms/
-/forms-corrected/
-/forms-corrected.manifest.json
-.ci-html/
-/assets/form-renderer-build-identity.json
 
 # NSH app (nsh/): its own cargo workspace keeps its lockfile; generated files stay out.
 !/nsh/Cargo.lock

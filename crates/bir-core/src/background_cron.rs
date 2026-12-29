@@ -252,7 +252,7 @@ pub struct RoomTick {
 
 pub type RoomSource = Arc<dyn Fn() -> Option<RoomTick> + Send + Sync>;
 
-/// A source that always answers the one handle: tests, `bir-headless serve` (its process never
+/// A source that always answers the one handle: tests, `buwiz-forms-host serve` (its process never
 /// changes rooms), and single-room mode.
 pub fn fixed_room_source(db: Arc<Mutex<Database>>) -> RoomSource {
     Arc::new(move || {
@@ -287,7 +287,7 @@ pub fn room_of_job_key(key: &str) -> &str {
     key.split('|').next().unwrap_or(key)
 }
 
-/// The queue worker loop until [`request_shutdown`] (the `bir` command line, `bir serve`).
+/// The queue worker loop until [`request_shutdown`] (the `buwiz-forms-host` command line, `buwiz-forms-host serve`).
 pub fn start_cron_jobs(source: RoomSource) -> impl Future<Output = ()> + Send {
     run_cron_jobs(source, CronStop::new())
 }
@@ -495,141 +495,10 @@ async fn run_queue_tick_until(
     // Task C: Generic Job Queue (Custom Cron & One-off commands)
     process_generic_jobs_until(db.clone(), stop, room_key, tick_owner.clone(), tick_epoch).await;
 
-    process_google_calendar_sync(db.clone(), stop, tick_owner.clone(), tick_epoch).await;
-
     // Signal the desktop app that the database was modified.
     // On macOS: instant via NSDistributedNotificationCenter.
     // On Linux/Windows: no-op (desktop uses PRAGMA data_version polling).
     crate::ipc::post_db_changed();
-}
-
-async fn process_google_calendar_sync(
-    db: Arc<Mutex<Database>>,
-    stop: &CronStop,
-    tick_owner: Option<crate::account_session::OwnerKey>,
-    tick_epoch: u64,
-) {
-    // #527: the tick is bound to the account and epoch read with its room. A sign-out or
-    // another account's sign-in ends the binding, and the tick drops — its writes (the sync
-    // markers) never land in a session that is not its own, and the calendar credential it
-    // uses is the captured owner's, never the next account's.
-    let binding = crate::google_calendar::CalendarBinding {
-        owner: tick_owner,
-        epoch: tick_epoch,
-    };
-    const SIX_HOURS: i64 = 6 * 60 * 60;
-    let should_sync = {
-        let db = match lock_timing::lock(&db) {
-            Ok(db) => db,
-            Err(_) => return,
-        };
-        let connected = db
-            .get_setting("google_calendar_connected_email")
-            .ok()
-            .flatten()
-            .is_some_and(|email| !email.trim().is_empty());
-        let has_links = db
-            .list_profile_calendar_links()
-            .is_ok_and(|links| !links.is_empty());
-        if !connected {
-            return;
-        }
-        if !has_links {
-            let _ = db.set_setting("google_calendar_sync_requested", "false");
-            return;
-        }
-        let requested = db
-            .get_setting("google_calendar_sync_requested")
-            .ok()
-            .flatten()
-            .as_deref()
-            == Some("true");
-        let last_sync = db
-            .get_setting("google_calendar_last_sync_unix")
-            .ok()
-            .flatten()
-            .and_then(|value| value.parse::<i64>().ok())
-            .unwrap_or(0);
-        requested || Utc::now().timestamp().saturating_sub(last_sync) >= SIX_HOURS
-    };
-    if !should_sync || !crate::google_calendar::google_calendar_configuration().configured {
-        return;
-    }
-
-    // A `Weak` and the stop: a worker that is dropped while this blocking sync runs does not keep the database open
-    // past the calendar it is on.
-    let db_for_sync = Arc::downgrade(&db);
-    let stop_for_sync = stop.clone();
-    let binding_for_sync = binding.clone();
-    let run = match tokio::task::spawn_blocking(move || {
-        crate::google_calendar::sync_all_profile_calendars_until(
-            db_for_sync,
-            &|| stop_for_sync.is_stopped(),
-            &binding_for_sync,
-        )
-    })
-    .await
-    {
-        Ok(run) => run,
-        Err(error) => {
-            warn!("Google Calendar background sync task failed: {error}");
-            return;
-        }
-    };
-    if !run.complete {
-        // Stopped part way (the worker is ending): not a sync. The last sync time and a pending "sync now" stay as
-        // they were, so the next worker syncs every calendar again.
-        info!(
-            "Google Calendar sync stopped after {} of the linked calendars; not recorded",
-            run.results.len()
-        );
-        return;
-    }
-    if !binding.holds() {
-        warn!(
-            "Google Calendar sync dropped: the session changed while it ran; nothing is recorded"
-        );
-        return;
-    }
-    let results = run.results;
-    if results.is_empty() {
-        if let Ok(db) = lock_timing::lock(&db) {
-            let _ = db.set_setting(
-                "google_calendar_last_sync_unix",
-                &Utc::now().timestamp().to_string(),
-            );
-            let _ = db.set_setting("google_calendar_sync_requested", "false");
-        }
-        return;
-    }
-    for (tin, result) in &results {
-        match result {
-            Ok(report) => info!(
-                "Google Calendar sync for {}: {} inserted, {} updated, {} deleted",
-                crate::logging::tin_for_log(tin),
-                report.inserted,
-                report.updated,
-                report.deleted
-            ),
-            Err(error) => warn!(
-                "Google Calendar sync failed for {}: {}",
-                crate::logging::tin_for_log(tin),
-                error
-            ),
-        }
-    }
-    let all_succeeded = results.iter().all(|(_, result)| result.is_ok());
-    if let Ok(db) = lock_timing::lock(&db) {
-        if !all_succeeded {
-            let _ = db.set_setting("google_calendar_sync_requested", "true");
-            return;
-        }
-        let _ = db.set_setting(
-            "google_calendar_last_sync_unix",
-            &Utc::now().timestamp().to_string(),
-        );
-        let _ = db.set_setting("google_calendar_sync_requested", "false");
-    }
 }
 
 /// Identity of one user-reviewed queue generation. The form fingerprint binds
@@ -868,7 +737,7 @@ impl SubmissionTransport for NetworkSubmissionTransport {
     fn open_session<'a>(
         &'a self,
         form_type: &'a str,
-        tin: &'a str,
+        _tin: &'a str,
     ) -> Pin<
         Box<
             dyn Future<Output = Result<Self::Session, crate::transport::TransportError>>
@@ -882,7 +751,7 @@ impl SubmissionTransport for NetworkSubmissionTransport {
             if crate::transport::sends_through_buwiz() {
                 return crate::relay::open().await.map(NetworkSession::Buwiz);
             }
-            crate::transport::open_iaf_session(form_type, tin)
+            crate::transport::open_iaf_session(form_type)
                 .await
                 .map(NetworkSession::Iaf)
         })
@@ -1549,7 +1418,8 @@ fn settle_queueable<F: QueueableForm>(
 /// the same failure with the full external mask.
 fn before_claim_note(error: &crate::transport::TransportError) -> String {
     let note = match error {
-        crate::transport::TransportError::RelayHeld { reason, .. } => reason.clone(),
+        crate::transport::TransportError::RelayHeld { reason, .. }
+        | crate::transport::TransportError::Refused(reason) => reason.clone(),
         _ => format!(
             "BIR SFTP session failed before upload (no PUT attempted): {}",
             error.unmasked_text()
@@ -3302,24 +3172,8 @@ pub fn schedule_email_poll(
 
 /// Queue the confirmation poll again for every return on `inbox` that still waits for the BIR's email. Polls are
 /// scheduled only when a send finishes, so once the inbox's way in changes (an app password saved, tracking switched
-/// on, a connection verified) nothing else would bring back a poll that ended, for example the one a Google grant this
-/// build cannot renew archived. [`schedule_email_poll`] keeps one job per return and skips an inbox whose tracking is
+/// on, a connection verified) nothing else would bring back a poll that ended. [`schedule_email_poll`] keeps one job per return and skips an inbox whose tracking is
 /// off. Returns how many returns were looked at.
-/// Reconnect: a new Google grant for `inbox` is saved for the profiles on it, and the returns still waiting for the
-/// BIR's email are polled again through it (as after Verify).
-pub fn persist_google_grant_and_resume_polls(
-    db_guard: &Database,
-    inbox: &str,
-    access_token: &str,
-    refresh_token: &str,
-    source_tin: Option<&str>,
-) -> Result<crate::db::InboxOAuthPersistResult, crate::db::DbError> {
-    let saved =
-        db_guard.persist_google_oauth_for_inbox(inbox, access_token, refresh_token, source_tin)?;
-    reschedule_email_polls_for_inbox(db_guard, inbox);
-    Ok(saved)
-}
-
 pub fn reschedule_email_polls_for_inbox(db_guard: &Database, inbox: &str) -> usize {
     let mut seen = 0;
     let profiles = db_guard.list_profiles().unwrap_or_default();
@@ -4101,8 +3955,7 @@ pub(crate) async fn process_generic_jobs_until(
                             warn!("Cron: Email polling job '{}' failed: {}", job.name, log);
                             success = false;
                             job.output_log = Some(log);
-                            // A failure that leaves nothing pending (a Google grant this build cannot renew, an address
-                            // with no profile) ends the job rather than failing the same way every interval.
+                            // A failure that leaves nothing pending (an address with no profile) ends the job rather than failing the same way every interval.
                             if !still_pending {
                                 job.status = "Archived".to_string();
                             }
@@ -6996,6 +6849,8 @@ mod tests {
         BuwizHeld,
         /// Buwiz was not ready before any claim (signed out, unreachable): not a try.
         BuwizHeldBeforeClaim,
+        /// Buwiz refused with a code before the claim.
+        BuwizRefusedBeforeClaim,
         /// The same hold carrying external detail the person must be able to read.
         BuwizHeldBeforeClaimExternal,
         /// The Buwiz relay cannot say whether the BIR has the return.
@@ -7004,6 +6859,8 @@ mod tests {
         BuwizKilled,
     }
 
+    /// A refusal whose code this app does not know.
+    const BUWIZ_NEW_REFUSAL: &str = "This form is closed for this year. (form_closed)";
     /// The refusal the Buwiz test outcomes carry.
     const BUWIZ_REFUSAL: &str = "This TIN is not on your Buwiz account. (tin_not_active)";
     /// The hold the Buwiz test outcomes carry.
@@ -7120,6 +6977,9 @@ mod tests {
                             wait_until: None,
                         })
                     }
+                    TestTransportOutcome::BuwizRefusedBeforeClaim => Err(
+                        crate::transport::TransportError::Refused(BUWIZ_NEW_REFUSAL.into()),
+                    ),
                     TestTransportOutcome::BuwizHeldBeforeClaimExternal => {
                         Err(crate::transport::TransportError::RelayHeld {
                             reason: "held for TIN 1234567890000; Wrong password: please reset it; write payroll.team@example.com; reference ABC9876543210000".into(),
@@ -7231,6 +7091,7 @@ mod tests {
                         ))
                     }
                     TestTransportOutcome::BuwizHeldBeforeClaim
+                    | TestTransportOutcome::BuwizRefusedBeforeClaim
                     | TestTransportOutcome::BuwizHeldBeforeClaimExternal => {
                         panic!("PUT must not run when Buwiz was not ready")
                     }
@@ -7345,7 +7206,7 @@ mod tests {
         assert_eq!(
             crate::bir_xml::parse_bir_xml_with_codec_checked(
                 &decrypted_xml,
-                bir_rules::serialization::BodyCodec::Utf8PercentRfc3986Unreserved,
+                crate::bir_xml::BodyCodec::Utf8PercentRfc3986Unreserved,
             )
             .expect("the generated transport payload should contain checked UTF-8 BIR XML"),
             queued.to_bir_field_map()
@@ -8018,13 +7879,7 @@ mod tests {
             .unwrap();
             db.save_profile(profile).unwrap();
         }
-        db.persist_google_oauth_for_inbox(
-            "sample@example.com",
-            "access-fixture",
-            "refresh-fixture",
-            None,
-        )
-        .unwrap();
+        db.verify_mailbox_for_tests("sample@example.com");
         db.save_receipt_mail_message(
             receipt.id.unwrap(),
             123,
@@ -8342,9 +8197,8 @@ mod tests {
         assert!(stored.lifecycle.restored_send_hold);
     }
 
-    /// A build with nowhere to send (not a dry run, no mock, no `direct-bir`) leaves a queued return exactly as it
+    /// A build with nowhere to send (not a dry run, no mock) leaves a queued return exactly as it
     /// is: no job starts for it, no attempt is counted and it does not go back to Draft.
-    #[cfg(not(feature = "direct-bir"))]
     #[tokio::test(flavor = "current_thread")]
     async fn a_build_with_nowhere_to_send_leaves_the_queue_alone() {
         let _queue_turn = queue_transport_test_turn().await;
@@ -9492,6 +9346,19 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn a_refusal_before_the_claim_returns_the_return_to_draft_with_the_servers_sentence() {
+        for (path, state) in
+            buwiz_on_every_path(TestTransportOutcome::BuwizRefusedBeforeClaim).await
+        {
+            assert_eq!(state.status, FilingStatus::Draft, "{path}");
+            assert!(!state.claimed, "{path}");
+            assert_eq!(state.error.as_deref(), Some(BUWIZ_NEW_REFUSAL), "{path}");
+            assert!(state.sent.is_empty(), "{path}");
+            assert_eq!(state.sent_again, 0, "{path}");
+        }
+    }
+
     #[test]
     fn cron_poll_failure_error_text_never_reaches_the_log_raw() {
         let detail = email_poll_failure_for_log(
@@ -10483,7 +10350,7 @@ mod tests {
     }
 
     /// #504 W1: a return still waiting for the BIR's email gets its poll back when the inbox's way in changes (here
-    /// after the poll a Google grant this build cannot renew had archived); a return never sent gets none, the inbox is
+    /// after Verify); a return never sent gets none, the inbox is
     /// matched whatever its case, and a second call keeps one job per return.
     #[test]
     fn a_waiting_return_is_polled_again_when_the_inbox_changes() {
@@ -10525,46 +10392,6 @@ mod tests {
 
         reschedule_email_polls_for_inbox(&db, "filer@example.com");
         assert_eq!(polls(&db).len(), 1, "still one job per return");
-    }
-
-    /// #504 review: Reconnect brings back the poll a Google grant this build could not renew had archived.
-    #[test]
-    fn reconnect_brings_back_an_archived_poll() {
-        let db = Database::open_in_memory_for_tests()
-            .expect("the in-memory cron database should initialize");
-        let mut profile = crate::filing_queue::mandatory_lab_1601c_profile();
-        profile.email_tracking_enabled = true;
-        profile.imap_email = Some("filer@example.com".to_string());
-        let tin = profile.tin.full();
-        db.save_profile(profile).expect("the profile is saved");
-        sent_lab_1601c(&db, crate::filing_queue::mandatory_lab_1601c_draft());
-        reschedule_email_polls_for_inbox(&db, "filer@example.com");
-        let mut job = db
-            .list_jobs()
-            .expect("the jobs are listed")
-            .into_iter()
-            .find(is_email_poll_job)
-            .expect("the waiting return has a poll");
-        job.status = "Archived".to_string();
-        db.save_job(job).expect("the poll is archived");
-        let live = |db: &Database| {
-            db.list_jobs()
-                .expect("the jobs are listed")
-                .into_iter()
-                .filter(|job| is_email_poll_job(job) && job.status == "Queued")
-                .count()
-        };
-        assert_eq!(live(&db), 0);
-
-        persist_google_grant_and_resume_polls(
-            &db,
-            "filer@example.com",
-            "access-new",
-            "refresh-new",
-            Some(&tin),
-        )
-        .expect("the grant is saved");
-        assert_eq!(live(&db), 1, "the waiting return is polled again");
     }
 
     /// #508 review: the re-queue after a change of the inbox's way in follows the send-time window. A return sent 40
@@ -12185,7 +12012,7 @@ mod tests {
 
     /// One loop after another in one process, as one engine after another starts its worker: a loop's own stop
     /// ends it and nothing else, the next is not born stopped, and each puts its own wake channel in and takes it
-    /// out. `request_shutdown` (the `bir` command line's quit) stops the loop running then, not one started after it.
+    /// out. `request_shutdown` (the `buwiz-forms-host` command line's quit) stops the loop running then, not one started after it.
     /// In a child process of its own: the wake channel and the shutdown generation are the process's, and no other
     /// test may share them while this one reads them.
     #[test]

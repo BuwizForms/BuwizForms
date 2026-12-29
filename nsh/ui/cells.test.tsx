@@ -1,6 +1,7 @@
 // DigitCells (the sign-in's and the taxpayer pages' TIN and branch code): one cell per digit, drawn in groups with dashes between, the
 // last digit handed to the next box. At phone and desktop size.
 import { expect, open, test } from "nsh/test";
+import { emptyCells } from "./emptyCells";
 import type { App } from "nsh/test";
 
 const ENTRY = "./cells.fixture.tsx";
@@ -37,7 +38,7 @@ for (const size of SIZES) {
     await app.type("id:c-tin", "000-123-45x3");
     expect(readout(app, "Tin:")).toBe("Tin: 000123453");
     expect(app.value("id:c-code")).toBe("00001");
-    await app.clear("id:c-code");
+    await emptyCells(app, "id:c-code");
     expect(readout(app, "Code:")).toBe("Code: empty");
     await app.type("id:c-code", "12");
     expect(readout(app, "Code:")).toBe("Code: 12");
@@ -52,7 +53,7 @@ for (const size of SIZES) {
     expect(app.count("id:c-code >> label:Branch code, 5 digits")).toBe(0);
     await app.type("id:c-tin", "000123453");
     expect(app.value("id:c-tin")).toBe("000123453");
-    await app.clear("id:c-code");
+    await emptyCells(app, "id:c-code");
     await app.waitFor("text:Code: empty");
     await app.type("id:c-code", "00001");
     expect(app.value("id:c-code")).toBe("00001");

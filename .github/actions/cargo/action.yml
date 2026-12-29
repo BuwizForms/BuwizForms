@@ -45,12 +45,14 @@ runs:
     # A self-hosted runner is a machine other repositories' jobs share: the
     # fork goes into the runner's tool cache, first on this job's PATH, and
     # the machine's own `~/.cargo/bin/cargo` stays as it is.
+    # A Blacksmith machine reports itself as self-hosted too, but it is new for
+    # each job: it installs and caches as GitHub's machines do.
     - name: Install huacnlee/cargo
       if: runner.os != 'Windows'
       shell: bash
       env:
         VERSION: 0.102.0-9
-        SELF_HOSTED: ${{ runner.environment == 'self-hosted' }}
+        SELF_HOSTED: ${{ runner.environment == 'self-hosted' && !startsWith(runner.name, 'blacksmith-') }}
       run: |
         dir=""
         need=1
@@ -116,7 +118,7 @@ runs:
       shell: pwsh
       env:
         VERSION: 0.102.0-9
-        SELF_HOSTED: ${{ runner.environment == 'self-hosted' }}
+        SELF_HOSTED: ${{ runner.environment == 'self-hosted' && !startsWith(runner.name, 'blacksmith-') }}
       run: |
         $dir = $null
         $installed = $false
@@ -154,6 +156,15 @@ runs:
           exit 1
         }
         $dir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+    # Cargo passes a command longer than Windows allows in an argument file, but only when starting the compiler itself
+    # is what fails. rustup's `rustc` starts and then fails to start the compiler, so cargo gets the compiler's own path.
+    - name: Use the toolchain's compiler directly
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $rustc = rustup which rustc
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        "RUSTC=$rustc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
     # The dependency builds are rustc's: a new compiler starts a new cache.
     - name: Check cargo and name the cache
@@ -207,7 +218,7 @@ runs:
     # A self-hosted runner keeps its own: the fork's builds stay on the
     # machine between jobs, which the cache would only download again.
     - name: Cache dependencies
-      if: github.ref == 'refs/heads/main' && runner.environment == 'github-hosted' && inputs.save == 'true'
+      if: github.ref == 'refs/heads/main' && (runner.environment == 'github-hosted' || startsWith(runner.name, 'blacksmith-')) && inputs.save == 'true'
       uses: actions/cache@v4
       with:
         path: |
@@ -217,7 +228,7 @@ runs:
         key: ${{ steps.key.outputs.prefix }}${{ hashFiles(inputs.lockfiles) }}
         restore-keys: ${{ steps.key.outputs.prefix }}
     - name: Restore dependencies
-      if: runner.environment == 'github-hosted' && (github.ref != 'refs/heads/main' || inputs.save != 'true')
+      if: (runner.environment == 'github-hosted' || startsWith(runner.name, 'blacksmith-')) && (github.ref != 'refs/heads/main' || inputs.save != 'true')
       uses: actions/cache/restore@v4
       with:
         path: |

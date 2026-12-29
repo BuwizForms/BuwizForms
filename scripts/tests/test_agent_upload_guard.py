@@ -1,7 +1,7 @@
 """An agent build is never uploaded to App Store Connect by accident (scripts/agent_upload_guard.py).
 
 The guard reads the uploaded artifact itself: its Info.plist mark, its executable (the agent's marker string), on the
-Mac its signed entitlements (network.server without STORE_GMAIL=1), and its provenance. Only `just testflight-agent`
+Mac its signed entitlements (network.server), and its provenance. Only `just testflight-agent`
 lets an agent build up, through a recipe argument; ALLOW_AGENT_UPLOAD in the environment is ignored.
 """
 
@@ -46,8 +46,8 @@ def fake_ipa(folder: Path, info: dict, executable: bytes) -> Path:
 
 class VerdictTests(unittest.TestCase):
     def test_a_store_build_passes(self):
-        self.assertEqual(guard.verdict("mac", STORE, PLAIN, SANDBOX, "agent=0", {}, False), (True, []))
-        self.assertEqual(guard.verdict("ios", STORE, PLAIN, None, None, {}, False), (True, []))
+        self.assertEqual(guard.verdict("mac", STORE, PLAIN, SANDBOX, "agent=0", False), (True, []))
+        self.assertEqual(guard.verdict("ios", STORE, PLAIN, None, None, False), (True, []))
 
     def test_each_sign_alone_refuses_a_mac_upload(self):
         cases = {
@@ -59,20 +59,15 @@ class VerdictTests(unittest.TestCase):
         }
         for name, (info, exe, ent, prov) in cases.items():
             with self.subTest(sign=name):
-                ok, signs = guard.verdict("mac", info, exe, ent, prov, {}, False)
+                ok, signs = guard.verdict("mac", info, exe, ent, prov, False)
                 self.assertFalse(ok)
                 self.assertEqual(len(signs), 1, signs)
 
-    def test_network_server_with_gmail_on_is_a_gmail_build_not_an_agent_build(self):
-        # The positive control of the entitlement check: the same entitlement passes once STORE_GMAIL=1 explains it.
-        self.assertEqual(guard.verdict("mac", STORE, PLAIN, LISTENS, None, {"STORE_GMAIL": "1"}, False), (True, []))
-        self.assertFalse(guard.verdict("mac", STORE, PLAIN, LISTENS, None, {"STORE_GMAIL": "true"}, False)[0])
-
     def test_allow_agent_lets_a_mac_agent_build_up_but_never_an_ios_one(self):
-        ok, signs = guard.verdict("mac", AGENT, WITH_DRIVER, LISTENS, "agent=1", {}, True)
+        ok, signs = guard.verdict("mac", AGENT, WITH_DRIVER, LISTENS, "agent=1", True)
         self.assertTrue(ok)
         self.assertEqual(len(signs), 4)
-        self.assertFalse(guard.verdict("ios", AGENT, WITH_DRIVER, None, None, {}, True)[0])
+        self.assertFalse(guard.verdict("ios", AGENT, WITH_DRIVER, None, None, True)[0])
 
 
 class CommandLineTests(unittest.TestCase):
@@ -145,8 +140,15 @@ class RecipeTests(unittest.TestCase):
         self.assertIn("unset CARGO", build)
         self.assertLess(build.index("unset CARGO"), build.index("nsh package"))
         self.assertLess(build.index('agent_upload_guard.py check ios "$APP"'), build.rindex("codesign --force"))
-        upload = recipe("ios-appstore-upload")
+        upload = recipe("_ios-publish")
         self.assertLess(upload.index('agent_upload_guard.py check ios "$IPA"'), upload.index("publish ios"))
+
+    def test_the_ios_upload_stops_after_testflight_and_the_store_page_has_its_own_recipe(self):
+        self.assertIn('ios-appstore-upload: (_ios-publish "--testflight-only")', recipe("ios-appstore-upload"))
+        self.assertIn('ios-appstore-version: (_ios-publish "")', recipe("ios-appstore-version"))
+        body = recipe("_ios-publish")
+        self.assertIn('publish ios "$IPA" {{only}} --app-id', body)
+        self.assertNotIn("--submit", body)
 
 
 if __name__ == "__main__":

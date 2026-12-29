@@ -248,13 +248,8 @@ impl Form1600WpDraft {
     pub fn new_from_profile(profile: &TaxpayerProfile, year: u16, month: u8) -> Self {
         let month = month.clamp(1, 12);
         // The official page fills Item 1's day with today's date
-        // (`year.getDate()`); keep it inside the chosen month. Print-oracle
-        // captures pin one fixed day instead: their committed hashes otherwise
-        // change every midnight even when the print path itself is unchanged.
-        #[cfg(not(feature = "print-oracle"))]
+        // (`year.getDate()`); keep it inside the chosen month.
         let today = chrono::Datelike::day(&chrono::Local::now().date_naive()) as u8;
-        #[cfg(feature = "print-oracle")]
-        let today = 15;
         let mut draft = Self {
             penalty: crate::forms::penalty_items::PenaltyState::for_profile(profile),
             id: None,
@@ -674,8 +669,6 @@ impl FormValidator for Form1600WpDraft {
                 "agent_name",
                 "Please enter a valid Withholding Agent's Name on Item 8.",
             );
-        } else if name.chars().count() > 50 {
-            err("agent_name", "Item 8 holds at most 50 characters.");
         }
         let address = self.registered_address.trim();
         if address.is_empty() {
@@ -683,8 +676,6 @@ impl FormValidator for Form1600WpDraft {
                 "registered_address",
                 "Please enter Taxpayer's Registered Address on Item 9.",
             );
-        } else if address.chars().count() > 150 {
-            err("registered_address", "Item 9 holds at most 150 characters.");
         }
         let zip = self.zip_code.trim();
         if zip.is_empty() {

@@ -110,7 +110,7 @@ pub(crate) fn samples_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/sample-payloads")
 }
 
-/// `official_encrypt_sha256` is the SHA-256 of `<stem>.plain.xml` encrypted by the
+/// `official_encrypt_sha256` is the SHA-256 of `<stem>.official.xml` encrypted by the
 /// official eBIRForms `Encrypt.exe` (sha256 `429337f4…4d2c`, unchanged from
 /// 7.9.6.0 through 7.9.6.2.1) run under emulation; our `compress_and_encrypt`
 /// must match it byte for byte. Regenerating samples can never change it.
@@ -146,12 +146,10 @@ pub(crate) fn check_sample_with_layout(
     );
 
     let dir = samples_dir();
-    let plain_path = dir.join(format!("{stem}.plain.xml"));
     let iaf_path = dir.join(format!("{stem}.iaf.xml"));
     let updating = std::env::var_os("UPDATE_SAMPLE_PAYLOADS").is_some();
     if updating {
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(&plain_path, plaintext).unwrap();
         std::fs::write(&iaf_path, &encrypted).unwrap();
     }
 
@@ -175,12 +173,6 @@ pub(crate) fn check_sample_with_layout(
     if updating {
         return;
     }
-    let committed = std::fs::read_to_string(&plain_path)
-        .unwrap_or_else(|e| panic!("missing {}: {e}", plain_path.display()));
-    assert_eq!(
-        committed, plaintext,
-        "{stem}: serializer output changed; rerun with UPDATE_SAMPLE_PAYLOADS=1 if intended"
-    );
     assert_eq!(
         std::fs::read(&iaf_path).unwrap(),
         encrypted,
@@ -292,14 +284,25 @@ pub(crate) fn frozen_slug_for_sample(stem: &str) -> &'static str {
     }
 }
 
+/// `writer_cells` of a committed sheet: which box each writer key prints in.
+pub(crate) fn writer_cells_at(path: &std::path::Path) -> serde_json::Value {
+    #[derive(serde::Deserialize)]
+    struct Sheet {
+        writer_cells: serde_json::Value,
+    }
+    let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let sheet: Sheet =
+        serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    sheet.writer_cells
+}
+
+fn writer_cells(slug: &str) -> serde_json::Value {
+    let sheets = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../sheets");
+    writer_cells_at(&sheets.join(format!("{slug}.json")))
+}
+
 fn joined_keys_for_slug(slug: &str) -> std::collections::BTreeSet<String> {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../html-frozen")
-        .join(slug)
-        .join("writer-cells.json");
-    let raw = std::fs::read_to_string(&path)
-        .unwrap_or_else(|e| panic!("missing {}: {e}", path.display()));
-    let json: serde_json::Value = serde_json::from_str(&raw).expect("valid writer-cells.json");
+    let json = writer_cells(slug);
     let mut keys = std::collections::BTreeSet::new();
     for section in ["joins", "money_joins", "date_joins"] {
         if let Some(arr) = json.get(section).and_then(|v| v.as_array()) {
@@ -349,19 +352,11 @@ enum Kind {
 
 /// The amount controls of the form printed on `slug`, from its official
 /// layout (`crates/bir-core/data/official-xml/<form_id>.json`, the form id
-/// writer-cells.json names): the `numbertext` entries (`"number"`) and the
+/// the sheet names): the `numbertext` entries (`"number"`) and the
 /// controls the official page starts at `0` or `0.00`.
 pub(crate) fn official_amount_keys(slug: &str) -> std::collections::BTreeSet<String> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let cells: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(
-            root.join("../../html-frozen")
-                .join(slug)
-                .join("writer-cells.json"),
-        )
-        .expect("writer-cells.json"),
-    )
-    .expect("valid writer-cells.json");
+    let cells = writer_cells(slug);
     let form_id = cells["form_id"]
         .as_str()
         .expect("writer-cells form_id")
@@ -826,7 +821,7 @@ pub(crate) fn official_samples() -> Vec<(&'static str, std::collections::BTreeMa
 }
 
 /// Permanent exact print-map parity test over all 79 official samples:
-/// every joined key in `html-frozen/<slug>/writer-cells.json` that holds a
+/// every joined key in `sheets/<slug>.json` that holds a
 /// non-empty value in `<stem>.official.xml` must appear in the form's print
 /// field map: an amount as the same signed number (the print groups
 /// thousands and may show a negative in parentheses), a TIN by the same

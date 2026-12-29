@@ -71,9 +71,9 @@ test("desktop: a choice clear that removes typed values still asks; Continue rem
   await app.waitFor("id:toast-action", { timeout: 10_000 });
   expect(app.texts()).toContain("Removed the row.");
   expect(app.texts().some((t) => t.startsWith("WI010"))).toBe(false);
-  // The cleared row goes blank like the rows after it, so no row is certainly its own:
-  // the row editor closes rather than show another row.
-  await app.waitFor("id:fp-table-frm1601EQ:txtAtcCd1-drawer", { state: "gone", timeout: 10_000 });
+  // The row editor stays open on the blank row, over the toast: Done closes it, and Undo takes the press.
+  await app.press("id:fp-table-frm1601EQ:txtAtcCd1-done");
+  await app.waitFor("id:fp-table-frm1601EQ:txtAtcCd1-done", { state: "gone", timeout: 10_000 });
 
   await app.press("id:toast-action");
   await app.waitFor("id:toast-action", { state: "gone" });
@@ -120,7 +120,7 @@ test("phone: Delete row removes the row, the later row moves up, and the frame's
   expect(app.texts().some((t) => t.startsWith("WI010 —"))).toBe(true);
   expect(app.value("id:fp-frm1601EQ:txtTaxBase1")).toBe("250.50");
   await app.press("id:fp-table-frm1601EQ:txtAtcCd1-done");
-  await app.waitFor("id:fp-table-frm1601EQ:txtAtcCd1-drawer", { state: "gone" });
+  await app.waitFor("id:fp-table-frm1601EQ:txtAtcCd1-done", { state: "gone" });
   await app.press(second);
   await app.waitFor("id:fp-table-frm1601EQ:txtAtcCd1-done", { timeout: 10_000 });
   expect(app.texts().some((t) => t.startsWith("WI011 —"))).toBe(true);

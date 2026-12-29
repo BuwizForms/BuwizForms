@@ -1,4 +1,4 @@
-//! End-to-end `bir serve --detach` / `logs` / `status` / `shutdown`.
+//! End-to-end `buwiz-forms-host serve --detach` / `logs` / `status` / `shutdown`.
 //!
 //! Isolated temp DB + log + pid. Never opens the live app-group / `~/.taxman-ebir`
 //! database.
@@ -35,11 +35,11 @@ impl Harness {
     fn at_addr(addr: String) -> Self {
         let dir = tempfile::tempdir().expect("temp dir");
         let db = dir.path().join("bir_data.db");
-        let log = dir.path().join("logs/bir-headless.log");
-        let pid = dir.path().join("bir-headless.pid");
+        let log = dir.path().join("logs/buwiz-forms-host.log");
+        let pid = dir.path().join("buwiz-forms-host.pid");
         let runtime = dir.path().join("gpui-agent-runtime");
         Self {
-            bin: PathBuf::from(env!("CARGO_BIN_EXE_bir")),
+            bin: PathBuf::from(env!("CARGO_BIN_EXE_buwiz-forms-host")),
             _dir: dir,
             addr: Mutex::new(addr),
             token: "detach-e2e-secret",
@@ -300,7 +300,7 @@ fn wait_log_contains(path: &Path, needle: &str, budget: Duration) -> String {
 }
 
 /// L1: the real detached child installs logging before it serves, so a panic carrying a TIN reaches
-/// bir-headless.log only masked. Pre-fix the raw default hook printed the payload straight into the log.
+/// buwiz-forms-host.log only masked. Pre-fix the raw default hook printed the payload straight into the log.
 #[test]
 fn a_panic_in_the_detached_daemon_is_masked_in_its_log() {
     let harness = Harness::new();
@@ -349,7 +349,7 @@ fn logs_without_file_is_a_clear_error() {
     let output = harness.run(&["logs"]);
     assert!(!output.status.success(), "missing log must fail");
     let err = String::from_utf8_lossy(&output.stderr);
-    assert!(err.contains("no bir-headless log"), "{err}");
+    assert!(err.contains("no buwiz-forms-host log"), "{err}");
     assert!(err.contains("serve --detach"), "{err}");
 }
 

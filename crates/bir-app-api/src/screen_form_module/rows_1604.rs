@@ -338,7 +338,7 @@ pub(super) fn check_notice(
 /// (maintainer decision D6, 2026-10-18; wording only, as PR 8 does for its
 /// forms in `rows_annual_corporate::printed_item_numbers`).
 /// `(form, field, official words, printed words)`. The printed numbers are
-/// the frozen sheets' captions (html-frozen/<slug>/writer-cells.json):
+/// the frozen sheets' captions (sheets/<slug>.json):
 /// - 1604F: the withholding agent's name is item 6 ("6 Withholding Agent's
 ///   Name"), the registered address item 7, its ZIP Code 7A ("7 Registered
 ///   Address (second line, ...) and 7A ZIP Code") and the contact number
@@ -359,14 +359,18 @@ const PRINTED_ITEM_NUMBERS: [(&str, &str, &str, &str); 5] = [
 pub(super) fn printed_item_numbers(kind: AgentFormKind, errors: &mut [(String, String)]) {
     let code = kind.form_code();
     for (field, message) in errors.iter_mut() {
+        let (sentence, reason) = bir_core::validation::sentence_and_reason(message);
         if let Some((_, _, official, printed)) =
             PRINTED_ITEM_NUMBERS
                 .iter()
                 .find(|(form, name, official, _)| {
-                    *form == code && field == name && message.ends_with(official)
+                    *form == code && field == name && sentence.ends_with(official)
                 })
         {
-            *message = format!("{}{printed}", &message[..message.len() - official.len()]);
+            *message = format!(
+                "{}{printed}{reason}",
+                &sentence[..sentence.len() - official.len()]
+            );
         }
     }
 }

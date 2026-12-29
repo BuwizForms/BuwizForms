@@ -309,10 +309,7 @@ impl Form1603QDraft {
 
     /// Page 2 header name: `loadBGData` keeps the part before the first comma.
     fn page2_name(&self) -> String {
-        self.taxpayer_name
-            .split(',')
-            .next()
-            .unwrap_or("")
+        super::profile_lines::later_page_name(&self.taxpayer_name)
             .trim()
             .to_uppercase()
     }
@@ -392,9 +389,10 @@ impl Form1603QDraft {
         put(&p("txtBranchCode"), branch.clone());
         put(&p("rdoCode"), self.rdo_code.trim().to_string());
         put(&p("txtTaxpayerName"), text(&self.taxpayer_name));
-        // Address lines 1 and 2 are written back to back into one value.
-        put(&p("txtAddress"), text(&self.registered_address));
-        put(&p("txtAddress2"), String::new());
+        let [address, address_2] =
+            super::profile_lines::address_boxes("1603Q", &text(&self.registered_address));
+        put(&p("txtAddress"), address);
+        put(&p("txtAddress2"), address_2);
         put(&p("txtZipCode"), self.zip_code.trim().to_string());
         put(&p("txtTelNum"), self.contact_number.trim().to_string());
         put(
@@ -528,7 +526,7 @@ impl Form1603QDraft {
             err("rdo_code", "Please enter a valid RDO Code on Item 7.");
         }
         let name = self.taxpayer_name.trim();
-        if name.is_empty() || name.chars().count() > 50 {
+        if name.is_empty() {
             err(
                 "taxpayer_name",
                 "Please enter a valid Taxpayer Name on Item 8.",
@@ -543,7 +541,7 @@ impl Form1603QDraft {
             );
         }
         let address = self.registered_address.trim();
-        if address.is_empty() || address.chars().count() > 150 {
+        if address.is_empty() {
             err(
                 "registered_address",
                 "Please enter Taxpayer's Registered Address on Item 9.",

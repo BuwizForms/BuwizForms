@@ -30,7 +30,7 @@
 //!     starts within its boxes, the run kept at its end, or cuts a word
 //!     longer than the line at its last box; the lines put end to end are
 //!     what was typed. The print (rules page question 4, decided
-//!     2026-10-17, in bir-print's fill): within the boxes the lines fill
+//!     2026-10-17, in bir-sheet's fill): within the boxes the lines fill
 //!     them; past them the whole text prints as plain type across the
 //!     lines, shrunk until it fits. The print maps are not changed.
 
@@ -429,14 +429,6 @@ fn one_list(def: &AgentFormDef, pool: &Pool) -> bool {
     lists.is_some_and(|lists| lists.windows(2).all(|pair| pair[0] == pair[1]))
 }
 
-/// The official lengths of 1601C's two address fields (form_1601c.rs
-/// validate: "Address exceeds the official 100-character field", "Address
-/// (line 2) exceeds the official 50-character field").
-pub(super) const TWO_FIELD_MAX: [usize; 2] = [100, 50];
-
-/// What the page refuses past what the two fields can file.
-pub(super) const TWO_FIELD_TOO_LONG: &str = "This address is longer than the two official address fields take (100 characters on line 1, 50 on line 2); shorten it.";
-
 /// Each pool's address, by its first line (what the page shows).
 pub(super) fn pool_texts(kind: AgentFormKind, draft: &Value) -> Value {
     Value::Object(
@@ -527,9 +519,6 @@ pub(super) fn write_pool(
         }
         Ok(())
     };
-    if two_fields(def, pool) && text.chars().count() > TWO_FIELD_MAX.iter().sum() {
-        return Err(TWO_FIELD_TOO_LONG.to_string());
-    }
     let Some(head) = pool.write.first() else {
         return Ok(());
     };
@@ -559,7 +548,7 @@ mod tests {
     /// The metadata the page consumed before this migration: the committed
     /// `forms/print-cells.json` copy plus the four Rust-side 2550M TIN joins
     /// that `bir-print` merged at runtime. This test oracle is deliberately
-    /// static: it does not read `html-frozen` or `bir-print`.
+    /// static: it reads neither the sheets nor `bir-print`.
     fn legacy_print_cells() -> Value {
         let mut cells: Value =
             serde_json::from_str(include_str!("../../../../forms/print-cells.json"))
@@ -582,7 +571,7 @@ mod tests {
 
     /// The migration is exact: for every form, the serialized committed-sheet
     /// metadata is byte-for-byte the serialized metadata the page consumed
-    /// from `forms/print-cells.json` plus bir-print's runtime joins.
+    /// from `forms/print-cells.json` plus the sheets' own joins.
     #[test]
     fn committed_sheet_cells_match_the_legacy_metadata_for_every_form() {
         let legacy = legacy_print_cells();

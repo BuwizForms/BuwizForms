@@ -574,7 +574,7 @@ impl FormValidator for Form2553Draft {
             );
         }
         let name = self.taxpayer_name.trim();
-        if name.is_empty() || name.chars().count() > 70 {
+        if name.is_empty() {
             err(
                 "taxpayer_name",
                 "Please enter a valid Taxpayer Name on Item 9.",
@@ -588,7 +588,7 @@ impl FormValidator for Form2553Draft {
             );
         }
         let address = self.registered_address.trim();
-        if address.is_empty() || address.chars().count() > 70 {
+        if address.is_empty() {
             err(
                 "registered_address",
                 "Please enter Taxpayer's Registered Address on Item 11.",

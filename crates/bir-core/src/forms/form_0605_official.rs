@@ -677,7 +677,7 @@ impl Form0605Draft {
             );
         }
         let name = self.taxpayer_name.trim();
-        if name.is_empty() || name.chars().count() > 75 {
+        if name.is_empty() {
             err(
                 "taxpayer_name",
                 "Please enter a valid Taxpayer Name on Item 13.",

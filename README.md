@@ -4,9 +4,9 @@
 
 # Buwiz Forms
 
-[![CI](https://github.com/eBIRForms/eBIRForms/actions/workflows/ci.yml/badge.svg)](https://github.com/eBIRForms/eBIRForms/actions/workflows/ci.yml)
-[![Release](https://github.com/eBIRForms/eBIRForms/actions/workflows/release.yml/badge.svg)](https://github.com/eBIRForms/eBIRForms/actions/workflows/release.yml)
-[![Release (macOS)](https://github.com/eBIRForms/eBIRForms/actions/workflows/release-macos.yml/badge.svg)](https://github.com/eBIRForms/eBIRForms/actions/workflows/release-macos.yml)
+[![CI](https://github.com/BuwizForms/BuwizForms/actions/workflows/ci.yml/badge.svg)](https://github.com/BuwizForms/BuwizForms/actions/workflows/ci.yml)
+[![Release](https://github.com/BuwizForms/BuwizForms/actions/workflows/release.yml/badge.svg)](https://github.com/BuwizForms/BuwizForms/actions/workflows/release.yml)
+[![Release (macOS)](https://github.com/BuwizForms/BuwizForms/actions/workflows/release-macos.yml/badge.svg)](https://github.com/BuwizForms/BuwizForms/actions/workflows/release-macos.yml)
 
 ![App version](assets/badges/version.svg)
 ![eBIRForms package version](assets/badges/ebirforms.svg)
@@ -55,7 +55,7 @@ runtime requirements, key storage, close and quit behaviour, and known limits.
 
 ## Install
 
-Download from the [Releases](https://github.com/eBIRForms/eBIRForms/releases)
+Download from the [Releases](https://github.com/BuwizForms/BuwizForms/releases)
 page:
 
 - **macOS:** open the `.dmg` and drag `Buwiz Forms.app` to Applications.
@@ -78,32 +78,32 @@ Packaging is described on the platform pages: `just _package-mac` (and
 `packaging/linux/build-packages.sh` on Linux, and on Windows
 `scripts/package_nsh_windows.ps1` (the release workflows build these on every tag).
 
-## Headless command line (`bir`)
+## Headless command line (`buwiz-forms-host`)
 
-The headless agent binary is `bir`, built from `crates/bir-cli` in the root
+The headless agent binary is `buwiz-forms-host`, built from `crates/bir-cli` in the root
 workspace. From a checkout:
 
 ```bash
 cargo install --path crates/bir-cli --locked
 ```
 
-The headless release workflow (`bir-v*` tags) archives the same executable.
+The headless release workflow (`buwiz-forms-host-v*` tags) archives the same executable.
 
 `cargo install` makes a release build, and a release build starts automation
 only with `GPUI_AGENT_ALLOW_RELEASE=1`:
 
 ```bash
-GPUI_AGENT=1 GPUI_AGENT_ALLOW_RELEASE=1 GPUI_AGENT_TOKEN=<token> bir serve --detach
-bir status
-bir shutdown
+GPUI_AGENT=1 GPUI_AGENT_ALLOW_RELEASE=1 GPUI_AGENT_TOKEN=<token> buwiz-forms-host serve --detach
+buwiz-forms-host status
+buwiz-forms-host shutdown
 ```
 
 Environment and the full command list are in
 [docs/agent.md](docs/agent.md).
 
-This `bir` is a command line tool, not the desktop app. The desktop app comes
+This `buwiz-forms-host` is a command line tool, not the desktop app. The desktop app comes
 from the dmg, deb or exe on the Releases page. Publish flow and tags are in
-[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#publishing-the-bir-cli).
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#publishing-the-buwiz-forms-host-cli).
 
 ## Using the app
 
@@ -138,8 +138,7 @@ automatically. An unclaimed one goes back to Draft once, to be checked and
 queued again; a claimed one stays Queued because its outcome is unknown. To
 simulate a submission, start the app with `BIR_SFTP_DRY_RUN=1`; nothing is
 sent. Debug builds are dry by default, and never send through Buwiz's
-production server. The code that files with the BIR itself is compiled only
-with bir-core's `direct-bir` cargo feature, which no build that ships enables.
+production server. The app holds no code that files with the BIR itself.
 
 **Revert to Draft as an amendment.** Queued, Submitted and Confirmed returns
 can be reverted to Draft. Paid returns cannot. Reverting a Submitted or
@@ -169,6 +168,8 @@ forward.
 - [docs/FORMS.md](docs/FORMS.md): the 43 forms, queue support, parity proof
   and printed sheets.
 - [docs/FEATURES.md](docs/FEATURES.md): the feature matrix for all three platforms.
+- [docs/legacy-ebirforms-migration.md](docs/legacy-ebirforms-migration.md): bring taxpayers and filed
+  returns over from the BIR eBIRForms program.
 - Platform pages: [macOS](docs/platforms/macos.md),
   [Windows](docs/platforms/windows.md), [Linux](docs/platforms/linux.md).
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): commands, gpui-agent, versioning,

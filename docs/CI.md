@@ -30,28 +30,37 @@ words.
 | Nightly, 18:00 UTC, on `main` | everything | everything, the Linux release packages included | all three |
 
 The release workflows no longer run on pull requests. A `v*` tag still builds, signs and publishes as before.
-`release-macos.yml` runs only for a tag or a manual run, and a manual run never publishes. `release-linux.yml` runs when `release.yml` calls it for a tag, when someone runs it by
+`release-macos.yml` runs only for a tag or a manual run. A manual run signs, notarizes and checks the app, but
+publishes nothing and keeps no file on the run. `release-linux.yml` runs when `release.yml` calls it for a tag, when someone runs it by
 hand, or when `nsh.yml` calls it (nightly, or a manual run whose suites include `build` on Linux). The `nsh.yml` call
 passes an empty tag (version `<app>-pr`) and no secrets. That workflow only builds, smoke-tests and keeps workflow
 artifacts; publishing is `release.yml`'s job.
 
+Every job of `ci.yml` and `nsh.yml` runs on a [Blacksmith](https://docs.blacksmith.sh/blacksmith-runners/overview.md)
+machine, new for each job:
+
+| System | Machine |
+| --- | --- |
+| Linux | `blacksmith-4vcpu-ubuntu-2204` (workspace, scripts, planner), `blacksmith-4vcpu-ubuntu-2404` (the NSH app) |
+| Windows | `blacksmith-4vcpu-windows-2025` |
+| macOS | `blacksmith-6vcpu-macos-15` |
+
+The names of the checks stay `workspace tests (macos-15)` and so on: `CHECK_OS` in `scripts/ci_plan.py` holds the name
+(`os`) and the machine (`runner`) of each system. The workflows that build, sign or publish (`release*.yml`,
+`buwiz-forms-host.yml`) and the three print workflows run on GitHub's machines, also when `ci.yml` or `nsh.yml` calls
+them (the Windows installer, the Linux release packages).
+
 The quick checks are:
 
 - `quick checks (ubuntu-22.04)`: the Python script tests, `just --summary`, `cargo fmt --all -- --check`,
-  `cargo clippy --locked --workspace -- -D warnings`, clippy of bir-core with `direct-bir`, the check that nothing
-  shipped enables `direct-bir`, the frozen HTML inventory and TIN stamps, and the production-boundary check
-  (`bir-rules-codegen -- status --boundaries-only`).
-- `NSH app type check (Linux)`: `just nsh-check -v`, which checks the app's crate and then its TSX types, plus the
-  check that the app does not enable `direct-bir`.
+  and `cargo clippy --locked --workspace -- -D warnings`.
+- `NSH app type check (Linux)`: `just nsh-check -v`, which checks the app's crate and then its TSX types.
 - `NSH app agent compile check (Linux)`: on a pull request that moves `nsh/Cargo.toml`, `nsh/Cargo.lock` or an
   agent-only app file, compiles the app and Linux plug with `--features agent --no-run`; skipped otherwise.
   It compiles the Linux arm only; the other platforms stay covered by the complete suite.
-- `legacy-guard`; for a docs-only change the same two scans run inside `changes`, so the separate job plans nothing.
-  A file moved from code into `docs/` is not a docs-only change: the plan reads both its old and its new path.
+- A file moved from code into `docs/` is not a docs-only change: the plan reads both its old and its new path.
   The files that instruct agents (`AGENTS.md`, `CLAUDE.md`, `nsh/AGENTS.md`) are documentation to the planner and
-  no test reads them: what guards them is review, never CI and never an automatic merge. A change under `crew/`
-  is planned as app code and runs the quick checks.
-- The validation-rules audits on Linux, only when their paths change (see the table below).
+  no test reads them: what guards them is review, never CI and never an automatic merge.
 - `changes` decides all of this. `ci-ok` sums it up.
 
 Script changes also have Windows proof before merge: a pull request touching `scripts/`, `.githooks/`, `.github/workflows/` or the `justfile`
@@ -61,10 +70,13 @@ does not stop the other from starting, the job stays red if either failed, and `
 in the two captured logs.
 
 A pull request whose files are all plain docs costs two small Linux jobs (`changes`, then `ci-ok`) and one dependency wait.
-The legacy scans read Markdown and docs paths too, so `changes` runs them before `ci-ok`; `nsh.yml` starts no job.
+`nsh.yml` starts no job.
 
 Every Linux `apt-get update` goes through `scripts/ci/apt_update.sh`: it sets aside the third-party source lists
-the runner image ships and we do not use, then retries Ubuntu's own sources, so their outage cannot fail the job.
+the runner image ships and we do not use, then retries Ubuntu's own sources, so their outage cannot fail the job. A
+list that names a mirror file, as on Blacksmith's machines, is kept when the file holds an Ubuntu host; the script first
+drops every other address from the file, so apt only asks Ubuntu's hosts. It prints the image's mirror files and what
+it dropped in the job's log.
 
 `ci-ok` is the one required status. It fails if any job it asked for did not pass, and it is the check a reader
 looks at for the quick gate. A cancelled quick run (a newer push replaced it, or the pull request closed) reports no
@@ -74,7 +86,7 @@ checks are part of it, and `tests-ok` in both workflows for the suite proof. A r
 `tests-ok`; it is red when a planned suite job failed or was cancelled.
 
 No GitHub macOS job starts by itself. macOS runs only for `ci:suite-macos`, `ci:suite-all`, `test/macos/**`,
-`test/all/**`, a manual run that names macOS, and the nightly run. Proof for the Mac normally comes from the Devin Macs.
+`test/all/**`, a manual run that names macOS, and the nightly run. Proof for the Mac normally comes from a Mac outside GitHub.
 
 ## Drafts and closed pull requests
 
@@ -186,9 +198,9 @@ verify.
 Both workflows take the same inputs (Actions tab, Run workflow, or `gh`):
 
 ```sh
-gh workflow run nsh.yml --repo eBIRForms/eBIRForms --ref feat/x \
+gh workflow run nsh.yml --repo BuwizForms/BuwizForms --ref feat/x \
   -f systems=macos -f suites=screens -f screens='screens/form/**' -f shard=all
-gh workflow run ci.yml --repo eBIRForms/eBIRForms --ref feat/x -f systems=all -f suites=validation
+gh workflow run ci.yml --repo BuwizForms/BuwizForms --ref feat/x -f systems=all -f suites=rust
 ```
 
 - `systems`: `all`, or a comma list of `linux`, `windows`, `macos`. On a branch the default is
@@ -202,7 +214,6 @@ gh workflow run ci.yml --repo eBIRForms/eBIRForms --ref feat/x -f systems=all -f
     real-window test. With Linux chosen, it also builds the Linux release packages (`release-linux.yml`, x64 and
     arm64), which never run on a pull request.
   - `installer`: the unsigned Windows Setup build and audit.
-  - `validation`: the validation-rules corpus audits.
 - `screens`: limits which screen-test files run. A glob such as `screens/form/**` (`*` also crosses folders), or a
   file or folder path such as `screens/form`. The filter is applied first, then the sharding.
 - `shard`: `all`, or `0` to `3` to run one shard of four. `scripts/nsh_screen_shards.py` assigns files by the
@@ -217,14 +228,13 @@ A pull request is ready to merge when both of these hold:
 
 1. The quick checks are green on GitHub (`ci-ok`).
 2. The test suites passed at that exact commit, either from a `ci:suite*` label run (`tests-ok` green in both
-   workflows), from a `test/...` push (its runs show on the pull request), or from a Devin machine at the pull
+   workflows), from a `test/...` push (its runs show on the pull request), or from a test machine at the pull
    request's head. Or the pull request is in a green batch, merged as the batch
    says (next section).
 
-Whoever GitHub lets merge does: the maintainers, or a crew conductor its maintainer has told to merge, running with
-that person's GitHub rights, once the pull request is ready as `crew/RULES.md` defines it (these two checks plus a
-reviewer's MERGE at that head). GitHub's permissions and branch protection are the gate; nobody merges with a red or
-unread check.
+Whoever GitHub lets merge does: the maintainers, or a session one of them has told to merge, running with
+that person's GitHub rights, once the pull request is ready (these two checks plus a reviewer's MERGE at that
+head). GitHub's permissions and branch protection are the gate; nobody merges with a red or unread check.
 
 ## Proving several pull requests together
 
@@ -234,7 +244,7 @@ complete run, on exactly the tree `main` will have once they are all merged, and
 
 ### What a pull request needs before a batch
 
-- Its `ci-ok` check is green at its exact head. `--allow-unchecked <pr>` skips this gate only when the conductor
+- Its `ci-ok` check is green at its exact head. `--allow-unchecked <pr>` skips this gate only when whoever merges
   means it.
 - For every pull request, ci.yml's tests-ok must be green at that exact head, from a pull_request suite run
   or a test-lane push. The proof is judged per needed system: the newest run covering that system across both proof
@@ -246,7 +256,7 @@ complete run, on exactly the tree `main` will have once they are all merged, and
   partial proof and does not count. When either part is missing or red, the refusal prints `just ci-suite <n>`.
   `just ci-test-pr <n> [system]` remains the branch-push form: it reads the pull request's head from GitHub, fetches
   exactly that object, pushes it to `test/<system>/pr-<n>` and prints the Actions page. `--allow-unsuited <pr>` is
-  the single override for this suite gate, only when the conductor means it, and its use is written in the batch's
+  the single override for this suite gate, only when whoever merges means it, and its use is written in the batch's
   record.
 
 Use it for a queue of pull requests that are each reviewed and ready: not drafts, based on `main`, with both gates
@@ -268,7 +278,7 @@ just ci-batch-verify test/linux-windows/batch-412-415-418   # after the merges
   written outside the repository. On a conflict it stops, names the pull request and the files, and pushes nothing.
   Otherwise it pushes the result to `test/<system>/batch-<pr>-<pr>...`, which starts the suites like any `test/**`
   push (to `$CI_TEST_REMOTE` or `origin`, as `just ci-test` does). The system is `linux-windows` unless given first
-  (`linux`, `windows`, `macos`, `all`); macOS proof normally comes from the Devin Macs. One batch on Linux and Windows
+  (`linux`, `windows`, `macos`, `all`); macOS proof normally comes from a Mac outside GitHub. One batch on Linux and Windows
   takes about as many runners as one `just ci-test`, against the account's 20 jobs at a time (5 macOS).
 - The branch tip is an empty commit on top of the squashes whose message is the record: `Batch-Main` (main's full
   sha), one `Batch-PR: <number> <full head sha>` per pull request in merge order, `Batch-Tree` (the final tree hash)
@@ -280,8 +290,8 @@ just ci-batch-verify test/linux-windows/batch-412-415-418   # after the merges
   `just ci-batch` commands that run each half of the list, side by side on their own branches. Repeat on the red half.
 - `just ci-batch-merge <branch>` refuses unless the batch is green. It reads `main`'s sha and each pull request again
   from GitHub, refuses if any of them moved (or is no longer open, ready and based on `main`), and then prints the
-  `gh pr merge <n> --repo eBIRForms/eBIRForms --squash --match-head-commit <recorded sha>` commands in order. It runs
-  none of them: whoever merges (the maintainer, or the crew's conductor) runs them in that order.
+  `gh pr merge <n> --repo BuwizForms/BuwizForms --squash --match-head-commit <recorded sha>` commands in order. It runs
+  none of them: whoever merges (a maintainer, or a session one of them told to) runs them in that order.
 - `just ci-batch-verify <branch>`, after the merges, compares `main`'s tree hash with the batch's `Batch-Tree`: equal
   or not equal. Not equal means the batch's proof does not cover `main`; prove `main` itself (`just ci-main`).
 
@@ -298,35 +308,28 @@ If any of these fails, the batch proves nothing about `main`: run the batch agai
 
 A path class only lists files that no crate, build script or test reads. Anything not listed is app code and runs
 everything in its lane. For example `assets/linux/` (the desktop-entry test reads it), Markdown under `rules/` or
-`scripts/`, crate `README.md` files and `evidence/` are all app code, because tests or code generation read them. So does an unknown or empty change range, except that the validation-rules audits never
-start on a pull request just because the range is unknown. A `test/**` push compares against `main`, so it tests
+`scripts/`, and crate `README.md` files are all app code, because tests or checks read them. So does an unknown or empty change range. A `test/**` push compares against `main`, so it tests
 the pull request's whole change. A `ci:suite*` label event compares the same range and uses the same choosing code.
 
 Most of `docs/` is read by people only. The exceptions are inputs to Python scripts or their tests:
-`docs/platforms/devin-blueprint.yml`, `docs/CI.md`, `docs/platforms/devin-environment.md`, `docs/proof/E2E.md`,
-`docs/stores/apple/privacy-answers.md`, and the local findings files under `docs/form-findings/` (`scripts/check_fix_order_goal.py` reads them).
+`docs/CI.md`, `docs/platforms/machine-setup.md`, `docs/proof/E2E.md`,
+and `docs/stores/apple/privacy-answers.md`.
 `scripts/ci_plan.py` holds the one list;
 `scripts/tests/test_ci_plan.py` scans the scripts and tests so another docs input cannot be added without joining it.
 
 | Changed files | Pull request | `test/**` push |
 | --- | --- | --- |
-| Docs, except the script inputs above: `docs/`, top-level `*.md`, `crates/<crate>/docs/`, `.github/*.md`, Markdown under `nsh/`, `assets/brand/`, `assets/badges/`, `assets/readme/` (the README's pictures) | `changes` (including the two legacy scans), then `ci-ok` only | nothing |
-| Script-input docs: `docs/platforms/devin-blueprint.yml`, `docs/CI.md`, `docs/platforms/devin-environment.md`, `docs/proof/E2E.md`, `docs/stores/apple/privacy-answers.md`, `docs/form-findings/` | Python script tests | nothing |
+| Docs, except the script inputs above: `docs/`, top-level `*.md`, `crates/<crate>/docs/`, `.github/*.md`, Markdown under `nsh/`, `assets/brand/`, `assets/badges/`, `assets/readme/` (the README's pictures) | `changes`, then `ci-ok` only | nothing |
+| Script-input docs: `docs/CI.md`, `docs/platforms/machine-setup.md`, `docs/proof/E2E.md`, `docs/stores/apple/privacy-answers.md` | Python script tests | nothing |
 | Screen tests only: `nsh/**/*.test.ts`, `nsh/**/*.test.tsx` | Python script tests, NSH type check | screen tests |
 | Other `nsh/` files, except `nsh/src/` and `nsh/Cargo.*` | Python script tests (some read the screens' sources), NSH type check | app build, app Rust tests, screen tests |
 | `nsh/src/`, `nsh/Cargo.toml`, `nsh/Cargo.lock` | quick checks, NSH type check | workspace tests, app build, app Rust tests, screen tests |
-| The crates the app is built on (`crates/bir-app-api`, `bir-core`, `bir-host-shim`, `bir-print`, `bir-rules`), `forms/`, `Cargo.toml`, `Cargo.lock`, `justfile`, `rust-toolchain.toml`, `scripts/ci_plan.py`, `scripts/nsh_screen_tests.sh`, `scripts/nsh_screen_shards.py`, `scripts/nsh_screen_test_times.json` | quick checks, NSH type check | everything above, plus the plain-SQLite core tests (Linux) |
-| Windows installer: `assets/windows/`, `packaging/windows/`, `scripts/{audit_final_setup,package_msix,package_nsh_windows,smoke_msix}.ps1`, `scripts/audit_installer_sources.py`, `release-windows.yml` | Python script tests | installer build and audit (Windows only) |
+| The crates the app is built on (`crates/bir-app-api`, `bir-core`, `bir-host-shim`, `bir-print`), `forms/`, `Cargo.toml`, `Cargo.lock`, `justfile`, `rust-toolchain.toml`, `scripts/ci_plan.py`, `scripts/nsh_screen_tests.sh`, `scripts/nsh_screen_shards.py`, `scripts/nsh_screen_test_times.json` | quick checks, NSH type check | everything above, plus the plain-SQLite core tests (Linux) |
+| Windows installer: `assets/windows/`, `packaging/windows/`, `scripts/{audit_final_setup,package_msix,package_nsh_windows,smoke_msix,smoke_windows_release}.ps1`, `scripts/audit_installer_sources.py`, `release-windows.yml` | Python script tests | installer build and audit (Windows only) |
 | `.github/workflows/nsh.yml` | Python script tests, NSH type check | installer, app build, app Rust tests, screen tests, core tests |
-| `nsh/nsh.json`, `print-overrides/`, `assets/icon*.png`, `scripts/audit_no_legacy.py` | as their class above | the installer too |
+| `nsh/nsh.json`, `assets/icon*.png`, `scripts/audit_no_legacy.py` | as their class above | the installer too |
 | macOS packaging (`assets/macos/`, `*entitlements*.plist`, the two macOS release scripts), `packaging/linux/`, setup scripts, release workflows, `scripts/tests/` | Python script tests | nothing |
-| Validation-rules corpus: `rules/`, `crates/bir-rules`, `bir-rules-codegen`, `bir-rules-platform`, `crates/bir-core/src/form_rules/`, `validation_summary.rs`, `evidence/validation-rules/`, `rust-toolchain*`, `ci.yml`, `scripts/ci_plan.py` | the validation-rules audits on Linux, as well as the rest of the row's class | no audits (the pull request ran them) |
 | Anything else (app code, `ci.yml` included) | quick checks | workspace tests |
-
-The validation-rules audits also run on Linux for a pull request with the `run-validation` label, or one from an
-`ebirforms-*` branch. They run on all three systems only in the nightly run and in a manual run whose suites include
-`validation`. They check the extracted rules corpus, a library the app does not use for filing today. The
-production-boundary check is a different thing: it stays in the quick checks of every pull request.
 
 ## main, the nightly run and caches
 
@@ -346,6 +349,15 @@ ref alone. Branches and pull requests therefore only restore caches, and every s
 that key for good, so a partial save would leave the entry incomplete for every later run. That is also why a manual
 run on `main` is always complete, and why the NSH type check on a merge runs without the dependency cache instead of
 saving one.
+
+The screen-test shards build the test runner with the cargo whose dependency builds they restored: on all three systems
+they call `nsh test` themselves, with the four safety variables set in the job. On macOS and Linux
+`scripts/nsh_screen_tests.sh` runs every file behind `scripts/test-env-prologue.sh`, the guard `just nsh-test` uses; the
+PowerShell step on Windows runs them in the job's environment. `just nsh-test` is for a person's machine: it builds with the pinned toolchain's own cargo in a
+folder of its own, so several checkouts never share a build, and it reads no CI cache.
+
+Blacksmith keeps the caches of its machines in a store of its own. The release jobs run on GitHub's machines and read
+GitHub's store, which the checks do not write.
 
 Pushes to `main` no longer build, so caches are refreshed only by the nightly run and by `just ci-main`. After a
 merge that changes `Cargo.lock`, `nsh/Cargo.lock`, the toolchain or the NSH pin, branches restore the older cache

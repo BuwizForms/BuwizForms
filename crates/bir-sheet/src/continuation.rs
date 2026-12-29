@@ -223,7 +223,7 @@ pub(crate) struct ScheduleSpec {
 // Detection builds on the writer-key inventory and also inspects `not_joined`
 // keys whose writer-key stem belongs to a repeating schedule past its printed
 // row capacity (such as 2000-OT Schedule 1.A rows 6–15 or 1600WP Schedule 1.1
-// rows 7–10, which `writer-cells.json` records as `not_joined` overflow rows).
+// rows 7–10, which the sheet's `writer_cells` records as `not_joined` overflow rows).
 fn joined_writer_keys(data: &SheetData) -> BTreeSet<&str> {
     data.writer_cells
         .joins
@@ -334,8 +334,8 @@ pub fn detect_overflow(
         .map_err(|e| format!("failed to encode writer cells for {slug}: {e}"))?;
 
     // Collect every non-empty key that is NOT printed on the frozen sheet:
-    // 1) keys returned by frozen_html::unprinted_keys (completely unmapped)
-    // 2) keys listed in writer-cells.json `not_joined` (many forms document
+    // 1) the keys the sheet has no box for
+    // 2) keys listed in the sheet's `not_joined` (many forms document
     //    their overflow schedule rows there so the coverage gate passes).
     let mut unprinted: BTreeSet<String> = unprinted_writer_keys(data, fields);
     let not_joined = collect_not_joined_keys(&parsed);
@@ -2179,7 +2179,7 @@ fn looks_like_schedule_row_caption(printed: &str) -> bool {
 }
 
 /// Extract `(schedule_heading, row_number, column_heading)` from a
-/// `writer-cells.json` `printed` caption. Handles both common shapes:
+/// `printed` caption of the sheet's `writer_cells`. Handles both common shapes:
 /// - `"OCT/TCT/CCT No. (Schedule 1.A row 1)"` -> `("Schedule 1.A", 1, "OCT/TCT/CCT No.")`
 /// - `"Schedule A row 1 Particulars"` -> `("Schedule A", 1, "Particulars")`
 /// - `"Schedule 1.1 row 1 Individual/Corporation"` -> `("Schedule 1.1", 1, "Individual/Corporation")`
@@ -2295,7 +2295,7 @@ pub(crate) struct PopupScheduleDef {
 
 /// Complete registry of forms in `crates/bir-core/src/forms/` whose overflow
 /// ("Add more..." / popup / modal / runtime-added) rows need an explicit
-/// continuation shape because writer-cells.json cannot discover it:
+/// continuation shape because the sheet's `writer_cells` cannot discover it:
 /// - `1700-2018` (`form_1700.rs`): Schedule 1 (`4_{n}` employer & comp keys)
 /// - `1701a-2018` (`form_1701a.rs`): Part IV-A (`txtmodalPartIVA*_{n}C1..3`) &
 ///   Part IV-B (`txtmodalPartIVB*_{n}C1..3`)
@@ -4097,7 +4097,7 @@ pub(crate) fn parse_amount(val: &str) -> Option<f64> {
 }
 
 /// A column total, grouped, with a negative in the form's official
-/// [`frozen_html::NegativeStyle`] (brackets on 1702MX, 1702RT and 1707A,
+/// `NegativeStyle` (brackets on 1702MX, 1702RT and 1707A,
 /// a minus elsewhere).
 pub(crate) fn format_amount(value: f64, slug: &str) -> String {
     let negative = value < -0.005;

@@ -12,11 +12,11 @@
 #   - Build tools (cc/make, pkg-config, perl — openssl-src compiles from source)
 #   - GPUI windowing/graphics/audio dev libraries (X11, XCB, Wayland, Vulkan,
 #     xkbcommon, ALSA, udev, fontconfig, freetype, polkit)
-#   - GTK 3 + WebKitGTK 4.1 (bundled offline HTML preview / print / PDF export)
+#   - GTK 3 (the app itself uses GTK 4, in the image setup-linux-nsh.sh makes)
 #   - Noto fonts — the app renders every glyph through 'Noto Sans'; without it
 #     the window is a blank white frame (cosmic_text finds no family)
 #   - OpenSSL headers, mesa Vulkan drivers, libxdo, appindicator, librsvg,
-#     patchelf (packaging), Xvfb (headless GTK tests), python3
+#     patchelf (packaging), Xvfb (tests without a display), python3
 #   - Rust toolchain via rustup (if cargo is missing)
 #   - `just` command runner (distro package when available, else cargo install)
 #   - gpui-agent CLI — drives the app over 127.0.0.1 when the binary is built
@@ -95,7 +95,7 @@ log "Detected package manager: $PM (distro: $DISTRO_ID)"
 
 # ---------------------------------------------------------------------------
 # Package name helpers — package names differ per distro, and some libraries
-# (WebKitGTK above all) moved API versions across releases.
+# have another name in another release.
 # ---------------------------------------------------------------------------
 pkg_exists() {  # pkg_exists <package>
     case "$PM" in
@@ -131,7 +131,6 @@ pkgs_apt() {
         libpolkit-gobject-1-dev libgtk-3-dev libxdo-dev
         mesa-vulkan-drivers $(pick_pkg libayatana-appindicator3-dev libappindicator3-dev) librsvg2-dev
         patchelf xvfb fonts-noto-core fonts-noto-color-emoji
-        $(pick_pkg libwebkit2gtk-4.1-dev libwebkit2gtk-4.0-dev)
     "
 }
 
@@ -145,7 +144,6 @@ pkgs_dnf() {
         libappindicator-gtk3-devel libayatana-appindicator-gtk3-devel librsvg2-devel patchelf
         xorg-x11-server-Xvfb google-noto-sans-fonts
         google-noto-emoji-color-fonts
-        $(pick_pkg webkit2gtk4.1-devel webkit2gtk4.0-devel)
     "
 }
 
@@ -157,7 +155,6 @@ pkgs_pacman() {
         fontconfig freetype2 openssl polkit gtk3 xdotool
         mesa vulkan-swrast libappindicator-gtk3 libayatana-appindicator librsvg patchelf
         xorg-server-xvfb noto-fonts noto-fonts-emoji
-        $(pick_pkg webkit2gtk-4.1 webkit2gtk)
     "
 }
 
@@ -170,7 +167,6 @@ pkgs_zypper() {
         gtk3-devel libxdo-devel Mesa
         libappindicator3-devel libayatana-appindicator3-devel librsvg-devel patchelf xorg-x11-Xvfb
         $(pick_pkg noto-sans-fonts) $(pick_pkg google-noto-coloremoji-fonts)
-        $(pick_pkg webkit2gtk4-devel webkit2gtk3-devel)
     "
 }
 
@@ -297,7 +293,7 @@ check() {
             ok=0
         fi
     fi
-    for mod in "webkit2gtk-4.1" "gtk+-3.0" "xkbcommon" "wayland-client" "alsa" "vulkan"; do
+    for mod in "gtk+-3.0" "xkbcommon" "wayland-client" "alsa" "vulkan"; do
         if pkg-config --exists "$mod" 2>/dev/null; then
             printf '  %-18s %s\n' "pkg:$mod" "$(pkg-config --modversion "$mod")"
         else
@@ -364,11 +360,11 @@ main() {
         cargo install cargo-machete --version =0.9.2
     fi
 
-    # Freeze-inventory / stamp CI scripts expect Python 3.13; warn if older.
+    # GitHub runs the script tests on Python 3.13; warn if older.
     local pyver
     pyver="$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
     if [ "$(python3 -c 'import sys; print(sys.version_info < (3, 13))')" = "True" ]; then
-        warn "python3 is $pyver; freeze/stamp CI scripts expect 3.13 (fine for just run/check/test)"
+        warn "python3 is $pyver; GitHub runs the script tests on 3.13 (fine for just run/check/test)"
     fi
 
     log "Verifying toolchain"
@@ -380,7 +376,7 @@ Done. Next steps:
 
     just run      # build + launch the desktop app (dev-tools feature)
     just check    # fmt + cargo check + clippy
-    just test     # workspace tests (GTK print tests need a display or xvfb)
+    just test     # workspace tests
 
 Headless machine? Run tests under the virtual framebuffer:
 
@@ -395,7 +391,7 @@ Drive the app with gpui-agent (build the agent feature in, enable the host
 with GPUI_AGENT=1, then talk to it with the CLI):
 
     cargo build --locked -p bir-cli
-    GPUI_AGENT=1 GPUI_AGENT_TOKEN=dev-secret ./target/debug/bir serve &
+    GPUI_AGENT=1 GPUI_AGENT_TOKEN=dev-secret ./target/debug/buwiz-forms-host serve &
     GPUI_AGENT_TOKEN=dev-secret gpui-agent hello
     GPUI_AGENT_TOKEN=dev-secret gpui-agent snapshot --pretty
 

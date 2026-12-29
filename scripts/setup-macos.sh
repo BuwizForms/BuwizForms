@@ -26,7 +26,7 @@
 # What it does NOT need (unlike Windows/Linux):
 #   - No system OpenSSL: openssl-src compiles from vendored source with the
 #     system perl + cc that macOS already ships
-#   - No WebKitGTK/GTK: previews render through the platform WKWebView
+#   - No GTK: the app uses the windows and controls of macOS
 #   - No font packages: the UI font resolves from the system font set
 #
 # Usage:
@@ -487,7 +487,7 @@ scripts/impeccable.pin version): build the host with the agent feature and launc
 
     cargo build --locked -p bir-cli
     export GPUI_AGENT=1 GPUI_AGENT_TOKEN=dev-secret
-    ./target/debug/bir serve &        # then, another shell:
+    ./target/debug/buwiz-forms-host serve &        # then, another shell:
     gpui-agent hello            # protocol, app, platform, ready
     gpui-agent keybindings      # {id, chord, scope, dangerous}
 

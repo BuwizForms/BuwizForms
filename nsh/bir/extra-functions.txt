@@ -110,3 +110,6 @@ account_access_requests
 answer_access_request
 test_sharing
 screen_form_receipt_answer
+
+# The deadlines as a calendar file (nsh/screens/calendar/AddToCalendar.tsx).
+export_calendar

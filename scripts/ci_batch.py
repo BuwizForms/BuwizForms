@@ -43,7 +43,7 @@ if SCRIPT_DIRECTORY not in sys.path:
 import ci_plan  # noqa: E402
 from commit_message_paths import first_offending_line  # noqa: E402
 
-REPO = "eBIRForms/eBIRForms"
+REPO = "BuwizForms/BuwizForms"
 SYSTEMS = ("linux-windows", "linux", "windows", "macos", "all")
 DEFAULT_SYSTEM = "linux-windows"
 CI_WORKFLOW = "CI"
@@ -424,7 +424,7 @@ def manual_suite_context(github, jobs: Sequence[dict]) -> dict:
     every_shard = (isinstance(selected_shards, list)
                    and sorted(shard for shard in selected_shards if isinstance(shard, int)) == list(range(shard_count))
                    and len(selected_shards) == shard_count)
-    complete_outputs = all(values.get(name) == "true" for name in ("screens", "build", "nsh_rust", "validation"))
+    complete_outputs = all(values.get(name) == "true" for name in ("screens", "build", "nsh_rust"))
     if "windows" in systems:
         complete_outputs = complete_outputs and values.get("installer") == "true"
     complete = (complete_outputs and every_shard and not values.get("screens_filter", "").strip())

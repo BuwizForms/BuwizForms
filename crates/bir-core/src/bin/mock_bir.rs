@@ -116,7 +116,7 @@ async fn main() -> ExitCode {
     println!("  control     {}", root.join(CONTROL_FILE).display());
     println!("  behaviour   {}", behaviour.describe());
     println!();
-    // `just mock-bir-app` reads these; the values are the mock's fakes.
+    // The mock relay reads these; the values are the mock's fakes.
     let env = [
         format!("BIR_SFTP_HOST={}", addr.ip()),
         format!("BIR_SFTP_PORT={}", addr.port()),

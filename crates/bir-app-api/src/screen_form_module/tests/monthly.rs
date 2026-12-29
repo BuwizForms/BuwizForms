@@ -1,6 +1,6 @@
 //! PR 3: the monthly withholding forms (0619E, 0619F, 1600PT, 1600VT,
 //! 1600WP, 1601C). The oracles are the printed sheets
-//! (html-frozen/<slug>/writer-cells.json captions and index.html text), the
+//! (sheets/<slug>.json captions and index.html text), the
 //! official runtime inventory and fields.json under rules/forms (read
 //! only), the typed drafts' own setters, and hand lists.
 
@@ -28,10 +28,6 @@ fn read_json(path: &str) -> Value {
     .unwrap_or_else(|e| panic!("{path}: {e}"))
 }
 
-fn writer_cells(slug: &str) -> Value {
-    read_json(&format!("html-frozen/{slug}/writer-cells.json"))
-}
-
 /// Every join of a sheet: `(writer key, printed caption)`.
 fn joins(slug: &str) -> Vec<(String, String)> {
     let cells = writer_cells(slug);
@@ -45,30 +41,6 @@ fn joins(slug: &str) -> Vec<(String, String)> {
             )
         })
         .collect()
-}
-
-/// The frozen sheet's printed words, one space between text runs.
-fn sheet_text(slug: &str) -> String {
-    let html = std::fs::read_to_string(format!("{}/html-frozen/{slug}/index.html", root()))
-        .expect("frozen sheet");
-    let mut text = String::new();
-    let mut tag = false;
-    for c in html.chars() {
-        match c {
-            '<' => {
-                tag = true;
-                text.push(' ');
-            }
-            '>' => tag = false,
-            _ if !tag => text.push(c),
-            _ => {}
-        }
-    }
-    text.replace("&amp;", "&")
-        .replace('\u{2019}', "'")
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
 }
 
 /// One box the page draws.
@@ -175,7 +147,7 @@ fn print_of(code: &str, draft: &Value) -> BTreeMap<String, String> {
 
 /// R3: every box the sheet prints under an item number sits under that
 /// number on the page (a table row under its own), and every printed
-/// option reads as printed. The oracle is writer-cells.json's captions.
+/// option reads as printed. The oracle is writer_cells' captions.
 #[test]
 fn monthly_boxes_sit_under_their_printed_item_numbers() {
     for (code, slug) in MONTHLY {
@@ -1525,9 +1497,9 @@ fn form_1601c_address_lines_are_one_pool() {
     let typed_in = |draft: &Value, text: &str| -> Value {
         fill_unlocked("1601C", draft, json!({ head: text }), &[head])
     };
-    // The draft's two lines, checked against the upload's field map: 100
-    // letters in txtAddress, the rest in txtAddress2 (form_1601c_xml.rs
-    // uppercases them).
+    // The draft's two lines, checked against the upload's field map: what
+    // takes 100 characters escape()d in txtAddress, the rest in txtAddress2
+    // (form_1601c_xml.rs uppercases them).
     let lines = |filled: &Value| {
         let one = filled["draft"]["registered_address"]
             .as_str()
@@ -1538,9 +1510,14 @@ fn form_1601c_address_lines_are_one_pool() {
             .unwrap()
             .to_string();
         let filed = agent::field_map(kind, &filled["draft"]).unwrap();
-        let cut = one.len().min(100);
-        assert_eq!(filed["frm1601c:txtAddress"], one[..cut].to_uppercase());
-        assert_eq!(filed["frm1601c:txtAddress2"], one[cut..].to_uppercase());
+        let [first, second] =
+            ["frm1601c:txtAddress", "frm1601c:txtAddress2"].map(|key| filed[key].as_str());
+        assert_eq!(format!("{first}{second}"), one.to_uppercase());
+        let escaped = |text: &str| bir_core::official_xml::js_escape(text).len();
+        assert!(escaped(first) <= 100, "{first}");
+        if let Some(next) = second.chars().next() {
+            assert!(escaped(&format!("{first}{next}")) > 100, "{first}|{second}");
+        }
         (one, two)
     };
     // Longer than line 1 of the paper: whole in the draft and in the file.
@@ -1599,31 +1576,17 @@ fn form_1601c_address_lines_are_one_pool() {
     assert_eq!(lines(&filled), (over.clone(), String::new()));
     assert!(address_errors(&filled["draft"]).is_empty());
     assert_eq!(filled["pools"][head], over.as_str());
-    // Past what the two fields file: refused on the address box.
-    for text in [
-        "X".repeat(150),
-        format!("{} {}", "A".repeat(90), "B".repeat(59)),
-    ] {
-        let filled = typed_in(&opened["draft"], &text);
-        assert_eq!(filled["rejected"], json!({}));
-        assert_eq!(lines(&filled), (text.clone(), String::new()));
-        assert!(address_errors(&filled["draft"]).is_empty());
-    }
-    for text in [
-        "X".repeat(151),
-        format!("{} {}", "A".repeat(90), "B".repeat(60)),
-    ] {
-        let refused = typed_in(&opened["draft"], &text);
-        assert_eq!(
-            refused["rejected"][head],
-            combs::TWO_FIELD_TOO_LONG,
-            "{}",
-            text.len()
-        );
-        assert_eq!(
-            refused["draft"]["registered_address"],
-            opened["draft"]["registered_address"]
-        );
+    // As long as the filer's address is: whole in the draft too.
+    for n in [150, 151, 300] {
+        for text in [
+            "X".repeat(n),
+            format!("{} {}", "A".repeat(90), "B".repeat(n - 91)),
+        ] {
+            let filled = typed_in(&opened["draft"], &text);
+            assert_eq!(filled["rejected"], json!({}), "{n}");
+            assert_eq!(lines(&filled), (text.clone(), String::new()), "{n}");
+            assert!(address_errors(&filled["draft"]).is_empty(), "{n}");
+        }
     }
 }
 

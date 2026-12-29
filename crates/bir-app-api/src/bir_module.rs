@@ -4178,21 +4178,6 @@ pub(crate) fn print_fields(
     }
 }
 
-#[cfg(any(test, feature = "print-oracle"))]
-fn html_receipt_facts(receipt: &bir_sheet::ReceiptPage) -> bir_print::frozen_html::ReceiptPage {
-    bir_print::frozen_html::ReceiptPage {
-        filename: receipt.filename.clone(),
-        subject: receipt.subject.clone(),
-        from: receipt.from.clone(),
-        to: receipt.to.clone(),
-        received_at: receipt.received_at.clone(),
-        email_received_at: receipt.email_received_at.clone(),
-        authentication_line: receipt.authentication_line.clone(),
-        body_text: receipt.body_text.clone(),
-        body_html: receipt.body_html.clone(),
-    }
-}
-
 static NEXT_PRINT_REVISION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
 /// The next process-wide print revision. It never resets when a preview or
@@ -4212,50 +4197,6 @@ pub(crate) fn print_state_for(
     test_send: bool,
 ) -> Result<bir_sheet::PrintState, bir_sheet::PrintStateError> {
     bir_sheet::PrintState::new(slug, revision, fields.clone(), receipt.cloned(), test_send)
-}
-
-/// Transitional HTML for oracle/test paths that still compare against the old
-/// writer. The structured state is the input; this is a downstream rendering
-/// adapter, not the preview transport.
-#[cfg(any(test, feature = "print-oracle"))]
-#[doc(hidden)]
-pub fn html_document_for_print_state(state: &bir_sheet::PrintState) -> Result<String, String> {
-    preview_document(
-        state.slug(),
-        state.print_map(),
-        state.receipt(),
-        state.test_send(),
-    )
-}
-
-/// The static print-preview document for `slug`'s filled sheet. A test send is never confirmed and never carries a
-/// receipt; the sheet itself says nothing reached the BIR.
-#[cfg(any(test, feature = "print-oracle"))]
-pub(crate) fn preview_document_parts(
-    slug: &str,
-    fields: &std::collections::BTreeMap<String, String>,
-    receipt: Option<&bir_sheet::ReceiptPage>,
-    test_send: bool,
-) -> Result<(String, String), String> {
-    let html_receipt = receipt.map(html_receipt_facts);
-    let html = if test_send {
-        bir_print::frozen_html::filled_document_test_send(slug, fields)
-    } else {
-        bir_print::frozen_html::filled_document_with_receipt(slug, fields, html_receipt.as_ref())
-    }?;
-    let editable = crate::print_sheet::prepare_html_for(slug, &html, true);
-    let static_html = crate::static_html::staticize(&editable);
-    Ok((editable, static_html))
-}
-
-#[cfg(any(test, feature = "print-oracle"))]
-pub(crate) fn preview_document(
-    slug: &str,
-    fields: &std::collections::BTreeMap<String, String>,
-    receipt: Option<&bir_sheet::ReceiptPage>,
-    test_send: bool,
-) -> Result<String, String> {
-    preview_document_parts(slug, fields, receipt, test_send).map(|(_, static_html)| static_html)
 }
 
 /// The preview window's whole title: the form number only. A taxpayer's name stays inside the sheet, never in a
@@ -5687,19 +5628,56 @@ fn export_profile(
         return Err(HostError::new("Wrong PIN."));
     }
 
-    let file_name = profile_export_name();
-    if let Some(download) = crate::hooks::hooks().export_profile_download(&file_name, &mut |path| {
+    save_under_prompt(profile_export_name(), move |path| {
         export_profile_to(&tin, pin.as_deref(), path)
-            .map(|_| ())
-            .map_err(|error| error.to_string())
+    })
+}
+
+/// Hands a file that `write` makes to the person: Downloads on Android, the
+/// system's sheet on iOS, the save dialog elsewhere.
+fn save_under_prompt(
+    file_name: String,
+    write: impl Fn(&std::path::Path) -> HostResult + 'static,
+) -> Result<gpui_shell::host_modules::HostFuture, HostError> {
+    if let Some(download) = crate::hooks::hooks().export_profile_download(&file_name, &mut |path| {
+        write(path).map(|_| ()).map_err(|error| error.to_string())
     }) {
         return Ok(Box::pin(downloaded_export(download)));
     }
     let directory = std::env::home_dir().unwrap_or_else(|| std::path::PathBuf::from("/"));
     after_path_prompt(
         move |answer| crate::hooks::hooks().prompt_for_save_path(&directory, &file_name, answer),
-        move |path: std::path::PathBuf| export_profile_to(&tin, pin.as_deref(), &path),
+        move |path: std::path::PathBuf| write(&path),
     )
+}
+
+/// More than any list of deadlines needs.
+const CALENDAR_FILE_LIMIT: usize = 4 * 1024 * 1024;
+
+/// The page's deadlines as a calendar file (`nsh/screens/calendar/ics.ts`
+/// writes the text) under the host's save dialog. Only a calendar goes
+/// through, under a plain `.ics` name.
+fn export_calendar(
+    arguments: &gpui_shell::HostArguments,
+) -> Result<gpui_shell::host_modules::HostFuture, HostError> {
+    let file_name = arguments.string(0)?.to_string();
+    let text = arguments.string(1)?.to_string();
+    if arguments.len() > 2 || !file_name.ends_with(".ics") || file_name.contains(['/', '\\', ':']) {
+        return Err(HostError::new(
+            "export_calendar takes a file name and no path; the host opens the save dialog",
+        ));
+    }
+    if !text.starts_with("BEGIN:VCALENDAR\r\n") || text.len() > CALENDAR_FILE_LIMIT {
+        return Err(HostError::new("This is not a calendar file."));
+    }
+    save_under_prompt(file_name, move |path| {
+        std::fs::write(path, &text)
+            .map_err(|error| HostError::new(format!("The calendar could not be saved: {error}")))?;
+        Ok(HostObject::new()
+            .field("kind", "exported")
+            .field("path", path.display().to_string())
+            .into())
+    })
 }
 
 async fn downloaded_export(download: crate::hooks::DownloadExport) -> HostResult {
@@ -5873,7 +5851,7 @@ pub(crate) fn fill_standing(
 }
 
 #[cfg(feature = "agent")]
-fn accept_device_filing(
+pub(crate) fn accept_device_filing(
     db: &bir_core::db::Database,
     filing: &serde_json::Value,
 ) -> Result<serde_json::Value, String> {
@@ -5892,10 +5870,6 @@ fn accept_device_filing(
         .get("tax_year")
         .and_then(|value| value.as_u64())
         .unwrap_or(0) as u16;
-    let period = filing
-        .get("period")
-        .and_then(|value| value.as_u64())
-        .unwrap_or(0) as u8;
     if let Some(client) =
         crate::client_session::client_scope(db).map_err(|error| error.to_string())?
     {
@@ -5930,6 +5904,26 @@ fn accept_device_filing(
             "message": "A filing is waiting for a standing OK.",
         }));
     }
+    // The return the form's page would open: a filing that names no month or
+    // quarter for a form that needs one says so, and nothing is queued.
+    let given = filing
+        .get("period")
+        .and_then(|value| value.as_i64())
+        .unwrap_or(0);
+    let period = match crate::screen_form_module::page_period(kind.form_code(), given) {
+        Ok(period) => period,
+        Err(why) => {
+            return Ok(serde_json::json!({
+                "ok": false,
+                "status": "invalid",
+                "pending": false,
+                "queued": false,
+                "filed": false,
+                "form": kind.form_code(),
+                "message": why,
+            }));
+        }
+    };
     let profile = db
         .get_profile_for_year(&tin, year)
         .map_err(|error| error.to_string())?
@@ -6041,6 +6035,7 @@ pub fn module() -> HostModule {
         .function("undo_last_import", undo_last_import)
         .function("import_safety_copy_status", import_safety_copy_status)
         .async_function("export_profile", export_profile)
+        .async_function("export_calendar", export_calendar)
         .function("list_background_jobs", |_| list_background_jobs())
         .function("delete_background_job", delete_background_job)
         .function("archive_background_job", archive_background_job)
@@ -6294,6 +6289,8 @@ export interface ExportResult {
 }
 /** The taxpayer's profile archive under the host's save dialog. A taxpayer with a PIN needs it as `pin`; the page never passes a path — the host chooses the file. */
 export function export_profile(tin: string, pin?: string | null): Promise<ExportResult>;
+/** A calendar file (.ics) under the host's save dialog: the name and the text, never a path. */
+export function export_calendar(file_name: string, text: string): Promise<ExportResult>;
 export interface PrintPreview {
     render_key: string;
     preview_key: string;
@@ -9127,11 +9124,9 @@ mod tests {
     /// Distinctive values the host stores before each credential test, in
     /// `PROFILE_CREDENTIAL_KEYS` order, so a leak or an overwrite cannot
     /// pass unnoticed.
-    const STORED_CREDENTIALS: [&str; 8] = [
+    const STORED_CREDENTIALS: [&str; 6] = [
         "stored-totp-K7Q2",
         "stored-pass-W9X4",
-        "stored-access-M3R8",
-        "stored-refresh-T5V1",
         "stored-pin-hash-H6N3",
         "stored-credential-id-C1D2",
         "stored-verified-key-V1E2",
@@ -9139,11 +9134,9 @@ mod tests {
     ];
 
     /// What a page might forge, in the same order.
-    const FORGED_CREDENTIALS: [&str; 8] = [
+    const FORGED_CREDENTIALS: [&str; 6] = [
         "forged-totp",
         "forged-pass",
-        "forged-access",
-        "forged-refresh",
         "forged-pin-hash",
         "forged-credential-id",
         "forged-verified-key",
@@ -9156,21 +9149,16 @@ mod tests {
             let [
                 totp,
                 password,
-                access,
-                refresh,
                 pin_hash,
                 credential_id,
                 verified_key,
                 verified_at,
             ] = STORED_CREDENTIALS.map(|value| Some(value.to_string()));
-            profile.email_auth_method = bir_core::profile::EmailAuthMethod::AppPassword;
             profile.imap_app_password = password.clone();
             db.save_profile(profile).map_err(db_error)?;
             let mut profile = get_profile_by_tin(db, tin)?;
             profile.totp_secret = totp;
             profile.imap_app_password = password;
-            profile.oauth_access_token = access;
-            profile.oauth_refresh_token = refresh;
             profile.profile_pin_hash = pin_hash;
             profile.imap_app_password_credential_id = credential_id;
             profile.imap_app_password_verified_key = verified_key;
@@ -9182,14 +9170,12 @@ mod tests {
     }
 
     /// `tin`'s host-only credential fields, in `PROFILE_CREDENTIAL_KEYS` order.
-    fn stored_credentials(tin: &str) -> [Option<String>; 8] {
+    fn stored_credentials(tin: &str) -> [Option<String>; 6] {
         with_database(|db| {
             let mut profile = get_profile_by_tin(db, tin)?;
             Ok([
                 profile.totp_secret.take(),
                 profile.imap_app_password.take(),
-                profile.oauth_access_token.take(),
-                profile.oauth_refresh_token.take(),
                 profile.profile_pin_hash.take(),
                 profile.imap_app_password_credential_id.take(),
                 profile.imap_app_password_verified_key.take(),
@@ -11780,7 +11766,6 @@ mod tests {
 
     /// #523: a room reopen failure cannot skip demotion or make the pause decision on the
     /// wrong slot: the restored file itself is made safe before the recovery error returns.
-    #[cfg(not(feature = "sqlcipher"))]
     #[test]
     fn undo_demotes_the_restored_file_before_a_reopen_failure_returns() {
         if crate::test_isolation::isolate() {
@@ -11957,7 +11942,6 @@ mod tests {
 
     /// #523: a demotion that cannot finish leaves a durable room marker, so restarting the
     /// process cannot unblock the restored queue; the failed undo's own copy is removed.
-    #[cfg(not(feature = "sqlcipher"))]
     #[test]
     fn a_failed_undo_demotion_blocks_sending_after_restart_and_removes_its_copy() {
         if crate::test_isolation::isolate() {
@@ -13161,7 +13145,6 @@ mod tests {
     /// A3a/D2: a successful install whose fresh room reopen fails still cannot leave the room's
     /// handle on the placeholder. The live restored file is opened back into that handle, so the
     /// next read sees the restored data.
-    #[cfg(not(feature = "sqlcipher"))]
     #[test]
     fn a_failed_reopen_reopens_the_restored_file_in_the_rooms_handle() {
         if crate::test_isolation::isolate() {
@@ -13211,7 +13194,6 @@ mod tests {
     /// #799/C: if the fresh reopen and the in-place recovery both fail, the placeholder is
     /// never served again: the machine blocks the room and database access refuses. A child
     /// process: SESSION, the account file's folder and the thread's database slot are process-wide.
-    #[cfg(not(feature = "sqlcipher"))]
     #[test]
     fn a_double_reopen_failure_makes_the_room_unavailable() {
         if crate::test_isolation::isolate() {
@@ -13276,7 +13258,6 @@ mod tests {
 
     /// #799/C: the install-failure arm is fail-closed too. When putting the room's own handle
     /// back on its file also fails, a save never reaches the in-memory placeholder.
-    #[cfg(not(feature = "sqlcipher"))]
     #[test]
     fn an_install_and_reopen_failure_blocks_the_room() {
         if crate::test_isolation::isolate() {
@@ -13358,7 +13339,6 @@ mod tests {
     /// A3a/D2: in rooms mode the session's room handle is the slot. A failed install must put
     /// that same handle back on the live file at once — not leave the in-memory placeholder
     /// the swap installed — so the next read still sees the room's data.
-    #[cfg(not(feature = "sqlcipher"))]
     #[test]
     fn a_failed_install_reopens_the_rooms_live_file() {
         if crate::test_isolation::isolate() {
@@ -13401,11 +13381,10 @@ mod tests {
         crate::account_gate::set_unlocked(false);
     }
 
-    /// Plain build: the replace fails after the room handle was moved to the
+    /// The replace fails after the room handle was moved to the
     /// placeholder (the checked file is gone, so the rename has nothing to
     /// move). The import reports it and the room is back on the file that is
     /// still there, at once and not at the next call, with its data.
-    #[cfg(not(feature = "sqlcipher"))]
     #[test]
     fn a_database_replace_that_fails_puts_the_connection_back() {
         if crate::test_isolation::isolate() {
@@ -14317,7 +14296,37 @@ mod tests {
         }
     }
 
-    /// Past the argument checks, both verbs hand the panel to GPUI, never to
+    /// Only a calendar under a plain name reaches the save dialog.
+    #[test]
+    fn export_calendar_takes_a_calendar_and_no_path() {
+        if crate::test_isolation::isolate() {
+            return;
+        }
+        setup();
+        let module = module();
+        let calendar = "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n";
+        let refusal = |call| match module.begin("export_calendar", &call) {
+            Ok(_) => panic!("export_calendar answered a refused call"),
+            Err(refusal) => refusal.message().to_string(),
+        };
+        for call in [
+            args(vec![s("/tmp/a.ics"), s(calendar)]),
+            args(vec![s("..\\a.ics"), s(calendar)]),
+            args(vec![s("a.command"), s(calendar)]),
+            args(vec![s("a.ics"), s(calendar), s("/tmp/a.ics")]),
+        ] {
+            assert_eq!(
+                refusal(call),
+                "export_calendar takes a file name and no path; the host opens the save dialog"
+            );
+        }
+        assert_eq!(
+            refusal(args(vec![s("a.ics"), s("#!/bin/sh\n")])),
+            "This is not a calendar file."
+        );
+    }
+
+    /// Past the argument checks, the verbs hand the panel to GPUI, never to
     /// a blocking dialog: with no running app there is nothing to open it on,
     /// so the call refuses at once instead of spinning a modal run loop, and
     /// nothing is written or imported.
@@ -14330,6 +14339,10 @@ mod tests {
         let module = module();
         for (verb, call) in [
             ("export_profile", args(vec![s(TIN)])),
+            (
+                "export_calendar",
+                args(vec![s("BIR deadlines 2026.ics"), s("BEGIN:VCALENDAR\r\n")]),
+            ),
             ("import_archive", args(vec![])),
         ] {
             assert!(module.is_async(verb), "{verb} answers a promise");

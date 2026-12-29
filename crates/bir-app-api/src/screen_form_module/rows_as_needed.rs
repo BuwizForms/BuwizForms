@@ -1931,7 +1931,7 @@ pub(super) fn mark_calendar_tables(form: &mut Value, code: &str) {
 
 /// 1707 item 6's extracted table keeps its columns in key order (address,
 /// name, TIN): the sheet prints Name | Registered Address | TIN on rows
-/// 6A-6C (html-frozen/1707-2021/writer-cells.json "6A Seller name", "6A
+/// 6A-6C (sheets/1707-2021.json "6A Seller name", "6A
 /// Seller's Registered Address", "6A Seller's Taxpayer Identification
 /// Number").
 fn order_1707_sellers(form: &mut Value) {
@@ -2103,18 +2103,8 @@ pub(super) const PRINTED_MESSAGES: &[(&str, &str, &str)] = &[
     ),
     (
         "1606",
-        "Item 9 holds at most 50 characters.",
-        "Item 7A Buyer's Name holds at most 50 characters.",
-    ),
-    (
-        "1606",
         "Item 10 holds at most 50 characters.",
         "Item 8A Seller's Name holds at most 50 characters.",
-    ),
-    (
-        "1606",
-        "Item 11 holds at most 70 characters.",
-        "Item 7A Buyer's Registered Address holds at most 70 characters.",
     ),
     (
         "1606",
@@ -2351,6 +2341,12 @@ pub(super) const PRINTED_MESSAGES: &[(&str, &str, &str)] = &[
         "1706",
         "Item 33 applies only to an amended return.",
         "Item 15 applies only to an amended return.",
+    ),
+    // 2552 prints the email address at item 9.
+    (
+        "2552",
+        "Please enter a valid e-mail address on page 1 item 10",
+        "Please enter a valid e-mail address on page 1 item 9",
     ),
 ];
 

@@ -909,7 +909,7 @@ mod tests {
         assert!(!auto_confirm_allowed(
             true,
             true,
-            SftpEndpointSource::Dispatcher,
+            SftpEndpointSource::Buwiz,
             false
         ));
         assert!(!auto_confirm_allowed(

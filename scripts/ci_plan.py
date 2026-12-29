@@ -35,7 +35,7 @@ import subprocess
 import sys
 
 SYSTEMS = ("macos", "linux", "windows")
-SUITES = ("rust", "screens", "build", "installer", "validation")
+SUITES = ("rust", "screens", "build", "installer")
 # A test/** push and a manual run on a branch split the screen tests over this many runners.
 SHARDS = 4
 
@@ -53,23 +53,22 @@ SUITE_LABEL_SYSTEMS_BY_UPPER = {name.upper(): systems for name, systems in SUITE
 # Like a suite label it is an explicit request, so it runs even on a draft.
 QUICK_LABEL = "ci:ok"
 
-# The `check` job's runner and toolchain target for each system, in the matrix order ci.yml has always used.
+# The `check` job's name, machine and toolchain target for each system, in the matrix order ci.yml has always used.
+# `os` is the text in the job's name, which the batch gate reads; `runner` is the machine the job runs on.
 CHECK_OS = {
-    "macos": {"os": "macos-15", "target": "aarch64-apple-darwin"},
-    "linux": {"os": "ubuntu-22.04", "target": "x86_64-unknown-linux-gnu"},
-    "windows": {"os": "windows-latest", "target": "x86_64-pc-windows-msvc"},
+    "macos": {"os": "macos-15", "runner": "blacksmith-6vcpu-macos-15", "target": "aarch64-apple-darwin"},
+    "linux": {"os": "ubuntu-22.04", "runner": "blacksmith-4vcpu-ubuntu-2204", "target": "x86_64-unknown-linux-gnu"},
+    "windows": {"os": "windows-latest", "runner": "blacksmith-4vcpu-windows-2025", "target": "x86_64-pc-windows-msvc"},
 }
 
 # Docs a Python script or script test reads are inputs to those tests, not plain docs. One list owns the rule;
 # scripts/tests/test_ci_plan.py scans the scripts and fails when one reads a docs path missing here. A trailing
-# slash is a prefix: check_fix_order_goal.py reads the local findings files under docs/form-findings/.
+# slash is a prefix.
 SCRIPT_INPUT_DOCS = (
-    "docs/platforms/devin-blueprint.yml",
     "docs/CI.md",
-    "docs/platforms/devin-environment.md",
+    "docs/platforms/machine-setup.md",
     "docs/proof/E2E.md",
     "docs/stores/apple/privacy-answers.md",
-    "docs/form-findings/",
 )
 
 
@@ -80,11 +79,11 @@ def script_input_doc(path: str) -> bool:
 # Read by people only. assets/brand and assets/badges feed local recipes (`just icons`, `just badges`), not a build;
 # assets/readme holds the pictures README.md shows and nothing builds from it (a README picture change used to run
 # every quick check as app code, #494). Markdown in nsh/ is not bundled or type checked. Markdown under rules/ or scripts/ and crate README files are NOT
-# here: they feed code generation or policy checks.
+# here: tests or policy checks read them.
 DOCS = re.compile(r"^(docs/|[^/]+\.md$|crates/[^/]+/docs/|\.github/[^/]+\.md$|assets/(brand|badges|readme)/|nsh/.*\.md$)")
 # The Windows installer. nsh.yml owns the NSH pin that generates the installer source.
 WINDOWS_PKG = re.compile(
-    r"^(assets/windows/|packaging/windows/|scripts/(audit_final_setup|package_msix|package_nsh_windows|smoke_msix)\.ps1$"
+    r"^(assets/windows/|packaging/windows/|scripts/(audit_final_setup|package_msix|package_nsh_windows|smoke_msix|smoke_windows_release)\.ps1$"
     r"|scripts/audit_installer_sources\.py$|\.github/workflows/(nsh|release-windows)\.yml$)"
 )
 # App files the installer also packs: they stay app code, and they also ask for the installer audit.
@@ -94,34 +93,26 @@ LINUX_PKG = re.compile(r"^packaging/linux/")
 # Files only the Python script tests read (and workflows nothing here runs).
 SCRIPTS_ONLY = re.compile(
     r"^(scripts/tests/|scripts/setup-(linux|linux-nsh|macos|impeccable)\.sh$|scripts/setup-windows\.ps1$"
-    r"|scripts/impeccable\.pin$|\.github/workflows/(release[^/]*|bir|html-candidate-certification)\.yml$)"
+    r"|scripts/impeccable\.pin$|\.github/workflows/(release[^/]*|bir)\.yml$)"
 )
 SCRIPTS_WINDOWS_INPUTS = re.compile(r"^(scripts/|\.githooks/|\.github/workflows/|justfile$)")
 # The NSH (TSX) app is a workspace of its own; nothing the workspace tests read is under nsh/. nsh/src/ and the
-# app's Cargo files stay app code: the production-boundary check scans nsh/src (bir-rules-codegen status.rs,
-# SHELL_SOURCE_ROOTS).
+# app's Cargo files stay app code: the queue guards read nsh/src (scripts/tests/test_queue_guards.py).
 NSH_APP = re.compile(r"^nsh/(src/|Cargo\.(toml|lock)$)")
 SCREEN_TEST = re.compile(r"^nsh/.*\.test\.tsx?$")
 # What the NSH app's jobs read (nsh.yml's path filter before the fast lane): the app, the crates it is built on, the
 # workspace it builds in, and the files that run it.
 NSH_INPUTS = re.compile(
-    r"^(nsh/|forms/|html-frozen/|sheets/|docs/proof/print-oracle/blank-v2-manifest\.json$"
-    r"|crates/bir-(app-api|core|host-shim|print|rules|sheet)/|Cargo\.(toml|lock)$|justfile$"
+    r"^(nsh/|forms/|sheets/"
+    r"|crates/bir-(app-api|core|host-shim|print|sheet)/|Cargo\.(toml|lock)$|justfile$"
     r"|rust-toolchain\.toml$|\.github/workflows/nsh\.yml$|scripts/(ci_plan\.py|nsh_screen_tests\.sh|nsh_screen_shards\.py|nsh_screen_test_times\.json)$)"
 )
-PRINT_ORACLE_BLANK_V2_MANIFEST = "docs/proof/print-oracle/blank-v2-manifest.json"
 # The quick NSH type check lives in ci.yml.
 NSH_CHECK_INPUTS = re.compile(NSH_INPUTS.pattern + r"|^\.github/workflows/ci\.yml$")
 # The plug pin, plus every nsh source or test file whose text carries `feature = "agent"` gates. The policy test in
 # scripts/tests/test_ci_plan.py keeps this set in step with the tree.
 NSH_AGENT_CHECK_INPUTS = re.compile(
     r"^nsh/(Cargo\.(toml|lock)|src/agent\.rs|tests/(agent|agent_send|window_plane)\.rs)$"
-)
-# The extracted validation-rules corpus and what audits it.
-VALIDATION = re.compile(
-    r"^(rules/|crates/bir-rules(-codegen|-platform)?/|crates/bir-core/src/form_rules/"
-    r"|crates/bir-core/src/validation_summary\.rs|evidence/validation-rules/|rust-toolchain"
-    r"|\.github/workflows/ci\.yml$|scripts/ci_plan\.py$)"
 )
 
 
@@ -151,12 +142,12 @@ def what_changed(changed: list[str] | None) -> dict[str, bool]:
     """What the change can affect. None (unknown range) and an empty list mean everything."""
     if not changed:
         return dict(app=True, windows_pkg=True, other=True, nsh_ui=True, nsh=True, nsh_check=True, nsh_agent_check=True,
-                    nsh_beyond_tests=True, core_inputs=True, validation_paths=False, known=False, docs_only=False,
+                    nsh_beyond_tests=True, core_inputs=True, known=False, docs_only=False,
                     scripts_windows=True)
     classes = [classify(path) for path in changed]
     nsh_paths = [
         path for path in changed
-        if NSH_INPUTS.match(path) and (not DOCS.match(path) or path == PRINT_ORACLE_BLANK_V2_MANIFEST)
+        if NSH_INPUTS.match(path) and not DOCS.match(path)
     ]
     return dict(
         app="app" in classes,
@@ -169,7 +160,6 @@ def what_changed(changed: list[str] | None) -> dict[str, bool]:
         nsh_beyond_tests=any(not SCREEN_TEST.match(path) for path in nsh_paths),
         # The plain-SQLite core tests: the crates, forms and workspace files, not the app in nsh/.
         core_inputs=any(not path.startswith("nsh/") for path in nsh_paths),
-        validation_paths=any(VALIDATION.match(path) for path in changed),
         scripts_windows=any(SCRIPTS_WINDOWS_INPUTS.match(path) for path in changed),
         known=True,
         docs_only=all(class_name == "docs" for class_name in classes),
@@ -212,17 +202,6 @@ def plan_quick_checks(plan: dict, *, event: str, branch: str, labels: tuple[str,
     # Script tests read the screens' sources too (test_typed_text_stays.py), so a change of screens alone asks for them.
     plan["scripts"] = not seen["app"] and (seen["other"] or seen["windows_pkg"] or seen["nsh_ui"])
     plan["scripts_windows"] = event == "pull_request" and seen["scripts_windows"]
-    # The validation-rules audits: Linux only, and only when asked for by a path, the label or the branch. An
-    # unknown range does not start them (a new branch or a force push must not start six jobs).
-    if seen["validation_paths"]:
-        plan["validation_systems"] = ["linux"]
-        reasons.append("validation-rules audits: validation-rules paths changed")
-    elif event == "pull_request" and has_label(labels, "run-validation"):
-        plan["validation_systems"] = ["linux"]
-        reasons.append("validation-rules audits: run-validation label")
-    elif branch.startswith("ebirforms-"):
-        plan["validation_systems"] = ["linux"]
-        reasons.append(f"validation-rules audits: branch {branch}")
 
 
 def plan_test_suites(plan: dict, *, chosen: list[str], seen: dict[str, bool], reasons: list[str], source: str) -> None:
@@ -300,9 +279,9 @@ def decide(
         raise PlanError(f"no lane for event {event}")
 
     plan = dict(lane=lane, chosen_systems=[], check_systems=[], check_tests=False, nsh_check=False,
-                nsh_agent_check=False, scripts=False, scripts_windows=False, installer=False, validation_systems=[],
+                nsh_agent_check=False, scripts=False, scripts_windows=False, installer=False,
                 nsh_systems=[], screens=False, build=False, nsh_rust=False, core_plain=False, shards=[0], shard_count=1,
-                screens_filter="", docs_only=False, legacy_in_changes=False, legacy_guard=False)
+                screens_filter="", docs_only=False)
 
     if lane in ("quick", "suite"):
         seen = what_changed(changed)
@@ -329,7 +308,6 @@ def decide(
         plan["check_systems"] = chosen if "rust" in wanted else []
         plan["check_tests"] = True
         plan["installer"] = "installer" in wanted and "windows" in chosen
-        plan["validation_systems"] = chosen if "validation" in wanted else []
         plan["screens"] = "screens" in wanted
         plan["build"] = "build" in wanted
         plan["nsh_rust"] = "rust" in wanted
@@ -345,13 +323,10 @@ def decide(
 
     elif lane == "nightly":
         plan.update(chosen_systems=list(SYSTEMS), check_systems=list(SYSTEMS), check_tests=True, installer=True,
-                    validation_systems=list(SYSTEMS), screens=True, build=True, nsh_rust=True, core_plain=True,
+                    screens=True, build=True, nsh_rust=True, core_plain=True,
                     nsh_systems=list(SYSTEMS), shards=list(range(SHARDS)), shard_count=SHARDS)
         reasons.append("nightly run: everything on all three systems")
 
-    plan["legacy_in_changes"] = lane in ("quick", "suite") and plan["docs_only"]
-    plan["legacy_guard"] = (not ref.startswith("refs/heads/test/") and lane in ("quick", "suite", "manual", "nightly")
-                            and not plan["legacy_in_changes"])
     if not plan["screens"]:
         # Without screen tests only the lead shard has work.
         plan["shards"], plan["shard_count"] = [0], 1
@@ -399,15 +374,12 @@ def outputs(plan: dict) -> dict[str, str]:
     if plan["screens"]:
         screen_timing_data()
     check = [dict(CHECK_OS[name], tests=plan["check_tests"]) for name in SYSTEMS if name in plan["check_systems"]]
-    validation = [CHECK_OS[name]["os"] for name in SYSTEMS if name in plan["validation_systems"]]
     nsh = plan["nsh_systems"]
     shards = plan["shards"]
     return {
         "lane": plan["lane"],
         "chosen_systems": ",".join(plan["chosen_systems"]),
         "docs_only": flag(plan["docs_only"]),
-        "legacy_in_changes": flag(plan["legacy_in_changes"]),
-        "legacy_guard": flag(plan["legacy_guard"]),
         "check": flag(bool(check)),
         "check_matrix": json.dumps({"include": check}, separators=(",", ":")),
         "nsh_check": flag(plan["nsh_check"]),
@@ -415,8 +387,6 @@ def outputs(plan: dict) -> dict[str, str]:
         "scripts": flag(plan["scripts"]),
         "scripts_windows": flag(plan["scripts_windows"]),
         "installer": flag(plan["installer"]),
-        "validation": flag(bool(validation)),
-        "validation_matrix": json.dumps(validation, separators=(",", ":")),
         "nsh_macos": flag("macos" in nsh),
         "nsh_linux": flag("linux" in nsh),
         "nsh_windows": flag("windows" in nsh),
