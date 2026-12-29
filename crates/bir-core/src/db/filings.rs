@@ -21,11 +21,19 @@ pub struct FilingFeed {
 }
 
 /// A filing with the TIN of its row.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct AccountFiling {
     /// Fourteen digits.
     pub tin: String,
     pub filing: Filing,
+}
+
+impl std::fmt::Debug for AccountFiling {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AccountFiling")
+            .field("filing", &self.filing)
+            .finish_non_exhaustive()
+    }
 }
 
 impl AccountFiling {
