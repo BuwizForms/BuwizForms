@@ -417,9 +417,9 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
         check = self.job("check", self.ci_workflow)
         # `changes` picks the systems (scripts/ci_plan.py); the test lane can run all three.
         plan = (REPOSITORY_ROOT / "scripts/ci_plan.py").read_text()
-        self.assertIn('"macos": {"os": "macos-15", "runner": "blacksmith-6vcpu-macos-15", "target": "aarch64-apple-darwin"}', plan)
-        self.assertIn('"linux": {"os": "ubuntu-22.04", "runner": "blacksmith-4vcpu-ubuntu-2204", "target": "x86_64-unknown-linux-gnu"}', plan)
-        self.assertIn('"windows": {"os": "windows-latest", "runner": "blacksmith-4vcpu-windows-2025", "target": "x86_64-pc-windows-msvc"}', plan)
+        self.assertIn('"macos": {"os": "macos-15", "runner": "macos-15", "target": "aarch64-apple-darwin"}', plan)
+        self.assertIn('"linux": {"os": "ubuntu-22.04", "runner": "ubuntu-22.04", "target": "x86_64-unknown-linux-gnu"}', plan)
+        self.assertIn('"windows": {"os": "windows-latest", "runner": "windows-latest", "target": "x86_64-pc-windows-msvc"}', plan)
         self.assertEqual(
             check.count('install_pinned_prebuilt_tool just "$(prebuilt_pin JUST_VERSION)"'),
             1,

@@ -390,7 +390,7 @@ jobs:
     name: NSH app type check (Linux)
     needs: changes
     if: needs.changes.outputs.nsh_check == 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       # As nsh.yml, so the restored dependency builds match: one compiler for both checkouts, no incremental builds,
@@ -525,7 +525,7 @@ jobs:
     name: NSH app agent compile check (Linux)
     needs: changes
     if: needs.changes.outputs.nsh_agent_check == 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       RUSTUP_TOOLCHAIN: "1.99.0"
@@ -616,7 +616,7 @@ jobs:
   # scripts/tests/test_ci_plan.py checks the condition here and below.
   changes:
     if: ${{ (github.event_name != 'pull_request' || (github.event.pull_request.state != 'closed' && github.event.action != 'closed' && (!github.event.pull_request.draft || github.event.action == 'labeled'))) }}
-    runs-on: blacksmith-4vcpu-ubuntu-2204
+    runs-on: ubuntu-22.04
     permissions:
       contents: read
       pull-requests: read
@@ -675,7 +675,7 @@ jobs:
   scripts:
     needs: changes
     if: needs.changes.outputs.scripts == 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2204
+    runs-on: ubuntu-22.04
     steps:
     - uses: actions/checkout@v4
 
@@ -719,7 +719,7 @@ jobs:
     name: Python script tests (Windows, shard ${{ matrix.shard }})
     needs: changes
     if: needs.changes.outputs.scripts_windows == 'true'
-    runs-on: blacksmith-4vcpu-windows-2025
+    runs-on: windows-latest
     # A script test has hung on Windows before; without a limit a hung job holds a runner for six hours.
     # The limit is unchanged: two shards halve the wall time instead (the suite's cost is the file count,
     # ~57 fast files, not one runaway). scripts/sharded_unittest.py assigns by sorted position and
@@ -789,7 +789,7 @@ jobs:
     needs: [ ci-ok ]
     # `failure` only: a cancelled run is not a break (and its ci-ok is skipped).
     if: always() && needs.ci-ok.result == 'failure' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'push')
-    runs-on: blacksmith-4vcpu-ubuntu-2204
+    runs-on: ubuntu-22.04
     permissions:
       issues: write
     steps:
@@ -845,7 +845,7 @@ jobs:
     name: ${{ needs.changes.outputs.lane == 'none' && 'label-ignored' || github.event_name == 'pull_request' && github.event.action == 'closed' && 'closed' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name != 'ci:suite' && github.event.label.name != 'ci:suite-linux' && github.event.label.name != 'ci:suite-windows' && github.event.label.name != 'ci:suite-macos' && github.event.label.name != 'ci:suite-all' && github.event.label.name != 'ci:ok') && 'label-ignored' || (github.event_name == 'pull_request' && github.event.pull_request.draft && github.event.action != 'labeled') && 'not-ready' || ((github.event_name == 'pull_request' || (github.event_name == 'push' && !startsWith(github.ref, 'refs/heads/test/'))) && 'ci-ok' || 'tests-ok') }}
     needs: [ changes, check, nsh-check, nsh-agent-check, windows-setup, scripts, scripts-windows ]
     if: ${{ !cancelled() && needs.changes.outputs.lane != 'none' && (github.event_name != 'pull_request' || (github.event.pull_request.state != 'closed' && github.event.action != 'closed' && (!github.event.pull_request.draft || github.event.action == 'labeled'))) }}
-    runs-on: blacksmith-4vcpu-ubuntu-2204
+    runs-on: ubuntu-22.04
     steps:
     - name: Result
       shell: bash
@@ -889,7 +889,7 @@ jobs:
     name: ${{ needs.changes.outputs.lane != 'suite' && 'tests-not-requested' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && (github.event.label.name == 'ci:suite' || github.event.label.name == 'ci:suite-linux' || github.event.label.name == 'ci:suite-windows' || github.event.label.name == 'ci:suite-macos' || github.event.label.name == 'ci:suite-all')) && 'tests-ok' || 'tests-not-requested' }}
     needs: [ changes, check, nsh-check, nsh-agent-check, windows-setup, scripts, scripts-windows ]
     if: ${{ always() && github.event_name == 'pull_request' && needs.changes.outputs.lane == 'suite' }}
-    runs-on: blacksmith-4vcpu-ubuntu-2204
+    runs-on: ubuntu-22.04
     permissions:
       contents: read
     steps:
