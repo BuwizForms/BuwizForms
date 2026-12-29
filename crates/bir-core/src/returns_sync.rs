@@ -244,6 +244,7 @@ impl ReturnsCheck<'_> {
         let mut closed: HashMap<String, Waiting> = HashMap::new();
         for row in rows {
             let Some(mine) = self.with(|db| db.return_to_save(self.scope, row))? else {
+                self.with(|db| db.return_cannot_be_read(self.scope, row))?;
                 continue;
             };
             let kept = match &mine.kept {
