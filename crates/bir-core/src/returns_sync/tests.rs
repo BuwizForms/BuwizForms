@@ -327,6 +327,75 @@ async fn a_filed_return_is_filed_on_the_other_device_which_waits_for_nothing() {
     );
 }
 
+/// The other device wrote the return again before it knew of the BIR's
+/// confirmation, which came here meanwhile.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_confirmation_that_is_only_here_stays_and_goes_to_the_other_device() {
+    let (_server, one, two) = two_devices().await;
+    one.write(1, 1.0);
+    one.file(1);
+    one.set(
+        1,
+        &[
+            ("status", json!("Submitted")),
+            ("confirmed_at", json!(null)),
+        ],
+    );
+    one.sync().await;
+    two.sync().await;
+    two.set(1, &[("updated_at", json!("2026-04-20T03:00:00+00:00"))]);
+    two.sync().await;
+
+    let confirmed = json!("2026-04-20T04:00:00+00:00");
+    one.set(
+        1,
+        &[
+            ("status", json!("Confirmed")),
+            ("confirmed_at", confirmed.clone()),
+        ],
+    );
+    let paid = PaidMark {
+        paid: true,
+        changed_at: "2026-04-21T00:00:00+00:00".into(),
+    };
+    one.mark(1, &paid);
+    one.sync().await;
+    two.sync().await;
+    for device in [&one, &two] {
+        let filed = device.read(1).unwrap();
+        assert!(matches!(filed.status, FilingStatus::Confirmed));
+        assert_eq!(json!(filed.confirmed_at), confirmed);
+        assert_eq!(device.paid(1), Some(paid.clone()));
+        assert!(device.waiting().is_empty());
+        assert!(!device.sync().await, "no news");
+    }
+}
+
+/// A row this version cannot read starts no check of its own; the next one
+/// after its change takes it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_row_that_cannot_be_read_waits_for_its_next_change() {
+    let (_server, one, two) = two_devices().await;
+    one.write(1, 1.0);
+    let id = one.id(1);
+    let tin = |tin: &str| {
+        let change = "UPDATE form_drafts SET data_json = json_set(data_json, '$.tin', ?2)
+                      WHERE id = ?1";
+        one.with(|db| Ok(db.conn.execute(change, rusqlite::params![id, tin])?));
+    };
+    let written = one.read(1).unwrap().tin;
+    tin("?");
+    one.sync().await;
+    assert_eq!(one.waiting(), [Waiting::Unreadable]);
+    assert!(!one.with(|db| db.returns_are_due(i64::MAX)));
+
+    tin(&written);
+    one.sync().await;
+    assert!(one.waiting().is_empty());
+    two.sync().await;
+    assert_eq!(two.says(1).as_deref(), Some("1"));
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_amendment_on_one_device_keeps_the_original_on_the_other() {
     let (_server, one, two) = two_devices().await;
