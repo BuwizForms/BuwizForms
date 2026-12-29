@@ -1,0 +1,137 @@
+//! A firm that files for the owner of a TIN shared with it, and the owner.
+
+use serde_json::{Value, json};
+
+use super::tests::{Device, EMAIL, SCOPE, TIN, server};
+use crate::mock_account::{MockAccount, ReturnLimits};
+
+const FIRM: &str = "firm@example.com";
+const FILING: &str = "5b1e0001-0000-4000-8000-000000000001";
+const FILE_NAME: &str = "123456788000-2551Qv2018-2026Q1#juana@example.com#.xml";
+
+/// The firm's device with a return of the first quarter that it filed, and the
+/// server's record of that filing.
+async fn a_firm(role: &str) -> (MockAccount, Device, Device) {
+    let server = server(ReturnLimits::default()).await;
+    let owner = Device::new(&server);
+    server.add_share(EMAIL, TIN, "00000", role, FIRM);
+    let firm = Device::of(&server, FIRM);
+    firm.write(1, 1.0);
+    firm.file(1);
+    let tins = firm.account.account_tins(0).await.unwrap();
+    let row = tins.rows.iter().find(|row| row.key.root() == TIN).unwrap();
+    server.set_filings(FIRM, vec![filing(&row.id, "filed")]);
+    (server, owner, firm)
+}
+
+fn filing(row: &str, state: &str) -> Value {
+    json!({"id": FILING, "ticket": "a ticket", "tax_profile_id": row, "form": "2551Q",
+           "period": "2026Q1", "amended": false, "state": state, "by": "you", "until": null,
+           "filed_at": 1777777777, "changed_at": 1777777778, "sent_file": "the file",
+           "sent_as": FILE_NAME})
+}
+
+/// What the owner's account has, whole.
+async fn owners(owner: &Device) -> Vec<bir_submit::OnlineReturn> {
+    let mut whole = Vec::new();
+    for listed in owner.account.returns_online(None).await.unwrap().returns {
+        whole.push(owner.account.return_online(&listed.id).await.unwrap());
+    }
+    whole
+}
+
+fn restart(device: &Device) {
+    device.with(|db| Ok(db.conn.execute("DELETE FROM temp.asked_to_hand_over", [])?));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_filed_return_goes_to_its_owner_whole_and_once() {
+    let (server, owner, firm) = a_firm("file").await;
+    owner.account.keep_returns_online(true).await.unwrap();
+    firm.with(|db| db.set_paid(1, true));
+    firm.sync().await;
+
+    let has = owners(&owner).await;
+    assert_eq!((has.len(), has[0].id.as_str()), (1, FILING));
+    let bir_submit::OnlineCopy::Here(here) = &has[0].kept else {
+        panic!("it is there");
+    };
+    assert!(here.handed_over);
+    assert_eq!(
+        (here.form.as_str(), here.period.as_str()),
+        ("2551Qv2018", "2026Q1")
+    );
+    let content = here.content.as_ref().unwrap();
+    assert_eq!(content["form"]["contact_number"], "1");
+    // Whether the tax was paid stays the owner's to say.
+    let sent = json!({"submitted_payload": "the file", "submission_filename": FILE_NAME});
+    assert_eq!(content["filed"], sent);
+    // The firm keeps none of its own online: nothing else of it left.
+    let own = firm.account.returns_online(None).await.unwrap();
+    assert!(!own.on && own.returns.is_empty());
+
+    // Asked again after a send, and at the next start, not at every check.
+    firm.sync().await;
+    assert_eq!(server.hand_over_reads(), 1);
+    restart(&firm);
+    firm.sync().await;
+    assert_eq!(
+        (server.hand_over_reads(), owners(&owner).await.len()),
+        (2, 1)
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_owner_who_keeps_none_gets_it_once_that_is_turned_on() {
+    let (_server, owner, firm) = a_firm("file").await;
+    firm.sync().await;
+    owner.account.keep_returns_online(true).await.unwrap();
+    assert!(owners(&owner).await.is_empty());
+    restart(&firm);
+    firm.sync().await;
+    assert_eq!(owners(&owner).await.len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_original_of_an_amended_return_is_given_too() {
+    let (_server, owner, firm) = a_firm("file").await;
+    owner.account.keep_returns_online(true).await.unwrap();
+    firm.with(|db| {
+        Ok(db.conn.execute_batch(
+            "INSERT INTO amendment_snapshots (form_code, tin, taxable_year, period_key,
+                 status_at_revert, payload_source, draft_json)
+             SELECT form_code, tin, taxable_year, '2026Q1', status, 'stored', data_json FROM form_drafts;
+             DELETE FROM form_drafts;",
+        )?)
+    });
+    firm.sync().await;
+    assert_eq!(owners(&owner).await.len(), 1);
+}
+
+/// Neither a TIN that is shared for viewing alone, nor one's own, nor a
+/// rehearsal, nor a draft makes the app ask.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn nothing_is_asked_without_a_return_filed_for_an_owner() {
+    let (server, owner, firm) = a_firm("view").await;
+    owner.account.keep_returns_online(true).await.unwrap();
+    firm.sync().await;
+    owner.write(2, 2.0);
+    owner.file(2);
+    owner.sync().await;
+    assert_eq!(server.hand_over_reads(), 0);
+
+    let (server, _owner, firm) = a_firm("file").await;
+    firm.set(1, &[("submitted_dry_run", json!(true))]);
+    firm.write(2, 2.0);
+    firm.sync().await;
+    assert_eq!(server.hand_over_reads(), 0);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_return_other_than_the_one_that_was_sent_does_not_land() {
+    let (_server, owner, firm) = a_firm("file").await;
+    owner.account.keep_returns_online(true).await.unwrap();
+    firm.set(1, &[("submitted_payload", json!("another file"))]);
+    firm.sync().await;
+    assert!(owners(&owner).await.is_empty());
+}
