@@ -817,8 +817,8 @@ export function toast(message: string, icon?: string, action?: { label: string; 
 /** Mail is there only while the account's server has it switched on, and never in a session of one taxpayer (the mail is the account's). */
 const mailOn = (): boolean => store.mailState().on;
 
-/** A view that cannot show now, so that Home does: one that needs a taxpayer while none exists, Mail while it is switched off. */
-const standsBack = (v: ViewName): boolean => (ROUTES[v].needsTaxpayer && isFresh()) || (v === "mail" && !mailOn());
+/** A view that cannot show now, so that Home does: one that needs a taxpayer while none exists, Mail while it is switched off, Sharing while returns are not kept online. */
+const standsBack = (v: ViewName): boolean => (ROUTES[v].needsTaxpayer && isFresh()) || (v === "mail" && !mailOn()) || (v === "sharing" && !store.returnsOnline().offered);
 
 /** The view the frame shows: Home in the place of one that stands back. */
 const view = computed<ViewName>(() => {

@@ -191,7 +191,7 @@ impl ReturnsError {
         }
     }
 
-    fn unreadable() -> Self {
+    pub(crate) fn unreadable() -> Self {
         Self::Client(ClientError::Other("unreadable answer".into()))
     }
 }
@@ -283,9 +283,13 @@ impl ReturnPage {
 }
 
 /// An id is one part of a path and nothing else.
-fn return_path(id: &str) -> Result<String, ReturnsError> {
+pub(crate) fn is_plain_id(id: &str) -> bool {
     let plain = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'-';
-    match !id.is_empty() && id.bytes().all(plain) {
+    !id.is_empty() && id.bytes().all(plain)
+}
+
+fn return_path(id: &str) -> Result<String, ReturnsError> {
+    match is_plain_id(id) {
         true => Ok(format!("{RETURNS_PATH}/{id}")),
         false => Err(ReturnsError::NotFound),
     }
@@ -369,7 +373,7 @@ impl Submitter {
         nothing_there(self.returns_call(Method::DELETE, RETURNS_PATH, None).await)
     }
 
-    async fn returns_call(
+    pub(crate) async fn returns_call(
         &self,
         method: Method,
         path: &str,

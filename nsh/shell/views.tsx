@@ -10,6 +10,7 @@ import { Mail } from "../screens/mail/Mail";
 import { DebugLockPages } from "../screens/auth/DebugLockPages";
 import type { BiometricKind } from "../screens/auth/lockInterface";
 import { Placeholder } from "../screens/placeholder/Placeholder";
+import { Sharing } from "../screens/returns/Sharing";
 import { Settings } from "../screens/settings";
 import { NewBranchPage, NewTaxpayerPage, TaxpayerPage } from "../screens/taxpayer";
 import { dismissToast } from "../ui";
@@ -79,6 +80,8 @@ export function renderView(route: Route): JSX.Element {
     case "forms":
     case "templates":
       return <TaxpayerPage view={route.view} params={route.params} />;
+    case "sharing":
+      return <Sharing />;
     case "new_taxpayer":
       return <NewTaxpayerPage />;
     case "new_branch":

@@ -360,6 +360,15 @@ pub(crate) fn same_return(one: &KeptReturn, other: &KeptReturn) -> bool {
     plain(one) == plain(other)
 }
 
+/// The codes of the forms whose returns can be kept online, as a share names
+/// them.
+pub fn filed_forms() -> Vec<&'static str> {
+    (AgentFormKind::all().into_iter())
+        .filter(|kind| !never_filed(*kind))
+        .map(AgentFormKind::form_code)
+        .collect()
+}
+
 fn never_filed(kind: AgentFormKind) -> bool {
     match kind {
         AgentFormKind::Queueable(kind) => crate::with_queueable_kind!(kind, F => F::NEVER_FILED),

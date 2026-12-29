@@ -11,7 +11,7 @@
 // It sits at the nsh root because a real-window run serves assets (fonts, icons) from the entry's folder down.
 import { host, mount, signal, View } from "nsh";
 import "./theme/fonts";
-import { bir, type DetailsNoticeEntry } from "./bir";
+import { bir, type DetailsNoticeEntry, type TinShare } from "./bir";
 import { createDemoTaxpayer, DEMO, installFakeTins, warmForms, type FakeActivateKind, type FakeTinsKind } from "./bir/testing";
 import { ProfileExportCard } from "./screens/taxpayer";
 import { refreshTins } from "./screens/taxpayer/tins";
@@ -78,6 +78,8 @@ interface Params {
   verifyCreateOk?: boolean;
   /** Throw this sentence from create_verify_tin. */
   verifyCreateError?: string;
+  /** Two accounts share the demo TIN, over a fake account ("kept": returns are kept online; "off": they are not; "nobody": no shares; "fail": a save is refused). */
+  sharing?: "kept" | "off" | "nobody" | "fail";
   /** Throw this sentence from copy_setup_from. */
   startFromError?: string;
   /** Answer replace_verification_profile first as needs_website, then as deleted/recreated. */
@@ -193,6 +195,29 @@ function fakeDetails(notices: NonNullable<Params["detailsNotices"]>, readout: (l
   };
 }
 
+/** Who shares the demo TIN and what they may view, held here; every save is read out. */
+function fakeSharing(kind: NonNullable<Params["sharing"]>, readout: (line: string) => void): void {
+  type Calls = Pick<typeof bir, "returns_online" | "tin_shares" | "show_returns" | "list_taxpayers">;
+  const table = bir as { -readonly [K in keyof Calls]: Calls[K] };
+  const on = kind !== "off";
+  const since = Date.UTC(2026, 0, 15, 4) / 1000;
+  let shares: TinShare[] = kind === "nobody" ? [] : [
+    { id: "share-1", email: "books@firm.example.com", role: "file", since, view: on ? "forms" : "none", forms: on ? ["1701Q", "2551Q"] : [] },
+    { id: "share-2", email: "pedro@example.com", role: "view", since, view: "none", forms: [] },
+  ];
+  table.returns_online = () => ({ offered: true, on, ask: false, kept: on ? 12 : 0, to_save: 0, waiting: [] });
+  table.tin_shares = async () => ({ shares, forms: ["0619E", "1601C", "1701", "1701A", "1701Q", "2550Q", "2551Q"] });
+  table.show_returns = async (_row, id, view, forms) => {
+    readout(`show ${id} ${view} ${forms.join(",")}`);
+    if (kind === "fail") throw new Error("Buwiz is busy or could not be reached. Nothing was changed.");
+    shares = shares.map((share) => (share.id === id ? { ...share, view, forms: [...forms].sort() } : share));
+    return shares.find((share) => share.id === id) as TinShare;
+  };
+  const list = table.list_taxpayers;
+  table.list_taxpayers = () =>
+    list().map((t) => ({ ...t, branches: t.branches.map((b) => ({ ...b, copy_my_tins_url: "http://127.0.0.1:3008/tins" })) }));
+}
+
 function Demo() {
   const p = host.params as Params;
   if (p.demo !== false) seed(p);
@@ -241,6 +266,7 @@ function Demo() {
   const detailsCalls = signal<string[]>([]);
   if (p.detailsNotices) fakeDetails(p.detailsNotices, (line) => detailsCalls.set([...detailsCalls(), line]));
   const tinsCalls = signal<string[]>([]);
+  if (p.sharing) fakeSharing(p.sharing, (line) => tinsCalls.set([...tinsCalls(), line]));
   const sequence = p.tinsSequence;
   const tinsFixture = p.tins || sequence?.length
     ? fakeTins(p.tins ?? sequence![0], p, (line) => tinsCalls.set([...tinsCalls(), line]))

@@ -33,6 +33,8 @@ const TABLE = {
   mail: { label: "Mail", icon: "mail", needsTaxpayer: false, layout: "self" },
   settings: { label: "Settings", icon: "settings", needsTaxpayer: false, layout: "self" },
   profile: { label: "Tax profile", icon: "user", needsTaxpayer: true, layout: "page" },
+  // There only while the account's server keeps returns online; without it the frame shows Home instead.
+  sharing: { label: "Sharing", icon: "users", needsTaxpayer: true, layout: "page" },
   forms: { label: "Forms", icon: "file-text", needsTaxpayer: true, layout: "page" },
   templates: { label: "Templates", icon: "layout-template", needsTaxpayer: true, layout: "page" },
   new_taxpayer: { label: "New tax profile", icon: "user", needsTaxpayer: false, layout: "page" },

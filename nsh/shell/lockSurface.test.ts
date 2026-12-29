@@ -104,6 +104,8 @@ const ROOM = new Set([
   "returns_that_differ",
   "settle_return",
   "set_return_paid",
+  "show_returns",
+  "tin_shares",
   "delete_setup",
   "delete_taxpayer",
   "delete_verification_paper",

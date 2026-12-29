@@ -419,6 +419,9 @@ struct ShareGrant {
     branch: String,
     role: String,
     since: i64,
+    /// What the other account may view of the owner's returns kept online, as the wire says it: `{"view","forms"}`.
+    #[serde(default = "returns::nothing_shown")]
+    returns: Value,
 }
 #[derive(Default)]
 struct State {
@@ -4095,6 +4098,7 @@ fn new_share(
         branch: branch.to_owned(),
         role: role.to_owned(),
         since: unix_now(),
+        returns: returns::nothing_shown(),
     };
     state.shares.push(share.clone());
     share
@@ -5211,6 +5215,8 @@ fn tax_profile_endpoint(
         ("POST", [id, "test-state"]) => test_profile_state(r, state, id),
         ("POST", [id, "test-details"]) => test_details_write(r, state, id),
         ("POST", [id, "access-request"]) => create_access_request(r, state, id),
+        ("GET", [id, "grants"]) => returns::shares(r, state, id),
+        ("PUT", [id, "grants", share, "returns"]) => returns::show(r, state, id, share),
         _ => oauth(404, "not_found", "no such endpoint"),
     }
 }
@@ -6723,6 +6729,7 @@ mod tests {
                     branch: "00000".into(),
                     role: "file".into(),
                     since: 10,
+                    returns: returns::nothing_shown(),
                 }),
                 owner_state: Some(TinState::Approved),
                 owner_activated_at: None,

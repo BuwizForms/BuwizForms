@@ -23,6 +23,7 @@ import { ReplaceBanner } from "./Banners";
 import { ShareCard, VerificationActionCard, VerificationFailureCard, VerificationStatusCard } from "./VerificationStatus";
 import { copySentence } from "./copy";
 import { openAction } from "./TinChip";
+import { sharingRow } from "../returns/sharingState";
 import { FactsBody, factsSummary } from "./Facts";
 import { InboxBody } from "./Inbox";
 import {
@@ -817,6 +818,13 @@ export function ProfileTab(props: { s: PageState }) {
           <AgentBody />
         </Disclosure>
       </DisclosureGroup>
+      <If when={sharingRow()}>
+        <Card testID="tp-sharing" class="mt-4">
+          <SettingRow title="Sharing" hint="What the accounts you share this TIN with may view of its returns">
+            <AppButton testID="tp-sharing-open" size="sm" label="Open" onPress={() => go("sharing")} />
+          </SettingRow>
+        </Card>
+      </If>
       <ClientPinCard />
       <If when={canRemove()}>
         <RemoveCard s={s} />

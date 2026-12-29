@@ -9,8 +9,8 @@ use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
 use super::{
-    Claim, Request, Response, State, TinState, api_error, confirmation_account, is_practice,
-    json_response, per_sign_in, unix_now,
+    Claim, Request, Response, ShareGrant, State, TinState, api_error, confirmation_account,
+    is_practice, json_response, own_profile, per_sign_in, unix_now,
 };
 use crate::filings::without_amendment;
 use crate::returns::{DEVICE_FIELDS, FILED_FIELDS, KeptState, PaidMark, RECORD_FIELDS, ROW_FIELDS};
@@ -92,6 +92,116 @@ impl Kept {
 /// `1701Qv2018` and `1701Q` are one form.
 fn family(form: &str) -> &str {
     form.split('v').next().unwrap_or(form)
+}
+
+/// What the other account of a share may view until the owner chooses.
+pub(super) fn nothing_shown() -> Value {
+    json!({"view": "none", "forms": []})
+}
+
+/// The live shares of the caller's own row `id`, or why there are none to answer.
+fn shared_row(r: &Request, state: &State, id: &str) -> Result<(String, Claim), Response> {
+    let (_, account, index) = own_profile(r, state, id)?;
+    Ok((account, state.claims[index].clone()))
+}
+
+fn share_json(state: &State, share: &ShareGrant) -> Value {
+    let email = |account: &str| {
+        let mut users = state.users.values();
+        users.find(|user| user.id == account).map(|user| user.email.clone())
+    };
+    let grantee = email(&share.grantee_account).unwrap_or_default();
+    let offered = state.options.returns_online
+        && !email(&share.owner_account).is_some_and(|owner| is_practice(state, &owner));
+    let row = (state.claims.iter()).find(|claim| {
+        claim.account == share.grantee_account && claim.root == share.root && claim.branch == share.branch
+    });
+    let mut answer = json!({
+        "id": share.id, "role": share.role, "since": share.since, "grantee_email": grantee,
+        "grantee_tax_profile_id": row.map(|row| row.id.clone()),
+        "tin_masked": format!("***-***-{}-{}", &share.root[6..], share.branch),
+    });
+    if offered || share.returns["view"] != "none" {
+        answer["returns"] = share.returns.clone();
+    }
+    answer
+}
+
+/// `GET /api/tax-profiles/{id}/grants`.
+pub(super) fn shares(r: &Request, state: &State, id: &str) -> Response {
+    let (account, row) = match shared_row(r, state, id) {
+        Ok(found) => found,
+        Err(refused) => return refused,
+    };
+    let shares: Vec<Value> = (state.shares.iter())
+        .filter(|share| {
+            share.owner_account == account && share.root == row.root && share.branch == row.branch
+        })
+        .map(|share| share_json(state, share))
+        .collect();
+    json_response(200, json!({ "grants": shares }))
+}
+
+/// `PUT /api/tax-profiles/{id}/grants/{grant_id}/returns`.
+pub(super) fn show(r: &Request, state: &mut State, id: &str, share: &str) -> Response {
+    shown(r, state, id, share).unwrap_or_else(|refused| refused)
+}
+
+fn shown(r: &Request, state: &mut State, id: &str, share: &str) -> Result<Response, Response> {
+    let (account, row) = shared_row(r, state, id)?;
+    let asked: Value = serde_json::from_slice(&r.body).unwrap_or(Value::Null);
+    let mut forms: Vec<&str> = (asked["forms"].as_array().into_iter().flatten())
+        .filter_map(Value::as_str)
+        .collect();
+    forms.sort_unstable();
+    forms.dedup();
+    let view = asked["view"].as_str().unwrap_or_default();
+    let fits = match view {
+        "none" | "all" => forms.is_empty(),
+        "forms" => !forms.is_empty(),
+        _ => false,
+    };
+    if !fits {
+        return Err(bad(
+            "bad_view",
+            "view must be none, all, or forms with at least one form",
+        ));
+    }
+    let known = crate::returns::filed_forms();
+    if !forms.iter().all(|form| known.contains(form)) {
+        return Err(bad("bad_form", "a form is named by its code"));
+    }
+    let owner = (state.users.values()).find(|user| user.id == account);
+    let practice = owner.is_some_and(|owner| is_practice(state, &owner.email));
+    if view != "none" {
+        if !state.options.returns_online || practice {
+            return Err(api_error(403, "returns_off", "Returns are not kept online."));
+        }
+        if !state.returns.on.contains(&account) {
+            return Err(api_error(403, "returns_not_on", "Turn it on first."));
+        }
+    }
+    let choice = json!({"view": view, "forms": forms});
+    let share = (state.shares.iter_mut())
+        .find(|one| {
+            one.id == share
+                && one.owner_account == account
+                && one.root == row.root
+                && one.branch == row.branch
+        })
+        .ok_or_else(not_found)?;
+    share.returns = choice;
+    let share = share.clone();
+    Ok(json_response(200, json!({"grant": share_json(state, &share)})))
+}
+
+/// The owner stopped: who starts again chooses again.
+fn show_nothing(state: &mut State, account: &str) {
+    for share in &mut state.shares {
+        if share.owner_account == account {
+            share.returns = nothing_shown();
+        }
+    }
 }
 
 /// The account's rows by TIN and branch.
@@ -177,6 +287,9 @@ fn answered(
         None => None,
         Some(id) => Some(Uuid::parse_str(id).map_err(|_| not_found())?.to_string()),
     };
+    if stops && id.is_none() {
+        show_nothing(state, &account);
+    }
     let rows = rows(state, &account);
     let row = |kept: &Kept| rows.get(&kept.tin).cloned().unwrap_or_default();
     let all = &mut state.returns;

@@ -33,6 +33,7 @@ pub mod receipt;
 pub mod returns;
 pub mod seal;
 pub mod secrets;
+pub mod shares;
 pub mod sharing;
 #[cfg(test)]
 pub(crate) mod test_logs;
@@ -54,6 +55,7 @@ pub use returns::{
     HereOnline, KeptState, OnlineCopy, OnlineReturn, ReturnPage, ReturnsError, SaveReturn,
     SavedReturn,
 };
+pub use shares::{ReturnsView, TinShare};
 pub use sharing::{
     AccountAccessRequest, AccountInvite, AccountInvites, ShareAnswer, ShareError, ShareRequest,
 };

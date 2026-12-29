@@ -1488,6 +1488,23 @@ export function settle_return(return_id: string, keep_here: boolean): void;
 export function set_return_paid(draft_id: number, paid: boolean): void;
 /** A return's page opened or closed: a newer version from another device is never put under it. */
 export function return_on_screen(draft_id: number, open: boolean): void;
+/** An account that a TIN is shared with now. */
+export interface TinShare {
+    id: string;
+    email: string;
+    role: "view" | "file";
+    /** Unix time. */
+    since: number;
+    /** What it may open and print of the returns kept online. null: the server does not offer the choice. */
+    view: ReturnsView | null;
+    /** With "forms": their codes. */
+    forms: string[];
+}
+export type ReturnsView = "none" | "forms" | "all";
+/** The accounts that the owner's TIN is shared with, and the forms whose returns can be shown. `profile_id` is the row's of account_tins. */
+export function tin_shares(profile_id: string): Promise<{ shares: TinShare[]; forms: string[] }>;
+/** The owner chooses what one of them may view. Answers the share as it stands then. */
+export function show_returns(profile_id: string, share_id: string, view: ReturnsView, forms: string[]): Promise<TinShare>;
 
 export interface OwnerLockState {
     /** An account's room is open on this device. */

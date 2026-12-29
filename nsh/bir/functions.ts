@@ -536,6 +536,9 @@ export const setup_solo = (...args: Parameters<typeof Host.setup_solo>): ReturnT
 export const shell_set_chrome = (...args: Parameters<typeof Host.shell_set_chrome>): ReturnType<typeof Host.shell_set_chrome> =>
   Door.call("shell_set_chrome", args) as ReturnType<typeof Host.shell_set_chrome>;
 
+export const show_returns = (...args: Parameters<typeof Host.show_returns>): ReturnType<typeof Host.show_returns> =>
+  Door.callAsync("show_returns", args) as unknown as ReturnType<typeof Host.show_returns>;
+
 export const sign_in_taxpayer_pin = (...args: Parameters<typeof Host.sign_in_taxpayer_pin>): ReturnType<typeof Host.sign_in_taxpayer_pin> =>
   Door.call("sign_in_taxpayer_pin", args) as ReturnType<typeof Host.sign_in_taxpayer_pin>;
 
@@ -568,6 +571,9 @@ export const test_set_verification_state = (...args: Parameters<typeof Host.test
 
 export const test_sharing = (...args: Parameters<typeof Host.test_sharing>): ReturnType<typeof Host.test_sharing> =>
   Door.callAsync("test_sharing", args) as unknown as ReturnType<typeof Host.test_sharing>;
+
+export const tin_shares = (...args: Parameters<typeof Host.tin_shares>): ReturnType<typeof Host.tin_shares> =>
+  Door.callAsync("tin_shares", args) as unknown as ReturnType<typeof Host.tin_shares>;
 
 export const undo_last_import = (...args: Parameters<typeof Host.undo_last_import>): ReturnType<typeof Host.undo_last_import> =>
   Door.call("undo_last_import", args) as ReturnType<typeof Host.undo_last_import>;
@@ -731,6 +737,7 @@ export type {
   ReturnsOnline,
   ReturnWaits,
   ReturnDiffers,
+  ReturnsView,
   OwnerLockState,
   BiometricKind,
   OwnerProof,
@@ -919,6 +926,7 @@ export const bir = {
   setup_helpdesk,
   setup_solo,
   shell_set_chrome,
+  show_returns,
   sign_in_taxpayer_pin,
   sign_in_taxpayer_totp,
   suggest_next_branch_code,
@@ -930,6 +938,7 @@ export const bir = {
   test_inbox_connection,
   test_set_verification_state,
   test_sharing,
+  tin_shares,
   undo_last_import,
   unlock_owner_biometric,
   update_branch,
@@ -1128,6 +1137,7 @@ export const WRAPPED: readonly { name: string; kind: "sync" | "async" }[] = [
   { name: "setup_helpdesk", kind: "sync" },
   { name: "setup_solo", kind: "sync" },
   { name: "shell_set_chrome", kind: "sync" },
+  { name: "show_returns", kind: "async" },
   { name: "sign_in_taxpayer_pin", kind: "sync" },
   { name: "sign_in_taxpayer_totp", kind: "sync" },
   { name: "suggest_next_branch_code", kind: "sync" },
@@ -1139,6 +1149,7 @@ export const WRAPPED: readonly { name: string; kind: "sync" | "async" }[] = [
   { name: "test_inbox_connection", kind: "async" },
   { name: "test_set_verification_state", kind: "async" },
   { name: "test_sharing", kind: "async" },
+  { name: "tin_shares", kind: "async" },
   { name: "undo_last_import", kind: "sync" },
   { name: "unlock_owner_biometric", kind: "async" },
   { name: "update_branch", kind: "sync" },
