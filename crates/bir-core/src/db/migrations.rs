@@ -5,7 +5,7 @@ use tracing::info;
 
 use crate::db::DbError;
 
-pub(crate) const CURRENT_MIGRATION_VERSION: i32 = 34;
+pub(crate) const CURRENT_MIGRATION_VERSION: i32 = 35;
 
 const NO_CONFIRMED_PROFILE_EVIDENCE_REASON: &str =
     "No confirmed effective profile evidence for this taxable year; review required";
@@ -453,6 +453,9 @@ pub(crate) fn migrate_database(conn: &Connection) -> Result<(), DbError> {
         "SELECT 1; -- v33 marker: stored Google access removed",
         // v34: the account's filing record (Rust-side).
         "SELECT 1; -- v34 marker: account filings",
+        // v35: each return's name on every device and the person's word on its
+        // payment (Rust-side).
+        "SELECT 1; -- v35 marker: saved returns",
     ];
 
     while version < CURRENT_MIGRATION_VERSION {
@@ -551,6 +554,10 @@ pub(crate) fn migrate_database(conn: &Connection) -> Result<(), DbError> {
             if version == 34 {
                 migrate_v34_account_filings(conn)?;
             }
+
+            if version == 35 {
+                migrate_v35_saved_returns(conn)?;
+            }
         } else {
             break;
         }
@@ -584,8 +591,9 @@ pub(crate) fn migrate_database(conn: &Connection) -> Result<(), DbError> {
     // Heal a database whose v32 step was interrupted after the version bump. Idempotent.
     migrate_v32_account_mail(conn)?;
 
-    // The same for v34.
+    // The same for v34 and v35.
     migrate_v34_account_filings(conn)?;
+    migrate_v35_saved_returns(conn)?;
 
     // Heal partially upgraded v19 databases. Idempotent.
     ensure_amendment_snapshots_table(conn)?;
@@ -784,6 +792,44 @@ fn migrate_v34_account_filings(conn: &Connection) -> Result<(), DbError> {
             PRIMARY KEY (server_url, account_key, id)
         );",
     )?;
+    Ok(())
+}
+
+/// v35: `saved_returns` holds what a return is on every device: its name, and
+/// the person's word on its payment (`db/returns.rs`). Triggers keep it beside
+/// `form_drafts`, which many places write. `changes` counts every write of the
+/// row; a row that goes leaves its line, without a `draft_id`.
+fn migrate_v35_saved_returns(conn: &Connection) -> Result<(), DbError> {
+    if !table_exists(conn, "form_drafts")? {
+        return Ok(());
+    }
+    // A random UUID (version 4), as text.
+    const NAME: &str = "lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4'
+        || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', 1 + (random() & 3), 1)
+        || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))";
+    conn.execute_batch(&format!(
+        "CREATE TABLE IF NOT EXISTS saved_returns (
+            return_id TEXT PRIMARY KEY,
+            draft_id INTEGER UNIQUE,
+            changes INTEGER NOT NULL DEFAULT 1,
+            paid INTEGER,
+            paid_changed_at TEXT,
+            paid_generation INTEGER
+        );
+        CREATE TRIGGER IF NOT EXISTS saved_returns_new AFTER INSERT ON form_drafts BEGIN
+            INSERT OR IGNORE INTO saved_returns (return_id, draft_id) VALUES ({NAME}, NEW.id);
+        END;
+        CREATE TRIGGER IF NOT EXISTS saved_returns_change AFTER UPDATE ON form_drafts BEGIN
+            UPDATE saved_returns SET changes = changes + 1 WHERE draft_id = NEW.id;
+        END;
+        CREATE TRIGGER IF NOT EXISTS saved_returns_gone AFTER DELETE ON form_drafts BEGIN
+            UPDATE saved_returns SET draft_id = NULL, changes = changes + 1
+            WHERE draft_id = OLD.id;
+        END;
+        INSERT INTO saved_returns (return_id, draft_id)
+            SELECT {NAME}, id FROM form_drafts
+            WHERE id NOT IN (SELECT draft_id FROM saved_returns WHERE draft_id IS NOT NULL);"
+    ))?;
     Ok(())
 }
 
@@ -1092,6 +1138,7 @@ fn migrate_v25_receipt_mail_and_inbox_verification(conn: &Connection) -> Result<
 /// none, so a copy that lost its version there reads as the mark below and
 /// those steps run again, as they all did before.
 const SHAPE_MARKS: &[(i32, &str, Option<&str>)] = &[
+    (35, "saved_returns", None),
     (34, "account_filings", None),
     (32, "account_mail", None),
     (31, "details_sync", None),
@@ -5363,7 +5410,7 @@ mod tests {
     /// older build would ignore, so the database itself must be newer than every pre-hold build.
     #[test]
     fn test_v27_marks_the_restore_hold_schema_boundary() {
-        assert_eq!(CURRENT_MIGRATION_VERSION, 34);
+        assert_eq!(CURRENT_MIGRATION_VERSION, 35);
         let conn = test_conn();
         migrate_database(&conn).unwrap();
         conn.execute_batch("PRAGMA user_version = 25;").unwrap();
