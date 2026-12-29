@@ -348,7 +348,7 @@ impl Database {
             return Ok(Some(Waiting::Unreadable));
         };
         let confirmed = !content["filed"]["confirmed_at"].is_null();
-        let status = match (here.state, confirmed) {
+        let mut status = match (here.state, confirmed) {
             (KeptState::Filed, true) => FilingStatus::Confirmed,
             (KeptState::Filed, false) => FilingStatus::Submitted,
             // Queued on another device: that one sends it.
@@ -417,6 +417,18 @@ impl Database {
             .is_some_and(|(mine, theirs)| same_return(mine, theirs));
         if !untouched && !marks_alone {
             return Ok(Some(Waiting::Choose));
+        }
+        // The BIR confirmed it once, whoever wrote last: a confirmation that
+        // is only here stays, and goes online next.
+        if let Some(row) = &row
+            && marks_alone
+            && !confirmed
+            && !row.saved["confirmed_at"].is_null()
+            && ["Confirmed", "Paid"].contains(&row.status.as_str())
+        {
+            status = super::drafts::filing_status_from_db(&row.status);
+            saved["status"] = row.saved["status"].clone();
+            saved["confirmed_at"] = row.saved["confirmed_at"].clone();
         }
         let generation = |saved: &Value| saved["filing_generation"].as_i64().unwrap_or(1);
         let theirs_filed = here.state == KeptState::Filed;
@@ -593,6 +605,25 @@ impl Database {
                 saved.version,
                 waiting.as_str(),
                 until_changed.then_some(saved.changes)
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// This version cannot read the row: it stays on this device until its
+    /// next change.
+    pub fn return_cannot_be_read(&self, scope: AccountScope, draft_id: i64) -> Result<(), DbError> {
+        self.conn.execute(
+            "INSERT INTO return_links
+                (server_url, account_key, return_id, version, waiting, changes_seen)
+             SELECT ?1, ?2, return_id, 0, ?4, changes FROM saved_returns WHERE draft_id = ?3
+             ON CONFLICT (server_url, account_key, return_id) DO UPDATE SET
+                waiting = excluded.waiting, changes_seen = excluded.changes_seen",
+            params![
+                scope.server_url,
+                scope.account_key,
+                draft_id,
+                Waiting::Unreadable.as_str()
             ],
         )?;
         Ok(())
