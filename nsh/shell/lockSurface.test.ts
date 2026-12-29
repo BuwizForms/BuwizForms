@@ -99,6 +99,7 @@ const ROOM = new Set([
   "delete_setup",
   "delete_taxpayer",
   "delete_verification_paper",
+  "export_calendar",
   "export_profile",
   "fetch_account_confirmation",
   "filing_not_arrived",

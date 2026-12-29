@@ -2,9 +2,10 @@
 // Data is generated (screens/calendar/seed.ts): the demo taxpayer Juana Santos, a branch of hers and Sample Trading Corp. The
 // expectations come from the host's own deadlines, read in this file's database with the same seed, so they hold on any day.
 import { expect, open, test } from "nsh/test";
-import { bir } from "../../bir";
+import { bir, type DeadlineRow } from "../../bir";
 import { isoDate, MONTHS_LONG } from "../../lib/dates";
-import { calendarRows, countText, type Filters, gridCells, gridRange, groupRows, inMonthCount, longDay, rowKey } from "./rows";
+import { calendarFileRows } from "./ics";
+import { calendarRows, countText, type Filters, gridCells, gridRange, groupRows, inMonth, inMonthCount, longDay, plural, rowKey } from "./rows";
 import { dueThisMonth, SECOND_ROOT, seed, YEAR } from "./seed";
 
 const ENTRY = "../../CalendarDemo.tsx";
@@ -298,4 +299,25 @@ test("narrowing the window swaps in the phone layout, and widening brings the fi
   await app.setViewport(1000, 800);
   await app.waitFor("id:calendar-filters");
   expect(app.shows("id:calendar-narrow")).toBe(false);
+}, 90_000);
+
+test("the page offers the open deadlines it shows as a calendar file, with their number", async () => {
+  const day = new Date(YEAR, 7, 5, 12); // before the monthly returns of August are due
+  const app = await open(ENTRY, { ...asking({ branch: true, second: true, now: isoDate(day) }), clock: { time: day.getTime() } });
+  await app.waitFor("id:calendar-list");
+  const label = (rows: DeadlineRow[]) => {
+    const n = calendarFileRows(rows, day).length;
+    expect(n).toBeGreaterThan(0);
+    return `Add ${plural(n, "deadline")} to my calendar`;
+  };
+  expect(app.texts()).toContain(label(yearRows));
+  // The Month view: the shown month only.
+  await app.press("label:Month");
+  await app.waitFor("id:calendar-month-view");
+  const [from, to] = gridRange(YEAR, 7);
+  expect(app.texts()).toContain(label(inMonth(YEAR, 7, bir.deadlines_between(from, to))));
+  // Every deadline of July has passed: nothing to add.
+  await app.press("id:calendar-prev-month");
+  await app.waitFor("text:Nothing shown here is still to file.");
+  expect(app.texts()).toContain("Add to my calendar");
 }, 90_000);

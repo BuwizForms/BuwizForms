@@ -115,3 +115,6 @@ screen_form_receipt_answer
 list_account_filings
 queue_although_on_record
 filing_not_arrived
+
+# The deadlines as a calendar file (nsh/screens/calendar/AddToCalendar.tsx).
+export_calendar

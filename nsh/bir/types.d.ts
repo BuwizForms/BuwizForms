@@ -207,6 +207,8 @@ export interface ExportResult {
 }
 /** The taxpayer's profile archive under the host's save dialog. A taxpayer with a PIN needs it as `pin`; the page never passes a path — the host chooses the file. */
 export function export_profile(tin: string, pin?: string | null): Promise<ExportResult>;
+/** A calendar file (.ics) under the host's save dialog: the name and the text, never a path. */
+export function export_calendar(file_name: string, text: string): Promise<ExportResult>;
 export interface PrintPreview {
     render_key: string;
     preview_key: string;
