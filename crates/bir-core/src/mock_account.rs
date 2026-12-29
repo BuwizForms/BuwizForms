@@ -1069,7 +1069,14 @@ impl MockAccount {
         view: Value,
     ) -> String {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        returns::keep_and_show(&mut state, owner, grantee, [form, period, kept_state], content, view)
+        returns::keep_and_show(
+            &mut state,
+            owner,
+            grantee,
+            [form, period, kept_state],
+            content,
+            view,
+        )
     }
     /// How often an account asked which of its filings wait to be handed over.
     pub fn hand_over_reads(&self) -> usize {

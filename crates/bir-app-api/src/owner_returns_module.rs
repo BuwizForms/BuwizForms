@@ -4,9 +4,9 @@
 
 use std::collections::BTreeMap;
 
-use bir_core::agent_tools::AgentFormKind;
 use bir_core::bir_submit::{OnlineCopy, ReturnsError};
-use bir_core::models::FilingStatus;
+use bir_core::forms::FilingStatus;
+use bir_core::forms::agent::AgentFormKind;
 use gpui_shell::{HostArguments, HostError, HostModule, HostResult};
 use serde_json::{Value, json};
 
@@ -186,7 +186,9 @@ mod tests {
             bir_core::forms::form_2551q::Form2551QDraft::new_from_profile(&profile, 2026, 1);
         let kind = AgentFormKind::from_code("2551Q").unwrap();
         let saved = serde_json::to_value(&draft).unwrap();
-        let mut content = bir_core::returns::kept_return(kind, &saved, None).unwrap().content;
+        let mut content = bir_core::returns::kept_return(kind, &saved, None)
+            .unwrap()
+            .content;
         if !filed.is_null() {
             content["filed"] = filed;
         }
@@ -205,9 +207,19 @@ mod tests {
         };
         crate::tax_profile_module::tests::against_the_account_with(options, |mock| {
             let row = shared(mock);
-            assert!(call("owner_returns", vec![json!(row)]).unwrap_err().contains("no longer"));
+            assert!(
+                call("owner_returns", vec![json!(row)])
+                    .unwrap_err()
+                    .contains("no longer")
+            );
             let show = |state: &str, content: Value, view: Value| {
-                mock.show_return(OWNER, FIRM, ["2551Qv2018", "122026Q1", state], content, view)
+                mock.show_return(
+                    OWNER,
+                    FIRM,
+                    ["2551Qv2018", "122026Q1", state],
+                    content,
+                    view,
+                )
             };
             let all = json!({"view": "all", "forms": []});
             let draft = show("queued", content(Value::Null), all.clone());
@@ -232,20 +244,38 @@ mod tests {
                 let opened = open("000-123-453-00000", id).unwrap();
                 assert_eq!(opened["status"], status);
                 assert_eq!(
-                    (&opened["editable"], &opened["owner_return_view"], &opened["errors"]),
+                    (
+                        &opened["editable"],
+                        &opened["owner_return_view"],
+                        &opened["errors"]
+                    ),
                     (&json!(false), &json!(true), &json!([]))
                 );
-                assert_eq!((&opened["year"], &opened["period"]), (&json!(2026), &json!(1)));
-                let printed = call("screen_form_print", vec![json!("2551Q"), opened["draft"].clone()]);
+                assert_eq!(
+                    (&opened["year"], &opened["period"]),
+                    (&json!(2026), &json!(1))
+                );
+                let printed = call(
+                    "screen_form_print",
+                    vec![json!("2551Q"), opened["draft"].clone()],
+                );
                 assert!(printed.unwrap()["render_key"].is_string());
             }
             // Under another taxpayer it is not shown.
-            assert!(open("00099988800000", &draft).unwrap_err().contains("cannot show"));
+            assert!(
+                open("00099988800000", &draft)
+                    .unwrap_err()
+                    .contains("cannot show")
+            );
             let saved = call("list_returns", vec![json!("all")]).unwrap();
             assert_eq!(saved, json!([]));
 
             // The owner takes it back.
-            show("draft", content(Value::Null), json!({"view": "none", "forms": []}));
+            show(
+                "draft",
+                content(Value::Null),
+                json!({"view": "none", "forms": []}),
+            );
             assert!(open(TIN, &filed).unwrap_err().contains("no longer"));
         });
     }

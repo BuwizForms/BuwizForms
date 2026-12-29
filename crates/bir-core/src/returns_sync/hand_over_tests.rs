@@ -220,7 +220,10 @@ async fn another_account_reads_what_the_owner_shows_and_only_that() {
     owner.sync().await;
     let row = |tins: &bir_submit::tins::AccountTins| {
         let row = tins.rows.iter().find(|row| row.key.root() == TIN).unwrap();
-        (row.id.clone(), row.shared.as_ref().map(|shared| shared.shows_returns))
+        (
+            row.id.clone(),
+            row.shared.as_ref().map(|shared| shared.shows_returns),
+        )
     };
     let (theirs, shown) = row(&firm.account.account_tins(0).await.unwrap());
     let list = |since: Option<String>| {
@@ -257,10 +260,18 @@ async fn another_account_reads_what_the_owner_shows_and_only_that() {
     assert!(firm.read(3).is_none());
 
     // Other forms alone, or nothing: it reads as one that does not exist.
-    for view in [ReturnsView::Forms(vec!["1701Q".into()]), ReturnsView::Nothing] {
+    for view in [
+        ReturnsView::Forms(vec!["1701Q".into()]),
+        ReturnsView::Nothing,
+    ] {
         let nothing = view == ReturnsView::Nothing;
         show(view).await;
-        assert_eq!(list(None).await.map_or(true, |page| page.returns.is_empty()), true);
+        assert_eq!(
+            list(None)
+                .await
+                .map_or(true, |page| page.returns.is_empty()),
+            true
+        );
         assert_eq!(list(None).await.is_err(), nothing);
         let one = firm.account.owner_return(&theirs, id).await;
         assert!(matches!(one, Err(ReturnsError::NotFound)));

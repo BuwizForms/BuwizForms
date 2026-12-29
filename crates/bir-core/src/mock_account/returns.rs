@@ -373,7 +373,10 @@ pub(super) fn of_owner(
     let found = (state.returns.kept.iter())
         .find(|((owner, id), kept)| id == one && shows(owner, kept).is_some());
     let (_, kept) = found.ok_or_else(not_found)?;
-    Ok(json_response(200, json!({"return": kept.json(one, id, true)})))
+    Ok(json_response(
+        200,
+        json!({"return": kept.json(one, id, true)}),
+    ))
 }
 
 fn answered(
@@ -426,7 +429,9 @@ fn answered(
             // The list begins again once the account's TINs are others.
             let mut stamp = DefaultHasher::new();
             rows.hash(&mut stamp);
-            let mine = |owner: &str, kept: &Kept| (owner == account).then(|| rows.get(&kept.tin).cloned())?;
+            let mine = |owner: &str, kept: &Kept| {
+                (owner == account).then(|| rows.get(&kept.tin).cloned())?
+            };
             listed(all, query, stamp.finish(), all.on.contains(&account), mine)
         }
         ("DELETE", None) => {

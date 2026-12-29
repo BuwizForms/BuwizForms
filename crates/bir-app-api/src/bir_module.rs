@@ -6066,7 +6066,7 @@ pub fn module() -> HostModule {
     module
         .hook_functions(crate::client_scope::before, crate::client_scope::after)
         .declarations(format!(
-            "{BASE_DECLARATIONS}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "{BASE_DECLARATIONS}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             crate::account_confirmations_module::DECLARATIONS,
             crate::mail_module::DECLARATIONS,
             crate::cloud_account::DECLARATIONS,

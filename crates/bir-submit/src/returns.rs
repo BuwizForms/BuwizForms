@@ -301,7 +301,10 @@ fn return_path(id: &str) -> Result<String, ReturnsError> {
 
 fn owner_path(profile_id: &str) -> Result<String, ReturnsError> {
     match is_plain_id(profile_id) {
-        true => Ok(format!("{}/{profile_id}/owner-returns", crate::sharing::PROFILE_PATH)),
+        true => Ok(format!(
+            "{}/{profile_id}/owner-returns",
+            crate::sharing::PROFILE_PATH
+        )),
         false => Err(ReturnsError::NotFound),
     }
 }
