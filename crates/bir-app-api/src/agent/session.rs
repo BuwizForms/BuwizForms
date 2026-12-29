@@ -7540,6 +7540,47 @@ mod tests {
         );
     }
 
+    /// That a return is on record is for the person to answer. The assistant
+    /// has no invoke for it, and none of the ways it can send answers it.
+    #[test]
+    fn the_assistant_cannot_answer_that_a_return_is_on_record() {
+        if crate::test_isolation::isolate() {
+            return;
+        }
+        let _folder = crate::mail_module::tests::sign_in();
+        let mut session = session_with_a_valid_2551q();
+        let kind = AgentFormKind::Form2551Q;
+        let draft = session.open.as_ref().unwrap().draft.clone();
+        let name = {
+            let db = session.lock_db().unwrap();
+            crate::filing_record_module::tests::put_on_record(&db, kind, &draft)
+        };
+
+        let answer = "queue_although_on_record";
+        for name in [answer, "form.queue_although_on_record"] {
+            let refused = session.invoke(name, &json!({})).err().unwrap();
+            assert_eq!(refused, format!("unknown invoke `{name}`"));
+        }
+        assert!(session.click(answer).is_err());
+        assert!(
+            INVOKES
+                .iter()
+                .all(|invoke| !invoke.name.contains("on_record"))
+        );
+
+        // Asked again, it hands the question over again.
+        for _ in 0..2 {
+            let sent = call(&mut session, "form.send", json!({})).unwrap();
+            assert_eq!(sent["queued"], false, "{sent}");
+            assert!(sent["question"].is_string(), "{sent}");
+        }
+        assert_eq!(
+            session.lock_db().unwrap().filing_stop(&name).unwrap(),
+            None,
+            "nothing says that the person knows"
+        );
+    }
+
     #[test]
     fn form_send_payload_zeroes_2551q_item16_while_shut() {
         if crate::test_isolation::isolate() {
