@@ -35,6 +35,20 @@ hand, or when `nsh.yml` calls it (nightly, or a manual run whose suites include 
 passes an empty tag (version `<app>-pr`) and no secrets. That workflow only builds, smoke-tests and keeps workflow
 artifacts; publishing is `release.yml`'s job.
 
+Every job of `ci.yml` and `nsh.yml` runs on a [Blacksmith](https://docs.blacksmith.sh/blacksmith-runners/overview.md)
+machine, new for each job:
+
+| System | Machine |
+| --- | --- |
+| Linux | `blacksmith-4vcpu-ubuntu-2204` (workspace, scripts, planner), `blacksmith-4vcpu-ubuntu-2404` (the NSH app) |
+| Windows | `blacksmith-4vcpu-windows-2025` |
+| macOS | `blacksmith-6vcpu-macos-15` |
+
+The names of the checks stay `workspace tests (macos-15)` and so on: `CHECK_OS` in `scripts/ci_plan.py` holds the name
+(`os`) and the machine (`runner`) of each system. The workflows that build, sign or publish (`release*.yml`,
+`buwiz-forms-host.yml`) and the three print workflows run on GitHub's machines, also when `ci.yml` or `nsh.yml` calls
+them (the Windows installer, the Linux release packages).
+
 The quick checks are:
 
 - `quick checks (ubuntu-22.04)`: the Python script tests, `just --summary`, `cargo fmt --all -- --check`,
@@ -331,6 +345,9 @@ ref alone. Branches and pull requests therefore only restore caches, and every s
 that key for good, so a partial save would leave the entry incomplete for every later run. That is also why a manual
 run on `main` is always complete, and why the NSH type check on a merge runs without the dependency cache instead of
 saving one.
+
+Blacksmith keeps the caches of its machines in a store of its own. The release jobs run on GitHub's machines and read
+GitHub's store, which the checks do not write.
 
 Pushes to `main` no longer build, so caches are refreshed only by the nightly run and by `just ci-main`. After a
 merge that changes `Cargo.lock`, `nsh/Cargo.lock`, the toolchain or the NSH pin, branches restore the older cache

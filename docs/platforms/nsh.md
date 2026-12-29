@@ -19,9 +19,9 @@ The Logs screen in the app tails today's file.
 
 | Platform | Status |
 |---|---|
-| macOS | Built and tested (the NSH kit pinned by [nsh/kit-pins.toml](../../nsh/kit-pins.toml)): type check, build, headless tests, real-window screenshots; CI on `macos-15`. |
-| Windows | Built and tested in CI on `windows-2025` (nsh.yml `NSH app (Windows)` jobs: `nsh check`, `nsh build`, crate tests, headless TSX tests). A real window has not been tried. |
-| Linux | Built and tested in CI on `ubuntu-24.04`, including a dev-host build and real-window screenshots (nsh.yml `NSH app (Linux)` jobs). |
+| macOS | Built and tested (the NSH kit pinned by [nsh/kit-pins.toml](../../nsh/kit-pins.toml)): type check, build, headless tests, real-window screenshots; CI on macOS 15. |
+| Windows | Built and tested in CI on Windows Server 2025 (nsh.yml `NSH app (Windows)` jobs: `nsh check`, `nsh build`, crate tests, headless TSX tests). A real window has not been tried. |
+| Linux | Built and tested in CI on Ubuntu 24.04, including a dev-host build and real-window screenshots (nsh.yml `NSH app (Linux)` jobs). |
 | iOS | Builds and runs in the iOS Simulator (`nsh run --target ios` from `nsh/`, iPhone 17, Xcode 26). Print preview is the system print sheet. Sending goes through the local mock relay ([docs/relay.md](../relay.md)). Store packaging is in progress. |
 | Android | Runs in development on emulators (`just nsh-run-agent android`, `scripts/run-android-windows.ps1`); the Google Play bundle is `just play-bundle` ([android.md](android.md)), not yet published. |
 
@@ -85,12 +85,12 @@ just core-plain-test                  # bir-core and bir-app-api tests on their 
 ```
 
 Without just: `export PATH="$HOME/BuwizNsh/tools/bin:$PATH"; cd nsh; nsh check; nsh build; nsh test`, and `cargo test --manifest-path nsh/Cargo.toml` for the Rust crate.
-`nsh run --target windows` and `--target linux` are NSH's commands for those backends; CI builds and tests on `windows-2025` and `ubuntu-24.04`, while `nsh-run` and `nsh-shots` pass `--target macos` locally.
+`nsh run --target windows` and `--target linux` are NSH's commands for those backends; CI builds and tests on Windows Server 2025 and Ubuntu 24.04, while `nsh-run` and `nsh-shots` pass `--target macos` locally.
 On Windows, as on macOS, a test environment's scratch database needs no `BIR_DATABASE_PATH` (the guard verifies there). Engines in one run cannot share one named file.
 
 CI ([docs/CI.md](../CI.md)): a pull request that touches `nsh/` or the crates it uses runs `just nsh-check -v` on
-Linux (ci.yml's `NSH app type check (Linux)`). `.github/workflows/nsh.yml` runs the steps above on `macos-15`,
-`windows-2025` and `ubuntu-24.04`, but only when they are asked for: on a push to `test/...` (`just ci-test`), in a
+Linux (ci.yml's `NSH app type check (Linux)`). `.github/workflows/nsh.yml` runs the steps above on macOS 15,
+Windows Server 2025 and Ubuntu 24.04, but only when they are asked for: on a push to `test/...` (`just ci-test`), in a
 manual run, and nightly on `main`. It checks out hexuria/nsh at the `kit_ref` of `nsh/kit-pins.toml` (with `NSH_REPO_TOKEN` when the
 fork is private) and has run and passed.
 
