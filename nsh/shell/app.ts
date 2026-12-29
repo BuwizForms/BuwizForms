@@ -89,6 +89,7 @@ export interface OpenReturnOptions {
   /** Default "return"; "sample" for a Form library sample (never a recent return). */
   mode?: FormTarget["mode"];
   snapshotId?: number;
+  ownerReturn?: FormTarget["ownerReturn"];
   newKey?: number | null;
   newKeyFrom?: string | null;
   /** sample: New return's answer the form opens with (see startReturn). */
@@ -1314,6 +1315,7 @@ export function openReturn(opts: OpenReturnOptions): void {
     key: targetKey(opts.returnKey),
     mode,
     snapshotId: opts.snapshotId,
+    ownerReturn: opts.ownerReturn,
     newKey: opts.newKey,
     newKeyFrom: opts.newKeyFrom,
     start: opts.start,

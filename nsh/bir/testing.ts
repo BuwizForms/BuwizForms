@@ -135,7 +135,7 @@ export function installFakeTins(
       ...unverified,
       share: "view",
       access_request: { state: "view", asked_at: now - 2 * 86400, answered_at: now - 86400 },
-      shared: { role: "view", since: now - 86400 },
+      shared: { role: "view", since: now - 86400, shows_returns: false },
       share_note: "You can view this TIN, but the owner did not allow filing for it.",
     }];
     if (k === "share_full") return [{
@@ -146,13 +146,13 @@ export function installFakeTins(
       can_send: true,
       share: "full",
       access_request: { state: "file", asked_at: now - 2 * 86400, answered_at: now - 86400 },
-      shared: { role: "file", since: now - 86400 },
+      shared: { role: "file", since: now - 86400, shows_returns: false },
     }];
     if (k === "share_held") return [{
       ...unverified,
       share: "held",
       access_request: { state: "file", asked_at: now - 2 * 86400, answered_at: now - 86400 },
-      shared: { role: "file", since: now - 86400 },
+      shared: { role: "file", since: now - 86400, shows_returns: false },
       share_note: "Sending for this TIN is not available right now. Try again later.",
     }];
     if (k === "share_held_ready") return [{
@@ -163,7 +163,7 @@ export function installFakeTins(
       action_url: null,
       share: "held",
       access_request: { state: "file", asked_at: now - 2 * 86400, answered_at: now - 86400 },
-      shared: { role: "file", since: now - 86400 },
+      shared: { role: "file", since: now - 86400, shows_returns: false },
       share_note: "Sending for this TIN is not available right now. Try again later.",
     }];
     if (k === "share_ended") return [{

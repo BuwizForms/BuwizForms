@@ -11,6 +11,8 @@ export interface OwnerReturnLine {
   id: string;
   form: string;
   year: number;
+  /** Month, quarter, or 0 for a year or a day. */
+  period: number;
   /** "1701Q Q1 2026". */
   title: string;
   chip: { label: string; tone: "neutral" | "accent" | "success" };
@@ -23,6 +25,11 @@ const CHIPS: Readonly<Record<OwnerReturn["state"], OwnerReturnLine["chip"]>> = {
   filed: { label: "Filed", tone: "success" },
 };
 
+function periodNumber(text: string): number {
+  const period = parseLegacyPeriod(text);
+  return period === null || period.day !== null ? 0 : (period.quarter ?? period.month ?? 0);
+}
+
 /** The lines that hold every word of `search`, the newest period first. */
 export function ownerReturnLines(returns: readonly OwnerReturn[], catalog: readonly CatalogLine[], search: string): OwnerReturnLine[] {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
@@ -33,6 +40,7 @@ export function ownerReturnLines(returns: readonly OwnerReturn[], catalog: reado
       id: one.id,
       form: one.form,
       year: parseLegacyPeriod(period)?.year ?? 0,
+      period: periodNumber(period),
       title: [one.form, legacyPeriodLabel(period, catalogFrequency(catalog, one.form)), extra].filter(Boolean).join(" "),
       chip: CHIPS[one.state],
       meta: `Changed ${unixShortDate(one.changed_at)}`,

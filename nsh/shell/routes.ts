@@ -35,6 +35,8 @@ const TABLE = {
   profile: { label: "Tax profile", icon: "user", needsTaxpayer: true, layout: "page" },
   // There only while the account's server keeps returns online; without it the frame shows Home instead.
   sharing: { label: "Sharing", icon: "users", needsTaxpayer: true, layout: "page" },
+  // Reached from the tax profile while the owner of a shared TIN shows returns; the page says so when that ended.
+  owner_returns: { label: "The owner's returns", icon: "file-text", needsTaxpayer: true, layout: "page" },
   forms: { label: "Forms", icon: "file-text", needsTaxpayer: true, layout: "page" },
   templates: { label: "Templates", icon: "layout-template", needsTaxpayer: true, layout: "page" },
   new_taxpayer: { label: "New tax profile", icon: "user", needsTaxpayer: false, layout: "page" },

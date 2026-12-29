@@ -23,6 +23,7 @@ import { ReplaceBanner } from "./Banners";
 import { ShareCard, VerificationActionCard, VerificationFailureCard, VerificationStatusCard } from "./VerificationStatus";
 import { copySentence } from "./copy";
 import { openAction } from "./TinChip";
+import { ownerReturnsRow } from "../returns/ownerReturns";
 import { sharingRow } from "../returns/sharingState";
 import { FactsBody, factsSummary } from "./Facts";
 import { InboxBody } from "./Inbox";
@@ -822,6 +823,13 @@ export function ProfileTab(props: { s: PageState }) {
         <Card testID="tp-sharing" class="mt-4">
           <SettingRow title="Sharing" hint="What the accounts you share this TIN with may view of its returns">
             <AppButton testID="tp-sharing-open" size="sm" label="Open" onPress={() => go("sharing")} />
+          </SettingRow>
+        </Card>
+      </If>
+      <If when={ownerReturnsRow()}>
+        <Card testID="tp-owner-returns" class="mt-4">
+          <SettingRow title="The owner's returns" hint="The owner of this TIN lets you open and print them">
+            <AppButton testID="tp-owner-returns-open" size="sm" label="Open" onPress={() => go("owner_returns")} />
           </SettingRow>
         </Card>
       </If>

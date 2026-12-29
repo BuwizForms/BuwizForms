@@ -70,6 +70,7 @@ import {
 import { app, store } from "../../shell";
 import { DRY_RUN_WORD } from "../../lib/statusWord";
 import { pageLine } from "../returns/differs";
+import { OWNER_VIEW_LINE } from "../returns/ownerReturnLines";
 import { canMarkPaid, PaidButton } from "../returns/PaidButton";
 import { DeleteReturn } from "./DeleteReturn";
 import { ItemRow, ProfileFold } from "./rows";
@@ -92,6 +93,8 @@ export interface FormPageProps {
   mode: FormTarget["mode"];
   /** filed_original: the history snapshot. */
   snapshotId?: number;
+  /** owner_return: whose, and which one. */
+  ownerReturn?: FormTarget["ownerReturn"];
   /** sample: New return's answer, the period the form opens with. */
   start?: FormTarget["start"];
   /** Parts open when the page first mounts. */
@@ -212,7 +215,7 @@ export function FormPage(props: FormPageProps) {
     // frame's fast Queued watch over (the re-reads at once and after 1, 3 and 10 s, and the watch's 30 s of 3 s looks from store.lastQueueAction).
   };
   const s = new FormSession(
-    { tin: props.tin, formCode: props.formCode, year: props.year, period: props.period, key: props.key ?? null, mode: props.mode, snapshotId: props.snapshotId, start: props.start, openParts: props.openParts },
+    { tin: props.tin, formCode: props.formCode, year: props.year, period: props.period, key: props.key ?? null, mode: props.mode, snapshotId: props.snapshotId, ownerReturn: props.ownerReturn, start: props.start, openParts: props.openParts },
     hooks,
   );
   props.onSession?.(s);
@@ -644,6 +647,9 @@ function Header(props: { s: FormSession; narrow: Accessor<boolean> }) {
           <If when={h().filedOriginalView}>
             <Chip label="Filed original · read-only" tone="success" />
           </If>
+          <If when={h().ownerView && h().status === "Draft"}>
+            <Chip testID="fp-owner-draft" label="Draft · read-only" />
+          </If>
           <If when={h().sample}>
             <Chip label="Sample" tone="accent" />
           </If>
@@ -728,6 +734,9 @@ function Notes(props: { s: FormSession }) {
       </If>
       <If when={differs()}>
         <Text testID="fp-differs" variant="meta" tone="fg2">{differs()}</Text>
+      </If>
+      <If when={h().ownerView}>
+        <Text testID="fp-owner-view" variant="meta" tone="fg2">{OWNER_VIEW_LINE}</Text>
       </If>
       <If when={h().filedForYou}>
         <Text testID="fp-filed-for-you" variant="meta" tone="fg2">{h().filedForYou}</Text>

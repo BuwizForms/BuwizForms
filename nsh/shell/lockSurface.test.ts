@@ -106,6 +106,8 @@ const ROOM = new Set([
   "settle_return",
   "set_return_paid",
   "show_returns",
+  "owner_returns",
+  "owner_return_open",
   "tin_shares",
   "delete_setup",
   "delete_taxpayer",

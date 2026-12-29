@@ -11,6 +11,7 @@ import { DebugLockPages } from "../screens/auth/DebugLockPages";
 import type { BiometricKind } from "../screens/auth/lockInterface";
 import { Placeholder } from "../screens/placeholder/Placeholder";
 import { Sharing } from "../screens/returns/Sharing";
+import { OwnerReturns } from "../screens/returns/OwnerReturns";
 import { Settings } from "../screens/settings";
 import { NewBranchPage, NewTaxpayerPage, TaxpayerPage } from "../screens/taxpayer";
 import { dismissToast } from "../ui";
@@ -38,6 +39,7 @@ function FormView(props: { target: FormTarget }) {
       key={props.target.key}
       mode={props.target.mode}
       snapshotId={props.target.snapshotId}
+      ownerReturn={props.target.ownerReturn}
       start={props.target.start}
       openParts={props.target.openParts}
       onClose={() => app.back()}
@@ -82,6 +84,8 @@ export function renderView(route: Route): JSX.Element {
       return <TaxpayerPage view={route.view} params={route.params} />;
     case "sharing":
       return <Sharing />;
+    case "owner_returns":
+      return <OwnerReturns />;
     case "new_taxpayer":
       return <NewTaxpayerPage />;
     case "new_branch":

@@ -11,7 +11,7 @@
 // It sits at the nsh root because a real-window run serves assets (fonts, icons) from the entry's folder down.
 import { host, mount, signal, View } from "nsh";
 import "./theme/fonts";
-import { bir, type DetailsNoticeEntry, type TinShare } from "./bir";
+import { bir, type DetailsNoticeEntry, type OwnerReturn, type TinShare } from "./bir";
 import { createDemoTaxpayer, DEMO, installFakeTins, warmForms, type FakeActivateKind, type FakeTinsKind } from "./bir/testing";
 import { ProfileExportCard } from "./screens/taxpayer";
 import { refreshTins } from "./screens/taxpayer/tins";
@@ -80,6 +80,8 @@ interface Params {
   verifyCreateError?: string;
   /** Two accounts share the demo TIN, over a fake account ("kept": returns are kept online; "off": they are not; "nobody": no shares; "fail": a save is refused). */
   sharing?: "kept" | "off" | "nobody" | "fail";
+  /** With tins "share_view": what the owner shows ("ended": it was taken back; "retry": the first read fails). */
+  ownerReturns?: "some" | "none" | "many" | "ended" | "retry";
   /** Throw this sentence from copy_setup_from. */
   startFromError?: string;
   /** Answer replace_verification_profile first as needs_website, then as deleted/recreated. */
@@ -218,6 +220,39 @@ function fakeSharing(kind: NonNullable<Params["sharing"]>, readout: (line: strin
     list().map((t) => ({ ...t, branches: t.branches.map((b) => ({ ...b, copy_my_tins_url: "http://127.0.0.1:3008/tins" })) }));
 }
 
+/** What the owner of the demo TIN shows to this account. Every one opens as the demo taxpayer's own blank return, marked as the owner's. */
+function fakeOwnerReturns(kind: NonNullable<Params["ownerReturns"]>): void {
+  const table = bir as unknown as Record<string, unknown>;
+  const tins = bir.account_tins;
+  table.account_tins = async (age: number) => {
+    const list = await tins(age);
+    return { ...list, rows: list.rows.map((row) => (row.shared ? { ...row, shared: { ...row.shared, shows_returns: true } } : row)) };
+  };
+  const at = Date.UTC(2026, 7, 12, 4) / 1000;
+  const returns: OwnerReturn[] = [
+    { id: "o-1", form: "2551Q", period: "122026Q2", state: "filed", changed_at: at },
+    { id: "o-2", form: "2551Q", period: "122026Q3", state: "draft", changed_at: at + 86400 * 60 },
+    { id: "o-3", form: "1601C", period: "072026", state: "queued", changed_at: at },
+    { id: "o-4", form: "1701", period: "2025", state: "filed", changed_at: at - 86400 * 120 },
+  ];
+  const many = Array.from({ length: 70 }, (_, i): OwnerReturn => ({ id: `m-${i}`, form: "1601C", period: `${String((i % 12) + 1).padStart(2, "0")}${2019 + Math.floor(i / 12)}`, state: "filed", changed_at: at }));
+  let reads = 0;
+  table.owner_returns = async () => {
+    reads += 1;
+    if (kind === "ended" || (kind === "retry" && reads === 1)) throw new Error("The owner of this TIN no longer shows this to you.");
+    return kind === "none" ? [] : kind === "many" ? [...returns, ...many] : returns;
+  };
+  table.owner_return_open = async (_row: string, tin: string, id: string) => {
+    const one = returns.find((r) => r.id === id) as OwnerReturn;
+    const opened = await bir.screen_form_open(tin, "2551Q", 2026, 2);
+    const filed = one.state === "filed";
+    return {
+      ...opened, editable: false, owner_return_view: true, errors: [], status: filed ? "Paid" : "Draft", confirmed_at: filed ? "2026-08-12T04:00:00+00:00" : null,
+      submitted_at: filed ? "2026-08-12T03:00:00+00:00" : null,
+    };
+  };
+}
+
 function Demo() {
   const p = host.params as Params;
   if (p.demo !== false) seed(p);
@@ -271,6 +306,7 @@ function Demo() {
   const tinsFixture = p.tins || sequence?.length
     ? fakeTins(p.tins ?? sequence![0], p, (line) => tinsCalls.set([...tinsCalls(), line]))
     : null;
+  if (p.ownerReturns) fakeOwnerReturns(p.ownerReturns);
   if (sequence && sequence.length > 1 && tinsFixture) {
     let index = 0;
     setInterval(() => {

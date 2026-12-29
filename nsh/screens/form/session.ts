@@ -100,7 +100,7 @@ const ELECTION_RADIOS: Record<string, Record<string, string>> = {
 
 // ---------------------------------------------------------------- public types
 
-/** What a page opens. mode: a stored or new return, a Form library sample, a new amendment, an amendment's filed original. */
+/** What a page opens. mode: a stored or new return, a Form library sample, a new amendment, an amendment's filed original, a return that the owner of a shared TIN shows. */
 export interface FormTarget {
   tin: string;
   formCode: string;
@@ -108,9 +108,11 @@ export interface FormTarget {
   period: number;
   /** The stored return's exact key (a transaction's MMDD, 2553's quarter). */
   key?: number | null;
-  mode: "return" | "sample" | "amend" | "filed_original";
+  mode: "return" | "sample" | "amend" | "filed_original" | "owner_return";
   /** filed_original: the history snapshot id. */
   snapshotId?: number;
+  /** owner_return: the account's row of the shared TIN, and the return. */
+  ownerReturn?: { profileId: string; id: string };
   /** A new return started under this key (the typed date), offered for the sample newKeyFrom. */
   newKey?: number | null;
   newKeyFrom?: string | null;
@@ -300,6 +302,8 @@ export interface HeaderInfo {
   filedOriginal: boolean;
   /** On the filed original: its strip, or "". */
   filedOriginalView: { status: string; filed_on: string | null } | null;
+  /** The return is another account's, shown by the owner of a shared TIN. */
+  ownerView: boolean;
   /** On the filed original: the Buwiz account has the BIR's confirmation of it. */
   originalConfirmed: boolean;
   /**
@@ -1337,6 +1341,7 @@ export class FormSession {
         opens = started.opens || null;
       } else if (target.mode === "sample") r = await bir.screen_form_sample(target.tin, target.formCode, target.start !== undefined);
       else if (target.mode === "filed_original") r = await bir.screen_form_filed_original(target.formCode, target.snapshotId ?? 0);
+      else if (target.mode === "owner_return") r = await bir.owner_return_open(target.ownerReturn!.profileId, target.tin, target.ownerReturn!.id);
       else if (target.mode === "amend") r = await bir.screen_form_amend(target.tin, target.formCode, target.year, target.period, key);
       else if (target.newKeyFrom != null) r = await bir.screen_form_open(target.tin, target.formCode, target.year, target.period, key, target.newKey ?? null, target.newKeyFrom);
       else r = await bir.screen_form_open(target.tin, target.formCode, target.year, target.period, key, target.newKey ?? null);
@@ -1498,7 +1503,7 @@ export class FormSession {
   private canAutosave(): boolean {
     const s = this.st;
     if (!s.draft || !s.editable || s.loading || s.removal || this.reopening) return false;
-    if (s.target.mode === "filed_original") return false;
+    if (s.target.mode === "filed_original" || s.target.mode === "owner_return") return false;
     if (s.amends && !s.saved) return false;
     if (s.sample) return s.periodSet && !s.existing && s.periodAnswered === s.periodAsked;
     return true;
@@ -4743,7 +4748,7 @@ export class FormSession {
   /** The date in item 1 names the return: saved under another day, the page, Recent and Back open it there from now on. */
   private followDate(opens: ScreenFormSaved["opens"]) {
     const from = this.st.target;
-    if (!opens || from.mode === "filed_original") return;
+    if (!opens || from.mode === "filed_original" || from.mode === "owner_return") return;
     const key = opens.key ?? null;
     if (from.year === opens.year && from.period === opens.period && (from.key ?? null) === key) return;
     // The key a new return started under is used up once it is stored.
@@ -5038,7 +5043,7 @@ export class FormSession {
     // Which return it is: the mode names draft versus filed original versus amendment, and each mode's own identity
     // — the snapshot of a filed original, the key of an amendment. A plain return's storage key is NOT in it: a
     // reopen of the same draft is the same return, key or none, filled in or not yet.
-    const targetKey = (t: typeof pressed) => `${t.tin}|${t.formCode}|${t.year}|${t.period}|${t.mode ?? "return"}|${t.mode === "amend" ? (t.key ?? "") : ""}|${t.mode === "filed_original" ? (t.snapshotId ?? "") : ""}`;
+    const targetKey = (t: typeof pressed) => `${t.tin}|${t.formCode}|${t.year}|${t.period}|${t.mode ?? "return"}|${t.mode === "amend" ? (t.key ?? "") : ""}|${t.mode === "filed_original" ? (t.snapshotId ?? "") : ""}|${t.ownerReturn?.id ?? ""}`;
     const pressedKey = targetKey(pressed);
     const [tinRoot, branch] = tinKeyParts(pressed.tin);
     // What the press checked is the draft as it then was; an edit during the account read is not in it.
@@ -5892,6 +5897,7 @@ export class FormSession {
       amendUnsaved: Boolean(s.amends && !s.saved && s.editable),
       filedOriginal: Boolean(s.filedOriginal && !s.filedOriginalView),
       filedOriginalView: s.filedOriginalView,
+      ownerView: s.target.mode === "owner_return",
       originalConfirmed: Boolean(s.filedOriginalView) && s.accountConfirmation?.match_state === "matched",
       submittedLine: !s.editable && !s.filedOriginalView ? sendLine || sentLine : "",
       filedForYou: s.filedForYou && !s.editable && !s.filedOriginalView ? filedForYouLine(s.filedForYou.not_in_file) : "",
