@@ -95,6 +95,49 @@ class AptSourceFilterTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout, "")
 
+    def mirror_file_result(self, mirrors: str | None, scheme: str = "mirror+file:") -> subprocess.CompletedProcess[str]:
+        """The filter over one list, as Blacksmith's image has it, whose URIs name a mirror file with this text."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "sources"
+            root.mkdir()
+            path = Path(tmp) / "blacksmith-ubuntu-mirrors.txt"
+            if mirrors is not None:
+                path.write_text(mirrors, encoding="utf-8")
+            (root / "ubuntu.sources").write_text(
+                f"Types: deb\nURIs: {scheme}{path}\nSuites: noble noble-updates\nComponents: main universe\n\n"
+                f"Types: deb\nURIs: {scheme}{path}\nSuites: noble-security\nComponents: main universe\n",
+                encoding="utf-8",
+            )
+            return self.run_filter(root, "1")
+
+    def test_a_mirror_file_with_ubuntu_hosts_only_is_ubuntus_list(self) -> None:
+        for mirrors in (
+            "http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\nhttp://archive.ubuntu.com/ubuntu/\tpriority:2\n",
+            "# the mirrors\n\nhttps://us.archive.ubuntu.com/ubuntu/\nhttp://security.ubuntu.com/ubuntu/",
+        ):
+            for scheme in ("mirror+file:", "mirror+file://"):
+                with self.subTest(mirrors=mirrors, scheme=scheme):
+                    result = self.mirror_file_result(mirrors, scheme)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout, "")
+
+    def test_a_mirror_file_with_any_other_address_is_third_party(self) -> None:
+        ubuntu = "http://archive.ubuntu.com/ubuntu/\n"
+        for other in ("https://mirror.example.invalid/ubuntu/", "https://archive.ubuntu.com.example.invalid/ubuntu/",
+                      "https://archive.ubuntu.com@example.invalid/ubuntu/", "file:/srv/ubuntu/", "archive.ubuntu.com"):
+            for mirrors in (ubuntu + other + "\n", other + "\n" + ubuntu, ubuntu + other):
+                with self.subTest(mirrors=mirrors):
+                    result = self.mirror_file_result(mirrors)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn("ubuntu.sources", result.stdout)
+
+    def test_a_missing_or_empty_mirror_file_is_third_party(self) -> None:
+        for mirrors in (None, "", "# nothing here\n"):
+            with self.subTest(mirrors=mirrors):
+                result = self.mirror_file_result(mirrors)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("ubuntu.sources", result.stdout)
+
     def test_actual_run_is_safe_twice_and_never_overwrites_what_it_set_aside(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "sources"

@@ -5,7 +5,8 @@
 # refreshes every one of them, so a 403 or broken InRelease answer there fails the job before the Ubuntu packages we do
 # need can install. This script first sets aside every source list under /etc/apt/sources.list.d that names a URI outside
 # Ubuntu's archive/security/ports hosts and the runner's own /etc/apt/apt-mirrors.txt mirror list, then retries the real
-# update. Sources are moved to APT_SOURCE_SET_ASIDE_DIR (not deleted), so the step is safe to run again.
+# update. A list may name another mirror file (Blacksmith's images do): it is Ubuntu's own only when every address in
+# that file is an Ubuntu host. Sources are moved to APT_SOURCE_SET_ASIDE_DIR (not deleted), so the step is safe to run again.
 set -euo pipefail
 
 # The URI host, lower-case. mirror+file is reported as itself: it is apt's indirection to the runner mirror list.
@@ -66,21 +67,46 @@ apt_source_file_uris() {
   ' "$1"
 }
 
-# True when the URI is Ubuntu's own archive, security or ports host (country/cloud archive hosts included), the
-# mirror+file indirection, or a host the runner image wrote into its apt-mirrors.txt.
+# True for Ubuntu's own archive, security and ports hosts, country and cloud archive hosts included.
+apt_host_is_ubuntus() {
+  case "$1" in
+    archive.ubuntu.com|security.ubuntu.com|ports.ubuntu.com|*.archive.ubuntu.com|*.ports.ubuntu.com) return 0 ;;
+  esac
+  return 1
+}
+
+# True when the mirror file $1 names at least one address and every address in it is http(s) on an Ubuntu host. A file
+# that is missing or empty proves nothing, so it is not Ubuntu's.
+apt_mirror_file_is_ubuntus() {
+  local mirror_uri found=1
+  [ -r "$1" ] || return 1
+  while read -r mirror_uri _ || [ -n "$mirror_uri" ]; do
+    case "$mirror_uri" in
+      ''|\#*) continue ;;
+      http://*|https://*) apt_host_is_ubuntus "$(apt_uri_host "$mirror_uri")" || return 1 ;;
+      *) return 1 ;;
+    esac
+    found=0
+  done < "$1"
+  return "$found"
+}
+
+# True when the URI is one of Ubuntu's own hosts, the runner's apt-mirrors.txt, a mirror file that holds Ubuntu hosts
+# only, or a host the runner image wrote into its apt-mirrors.txt.
 apt_uri_allowed() {
   local uri="$1" host mirrors_file mirror_uri mirror_host
   case "$uri" in
     mirror+file:/etc/apt/apt-mirrors.txt)
       return 0
       ;;
-  esac
-  host="$(apt_uri_host "$uri")"
-  case "$host" in
-    archive.ubuntu.com|security.ubuntu.com|ports.ubuntu.com|*.archive.ubuntu.com|*.ports.ubuntu.com)
-      return 0
+    mirror+file:/*)
+      mirrors_file="${uri#mirror+file:}"
+      if apt_mirror_file_is_ubuntus "${mirrors_file#//}"; then return 0; fi
+      return 1
       ;;
   esac
+  host="$(apt_uri_host "$uri")"
+  if apt_host_is_ubuntus "$host"; then return 0; fi
   mirrors_file="${APT_MIRRORS_FILE:-/etc/apt/apt-mirrors.txt}"
   if [ -r "$mirrors_file" ]; then
     while read -r mirror_uri _; do
@@ -178,6 +204,13 @@ apt_update_with_retries() {
 }
 
 apt_update_main() {
+  local mirrors
+  for mirrors in /etc/apt/*mirrors*.txt; do
+    [ -r "$mirrors" ] || continue
+    echo "apt mirror list $mirrors:"
+    cat "$mirrors"
+    echo
+  done
   set_aside_third_party_source_lists /etc/apt/sources.list.d 0
   apt_update_with_retries
 }
