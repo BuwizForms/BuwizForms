@@ -138,8 +138,11 @@ impl ReturnsCheck<'_> {
     ) -> Result<Option<ReturnCopy>, End> {
         let tin = match &online.kept {
             OnlineCopy::Here(here) => {
-                let tins = self.tins(tin_of).await?;
-                match tins.get(&here.profile_id) {
+                if !self.tins(tin_of, 60).await?.contains_key(&here.profile_id) {
+                    // Added since that list was made.
+                    *tin_of = None;
+                }
+                match self.tins(tin_of, 0).await?.get(&here.profile_id) {
                     Some(tin) => tin.clone(),
                     None => return Ok(None),
                 }
@@ -157,10 +160,11 @@ impl ReturnsCheck<'_> {
     async fn tins<'t>(
         &self,
         known: &'t mut Option<HashMap<String, String>>,
+        most_seconds_old: i64,
     ) -> Result<&'t HashMap<String, String>, End> {
         if known.is_none() {
             // An incomplete or old list does not say which rows are gone.
-            let Ok(tins) = self.server.account_tins(60).await else {
+            let Ok(tins) = self.server.account_tins(most_seconds_old).await else {
                 return Err(End::Now);
             };
             if !(self.live)() || !tins.complete || tins.stale {
@@ -204,7 +208,7 @@ impl ReturnsCheck<'_> {
                     continue;
                 }
             };
-            let tins = self.tins(&mut tin_of).await?;
+            let tins = self.tins(&mut tin_of, 60).await?;
             let Some((profile_id, _)) = tins.iter().find(|(_, tin)| **tin == mine.tin) else {
                 self.with(|db| db.return_waits(self.scope, &mine, Waiting::TinNotVerified))?;
                 continue;

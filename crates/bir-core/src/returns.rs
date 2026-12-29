@@ -3,7 +3,9 @@
 //! itself, and what was sent once it is filed. What belongs to one device (its
 //! queue, tickets, receipts, how a send stands) never goes along.
 
+use crate::filings::{ReturnName, tin_digits};
 pub use bir_submit::KeptState;
+use bir_submit::TinKey;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
@@ -253,6 +255,39 @@ pub(crate) fn typed(kind: AgentFormKind, saved: &Value) -> Option<(Value, Place)
         }
         AgentFormKind::Queueable(kind) => crate::with_queueable_kind!(kind, F => read::<F>(saved)),
     }
+}
+
+/// What the server is told of a return beside its content, as its file name
+/// has it.
+pub struct ReturnPlace {
+    /// Fourteen digits.
+    pub tin: String,
+    /// With its version.
+    pub form: String,
+    /// Without the clock and the number of an amendment; the year for a return
+    /// whose period is not filled in yet.
+    pub period: String,
+}
+
+/// `None` for a return its form cannot read.
+pub fn return_place(kind: AgentFormKind, saved: &Value) -> Option<ReturnPlace> {
+    let (_, place) = typed(kind, saved)?;
+    let file = crate::transport::iaf_basename(&place.file);
+    // A return can be saved before it has an email address.
+    let named = format!("{}#a@b#.xml", file.split('#').next()?);
+    let form = bir_submit::client::FileName::parse(&named)?.form;
+    let fits = |period: &String| {
+        let plain = |byte: u8| byte.is_ascii_alphanumeric() || b"_-".contains(&byte);
+        !period.is_empty() && period.len() <= 60 && period.bytes().all(plain)
+    };
+    let period = ReturnName::of_file(&named).map(|name| name.period);
+    Some(ReturnPlace {
+        tin: tin_digits(&TinKey::parse(&place.tin)?),
+        form,
+        period: period
+            .filter(fits)
+            .unwrap_or_else(|| place.year.to_string()),
+    })
 }
 
 /// Whether the returns of the form are numbered in the order they were made.

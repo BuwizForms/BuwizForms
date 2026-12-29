@@ -26,6 +26,8 @@ impl bir_submit::TokenSource for SignedIn {
     fn login(&self) -> Option<String> {
         Some(EMAIL.into())
     }
+
+    fn session_ended(&self) {}
 }
 
 fn profile() -> crate::profile::TaxpayerProfile {
@@ -98,7 +100,7 @@ impl Device {
             Some(draft) => draft,
             None => Form2551QDraft::new_from_profile(&profile(), 2026, quarter),
         };
-        draft.telephone = format!("{sales}");
+        draft.contact_number = format!("{sales}");
         self.with(|db| db.save_2551q_draft(&draft));
     }
 
@@ -108,7 +110,7 @@ impl Device {
 
     /// What the return of the quarter says, by the field the tests change.
     fn says(&self, quarter: u8) -> Option<String> {
-        self.read(quarter).map(|draft| draft.telephone)
+        self.read(quarter).map(|draft| draft.contact_number)
     }
 
     fn set(&self, quarter: u8, changes: &[(&str, serde_json::Value)]) {
@@ -146,6 +148,21 @@ impl Device {
 
     fn id(&self, quarter: u8) -> i64 {
         self.read(quarter).unwrap().id.unwrap()
+    }
+
+    fn name(&self, quarter: u8) -> String {
+        let id = self.id(quarter);
+        self.with(|db| db.return_id(id)).unwrap()
+    }
+
+    fn paid(&self, quarter: u8) -> Option<PaidMark> {
+        let id = self.id(quarter);
+        self.with(|db| db.paid_mark(id))
+    }
+
+    fn mark(&self, quarter: u8, mark: &PaidMark) {
+        let id = self.id(quarter);
+        assert!(self.with(|db| db.keep_paid_mark(id, mark)));
     }
 
     fn waiting(&self) -> Vec<Waiting> {
@@ -189,8 +206,7 @@ async fn a_return_is_on_both_devices_and_so_is_its_next_change() {
     one.sync().await;
     two.sync().await;
     assert_eq!(two.says(4).as_deref(), Some("1"));
-    let name = |device: &Device| device.with(|db| db.return_id(device.id(4)));
-    assert_eq!(name(&one), name(&two));
+    assert_eq!(one.name(4), two.name(4));
 
     two.write(4, 2.0);
     two.sync().await;
@@ -278,28 +294,25 @@ async fn a_filed_return_is_filed_on_the_other_device_which_waits_for_nothing() {
         changed_at: changed_at.into(),
     };
     let paid = mark(true, "2026-04-21T00:00:00+00:00");
-    one.with(|db| db.keep_paid_mark(one.id(1), &paid));
+    one.mark(1, &paid);
     one.sync().await;
     two.sync().await;
     assert_eq!(two.read(1).unwrap().status, FilingStatus::Confirmed);
-    assert_eq!(two.with(|db| db.paid_mark(two.id(1))), Some(paid));
+    assert_eq!(two.paid(1), Some(paid));
 
     // Both change the mark: the later word is on both.
     let [first, last] = [
         mark(false, "2026-04-22T00:00:00+00:00"),
         mark(true, "2026-04-23T00:00:00+00:00"),
     ];
-    two.with(|db| db.keep_paid_mark(two.id(1), &last));
-    one.with(|db| db.keep_paid_mark(one.id(1), &first));
+    two.mark(1, &last);
+    one.mark(1, &first);
     for device in [&one, &two, &one, &two] {
         device.sync().await;
         assert!(device.waiting().is_empty());
     }
     for device in [&one, &two] {
-        assert_eq!(
-            device.with(|db| db.paid_mark(device.id(1))).as_ref(),
-            Some(&last)
-        );
+        assert_eq!(device.paid(1).as_ref(), Some(&last));
     }
     assert_eq!(
         one.read(1).unwrap().relay_ticket_jti.as_deref(),
@@ -339,7 +352,7 @@ async fn deleted_goes_everywhere_and_stopped_leaves_every_device_its_own() {
     one.write(2, 1.0);
     one.sync().await;
     two.sync().await;
-    let name = one.with(|db| db.return_id(one.id(1))).unwrap();
+    let name = one.name(1);
     one.account.delete_return_online(&name, 1).await.unwrap();
     two.sync().await;
     assert_eq!((two.says(1), two.says(2).as_deref()), (None, Some("1")));
@@ -361,7 +374,7 @@ async fn a_changed_return_that_was_deleted_elsewhere_waits_for_the_person() {
     one.write(1, 1.0);
     one.sync().await;
     two.sync().await;
-    let name = one.with(|db| db.return_id(one.id(1))).unwrap();
+    let name = one.name(1);
     one.account.delete_return_online(&name, 1).await.unwrap();
     two.write(1, 2.0);
     two.sync().await;
@@ -422,8 +435,7 @@ async fn one_period_made_on_two_devices_is_one_return_only_when_it_is_the_same()
     // The first check reads before it saves, so both devices end with one name.
     one.sync().await;
     two.sync().await;
-    let name = |device: &Device| device.with(|db| db.return_id(device.id(2)));
-    assert_eq!(name(&one), name(&two));
+    assert_eq!(one.name(2), two.name(2));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -453,6 +465,77 @@ async fn what_cannot_go_online_waits_with_its_reason() {
     assert_eq!(one.says(1).as_deref(), Some("2"));
 }
 
+/// What the account server does that no answer of its says.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_list_that_repeats_or_begins_again_changes_nothing() {
+    let (server, one, two) = two_devices().await;
+    for quarter in 1..=3 {
+        one.write(quarter, 1.0);
+    }
+    one.sync().await;
+    two.sync().await;
+    let seen = |device: &Device| device.with(|db| db.return_feed(SCOPE));
+    let before: Vec<_> = (1..=3)
+        .map(|quarter| two.read(quarter).unwrap().updated_at)
+        .collect();
+    let same = |two: &Device| {
+        assert!(two.waiting().is_empty());
+        let now: Vec<_> = (1..=3)
+            .map(|quarter| two.read(quarter).unwrap().updated_at)
+            .collect();
+        assert_eq!(now, before);
+    };
+    two.sync().await;
+    same(&two);
+
+    // Another TIN, and the same TIN again as another row.
+    server.add_tin(EMAIL, "000123453", TinState::Approved);
+    two.sync().await;
+    same(&two);
+    server.add_tin(EMAIL, TIN, TinState::Approved);
+    two.sync().await;
+    same(&two);
+    two.write(1, 2.0);
+    two.sync().await;
+    one.sync().await;
+    assert_eq!(one.says(1).as_deref(), Some("2"));
+
+    // A marker the server cannot read: the next check begins at the first return.
+    let feed = ReturnFeed {
+        next: Some("not a marker".into()),
+        ..seen(&two)
+    };
+    two.with(|db| db.store_returns_read(SCOPE, &feed, &[]));
+    one.write(2, 3.0);
+    one.sync().await;
+    two.sync().await;
+    assert_eq!(seen(&two).next, None);
+    two.sync().await;
+    assert_eq!(two.says(2).as_deref(), Some("3"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_server_that_offers_none_of_this_gets_and_changes_nothing() {
+    let options = MockOptions {
+        account_origin: Some(bir_submit::tins::account_site()),
+        ..MockOptions::default()
+    };
+    let server = MockAccount::start_with("127.0.0.1:0".parse().unwrap(), options)
+        .await
+        .unwrap();
+    server.add_tin(EMAIL, TIN, TinState::Approved);
+    let one = Device::new(&server);
+    one.write(1, 1.0);
+    one.file(1);
+    let before = one.read(1).unwrap().updated_at;
+    one.sync().await;
+    let feed = one.with(|db| db.return_feed(SCOPE));
+    assert_eq!((feed.on, feed.next, feed.wait_until), (None, None, None));
+    assert!(!one.with(|db| db.returns_are_due(i64::MAX)));
+    assert!(one.waiting().is_empty());
+    assert_eq!(one.read(1).unwrap().updated_at, before);
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_save_whose_answer_never_came_is_no_question() {
     let (_server, one, _) = two_devices().await;
@@ -460,7 +543,10 @@ async fn a_save_whose_answer_never_came_is_no_question() {
     one.sync().await;
     one.write(1, 2.0);
     // Saved, but this device never heard of it.
-    let mine = one.with(|db| db.return_to_save(SCOPE, one.id(1))).unwrap();
+    let mine = {
+        let id = one.id(1);
+        one.with(|db| db.return_to_save(SCOPE, id)).unwrap()
+    };
     let tins = one.account.account_tins(0).await.unwrap();
     let kept = mine.kept.as_ref().unwrap();
     let save = SaveReturn {

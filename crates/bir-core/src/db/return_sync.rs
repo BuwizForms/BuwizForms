@@ -17,8 +17,8 @@ use crate::forms::FilingStatus;
 use crate::forms::agent::AgentFormKind;
 use crate::forms::queueable::period_column;
 use crate::returns::{
-    KeptReturn, PaidMark, device_part, fingerprint, is_numbered, kept_return, number_of,
-    paid_mark_of, same_return, saved_from_kept, typed,
+    KeptReturn, PaidMark, ReturnPlace, device_part, fingerprint, is_numbered, kept_return,
+    number_of, paid_mark_of, return_place, same_return, saved_from_kept, typed,
 };
 
 /// A row of `form_drafts` whose filing another device sent: nothing here waits
@@ -533,14 +533,13 @@ impl Database {
         };
         let link = self.return_link(scope, &return_id)?;
         let kept = row.kept();
-        let place = typed(row.kind, &row.saved).map(|(_, place)| place);
-        let (tin, form, period) = match &place {
-            Some(place) => named(place),
-            None => Default::default(),
+        let Some(ReturnPlace { tin, form, period }) = return_place(row.kind, &row.saved) else {
+            tracing::warn!("a saved return of {} has no name", row.kind.form_code());
+            return Ok(None);
         };
         Ok(Some(ToSave {
             same: kept.as_ref().map(fingerprint) == link.fingerprint,
-            kept: kept.filter(|_| !tin.is_empty()),
+            kept,
             return_id,
             tin,
             form,
@@ -730,21 +729,6 @@ impl Database {
             )
             .optional()?;
         Ok(link.unwrap_or_default())
-    }
-}
-
-/// The TIN's fourteen digits, the form with its version and the period, as the
-/// file name has them. The period leaves out the clock and the number of an
-/// amendment; a return without one yet has its year.
-fn named(place: &crate::returns::Place) -> (String, String, String) {
-    let tin = TinKey::parse(&place.tin).map(|key| tin_digits(&key));
-    let file = bir_submit::client::FileName::parse(crate::transport::iaf_basename(&place.file));
-    let name = crate::filings::ReturnName::of_file(&place.file);
-    let form = file.map(|file| file.form).unwrap_or_default();
-    let period = name.map_or_else(|| place.year.to_string(), |name| name.period);
-    match form.is_empty() {
-        true => Default::default(),
-        false => (tin.unwrap_or_default(), form, period),
     }
 }
 
