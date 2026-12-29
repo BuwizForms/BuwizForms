@@ -149,7 +149,7 @@ const tinRow = (root: string, more: Partial<TinStatusRow> = {}): TinStatusRow =>
 });
 const verified = (who: Person): TinStatusRow[] => Object.keys(who.branches).map((branch) => tinRow(who.root, { branch, profile_id: `row-${who.root}-${branch}` }));
 const shared = (who: Person): TinStatusRow[] =>
-  verified(who).map((row) => ({ ...row, can_send: false, share: "view", shared: { role: "view", since: NOW - 30 * DAY } }));
+  verified(who).map((row) => ({ ...row, can_send: false, share: "view", shared: { role: "view", since: NOW - 30 * DAY, shows_returns: false } }));
 const unverified = (who: Person): TinStatusRow =>
   tinRow(who.root, {
     state: "fix", server_status: "unverified", can_send: false, message: "Not verified. Verify it with its papers to send returns.", action_url: `${ACCOUNT}/${who.root}/verify`,
