@@ -313,7 +313,9 @@ jobs:
           xcrun stapler validate "$check_dir/$APP_NAME.app"
           rm -rf "$check_dir"
 
+      # A manual run keeps no file: these are signed, and the run's page is public.
       - name: Upload macOS Artifact
+        if: needs.preflight.outputs.publish == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: macos-release
