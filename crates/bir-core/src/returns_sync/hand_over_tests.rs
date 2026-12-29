@@ -6,6 +6,7 @@ use super::tests::{Device, EMAIL, SCOPE, TIN, server};
 use crate::mock_account::{MockAccount, ReturnLimits};
 
 const FIRM: &str = "firm@example.com";
+const FILING: &str = "5b1e0001-0000-4000-8000-000000000001";
 const FILE_NAME: &str = "123456788000-2551Qv2018-2026Q1#juana@example.com#.xml";
 
 /// The firm's device with a return of the first quarter that it filed, and the
@@ -24,7 +25,7 @@ async fn a_firm(role: &str) -> (MockAccount, Device, Device) {
 }
 
 fn filing(row: &str, state: &str) -> Value {
-    json!({"id": "f-1", "ticket": "a ticket", "tax_profile_id": row, "form": "2551Q",
+    json!({"id": FILING, "ticket": "a ticket", "tax_profile_id": row, "form": "2551Q",
            "period": "2026Q1", "amended": false, "state": state, "by": "you", "until": null,
            "filed_at": 1777777777, "changed_at": 1777777778, "sent_file": "the file",
            "sent_as": FILE_NAME})
@@ -51,7 +52,7 @@ async fn a_filed_return_goes_to_its_owner_whole_and_once() {
     firm.sync().await;
 
     let has = owners(&owner).await;
-    assert_eq!((has.len(), has[0].id.as_str()), (1, "f-1"));
+    assert_eq!((has.len(), has[0].id.as_str()), (1, FILING));
     let bir_submit::OnlineCopy::Here(here) = &has[0].kept else {
         panic!("it is there");
     };
