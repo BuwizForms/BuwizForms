@@ -61,7 +61,8 @@ impl From<DbError> for End {
 }
 
 impl ReturnsCheck<'_> {
-    /// Says whether a row here changed.
+    /// Says whether there is news for the pages: a row here changed, or how
+    /// one stands online.
     pub async fn run(&self) -> Result<bool, DbError> {
         let mut changed = false;
         match self.both_ways(&mut changed).await {
@@ -81,7 +82,7 @@ impl ReturnsCheck<'_> {
         *changed |= self.settle()?;
         self.delete(&mut feed).await?;
         if feed.on == Some(true) {
-            self.save(&mut feed).await?;
+            self.save(&mut feed, changed).await?;
             *changed |= self.settle()?;
         }
         Ok(())
@@ -228,8 +229,9 @@ impl ReturnsCheck<'_> {
     }
 
     /// Save online what changed here.
-    async fn save(&self, feed: &mut ReturnFeed) -> Result<(), End> {
+    async fn save(&self, feed: &mut ReturnFeed, changed: &mut bool) -> Result<(), End> {
         let rows = self.with(|db| db.returns_to_look_at(self.scope))?;
+        *changed |= !rows.is_empty();
         let mut tin_of = None;
         // TINs that take none now: the server says the same for each return.
         let mut closed: HashMap<String, Waiting> = HashMap::new();
