@@ -1488,6 +1488,7 @@ export function settle_return(return_id: string, keep_here: boolean): void;
 export function set_return_paid(draft_id: number, paid: boolean): void;
 /** A return's page opened or closed: a newer version from another device is never put under it. */
 export function return_on_screen(draft_id: number, open: boolean): void;
+
 /** An account that a TIN is shared with now. */
 export interface TinShare {
     id: string;
