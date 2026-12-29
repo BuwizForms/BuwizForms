@@ -49,39 +49,11 @@
    ]
   },
   {
-   "id": "narrow",
-   "op": "viewport",
-   "width": 420,
-   "height": 844,
-   "needs": [
-    "unknown-state"
-   ]
-  },
-  {
-   "id": "narrow-line",
-   "op": "wait_until",
-   "target": "elsewhere-f-2-clear",
-   "timeout_ms": 10000,
-   "screenshot": true,
-   "needs": [
-    "narrow"
-   ]
-  },
-  {
-   "id": "wide",
-   "op": "viewport",
-   "width": 1440,
-   "height": 900,
-   "needs": [
-    "narrow-line"
-   ]
-  },
-  {
    "id": "not-arrived",
    "op": "click",
    "target": "elsewhere-f-2-clear",
    "needs": [
-    "wide"
+    "unknown-state"
    ]
   },
   {

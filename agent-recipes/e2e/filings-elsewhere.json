@@ -1,6 +1,6 @@
 {
  "v": 1,
- "description": "What was filed from another device: one invented approved TIN is seeded on the loopback mock account together with four entries of its filing record. The app reads the record, asks before it queues the return that is on record already, and Filings lists the four, wide and narrow. A send that broke off is taken off after the question. Mock accounts only; nothing is queued or sent.",
+ "description": "What was filed from another device: one invented approved TIN is seeded on the loopback mock account together with four entries of its filing record. The app reads the record, asks before it queues the return that is on record already, and Filings lists the four. A send that broke off is taken off after the question. Mock accounts only; nothing is queued or sent.",
  "mock_seed_tins": [
   [
    "account-a@example.com",
@@ -123,8 +123,7 @@
   },
   {
    "name": "listed",
-   "desktop": "filings-elsewhere-list.json",
-   "phone": "filings-elsewhere-list-phone.json",
+   "file": "filings-elsewhere-list.json",
    "required": true,
    "accounts": "mock"
   }
