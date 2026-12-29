@@ -23,7 +23,7 @@ import { ReplaceBanner } from "./Banners";
 import { ShareCard, VerificationActionCard, VerificationFailureCard, VerificationStatusCard } from "./VerificationStatus";
 import { copySentence } from "./copy";
 import { openAction } from "./TinChip";
-import { ownerReturnsRow } from "../returns/ownerReturns";
+import { ownerReturnsRow } from "../returns/ownerReturnState";
 import { sharingRow } from "../returns/sharingState";
 import { FactsBody, factsSummary } from "./Facts";
 import { InboxBody } from "./Inbox";

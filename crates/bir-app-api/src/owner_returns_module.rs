@@ -255,11 +255,12 @@ mod tests {
                     (&opened["year"], &opened["period"]),
                     (&json!(2026), &json!(1))
                 );
-                let printed = call(
-                    "screen_form_print",
-                    vec![json!("2551Q"), opened["draft"].clone()],
-                );
-                assert!(printed.unwrap()["render_key"].is_string());
+                let kind = AgentFormKind::from_code("2551Q").unwrap();
+                let print = |db: &bir_core::db::Database| {
+                    crate::screen_form_module::print_map(db, kind, &opened["draft"])
+                };
+                let (fields, ..) = crate::bir_module::with_database(print).unwrap();
+                assert!(fields.values().any(|value| value.contains("SANTOS")));
             }
             // Under another taxpayer it is not shown.
             assert!(

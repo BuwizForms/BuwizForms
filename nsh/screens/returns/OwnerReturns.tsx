@@ -4,7 +4,7 @@ import { computed, effect, signal, untracked, View } from "nsh";
 import { formatTin } from "../../lib/format";
 import { app, store } from "../../shell";
 import { AppButton, Chip, EmptyRow, Icon, Line, ListGroup, ListRow, MetaLine, PageHeader, Text, TextField } from "../../ui";
-import { loadOwnerReturns, ownerReturnsError, ownerReturnsOf, ownerReturnsRow } from "./ownerReturns";
+import { loadOwnerReturns, ownerReturnsError, ownerReturnsOf, ownerReturnsRow } from "./ownerReturnState";
 import { OWNER_RETURNS_LINE, type OwnerReturnLine, ownerReturnLines } from "./ownerReturnLines";
 
 /** How many lines show at first, and how many more each press adds. */

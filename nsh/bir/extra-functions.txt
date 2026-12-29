@@ -128,8 +128,8 @@ settle_return
 set_return_paid
 tin_shares
 show_returns
+owner_returns
+owner_return_open
 
 # The deadlines as a calendar file (nsh/screens/calendar/AddToCalendar.tsx).
 export_calendar
-owner_returns
-owner_return_open

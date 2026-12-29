@@ -82,7 +82,7 @@ test("a TIN without a box: a lock while it is not verified, nothing for a shared
     tinRow("000333002", { server_status: "pending", message: "Buwiz is checking this TIN." }),
     tinRow("000333003", { server_status: "needs_fix", message: "The photo is not clear.", action_url: "https://account.buwiz.com/tins/fix" }),
     tinRow("000333004", { server_status: "rejected", message: "This TIN could not be verified." }),
-    tinRow("000333005", { shared: { role: "file", since: null }, share: "full" }),
+    tinRow("000333005", { shared: { role: "file", since: null, shows_returns: false }, share: "full" }),
     tinRow("000333006", { test_only: true }),
     tinRow("000333007", { owned_elsewhere: true, share: "can_ask" }),
     tinRow("000333008", { server_status: "approved" }),
