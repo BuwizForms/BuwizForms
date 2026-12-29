@@ -10,6 +10,7 @@ import { AppButton, Avatar, Code, Icon, type IconName, Line, ListRow, NameCell, 
 import { cancelQueued, openDeadline, openListed, openUndated, startAsNeeded, useAsTemplate } from "./actions";
 import { deadlineKey, statusKind, whoLine } from "./rows";
 import { TinChip } from "../taxpayer/TinChip";
+import { SharedChip } from "../taxpayer/SharedMark";
 
 /** The width of the code column (a form code or its blank). */
 const CODE_W = 68;
@@ -256,7 +257,10 @@ export function TaxpayerRow(props: { row: DashboardTaxpayerRow; compact: boolean
           <>
             <NameCell title={tp().name} sub={tp().tin_display} width={210} />
             <If when={homeBranch()}>
+              <View class="flex-row flex-wrap items-center gap-1">
+              <SharedChip tinRoot={tp().tin_root} testID={`home-tp-${tp().tin_root}-shared`} />
               <TinChip compact testID={`home-tp-${tp().tin_root}-tin-status`} tinRoot={tp().tin_root} branch={homeBranch()!.code} tinFull={`${tp().tin_root}${homeBranch()!.code}`} />
+            </View>
             </If>
             <View class="min-w-0 flex-1 gap-1" style={{ minWidth: BAR }}>
               <View testID={`home-tp-${tp().tin_root}-bar`} class="h-1.5 overflow-hidden rounded-full bg-hover" style={{ width: BAR }}>
@@ -282,7 +286,10 @@ export function TaxpayerRow(props: { row: DashboardTaxpayerRow; compact: boolean
           <Line variant="meta" tone="fg3">{progressText(props.row)}</Line>
           <Line variant="meta" tone={next() ? "fg2" : "fg3"}>{nextText(props.row.next)}</Line>
           <If when={homeBranch()}>
-            <TinChip compact testID={`home-tp-${tp().tin_root}-tin-status`} tinRoot={tp().tin_root} branch={homeBranch()!.code} tinFull={`${tp().tin_root}${homeBranch()!.code}`} />
+            <View class="flex-row flex-wrap items-center gap-1">
+              <SharedChip tinRoot={tp().tin_root} testID={`home-tp-${tp().tin_root}-shared`} />
+              <TinChip compact testID={`home-tp-${tp().tin_root}-tin-status`} tinRoot={tp().tin_root} branch={homeBranch()!.code} tinFull={`${tp().tin_root}${homeBranch()!.code}`} />
+            </View>
           </If>
         </View>
       </If>

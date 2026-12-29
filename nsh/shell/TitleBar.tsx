@@ -5,6 +5,7 @@
 import { keymap, safeArea, View, windowSize } from "nsh";
 import { titleBar } from "nsh/desktop";
 import { BREAK, SIZE } from "../theme/tokens";
+import { isShared, SHARED } from "../screens/taxpayer/SharedMark";
 import { ContextPill, IconButton } from "../ui";
 import { app } from "./app";
 import { chromeNow } from "./chrome";
@@ -19,6 +20,7 @@ export function TitleBar() {
   const compact = () => windowSize().width < BREAK.compactPill;
   const tp = () => app.taxpayer();
   const br = () => app.branch();
+  const mark = () => (isShared(tp()?.tin_root) ? SHARED : undefined);
   const panelTarget = () => app.panel() ?? app.lastPanel();
   // One row (macOS, KDE's Global Menu): the window's buttons share this row. Two rows: they are in the menu row above.
   const left = () => (chromeNow().toolbarHoldsWindowButtons ? titleBar().left : 0);
@@ -47,13 +49,14 @@ export function TitleBar() {
           <IconButton testID="tb-new" icon="plus" tooltip="New return" onPress={() => app.startNewReturn()} />
         </If>
       </View>
-      <View class="min-w-0 flex-none" style={{ maxWidth: compact() ? 160 : 460 }}>
+      <View class="min-w-0 flex-none" style={{ maxWidth: compact() ? 160 : mark() ? 560 : 460 }}>
         <ContextPill
           testID="context-pill"
           empty={!tp()}
           open={app.panel() === "profile"}
           compact={compact()}
           hideTin={!chromeNow().pillTin}
+          mark={mark()}
           name={tp()?.name ?? ""}
           hueKey={tp()?.tin_root ?? ""}
           tin={br()?.tin_display ?? ""}

@@ -4,6 +4,7 @@
 //   year      the fixture's "this year" (default the clock's year); the tests pin it so the host date cannot move the data
 //   years     default true: tax years last year, this year and next year with 1601C, 2551Q and 2200M; false: no tax year
 //   branch    true: add a second branch (00001, Cebu branch)       second true: add a second taxpayer (generated: Sample Trading Corp)
+//   shared    "view" or "file": the second taxpayer is another account's, shared so with this one (an account answers, generated)
 //   drafts    N: N saved 1601C returns of this year (periods 1..N)
 //   undated   true: a saved 2200M return that holds no removal date yet (the "As needed" list)
 //   filed     N: N filed 1601C returns of last year (periods 12, 11, ...). They are real saved returns that list_returns("filed") shows as
@@ -37,6 +38,7 @@ interface Params {
   years?: boolean;
   branch?: boolean;
   second?: boolean;
+  shared?: "view" | "file";
   drafts?: number;
   undated?: boolean;
   filed?: number;
@@ -183,6 +185,22 @@ function requestRows(kind: NonNullable<Params["requests"]>): import("./bir").Acc
   return [];
 }
 
+/** The account's list: the demo taxpayer is one's own, the second one another account's. */
+function shareSecond(role: "view" | "file"): void {
+  installFakeTins(bir as unknown as Record<string, unknown>, "activated", undefined, () => {});
+  const table = bir as { account_tins: typeof bir.account_tins };
+  const read = table.account_tins;
+  table.account_tins = async (age) => {
+    const list = await read(age);
+    const own = list.rows[0];
+    const shared = {
+      ...own, profile_id: "profile-second", tin_root: "000111225", owned_elsewhere: true, can_send: role === "file",
+      share: role === "file" ? ("full" as const) : ("view" as const), shared: { role, since: own.fetched_at - 86400 },
+    };
+    return { ...list, rows: [own, shared] };
+  };
+}
+
 function installRequestFixture(p: Params, readout: (line: string) => void): { reread: () => void; switchOwner: () => void; resolveNext: () => void } {
   installFakeTins(bir as unknown as Record<string, unknown>, "activated", undefined, () => {});
   const fake = bir as unknown as Record<string, unknown>;
@@ -238,6 +256,7 @@ function Demo() {
       .then(() => ready.set(true));
   }
   else ready.set(true);
+  if (p.shared) shareSecond(p.shared);
   const requestCalls = signal<string[]>([]);
   const requestFixture = p.requests ? installRequestFixture(p, (line) => requestCalls.set([...requestCalls(), line])) : null;
   // The generated queued row joins the real filed list once the frame is up (the first look at a database is not news).
