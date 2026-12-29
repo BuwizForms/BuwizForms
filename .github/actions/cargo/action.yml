@@ -45,12 +45,14 @@ runs:
     # A self-hosted runner is a machine other repositories' jobs share: the
     # fork goes into the runner's tool cache, first on this job's PATH, and
     # the machine's own `~/.cargo/bin/cargo` stays as it is.
+    # A Blacksmith machine reports itself as self-hosted too, but it is new for
+    # each job: it installs and caches as GitHub's machines do.
     - name: Install huacnlee/cargo
       if: runner.os != 'Windows'
       shell: bash
       env:
         VERSION: 0.102.0-9
-        SELF_HOSTED: ${{ runner.environment == 'self-hosted' }}
+        SELF_HOSTED: ${{ runner.environment == 'self-hosted' && !startsWith(runner.name, 'blacksmith-') }}
       run: |
         dir=""
         need=1
@@ -116,7 +118,7 @@ runs:
       shell: pwsh
       env:
         VERSION: 0.102.0-9
-        SELF_HOSTED: ${{ runner.environment == 'self-hosted' }}
+        SELF_HOSTED: ${{ runner.environment == 'self-hosted' && !startsWith(runner.name, 'blacksmith-') }}
       run: |
         $dir = $null
         $installed = $false
@@ -216,7 +218,7 @@ runs:
     # A self-hosted runner keeps its own: the fork's builds stay on the
     # machine between jobs, which the cache would only download again.
     - name: Cache dependencies
-      if: github.ref == 'refs/heads/main' && runner.environment == 'github-hosted' && inputs.save == 'true'
+      if: github.ref == 'refs/heads/main' && (runner.environment == 'github-hosted' || startsWith(runner.name, 'blacksmith-')) && inputs.save == 'true'
       uses: actions/cache@v4
       with:
         path: |
@@ -226,7 +228,7 @@ runs:
         key: ${{ steps.key.outputs.prefix }}${{ hashFiles(inputs.lockfiles) }}
         restore-keys: ${{ steps.key.outputs.prefix }}
     - name: Restore dependencies
-      if: runner.environment == 'github-hosted' && (github.ref != 'refs/heads/main' || inputs.save != 'true')
+      if: (runner.environment == 'github-hosted' || startsWith(runner.name, 'blacksmith-')) && (github.ref != 'refs/heads/main' || inputs.save != 'true')
       uses: actions/cache/restore@v4
       with:
         path: |

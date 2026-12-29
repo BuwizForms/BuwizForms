@@ -5,7 +5,9 @@
 # refreshes every one of them, so a 403 or broken InRelease answer there fails the job before the Ubuntu packages we do
 # need can install. This script first sets aside every source list under /etc/apt/sources.list.d that names a URI outside
 # Ubuntu's archive/security/ports hosts and the runner's own /etc/apt/apt-mirrors.txt mirror list, then retries the real
-# update. Sources are moved to APT_SOURCE_SET_ASIDE_DIR (not deleted), so the step is safe to run again.
+# update. A list may name another mirror file (Blacksmith's images do): it is kept when that file holds an Ubuntu host,
+# and every other address is dropped from the file first, so apt only ever asks Ubuntu's hosts. Sources are moved, and a
+# changed mirror file's original copied, to APT_SOURCE_SET_ASIDE_DIR (not deleted), so the step is safe to run again.
 set -euo pipefail
 
 # The URI host, lower-case. mirror+file is reported as itself: it is apt's indirection to the runner mirror list.
@@ -66,21 +68,85 @@ apt_source_file_uris() {
   ' "$1"
 }
 
-# True when the URI is Ubuntu's own archive, security or ports host (country/cloud archive hosts included), the
-# mirror+file indirection, or a host the runner image wrote into its apt-mirrors.txt.
+# True for Ubuntu's own archive, security and ports hosts, country and cloud archive hosts included.
+apt_host_is_ubuntus() {
+  case "$1" in
+    archive.ubuntu.com|security.ubuntu.com|ports.ubuntu.com|*.archive.ubuntu.com|*.ports.ubuntu.com) return 0 ;;
+  esac
+  return 1
+}
+
+# The path a mirror+file URI names, when it is an absolute one.
+apt_mirror_file_path() {
+  local path="${1#mirror+file:}"
+  path="${path#//}"
+  case "$path" in
+    /*) printf '%s\n' "$path" ;;
+  esac
+}
+
+# The lines of mirror file $1, unchanged, whose address is ($2 = ubuntu) or is not ($2 = other) http(s) on an Ubuntu
+# host. Comments and empty lines are neither. Nothing for a missing file.
+apt_mirror_file_lines() {
+  local line mirror_uri kind
+  [ -r "$1" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    read -r mirror_uri _ <<< "$line" || true
+    case "$mirror_uri" in
+      ''|\#*) continue ;;
+      http://*|https://*)
+        if apt_host_is_ubuntus "$(apt_uri_host "$mirror_uri")"; then kind=ubuntu; else kind=other; fi
+        ;;
+      *) kind=other ;;
+    esac
+    if [ "$kind" = "$2" ]; then printf '%s\n' "$line"; fi
+  done < "$1"
+}
+
+# A free name for ${1##*/} in the set-aside folder, which it creates.
+apt_set_aside_name() {
+  local backup="${APT_SOURCE_SET_ASIDE_DIR:-/var/tmp/buwiz-apt-sources-disabled}" base="${1##*/}" dest n=1
+  mkdir -p "$backup"
+  dest="$backup/$base"
+  while [ -e "$dest" ] || [ -L "$dest" ]; do
+    dest="$backup/$base.$n"
+    n=$((n + 1))
+  done
+  printf '%s\n' "$dest"
+}
+
+# Keep only the Ubuntu hosts in the mirror file $1; the original is copied to the set-aside folder. A file with nothing
+# to drop is left alone, so a second run changes nothing. $2 is the dry-run flag.
+apt_keep_ubuntu_mirrors() {
+  local file="$1" dry_run="$2" kept dropped dest
+  dropped="$(apt_mirror_file_lines "$file" other)"
+  [ -n "$dropped" ] || return 0
+  kept="$(apt_mirror_file_lines "$file" ubuntu)"
+  if [ "$dry_run" != "0" ]; then
+    echo "would drop from apt mirror list $file: ${dropped//$'\n'/, }"
+    return 0
+  fi
+  dest="$(apt_set_aside_name "$file")"
+  cp -p "$file" "$dest"
+  printf '%s\n' "$kept" > "$file"
+  echo "dropped from apt mirror list $file: ${dropped//$'\n'/, } (original: $dest)"
+}
+
+# True when the URI is one of Ubuntu's own hosts, the runner's apt-mirrors.txt, a mirror file that holds an Ubuntu host,
+# or a host the runner image wrote into its apt-mirrors.txt.
 apt_uri_allowed() {
   local uri="$1" host mirrors_file mirror_uri mirror_host
   case "$uri" in
     mirror+file:/etc/apt/apt-mirrors.txt)
       return 0
       ;;
-  esac
-  host="$(apt_uri_host "$uri")"
-  case "$host" in
-    archive.ubuntu.com|security.ubuntu.com|ports.ubuntu.com|*.archive.ubuntu.com|*.ports.ubuntu.com)
-      return 0
+    mirror+file:/*)
+      [ -n "$(apt_mirror_file_lines "$(apt_mirror_file_path "$uri")" ubuntu)" ]
+      return
       ;;
   esac
+  host="$(apt_uri_host "$uri")"
+  if apt_host_is_ubuntus "$host"; then return 0; fi
   mirrors_file="${APT_MIRRORS_FILE:-/etc/apt/apt-mirrors.txt}"
   if [ -r "$mirrors_file" ]; then
     while read -r mirror_uri _; do
@@ -101,30 +167,32 @@ apt_uri_allowed() {
 # third-party URI is set aside whole (apt reads files, not individual lines of deb822 stanzas).
 set_aside_third_party_source_lists() {
   local directory="${1:?source-list directory required}" dry_run="${2:-0}"
-  local file uri bad_uris backup base dest n
+  local file uri uris bad_uris dest
   [ -d "$directory" ] || return 0
   while IFS= read -r file; do
     bad_uris=""
+    uris="$(apt_source_file_uris "$file")"
     while IFS= read -r uri; do
+      [ -n "$uri" ] || continue
       if ! apt_uri_allowed "$uri"; then
         bad_uris="${bad_uris}${bad_uris:+ }$uri"
       fi
-    done < <(apt_source_file_uris "$file")
-    [ -n "$bad_uris" ] || continue
+    done <<< "$uris"
+    if [ -z "$bad_uris" ]; then
+      while IFS= read -r uri; do
+        case "$uri" in
+          mirror+file:/etc/apt/apt-mirrors.txt) ;;
+          mirror+file:/*) apt_keep_ubuntu_mirrors "$(apt_mirror_file_path "$uri")" "$dry_run" ;;
+        esac
+      done <<< "$uris"
+      continue
+    fi
 
     if [ "$dry_run" != "0" ]; then
       echo "would set aside third-party apt source list: $file ($bad_uris)"
       continue
     fi
-    backup="${APT_SOURCE_SET_ASIDE_DIR:-/var/tmp/buwiz-apt-sources-disabled}"
-    mkdir -p "$backup"
-    base="${file##*/}"
-    dest="$backup/$base"
-    n=1
-    while [ -e "$dest" ] || [ -L "$dest" ]; do
-      dest="$backup/$base.$n"
-      n=$((n + 1))
-    done
+    dest="$(apt_set_aside_name "$file")"
     mv "$file" "$dest"
     echo "set aside third-party apt source list: $file -> $dest ($bad_uris)"
   done < <(find "$directory" -mindepth 1 -maxdepth 1 \( -type f -o -type l \) -print | LC_ALL=C sort)
@@ -178,6 +246,13 @@ apt_update_with_retries() {
 }
 
 apt_update_main() {
+  local mirrors
+  for mirrors in /etc/apt/*mirrors*.txt; do
+    [ -r "$mirrors" ] || continue
+    echo "apt mirror list $mirrors:"
+    cat "$mirrors"
+    echo
+  done
   set_aside_third_party_source_lists /etc/apt/sources.list.d 0
   apt_update_with_retries
 }

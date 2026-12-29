@@ -454,7 +454,7 @@ dependencies = [
 
 [[package]]
 name = "bir-app-api"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "anyhow",
  "bir-core",
@@ -479,7 +479,7 @@ dependencies = [
 
 [[package]]
 name = "bir-core"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "aes 0.8.4",
  "ammonia",
@@ -533,11 +533,11 @@ dependencies = [
 
 [[package]]
 name = "bir-host-shim"
-version = "1.0.3"
+version = "1.0.4"
 
 [[package]]
 name = "bir-print"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "lopdf",
  "serde",
@@ -547,7 +547,7 @@ dependencies = [
 
 [[package]]
 name = "bir-sheet"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "base64 0.22.1",
  "flate2",
@@ -566,7 +566,7 @@ dependencies = [
 
 [[package]]
 name = "bir-submit"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -4221,7 +4221,7 @@ dependencies = [
 
 [[package]]
 name = "nsh-app-ebirforms"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "base64 0.22.1",
  "bir-app-api",
