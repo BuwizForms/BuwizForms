@@ -268,8 +268,13 @@ mod tests {
                     .unwrap_err()
                     .contains("cannot show")
             );
-            let saved = call("list_returns", vec![json!("all")]).unwrap();
-            assert_eq!(saved, json!([]));
+            let kept: i64 = crate::bir_module::with_database(|db| {
+                let count = "SELECT (SELECT count(*) FROM form_drafts)
+                                  + (SELECT count(*) FROM saved_returns)";
+                Ok(db.connection().query_row(count, [], |row| row.get(0)).unwrap())
+            })
+            .unwrap();
+            assert_eq!(kept, 0);
 
             // The owner takes it back.
             show(

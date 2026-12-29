@@ -11,7 +11,8 @@ import { OWNER_RETURNS_LINE, type OwnerReturnLine, ownerReturnLines } from "./ow
 const STEP = 50;
 
 export function OwnerReturns() {
-  const id = () => ownerReturnsRow()?.profile_id ?? null;
+  // Its value alone, so that a new read of the TINs does not read the returns again.
+  const id = computed(() => ownerReturnsRow()?.profile_id ?? null);
   effect(() => {
     const row = id();
     if (row) untracked(() => void loadOwnerReturns(row));
