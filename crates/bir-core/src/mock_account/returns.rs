@@ -2,20 +2,23 @@
 //! order, its codes and limits. Kept in plaintext and in memory alone.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
 use super::{
-    Request, Response, State, TinState, api_error, confirmation_account, is_practice,
+    Claim, Request, Response, State, TinState, api_error, confirmation_account, is_practice,
     json_response, per_sign_in, unix_now,
 };
+use crate::filings::without_amendment;
 use crate::returns::{DEVICE_FIELDS, FILED_FIELDS, KeptState, PaidMark, RECORD_FIELDS, ROW_FIELDS};
 
 const PATH: &str = "/api/returns";
 const MAX_BYTES: usize = 512 * 1024;
-/// Few, so that a test sees more than one page.
+/// Few, so that a test sees more than one page. The marker after the last one stays a change behind, as the server's
+/// stays 30 seconds: what changed last is listed again.
 const PAGE: usize = 2;
 const HOUR: Duration = Duration::from_secs(3600);
 
@@ -49,7 +52,8 @@ pub(super) struct Returns {
 }
 
 struct Kept {
-    profile_id: String,
+    /// Root and branch: the return stays with its TIN when that leaves the account and comes back as another row.
+    tin: (String, String),
     form: String,
     period: String,
     state: String,
@@ -61,7 +65,7 @@ struct Kept {
 }
 
 impl Kept {
-    fn json(&self, id: &str, whole: bool) -> Value {
+    fn json(&self, id: &str, row: &str, whole: bool) -> Value {
         let content = match &self.content {
             Err(stopped) => {
                 return json!({"id": id, "deleted": true, "stopped": stopped, "version": self.version,
@@ -69,7 +73,7 @@ impl Kept {
             }
             Ok(content) => content,
         };
-        let mut answer = json!({"id": id, "deleted": false, "tax_profile_id": self.profile_id, "form": self.form,
+        let mut answer = json!({"id": id, "deleted": false, "tax_profile_id": row, "form": self.form,
             "period": self.period, "state": self.state, "version": self.version, "size": content.to_string().len(),
             "handed_over": false, "changed_at": self.changed_at});
         if whole {
@@ -82,6 +86,32 @@ impl Kept {
 /// `1701Qv2018` and `1701Q` are one form.
 fn family(form: &str) -> &str {
     form.split('v').next().unwrap_or(form)
+}
+
+/// The account's rows by TIN and branch.
+fn rows(state: &State, account: &str) -> BTreeMap<(String, String), String> {
+    (state.claims.iter())
+        .filter(|claim| claim.account == account)
+        .map(|claim| ((claim.root.clone(), claim.branch.clone()), claim.id.clone()))
+        .collect()
+}
+
+/// A shared TIN counts as verified while its owner's is.
+fn is_verified(state: &State, claim: &Claim) -> bool {
+    let of_tin = |root: &str, branch: &str| root == claim.root && branch == claim.branch;
+    let approved = |account: &str| {
+        (state.claims.iter()).any(|other| {
+            other.account == account
+                && of_tin(&other.root, &other.branch)
+                && other.state == TinState::Approved
+        })
+    };
+    approved(&claim.account)
+        || state.shares.iter().any(|share| {
+            share.grantee_account == claim.account
+                && of_tin(&share.root, &share.branch)
+                && approved(&share.owner_account)
+        })
 }
 
 fn bad(code: &str, message: &str) -> Response {
@@ -141,6 +171,8 @@ fn answered(
         None => None,
         Some(id) => Some(Uuid::parse_str(id).map_err(|_| not_found())?.to_string()),
     };
+    let rows = rows(state, &account);
+    let row = |kept: &Kept| rows.get(&kept.tin).cloned().unwrap_or_default();
     let all = &mut state.returns;
     match (r.method.as_str(), id) {
         ("PUT", None) => {
@@ -156,24 +188,36 @@ fn answered(
             Ok(json_response(200, json!({"on": on})))
         }
         ("GET", None) => {
-            let since = query
-                .get("since")
-                .map_or(Ok(0), |since| since.parse::<usize>());
-            let since =
-                since.map_err(|_| bad("bad_request", "This page marker is not one Buwiz gave."))?;
+            // The list begins again once the account's TINs are others.
+            let mut stamp = DefaultHasher::new();
+            rows.hash(&mut stamp);
+            let stamp = stamp.finish();
+            let marker = |since: &String| {
+                let (change, of) = since.split_once('-')?;
+                let (change, of): (usize, u64) = (change.parse().ok()?, of.parse().ok()?);
+                Some(if of == stamp { change } else { 0 })
+            };
+            let since = query.get("since").map_or(Some(0), marker);
+            let since = since
+                .ok_or_else(|| bad("bad_request", "This page marker is not one Buwiz gave."))?;
             let mut news: Vec<(&str, &Kept)> = (all.kept.iter())
-                .filter(|((owner, _), kept)| *owner == account && kept.change > since)
+                .filter(|((owner, _), kept)| {
+                    *owner == account && kept.change > since && rows.contains_key(&kept.tin)
+                })
                 .map(|((_, id), kept)| (id.as_str(), kept))
                 .collect();
             news.sort_by_key(|(_, kept)| kept.change);
             let more = news.len() > PAGE;
             news.truncate(PAGE);
-            let next = news.last().map_or(since, |(_, kept)| kept.change);
-            let returns: Vec<Value> = news.iter().map(|(id, kept)| kept.json(id, false)).collect();
+            let last = news.last().map_or(since, |(_, kept)| kept.change);
+            let next = last - usize::from(!more && last > since);
+            let returns: Vec<Value> = (news.iter())
+                .map(|(id, kept)| kept.json(id, &row(kept), false))
+                .collect();
             let on = all.on.contains(&account);
             Ok(json_response(
                 200,
-                json!({"returns": returns, "next": next.to_string(), "more": more, "on": on}),
+                json!({"returns": returns, "next": format!("{next}-{stamp}"), "more": more, "on": on}),
             ))
         }
         ("DELETE", None) => {
@@ -191,7 +235,10 @@ fn answered(
         }
         ("GET", Some(id)) => {
             let kept = all.kept.get(&(account, id.clone())).ok_or_else(not_found)?;
-            Ok(json_response(200, json!({"return": kept.json(&id, true)})))
+            Ok(json_response(
+                200,
+                json!({"return": kept.json(&id, &row(kept), true)}),
+            ))
         }
         ("PUT", Some(id)) => save(state, account, id, &r.body),
         ("DELETE", Some(id)) => {
@@ -204,14 +251,17 @@ fn answered(
                 .get_mut(&(account, id.clone()))
                 .ok_or_else(not_found)?;
             if kept.content.is_ok() && kept.version != version {
-                return Err(changed(Some(kept.json(&id, true))));
+                return Err(changed(Some(kept.json(&id, &row(kept), true))));
             }
             if kept.content != Err(false) {
                 all.changes += 1;
                 (kept.content, kept.version, kept.change) =
                     (Err(false), kept.version + 1, all.changes);
             }
-            Ok(json_response(200, json!({"return": kept.json(&id, false)})))
+            Ok(json_response(
+                200,
+                json!({"return": kept.json(&id, &row(kept), false)}),
+            ))
         }
         _ => Err(api_error(405, "method_not_allowed", "Not here.")),
     }
@@ -285,7 +335,9 @@ fn save(state: &mut State, account: String, id: String, body: &[u8]) -> Result<R
         .claims
         .iter()
         .find(|claim| claim.account == account && claim.id == profile_id);
-    if claim.ok_or_else(not_found)?.state != TinState::Approved {
+    let claim = claim.ok_or_else(not_found)?;
+    let tin = (claim.root.clone(), claim.branch.clone());
+    if !is_verified(state, claim) {
         return Err(api_error(
             403,
             "tin_not_verified",
@@ -295,9 +347,7 @@ fn save(state: &mut State, account: String, id: String, body: &[u8]) -> Result<R
     let all = &mut state.returns;
     let key = (account.clone(), id.clone());
     let stored = all.kept.get(&key);
-    if stored
-        .is_some_and(|kept| kept.profile_id != profile_id || family(&kept.form) != family(form))
-    {
+    if stored.is_some_and(|kept| kept.tin != tin || family(&kept.form) != family(form)) {
         return Err(api_error(
             409,
             "another_return",
@@ -312,18 +362,14 @@ fn save(state: &mut State, account: String, id: String, body: &[u8]) -> Result<R
         ));
     }
     if stored.map_or(0, |kept| kept.version) != version {
-        return Err(changed(stored.map(|kept| kept.json(&id, true))));
+        return Err(changed(stored.map(|kept| kept.json(&id, profile_id, true))));
     }
     let others = || {
         (all.kept.iter())
             .filter(|((owner, other), _)| *owner == account && *other != id)
             .filter_map(|((_, other), kept)| Some((other, kept, kept.content.as_ref().ok()?)))
     };
-    if others()
-        .filter(|(_, kept, _)| kept.profile_id == profile_id)
-        .count()
-        >= limits.count
-    {
+    if others().filter(|(_, kept, _)| kept.tin == tin).count() >= limits.count {
         return Err(api_error(
             409,
             "too_many_returns",
@@ -340,15 +386,15 @@ fn save(state: &mut State, account: String, id: String, body: &[u8]) -> Result<R
     }
     let same: Vec<String> = others()
         .filter(|(_, kept, _)| {
-            kept.profile_id == profile_id
+            kept.tin == tin
                 && family(&kept.form) == family(form)
-                && kept.period == period
+                && without_amendment(&kept.period) == without_amendment(period)
         })
         .map(|(other, ..)| other.clone())
         .collect();
     all.changes += 1;
     let kept = Kept {
-        profile_id: profile_id.to_owned(),
+        tin,
         form: form.to_owned(),
         period: period.to_owned(),
         state: kept_state.to_owned(),
@@ -357,7 +403,7 @@ fn save(state: &mut State, account: String, id: String, body: &[u8]) -> Result<R
         change: all.changes,
         changed_at: unix_now(),
     };
-    let answer = json!({"return": kept.json(&id, false), "same_return": same});
+    let answer = json!({"return": kept.json(&id, profile_id, false), "same_return": same});
     all.kept.insert(key, kept);
     Ok(json_response(200, answer))
 }

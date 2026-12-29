@@ -59,7 +59,7 @@ fn without_version(form: &str) -> &str {
 }
 
 /// `2026Q1` of `2026Q1V2`.
-fn without_amendment(period: &str) -> &str {
+pub(crate) fn without_amendment(period: &str) -> &str {
     match period.rsplit_once('V') {
         Some((own, number))
             if !own.is_empty()
