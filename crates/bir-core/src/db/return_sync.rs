@@ -240,7 +240,8 @@ impl Database {
     pub fn returns_are_kept(&self, scope: AccountScope, on: bool) -> Result<(), DbError> {
         let feed = ReturnFeed {
             on: Some(on),
-            wait_until: None,
+            // A check is due at once: another device may have returns there.
+            wait_until: Some(0),
             ..self.return_feed(scope)?
         };
         self.store_returns_read(scope, &feed, &[])
@@ -640,6 +641,9 @@ impl Database {
     pub fn returns_are_due(&self, now: i64) -> Result<bool, DbError> {
         Ok(self.conn.query_row(
             "SELECT EXISTS (
+                SELECT 1 FROM return_feed
+                WHERE kept_online IS NOT NULL AND wait_until_unix <= ?1
+             ) OR EXISTS (
                 SELECT 1 FROM return_feed d
                 JOIN return_links l ON l.server_url = d.server_url
                     AND l.account_key = d.account_key AND l.waiting = 'deleting'

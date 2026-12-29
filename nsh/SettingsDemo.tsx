@@ -280,7 +280,7 @@ function fakeReturns(kind: NonNullable<Params["returns"]>): void {
   swap("keep_returns_online", () => async (on, deleteKept) => {
     note(`keep_returns_online ${on} ${deleteKept}`);
     if (kind === "fail") throw new Error("Buwiz is busy or could not be reached. Try again in a minute.");
-    state = { ...state, on: Boolean(on), ask: false };
+    state = { ...state, on: Boolean(on), ask: false, kept: deleteKept ? 0 : state.kept };
     return null;
   });
 }

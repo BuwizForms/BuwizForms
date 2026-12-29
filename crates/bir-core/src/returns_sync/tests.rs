@@ -577,6 +577,38 @@ async fn settings_say_how_many_are_kept_and_what_waits() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_answer_starts_a_check_and_stopping_loses_nothing() {
+    let (server, one, two) = two_devices().await;
+    one.write(1, 1.0);
+    one.sync().await;
+    let due = |device: &Device| device.with(|db| db.returns_are_due(1));
+
+    // A device without a return of its own has them after its answer.
+    let new = Device::new(&server);
+    assert!(!due(&new));
+    new.with(|db| db.returns_are_kept(SCOPE, true));
+    assert!(due(&new));
+    new.sync().await;
+    assert_eq!(new.says(1).as_deref(), Some("1"));
+    assert!(!due(&new));
+
+    // Stopped and deleted there, then wanted again: unchanged ones go back.
+    two.sync().await;
+    one.account.delete_all_returns_online().await.unwrap();
+    one.with(|db| db.returns_are_kept(SCOPE, false));
+    one.sync().await;
+    assert_eq!(one.with(|db| db.returns_online(SCOPE)).kept, 0);
+    one.account.keep_returns_online(true).await.unwrap();
+    one.with(|db| db.returns_are_kept(SCOPE, true));
+    one.sync().await;
+    two.sync().await;
+    assert_eq!(one.with(|db| db.returns_online(SCOPE)).kept, 1);
+    let name = one.name(1);
+    assert!(one.account.return_online(&name).await.is_ok());
+    assert_eq!(two.says(1).as_deref(), Some("1"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_return_that_starts_again_online_reaches_the_other_device() {
     let (server, one, two) = two_devices().await;
     one.write(1, 1.0);

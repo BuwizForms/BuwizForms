@@ -20,10 +20,12 @@ export function ReturnsBlock() {
 function ReturnsCard() {
   const state = () => store.returnsOnline();
   const stopping = signal(false);
+  const deleting = signal(false);
   const busy = signal(false);
   const failed = signal("");
   const keep = async (on: boolean, deleteKept: boolean) => {
     stopping.set(false);
+    deleting.set(false);
     if (busy()) return;
     busy.set(true);
     failed.set("");
@@ -47,6 +49,11 @@ function ReturnsCard() {
           <></>
         </Switch>
       </SettingRow>
+      <If when={!state().on && state().kept > 0}>
+        <SettingRow testID="settings-returns-left" title="Returns still on your account" hint="The returns on your devices stay.">
+          <AppButton testID="settings-returns-left-delete" size="sm" variant="danger" label="Delete them" disabled={busy()} onPress={() => deleting.set(true)} />
+        </SettingRow>
+      </If>
       <If when={failed() || waitingLines(state()).length > 0}>
         <View testID="settings-returns-waiting" class="w-full gap-1 border-t border-border py-3.5">
           <If when={failed()}>
@@ -66,6 +73,16 @@ function ReturnsCard() {
           <AppButton testID="settings-returns-stop-delete" variant="danger" block label="Stop and delete them from my account" onPress={() => void keep(false, true)} />
           <AppButton testID="settings-returns-stop-leave" block label="Stop and leave what is there" onPress={() => void keep(false, false)} />
           <AppButton testID="settings-returns-stop-cancel" variant="ghost" block label="Cancel" onPress={() => stopping.set(false)} />
+        </View>
+      </Dialog>
+      <Dialog testID="settings-returns-delete" width={420} open={deleting()} onOpenChange={(open) => !open && deleting.set(false)}>
+        <View class="gap-3 p-5">
+          <View class="gap-1">
+            <Text variant="title">Delete the returns on your account?</Text>
+            <Text variant="meta" tone="fg2">The returns on your devices stay. This cannot be undone.</Text>
+          </View>
+          <AppButton testID="settings-returns-delete-yes" variant="danger" block label="Delete them from my account" onPress={() => void keep(false, true)} />
+          <AppButton testID="settings-returns-delete-cancel" block label="Cancel" onPress={() => deleting.set(false)} />
         </View>
       </Dialog>
     </Card>

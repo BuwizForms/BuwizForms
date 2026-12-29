@@ -45,7 +45,13 @@ for (const { name, size } of SIZES) {
     expect(calls(app).some((call) => call.startsWith("keep_returns_online"))).toBe(false);
     await app.press("id:settings-returns-stop-leave");
     await app.waitUntil(() => calls(app).includes("keep_returns_online false false"), { timeout: 5_000 });
+    await app.waitUntil(() => app.texts().includes("Off. 12 returns still on your account, without new changes."), { timeout: 5_000 });
+    await app.press("id:settings-returns-left-delete");
+    await app.waitFor("id:settings-returns-delete-yes", { timeout: 5_000 });
+    await app.press("id:settings-returns-delete-yes");
+    await app.waitUntil(() => calls(app).includes("keep_returns_online false true"), { timeout: 5_000 });
     await app.waitUntil(() => app.texts().some((line) => line.startsWith("Off. Your returns are only on")), { timeout: 5_000 });
+    expect(app.shows("id:settings-returns-left")).toBe(false);
   }, 60_000);
 
   test(`${name}: a saved return is deleted after a question that names it`, async () => {

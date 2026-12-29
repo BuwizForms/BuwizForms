@@ -14,7 +14,7 @@ const count = (n: number): string => (n === 1 ? "1 return" : `${n} returns`);
 
 /** The card's line under its title. */
 export function keptLine(state: ReturnsOnline): string {
-  if (!state.on) return "Off. Your returns are only on this computer.";
+  if (!state.on) return state.kept === 0 ? "Off. Your returns are only on this computer." : `Off. ${count(state.kept)} still on your account, without new changes.`;
   if (state.kept === 0) return "On. Your returns are saved to your account as you work.";
   return `On. ${count(state.kept)} on this computer and on your account.`;
 }

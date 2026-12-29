@@ -4,7 +4,8 @@ import { deleteLines, keptLine, NOT_OFFERED, waitingLines } from "./online";
 test("the card says how many are kept, and one line for each reason a return waits", () => {
   const on = { ...NOT_OFFERED, offered: true, on: true };
   expect(keptLine({ ...on, kept: 1 })).toBe("On. 1 return on this computer and on your account.");
-  expect(keptLine({ ...on, on: false })).toContain("Off.");
+  expect(keptLine({ ...on, on: false })).toBe("Off. Your returns are only on this computer.");
+  expect(keptLine({ ...on, on: false, kept: 2 })).toBe("Off. 2 returns still on your account, without new changes.");
   expect(waitingLines(on)).toEqual([]);
   const waits = waitingLines({ ...on, to_save: 2, waiting: [{ why: "choose", count: 1 }, { why: "full", count: 3 }] });
   expect(waits).toEqual([
