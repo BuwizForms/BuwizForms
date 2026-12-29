@@ -28,7 +28,7 @@ for (const { name, size } of SIZES) {
   }, 90_000);
 
   test(`${name}: the page of a confirmed return has the button, and no way to send it again`, async () => {
-    const app = await start(size);
+    const app = await start(size, { opens: true });
     await app.waitFor(`id:return-${CONFIRMED}-paid`, { timeout: 30_000 });
     await app.press(`id:return-${CONFIRMED}`);
     await app.waitFor("id:fp-paid", { timeout: 30_000 });

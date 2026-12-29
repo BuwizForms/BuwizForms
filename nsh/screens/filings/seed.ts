@@ -57,8 +57,11 @@ function save(tin: string, code: string, year: number, period: number | null, st
   bir.save_form_draft(tin, code, year, period, status, data);
 }
 
-/** People and seven returns, one of each status and three taxpayers' worth: see IDS. A fresh database only (ids follow the order). */
-export function seedFilings(): void {
+/**
+ * People and seven returns, one of each status and three taxpayers' worth: see IDS. A fresh database only (ids follow the order).
+ * `confirmed`: the content of the confirmed 1701Q, for a test that opens its page (`confirmedReturn`).
+ */
+export function seedFilings(confirmed: object = {}): void {
   seedPeople();
   // A 1601C is queued only with its EOPT tier answered and amounts above zero; the dry-run app sends nothing.
   bir.set_year_facts(DEMO.tin, YEAR, { eopt_tier: "Micro" });
@@ -66,8 +69,14 @@ export function seedFilings(): void {
   save(DEMO.tin, "1601C", YEAR, 9, "Draft", { tax_14_total_compensation: 100000, tax_25_total_taxes_withheld: 10000 });
   bir.queue_form_draft(DEMO.tin, "1601C", YEAR, 9);
   save(DEMO.tin, "2550Q", YEAR, 2, "Submitted");
-  save(DEMO.tin, "1701Q", YEAR, 1, "Confirmed");
+  save(DEMO.tin, "1701Q", YEAR, 1, "Confirmed", confirmed);
   save(DEMO.tin, "1604C", YEAR - 1, null, "Paid");
   save(CEBU.tin, "2551Q", YEAR, 2, "Draft");
   save(SECOND.tin, "1601C", YEAR, 8, "Draft");
+}
+
+/** What the form page starts a 1701Q of the demo taxpayer with, before anything is stored for it. */
+export async function confirmedReturn(): Promise<object> {
+  seedPeople();
+  return (await bir.screen_form_open(DEMO.tin, "1701Q", YEAR, 1)).draft as object;
 }

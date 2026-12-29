@@ -14,14 +14,15 @@
 //          refused, the queued 1601C with an unknown outcome, the Cebu 2551Q held and the second taxpayer's 1601C waiting for its next
 //          try (those two as Queued). A worker that leaves them cannot run here (nothing is sent from a test), so a test stands in for it.
 //   differs true: the account has another version of the 2551Q draft and another Cebu 2551Q (faked); the answer to either is taken
+//   opens  true: the confirmed 1701Q has real content, so its page opens
 //   dry    true: bir.list_returns answers the seeded Submitted 2550Q as the dry-run worker leaves it (send "test_sent": only simulated,
 //          nothing reached BIR); the cards show "Test send: not filed". The page's save never stores a dry-run fact, so a test stands in for the worker.
 // It sits at the nsh root because a real-window run serves assets (fonts, icons) from the entry's folder down.
-import { batch, effect, host, mount, untracked, View } from "nsh";
+import { batch, effect, host, If, mount, signal, untracked, View } from "nsh";
 import "./theme/fonts";
 import { bir, type AccountConfirmationRow, type AccountFiling, type LegacyFiledReturn, type ReturnDiffers, type ReturnRow, type SendState } from "./bir";
 import { createDemoTaxpayer, DEMO } from "./bir/testing";
-import { CEBU, IDS, SECOND, seedFilings } from "./screens/filings/seed";
+import { CEBU, confirmedReturn, IDS, SECOND, seedFilings } from "./screens/filings/seed";
 import { go, store } from "./shell";
 import { app } from "./shell/app";
 import { Shell } from "./shell/Shell";
@@ -36,6 +37,7 @@ interface Params {
   send?: boolean;
   dry?: boolean;
   differs?: boolean;
+  opens?: boolean;
   confirmation?: boolean;
   taxpayerScope?: string;
 }
@@ -150,7 +152,13 @@ function Demo() {
   if (p.dry) answerDryRun();
   if (p.differs) answerDiffers();
   if (p.confirmation) answerConfirmation();
-  if (p.seed === "none") createDemoTaxpayer();
+  const ready = signal(!p.opens);
+  if (p.opens) {
+    void confirmedReturn().then((content) => {
+      seedFilings(content);
+      ready.set(true);
+    });
+  } else if (p.seed === "none") createDemoTaxpayer();
   else seedFilings();
   if (p.taxpayerScope) {
     const root = p.taxpayerScope;
@@ -182,7 +190,9 @@ function Demo() {
   }
   return (
     <View class="flex-1">
-      <Shell start={p.start ?? "view=filings"} polling={false} />
+      <If when={ready()}>
+        <Shell start={p.start ?? "view=filings"} polling={false} />
+      </If>
     </View>
   );
 }

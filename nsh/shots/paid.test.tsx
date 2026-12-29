@@ -10,7 +10,7 @@ for (const look of LOOKS) {
     open(ENTRY, { width: look.width, height: look.height, platform: look.platform, colorScheme: look.colorScheme, host: { params } });
 
   test(`Mark as paid, ${look.name}`, async () => {
-    const app = await show();
+    const app = await show({ opens: true });
     await app.waitFor("id:return-4-paid", { timeout: 30_000 });
     if (look.width < 600) await app.press("id:filings-tabs >> label:Confirmed");
     await app.wait(800);
