@@ -21,6 +21,8 @@ for (const look of LOOKS) {
     await shoot(app, `paid-${look.name}-form-confirmed`);
     await app.press("id:fp-paid");
     await app.waitFor("id:fp-paid >> text:Mark as unpaid", { timeout: 10_000 });
+    // Away from the button, so that it is shown at rest.
+    await app.hover("id:fp-status");
     await app.wait(500);
     await shoot(app, `paid-${look.name}-form-paid`);
   }, 90_000);
