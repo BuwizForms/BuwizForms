@@ -110,18 +110,18 @@ export function Sharing() {
             {(group) => (
               <View class="w-full gap-2">
                 <Text variant="metaStrong" tone="fg2">{group().title}</Text>
-                  <ListGroup>
-                    <Each of={group().codes} key={(code) => code}>
-                      {(code) => (
-                        <CheckRow testID={`sharing-form-${code()}`} label={`${code()} ${title(code())}`} checked={ticked().includes(code())} onChange={() => ticked.set(toggled(ticked(), code()))}>
-                          <View class="shrink-0" style={{ width: 68 }}>
-                            <Code>{code()}</Code>
-                          </View>
-                          <NameCell title={title(code())} />
-                        </CheckRow>
-                      )}
-                    </Each>
-                  </ListGroup>
+                <ListGroup>
+                  <Each of={group().codes} key={(code) => code}>
+                    {(code) => (
+                      <CheckRow testID={`sharing-form-${code()}`} label={`${code()} ${title(code())}`} checked={ticked().includes(code())} onChange={() => ticked.set(toggled(ticked(), code()))}>
+                        <View class="shrink-0" style={{ width: 68 }}>
+                          <Code>{code()}</Code>
+                        </View>
+                        <NameCell title={title(code())} />
+                      </CheckRow>
+                    )}
+                  </Each>
+                </ListGroup>
               </View>
             )}
           </Each>
