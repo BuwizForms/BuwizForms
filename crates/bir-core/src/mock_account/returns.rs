@@ -19,10 +19,10 @@ const MAX_BYTES: usize = 512 * 1024;
 const PAGE: usize = 2;
 const HOUR: Duration = Duration::from_secs(3600);
 
-/// How much one TIN and one account may keep, and how often an account saves.
+/// How many returns one TIN may keep and how much one account, and how often an account saves.
 #[derive(Clone, Copy, Debug)]
 pub struct ReturnLimits {
-    pub per_tin: usize,
+    pub count: usize,
     pub bytes: usize,
     pub saves: usize,
 }
@@ -30,7 +30,7 @@ pub struct ReturnLimits {
 impl Default for ReturnLimits {
     fn default() -> Self {
         Self {
-            per_tin: 2000,
+            count: 2000,
             bytes: 256 * 1024 * 1024,
             saves: 2000,
         }
@@ -322,7 +322,7 @@ fn save(state: &mut State, account: String, id: String, body: &[u8]) -> Result<R
     if others()
         .filter(|(_, kept, _)| kept.profile_id == profile_id)
         .count()
-        >= limits.per_tin
+        >= limits.count
     {
         return Err(api_error(
             409,

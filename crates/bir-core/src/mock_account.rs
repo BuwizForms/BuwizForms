@@ -8309,7 +8309,7 @@ mod tests {
             let options = MockOptions {
                 returns_online: true,
                 returns_limits: ReturnLimits {
-                    per_tin: 1,
+                    count: 1,
                     bytes: 300 * 1024,
                     saves: 11,
                 },
