@@ -187,7 +187,9 @@ mod tests {
         assert_eq!(taken.await.unwrap().returns, Some(ReturnsView::Nothing));
         // An id is one part of the path and nothing else.
         for (row, share) in [("../me", "g-1"), ("row-1", "g/1")] {
-            let refused = account.show_returns(row, share, &ReturnsView::Nothing).await;
+            let refused = account
+                .show_returns(row, share, &ReturnsView::Nothing)
+                .await;
             assert!(matches!(refused, Err(ReturnsError::NotFound)));
         }
         let paths: Vec<String> = (seen.lock().unwrap().iter())

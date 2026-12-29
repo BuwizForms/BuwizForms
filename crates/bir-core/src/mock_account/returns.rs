@@ -108,13 +108,17 @@ fn shared_row(r: &Request, state: &State, id: &str) -> Result<(String, Claim), R
 fn share_json(state: &State, share: &ShareGrant) -> Value {
     let email = |account: &str| {
         let mut users = state.users.values();
-        users.find(|user| user.id == account).map(|user| user.email.clone())
+        users
+            .find(|user| user.id == account)
+            .map(|user| user.email.clone())
     };
     let grantee = email(&share.grantee_account).unwrap_or_default();
     let offered = state.options.returns_online
         && !email(&share.owner_account).is_some_and(|owner| is_practice(state, &owner));
     let row = (state.claims.iter()).find(|claim| {
-        claim.account == share.grantee_account && claim.root == share.root && claim.branch == share.branch
+        claim.account == share.grantee_account
+            && claim.root == share.root
+            && claim.branch == share.branch
     });
     let mut answer = json!({
         "id": share.id, "role": share.role, "since": share.since, "grantee_email": grantee,
@@ -175,7 +179,11 @@ fn shown(r: &Request, state: &mut State, id: &str, share: &str) -> Result<Respon
     let practice = owner.is_some_and(|owner| is_practice(state, &owner.email));
     if view != "none" {
         if !state.options.returns_online || practice {
-            return Err(api_error(403, "returns_off", "Returns are not kept online."));
+            return Err(api_error(
+                403,
+                "returns_off",
+                "Returns are not kept online.",
+            ));
         }
         if !state.returns.on.contains(&account) {
             return Err(api_error(403, "returns_not_on", "Turn it on first."));
@@ -192,7 +200,10 @@ fn shown(r: &Request, state: &mut State, id: &str, share: &str) -> Result<Respon
         .ok_or_else(not_found)?;
     share.returns = choice;
     let share = share.clone();
-    Ok(json_response(200, json!({"grant": share_json(state, &share)})))
+    Ok(json_response(
+        200,
+        json!({"grant": share_json(state, &share)}),
+    ))
 }
 
 /// The owner stopped: who starts again chooses again.

@@ -70,8 +70,9 @@ fn show_returns(
 ) -> Result<impl std::future::Future<Output = HostResult> + Send + use<>, HostError> {
     let profile_id = arguments.string(0)?.to_owned();
     let share_id = arguments.string(1)?.to_owned();
-    let forms: Vec<String> = serde_json::from_value(crate::bir_module::to_json(arguments.value(3)?))
-        .map_err(|_| HostError::new("The forms must be a list of codes."))?;
+    let forms: Vec<String> =
+        serde_json::from_value(crate::bir_module::to_json(arguments.value(3)?))
+            .map_err(|_| HostError::new("The forms must be a list of codes."))?;
     let view = ReturnsView::from_wire(arguments.string(2)?, forms)
         .ok_or_else(|| HostError::new("Choose at least one form."))?;
     let (snap, _) = account_room_snapshot()?;
@@ -168,8 +169,18 @@ mod tests {
         let _folder = crate::mail_module::tests::sign_in();
         let options = MockOptions::default();
         crate::tax_profile_module::tests::against_the_account_with(options, |mock| {
-            let row = mock.add_tin("filer@example.test", "000-123-453-00000", TinState::Approved);
-            mock.add_share("filer@example.test", "000-123-453", "00000", "view", "firm@example.test");
+            let row = mock.add_tin(
+                "filer@example.test",
+                "000-123-453-00000",
+                TinState::Approved,
+            );
+            mock.add_share(
+                "filer@example.test",
+                "000-123-453",
+                "00000",
+                "view",
+                "firm@example.test",
+            );
             let shares = call("tin_shares", vec![json!(row)]).unwrap();
             assert_eq!(shares["shares"][0]["view"], Value::Null);
         });
