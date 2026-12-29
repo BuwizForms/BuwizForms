@@ -41,6 +41,8 @@ mod providers;
 mod queueable;
 mod reader;
 pub(crate) mod receipts;
+mod return_sync;
+pub use return_sync::{AccountScope, ReturnCopy, ReturnFeed, ToSave, Waiting};
 mod returns;
 mod setups;
 pub use queueable::{

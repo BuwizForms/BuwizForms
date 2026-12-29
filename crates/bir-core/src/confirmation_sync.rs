@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 
 mod filings;
 mod mail;
+mod returns;
 pub(crate) use mail::mail_check_due;
 pub use mail::want_mail_check;
 
@@ -22,6 +23,8 @@ pub enum AccountConfirmationSyncCause {
     /// Mail is opened, or its turn has come. Nothing is read while the server
     /// has it switched off, or when nothing is new.
     Mail,
+    /// A return changed here: the returns kept online alone.
+    Returns,
 }
 
 /// The result of one feed check. Error text is for display after the host masks
@@ -90,6 +93,11 @@ pub(crate) trait ConfirmationFeedReader: Send + Sync {
         Box::pin(async { Ok(()) })
     }
 
+    /// The account whose returns online are read and saved.
+    fn returns(&self) -> Option<&bir_submit::Submitter> {
+        None
+    }
+
     /// `None`: the server keeps no filing record.
     fn filings_page<'a>(
         &'a self,
@@ -100,6 +108,10 @@ pub(crate) trait ConfirmationFeedReader: Send + Sync {
 }
 
 impl ConfirmationFeedReader for bir_submit::Submitter {
+    fn returns(&self) -> Option<&bir_submit::Submitter> {
+        Some(self)
+    }
+
     fn account_tins<'a>(&'a self) -> TinsFuture<'a> {
         Box::pin(async move { self.account_tins(60).await })
     }
@@ -307,7 +319,12 @@ pub(crate) async fn sync_account_confirmations_with(
         AccountConfirmationSyncCause::Open | AccountConfirmationSyncCause::Mail => {
             let outcome = check.run(cause).await;
             check.read_filings().await;
+            check.returns_both_ways().await;
             outcome
+        }
+        AccountConfirmationSyncCause::Returns => {
+            check.returns_both_ways().await;
+            AccountConfirmationSyncOutcome::NoWaitingReturn
         }
         AccountConfirmationSyncCause::Scheduled | AccountConfirmationSyncCause::Manual => {
             read_feed(

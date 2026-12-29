@@ -57,7 +57,8 @@ fn every_sample_is_the_same_return_on_another_device() {
                 let kept = kept_return(kind, &here, None).unwrap();
                 assert_eq!(kept.state, KeptState::Filed, "{form}");
                 assert!(kept.content.to_string().len() < LIMIT, "{form}");
-                let there = saved_from_kept(kind, &kept.content, FilingStatus::Confirmed)
+                let number = sample["open_ended_key"].as_u64().unwrap_or(1) as u32;
+                let there = saved_from_kept(kind, &kept.content, FilingStatus::Confirmed, number)
                     .unwrap_or_else(|| panic!("{form}: the other device cannot read it"));
                 let mut there = as_its_form_writes_it(kind, &there);
                 let mut clean = clean;
