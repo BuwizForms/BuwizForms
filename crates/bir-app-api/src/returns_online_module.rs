@@ -345,6 +345,24 @@ mod tests {
     }
 
     #[test]
+    fn nothing_is_offered_while_nobody_is_signed_in() {
+        if crate::test_isolation::isolate() {
+            return;
+        }
+        let _folder = sign_in();
+        offer(true);
+        assert_eq!(
+            (&state()["offered"], &state()["on"]),
+            (&json!(true), &json!(true))
+        );
+        bir_core::account_session::clear_stored().unwrap();
+        assert_eq!(
+            (&state()["offered"], &state()["on"]),
+            (&json!(false), &json!(false))
+        );
+    }
+
+    #[test]
     fn a_return_is_deleted_here_and_waits_to_go_from_the_account() {
         if crate::test_isolation::isolate() {
             return;
