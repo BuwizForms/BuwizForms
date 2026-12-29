@@ -1873,7 +1873,7 @@ fn sheet_load_validates_band_row_positions() {
 #[test]
 fn sheet_load_rejects_a_band_row_cell_without_static_cell_data() {
     let json = embedded_sheet_json("1601-fq-2020").expect("embedded sheet json");
-    let mut value: Value = serde_json::from_str(json).expect("sheet json");
+    let mut value: Value = serde_json::from_str(&json).expect("sheet json");
     let cell = &mut value["papers"][0]["pages"][0]["bands"][0]["rows"][0]["cells"][0]["id"];
     *cell = Value::String("missing-static-cell".to_owned());
     let error = SheetData::from_json(&value.to_string())
@@ -1885,7 +1885,7 @@ fn sheet_load_rejects_a_band_row_cell_without_static_cell_data() {
 #[test]
 fn sheet_load_rejects_a_rule6_field_outside_its_page_layout() {
     let json = embedded_sheet_json("2550q-2024").expect("embedded sheet json");
-    let mut value: Value = serde_json::from_str(json).expect("sheet json");
+    let mut value: Value = serde_json::from_str(&json).expect("sheet json");
     let field = &mut value["papers"][0]["pages"][0]["rule6_layout"]["rule6_fields"][0];
     field["band_id"] = Value::String("missing-band".to_owned());
     let error = SheetData::from_json(&value.to_string())
@@ -1896,7 +1896,7 @@ fn sheet_load_rejects_a_rule6_field_outside_its_page_layout() {
         "{detail}"
     );
 
-    let mut value: Value = serde_json::from_str(json).expect("sheet json");
+    let mut value: Value = serde_json::from_str(&json).expect("sheet json");
     let field = &mut value["papers"][0]["pages"][0]["rule6_layout"]["rule6_fields"][0];
     field["cell_id"] = Value::String("p2c1".to_owned());
     let error = SheetData::from_json(&value.to_string())

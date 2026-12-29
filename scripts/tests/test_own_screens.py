@@ -15,7 +15,7 @@ OWNER = "nsh/shell/ownScreens.ts"
 SYSTEM_IMPORT = re.compile(r'import\s+(?!type\b)\{([^}]*)\}\s*from\s*"nsh(?:-extra)?"')
 SYSTEM_MODULES = {"Picker", "Camera", "Share"}
 # The host functions that open the host's file or folder dialog, and why one may be called elsewhere.
-HOST_DIALOGS = {"import_archive": OWNER, "legacy_scan_folder": OWNER, "export_profile": "Android writes straight to Downloads"}
+HOST_DIALOGS = {"import_archive": OWNER, "legacy_scan_folder": OWNER, "save_under_prompt": "Android writes straight to Downloads"}
 # The wrappers of every host function; fixtures and tests replace the calls.
 WRAPPERS = {"nsh/bir/functions.ts"}
 

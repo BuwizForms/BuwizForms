@@ -59,6 +59,7 @@ pub use print_state::*;
 pub use validate::*;
 
 use std::collections::HashMap;
+use std::io::Read as _;
 use std::sync::{Arc, Mutex, OnceLock};
 
 mod embedded {
@@ -75,10 +76,18 @@ pub fn embedded_slugs() -> Vec<&'static str> {
 }
 
 /// The embedded JSON for `slug`, if the build included it.
-pub fn embedded_sheet_json(slug: &str) -> Option<&'static str> {
-    embedded::EMBEDDED_SHEETS
-        .iter()
-        .find_map(|(name, json)| (*name == slug).then_some(*json))
+pub fn embedded_sheet_json(slug: &str) -> Option<String> {
+    sheet_json(slug, embedded::EMBEDDED_SHEETS)
+}
+
+/// The text of `slug`'s sheet file, unpacked. The build script packs each file (zlib) into the app.
+fn sheet_json(slug: &str, registry: &[(&str, &[u8])]) -> Option<String> {
+    let (_, packed) = registry.iter().find(|(name, _)| *name == slug)?;
+    let mut json = String::new();
+    flate2::read::ZlibDecoder::new(*packed)
+        .read_to_string(&mut json)
+        .expect("a sheet the build script packed");
+    Some(json)
 }
 
 /// Comb/date facts the on-screen form schema needs from one committed sheet,
@@ -134,13 +143,11 @@ pub(crate) fn shared_sheet(slug: &str) -> Result<Arc<SheetData>, SheetDataError>
 
 fn embedded_sheet_from_registry(
     slug: &str,
-    registry: &[(&'static str, &'static str)],
+    registry: &[(&str, &[u8])],
 ) -> Result<SheetData, SheetDataError> {
-    let json = registry
-        .iter()
-        .find_map(|(name, json)| (*name == slug).then_some(*json))
-        .ok_or_else(|| SheetDataError::UnknownSheet(slug.to_owned()))?;
-    let data = SheetData::from_json(json)?;
+    let json =
+        sheet_json(slug, registry).ok_or_else(|| SheetDataError::UnknownSheet(slug.to_owned()))?;
+    let data = SheetData::from_json(&json)?;
     if data.slug != slug {
         return Err(SheetDataError::SlugMismatch {
             slug: slug.to_owned(),
@@ -153,6 +160,29 @@ fn embedded_sheet_from_registry(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Write as _;
+
+    fn packed(text: &str) -> Vec<u8> {
+        let mut out = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
+        out.write_all(text.as_bytes()).expect("pack");
+        out.finish().expect("pack")
+    }
+
+    /// Every sheet the app holds is its file in `sheets/`, byte for byte.
+    #[test]
+    fn a_packed_sheet_is_its_file() {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../sheets");
+        let slugs = embedded_slugs();
+        assert_eq!(slugs.len(), 44);
+        for slug in slugs {
+            let file =
+                std::fs::read_to_string(folder.join(format!("{slug}.json"))).expect("a sheet file");
+            assert!(
+                embedded_sheet_json(slug).as_deref() == Some(file.as_str()),
+                "{slug}"
+            );
+        }
+    }
 
     #[test]
     fn embedded_registry_loads_and_rejects_bad_slugs() {
@@ -168,7 +198,8 @@ mod tests {
             }],
             "writer_cells": {"derived_joins": [], "rewrites": []}
         }"#;
-        let registry = [("actual", json)];
+        let json = packed(json);
+        let registry = [("actual", json.as_slice())];
         let sheet = embedded_sheet_from_registry("actual", &registry).expect("embedded sheet");
         assert_eq!(sheet.slug, "actual");
 
@@ -179,8 +210,8 @@ mod tests {
             SheetDataError::UnknownSheet(ref missing) if missing == "requested"
         ));
 
-        let error =
-            embedded_sheet_from_registry("wrong", &[("wrong", json)]).expect_err("mismatched slug");
+        let error = embedded_sheet_from_registry("wrong", &[("wrong", &json)])
+            .expect_err("mismatched slug");
         assert!(matches!(
             error,
             SheetDataError::SlugMismatch { ref slug, ref found }

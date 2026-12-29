@@ -550,6 +550,7 @@ name = "bir-sheet"
 version = "1.0.3"
 dependencies = [
  "base64 0.22.1",
+ "flate2",
  "glifo",
  "image",
  "krilla",
