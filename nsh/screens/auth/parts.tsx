@@ -171,21 +171,24 @@ export function BackControl(props: { testID: string; label: string; onPress: () 
 
 /**
  * The sign-in pages' main button: the full width, 46 points tall (48 on Android), radius 10, ink with the page's colour on it,
- * 15/600; its spinner (said as the label and "…") while its own request runs.
+ * 15/600 (`quiet`: the second choice beside it, outlined); its spinner (said as the label and "…") while its own request runs.
  */
-export function PageButton(props: { testID: string; label: string; icon?: IconName; busy?: boolean; onPress: () => void }) {
+export function PageButton(props: { testID: string; label: string; icon?: IconName; busy?: boolean; quiet?: boolean; onPress: () => void }) {
   return (
     <Button
       testID={props.testID}
       accessibilityLabel={props.label}
       onPress={props.onPress}
-      class="w-full flex-row items-center justify-center gap-2 rounded-[10px] bg-primary px-4 enabled:hover:opacity-90 active:opacity-80 disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-accent-blue"
+      class={cx(
+        "w-full flex-row items-center justify-center gap-2 rounded-[10px] px-4 enabled:hover:opacity-90 active:opacity-80 disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-accent-blue",
+        props.quiet ? "border border-border-strong bg-background" : "bg-primary",
+      )}
       style={{ minHeight: signInHeights(ANDROID).button }}
     >
       <If when={props.busy} else={props.icon ? <Icon name={props.icon} tone="primaryFg" /> : null}>
         <Spinner size={14} tone="primaryFg" label={`${props.label}…`} />
       </If>
-      <NText class="font-semibold text-primary-foreground" style={{ fontSize: 15 }}>{props.label}</NText>
+      <NText class={cx("font-semibold", props.quiet ? "text-foreground" : "text-primary-foreground")} style={{ fontSize: 15 }}>{props.label}</NText>
     </Button>
   );
 }

@@ -4,7 +4,7 @@ import { signal, View } from "nsh";
 import { errorText } from "../../lib/errors";
 import { store } from "../../shell/store";
 import { Text } from "../../ui";
-import { OpenPage, PageButton, PageHeading } from "../auth/parts";
+import { OpenPage, PageButton, PageHeading, SoftLine } from "../auth/parts";
 import { QUESTION_LINES, QUESTION_TITLE } from "./online";
 
 export function ReturnsQuestion() {
@@ -33,7 +33,7 @@ export function ReturnsQuestion() {
       <PageHeading testID="returns-question-title">{QUESTION_TITLE}</PageHeading>
       <View class="w-full gap-2">
         {QUESTION_LINES.map((line) => (
-          <Text tone="fg2">{line}</Text>
+          <SoftLine size={15}>{line}</SoftLine>
         ))}
       </View>
       <If when={failed()}>
@@ -41,7 +41,7 @@ export function ReturnsQuestion() {
       </If>
       <View class="w-full gap-2.5">
         <PageButton testID="returns-question-yes" label="Yes, keep them" busy={busy()} onPress={() => void yes()} />
-        <PageButton testID="returns-question-not-now" label="Not now" onPress={notNow} />
+        <PageButton testID="returns-question-not-now" quiet label="Not now" onPress={notNow} />
       </View>
     </OpenPage>
   );
