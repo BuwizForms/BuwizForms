@@ -18,7 +18,7 @@
 //   dry    true: bir.list_returns answers the seeded Submitted 2550Q as the dry-run worker leaves it (send "test_sent": only simulated,
 //          nothing reached BIR); the cards show "Test send: not filed". The page's save never stores a dry-run fact, so a test stands in for the worker.
 // It sits at the nsh root because a real-window run serves assets (fonts, icons) from the entry's folder down.
-import { batch, effect, host, If, mount, signal, untracked, View } from "nsh";
+import { batch, effect, host, mount, signal, untracked, View } from "nsh";
 import "./theme/fonts";
 import { bir, type AccountConfirmationRow, type AccountFiling, type LegacyFiledReturn, type ReturnDiffers, type ReturnRow, type SendState } from "./bir";
 import { createDemoTaxpayer, DEMO } from "./bir/testing";
