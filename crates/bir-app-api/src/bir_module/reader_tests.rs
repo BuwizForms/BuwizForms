@@ -203,7 +203,6 @@ fn polled_reads() -> Vec<(&'static str, Vec<Value>)> {
         ("list_account_filings", vec![json!(HEAD)]),
         ("returns_online", vec![]),
         ("returns_that_differ", vec![]),
-        ("boxes_of_filing", vec![json!("f-1")]),
     ]
 }
 

@@ -1689,6 +1689,15 @@ impl QueueableForm for Form1601FqDraft {
     fn field_map(&self) -> BTreeMap<String, String> {
         self.to_bir_field_map()
     }
+    /// The generic writer over [`Self::official_layout`], which carries the
+    /// controls the page draws at run time.
+    fn official_file(&self) -> Result<String, Vec<(String, String)>> {
+        let layout = self
+            .official_layout()
+            .map_err(|error| vec![("xml".to_string(), error.to_string())])?;
+        crate::official_xml::write(&layout, &self.field_map())
+            .map_err(|error| vec![("xml".to_string(), error.to_string())])
+    }
 }
 
 #[cfg(test)]

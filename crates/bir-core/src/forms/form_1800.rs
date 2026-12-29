@@ -830,6 +830,14 @@ impl QueueableForm for Form1800Draft {
     fn field_map(&self) -> BTreeMap<String, String> {
         self.to_bir_field_map()
     }
+    /// The upload follows [`Form1800Draft::official_layout`].
+    fn official_file(&self) -> Result<String, Vec<(String, String)>> {
+        let layout = self
+            .official_layout()
+            .map_err(|error| vec![("xml".to_string(), error)])?;
+        crate::official_xml::write(&layout, &self.field_map())
+            .map_err(|error| vec![("xml".to_string(), error.to_string())])
+    }
 }
 
 #[cfg(test)]

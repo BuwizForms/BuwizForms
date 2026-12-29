@@ -1208,6 +1208,15 @@ impl QueueableForm for Form2200MDraft {
     fn field_map(&self) -> BTreeMap<String, String> {
         self.to_bir_field_map()
     }
+    /// Added rows extend the page, so the plaintext follows
+    /// [`Form2200MDraft::official_layout`].
+    fn official_file(&self) -> Result<String, Vec<(String, String)>> {
+        let layout = self
+            .official_layout()
+            .map_err(|error| vec![("xml".to_string(), error)])?;
+        crate::official_xml::write(&layout, &self.field_map())
+            .map_err(|error| vec![("xml".to_string(), error.to_string())])
+    }
 }
 
 #[cfg(test)]

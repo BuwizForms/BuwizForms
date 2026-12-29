@@ -1314,6 +1314,15 @@ impl QueueableForm for Form2200SDraft {
     fn field_map(&self) -> BTreeMap<String, String> {
         self.to_bir_field_map()
     }
+    /// Added "Others" rows extend the page, so the plaintext follows
+    /// [`Form2200SDraft::official_layout`].
+    fn official_file(&self) -> Result<String, Vec<(String, String)>> {
+        let layout = self
+            .official_layout()
+            .map_err(|error| vec![("xml".to_string(), error)])?;
+        crate::official_xml::write(&layout, &self.field_map())
+            .map_err(|error| vec![("xml".to_string(), error.to_string())])
+    }
     /// `TIN+branch-2200S-MMDDYYYYHHMMSS#email#.xml`: `createXMLFileName`
     /// appends `getHHMMSS()` to the Item 1 date.
     fn submission_filename(&self) -> String {

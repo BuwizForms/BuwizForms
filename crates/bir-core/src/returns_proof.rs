@@ -14,7 +14,7 @@ use crate::forms::{Form1601CDraft, Form2551QDraft};
 /// it is not the return of its file.
 pub fn proved(kind: AgentFormKind, saved: &Value) -> Option<Value> {
     let file = saved["submitted_payload"].as_str()?;
-    let name = saved["submission_filename"].as_str()?;
+    let name = saved["submission_filename"].as_str();
     let mut saved = saved.clone();
     if kind.form_code() == "2550Q" && saved["date_filed"].is_null() {
         // Its file ends with the day it was made, which only the file has then.
@@ -22,14 +22,22 @@ pub fn proved(kind: AgentFormKind, saved: &Value) -> Option<Value> {
         let day = crate::forms::form_2550q::Form2550QDate::parse_filed_date(day).ok()?;
         saved["date_filed"] = serde_json::to_value(day).ok()?;
     }
-    let (worked_out, written, named) = written(kind, &saved)?;
+    let (mut worked_out, written, named) = written(kind, &saved)?;
     let version = |name: &str| {
         bir_submit::client::FileName::parse(crate::transport::iaf_basename(name))
             .map(|name| name.form)
     };
-    let same_name = ReturnName::of_file(&named)? == ReturnName::of_file(name)?
-        && version(&named) == version(name);
-    (same_name && written == file).then_some(worked_out)
+    // The server names the TIN, the form and the period, where it knows them.
+    let same_name = name.is_none_or(|name| {
+        let of = |name: &str| ReturnName::of_file(name).zip(version(name));
+        of(name).is_some() && of(name) == of(&named)
+    });
+    eprintln!("DEBUG name {same_name} {name:?} {named:?} file {}", written == file);
+    if !same_name || written != file {
+        return None;
+    }
+    worked_out["updated_at"] = saved["updated_at"].clone();
+    Some(worked_out)
 }
 
 /// The file this app writes of `saved`, whatever its own check says of it.
