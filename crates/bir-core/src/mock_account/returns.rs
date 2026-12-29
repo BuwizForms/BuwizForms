@@ -51,6 +51,12 @@ pub(super) struct Returns {
     saves: HashMap<String, Vec<Instant>>,
 }
 
+impl Returns {
+    pub(super) fn forget(&mut self) {
+        self.kept.clear();
+    }
+}
+
 struct Kept {
     /// Root and branch: the return stays with its TIN when that leaves the account and comes back as another row.
     tin: (String, String),

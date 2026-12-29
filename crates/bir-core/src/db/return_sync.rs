@@ -213,17 +213,16 @@ impl Database {
         Ok(())
     }
 
-    /// The version online that this device knows of a return, in its row or
-    /// waiting beside it; 0 for one it never saw.
+    /// The version online that this device read last of a return, waiting
+    /// beside its row or in it; 0 for one it never saw.
     pub fn known_return_version(&self, scope: AccountScope, id: &str) -> Result<i64, DbError> {
-        Ok(self.conn.query_row(
-            "SELECT max(coalesce((SELECT version FROM return_links
-                                  WHERE server_url = ?1 AND account_key = ?2 AND return_id = ?3), 0),
-                        coalesce((SELECT version FROM return_copies
-                                  WHERE server_url = ?1 AND account_key = ?2 AND return_id = ?3), 0))",
-            params![scope.server_url, scope.account_key, id],
-            |row| row.get(0),
-        )?)
+        let sql = "SELECT coalesce(
+            (SELECT version FROM return_copies
+             WHERE server_url = ?1 AND account_key = ?2 AND return_id = ?3),
+            (SELECT version FROM return_links
+             WHERE server_url = ?1 AND account_key = ?2 AND return_id = ?3), 0)";
+        let of = params![scope.server_url, scope.account_key, id];
+        Ok(self.conn.query_row(sql, of, |row| row.get(0))?)
     }
 
     pub fn return_copies(&self, scope: AccountScope) -> Result<Vec<ReturnCopy>, DbError> {

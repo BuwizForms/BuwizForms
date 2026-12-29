@@ -508,6 +508,29 @@ async fn a_list_that_repeats_or_begins_again_changes_nothing() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_return_that_starts_again_online_reaches_the_other_device() {
+    let (server, one, two) = two_devices().await;
+    one.write(1, 1.0);
+    one.sync().await;
+    for sales in [2.0, 3.0] {
+        one.write(1, sales);
+        one.sync().await;
+    }
+    two.sync().await;
+    server.forget_returns();
+    one.write(1, 4.0);
+    one.sync().await;
+    assert_eq!(one.waiting(), [Waiting::NotStored]);
+    let name = one.name(1);
+    one.with(|db| db.keep_return_here(SCOPE, &name));
+    one.sync().await;
+    let online = one.account.return_online(&name).await.unwrap();
+    assert_eq!(online.version, 1);
+    two.sync().await;
+    assert_eq!(two.says(1).as_deref(), Some("4"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_server_that_offers_none_of_this_gets_and_changes_nothing() {
     let options = MockOptions {
         account_origin: Some(bir_submit::tins::account_site()),

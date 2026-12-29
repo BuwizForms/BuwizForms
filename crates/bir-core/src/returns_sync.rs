@@ -104,7 +104,9 @@ impl ReturnsCheck<'_> {
             let mut copies = Vec::new();
             for listed in page.returns {
                 let known = self.with(|db| db.known_return_version(self.scope, &listed.id))?;
-                if listed.version <= known {
+                // A lower one is a new start: the server had lost the return,
+                // and another device saved it again.
+                if listed.version == known {
                     continue;
                 }
                 let online = match &listed.kept {
@@ -355,6 +357,23 @@ impl ReturnsCheck<'_> {
         }
         Ok(work(&db)?)
     }
+}
+
+/// One check, as the app runs it, for the tests of the account server.
+#[cfg(feature = "test-support")]
+pub async fn check_for_tests(
+    server: &Submitter,
+    scope: AccountScope<'_>,
+    db: &Arc<Mutex<Database>>,
+) -> Result<bool, DbError> {
+    let live = &|| true;
+    let check = ReturnsCheck {
+        server,
+        scope,
+        db,
+        live,
+    };
+    check.run().await
 }
 
 #[cfg(test)]

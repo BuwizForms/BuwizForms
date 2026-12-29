@@ -1055,6 +1055,11 @@ impl MockAccount {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state.options.returns_busy = busy;
     }
+    /// The server loses every return: marks go after 90 days, and returns 30 days after their TIN left the account.
+    pub fn forget_returns(&self) {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        state.returns.forget();
+    }
     /// How many ticket requests came in, including the practice account's refused one.
     pub fn ticket_posts(&self) -> usize {
         self.state
