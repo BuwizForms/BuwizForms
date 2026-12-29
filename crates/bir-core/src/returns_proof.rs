@@ -55,7 +55,11 @@ fn amounts_are_as_typed(value: &Value) -> bool {
                 let digits: String = (typed.chars())
                     .filter(|letter| !matches!(letter, ',' | '(' | ')' | ' ' | '%'))
                     .collect();
-                let sign = if typed.trim().starts_with('(') { -1.0 } else { 1.0 };
+                let sign = if typed.trim().starts_with('(') {
+                    -1.0
+                } else {
+                    1.0
+                };
                 let says = match digits.is_empty() {
                     true => Some(0.0),
                     false => digits.parse::<f64>().ok(),
