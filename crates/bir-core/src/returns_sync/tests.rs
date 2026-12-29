@@ -82,14 +82,15 @@ impl Device {
         }
     }
 
-    async fn sync(&self) {
+    /// Says whether the pages have to read again.
+    async fn sync(&self) -> bool {
         let check = ReturnsCheck {
             server: &self.account,
             scope: SCOPE,
             db: &self.db,
             live: &|| true,
         };
-        check.run().await.unwrap();
+        check.run().await.unwrap()
     }
 
     fn with<T>(&self, work: impl FnOnce(&Database) -> Result<T, DbError>) -> T {
@@ -204,8 +205,8 @@ async fn a_return_is_on_both_devices_and_so_is_its_next_change() {
     for quarter in 1..=4 {
         one.write(quarter, 1.0);
     }
-    one.sync().await;
-    two.sync().await;
+    assert!(one.sync().await, "the pages say that it is online now");
+    assert!(two.sync().await);
     assert_eq!(two.says(4).as_deref(), Some("1"));
     assert_eq!(one.name(4), two.name(4));
 
@@ -218,6 +219,7 @@ async fn a_return_is_on_both_devices_and_so_is_its_next_change() {
     for device in [&one, &two] {
         assert!(device.with(|db| db.returns_to_look_at(SCOPE)).is_empty());
         assert!(device.waiting().is_empty());
+        assert!(!device.sync().await, "no news");
     }
 }
 
