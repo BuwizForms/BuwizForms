@@ -4206,11 +4206,14 @@ fn open_screen_form(
         _ => Value::Null,
     };
     let paid = match draft["id"].as_i64() {
-        Some(id) if !sample => with_database(|db| db.paid_mark(id).map_err(host_error))
-            .unwrap_or_else(|error| {
-                tracing::warn!("{code}: reading the paid mark failed: {}", error.message());
-                None
-            }),
+        Some(id) if !sample => with_database(|db| {
+            db.paid_mark(id)
+                .map_err(|error| host_error(error.to_string()))
+        })
+        .unwrap_or_else(|error| {
+            tracing::warn!("{code}: reading the paid mark failed: {}", error.message());
+            None
+        }),
         _ => None,
     };
     let account_confirmation = match draft["id"].as_i64() {

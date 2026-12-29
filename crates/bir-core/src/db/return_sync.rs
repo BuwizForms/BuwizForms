@@ -876,6 +876,11 @@ impl Database {
                 Ok(None)
             }
             (Waiting::Choose, Some(copy), false) => {
+                // Said before anything is written, so the question stays.
+                let row = self.row_of_return(return_id)?;
+                if row.is_some_and(|row| on_screen(row.id)) {
+                    return Ok(Some(Waiting::OnScreen));
+                }
                 self.take_return_from_online(scope, copy, on_screen)
             }
             (Waiting::SamePeriod, Some(copy), true) => {

@@ -583,6 +583,8 @@ async fn the_person_picks_one_of_two_versions_and_both_devices_have_it() {
                 "not under the person"
             );
             assert_eq!(two.says(1).as_deref(), Some("3"));
+            let still = two.with(|db| db.returns_that_differ(SCOPE));
+            assert_eq!(still[0].why, Waiting::Choose, "the question stays");
         }
         assert_eq!(answer(false), None);
         two.sync().await;
