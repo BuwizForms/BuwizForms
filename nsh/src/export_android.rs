@@ -97,12 +97,13 @@ fn publish(
             .i()
             .map_err(|error| error.to_string())?;
         if sdk < 29 {
-            return Err("Saving profiles to Downloads requires Android 10 or later.".into());
+            return Err("Saving to Downloads requires Android 10 or later.".into());
         }
         download_path(name)?;
         let values = java(env.new_object("android/content/ContentValues", "()V", &[]))?;
         text(env, &values, "_display_name", name)?;
-        text(env, &values, "mime_type", "application/zip")?;
+        let mime = if name.ends_with(".ics") { "text/calendar" } else { "application/zip" };
+        text(env, &values, "mime_type", mime)?;
         text(env, &values, "relative_path", "Download/Buwiz Forms")?;
         pending(env, &values, 1)?;
         let collection = java(env.get_static_field(
