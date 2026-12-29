@@ -288,4 +288,69 @@ mod tests {
             assert!(open(TIN, &filed).unwrap_err().contains("no longer"));
         });
     }
+
+    /// Every form that is filed, as its owner's draft and as the filed return.
+    #[test]
+    fn every_form_of_an_owner_opens_and_prints() {
+        if crate::test_isolation::isolate() {
+            return;
+        }
+        let samples: Vec<(String, Vec<Value>)> = serde_json::from_str(include_str!(
+            "../../bir-core/tests/sample_payloads/fixtures/one-of-every-form.json"
+        ))
+        .unwrap();
+        let _folder = crate::mail_module::tests::sign_in();
+        let options = MockOptions {
+            returns_online: true,
+            ..MockOptions::default()
+        };
+        crate::tax_profile_module::tests::against_the_account_with(options, |mock| {
+            const TIN: &str = "123-456-788-00000";
+            mock.add_tin(OWNER, TIN, TinState::Approved);
+            mock.add_share(OWNER, "123456788", "00000", "view", FIRM);
+            let row = mock.add_tin(FIRM, TIN, TinState::Unverified);
+            let mut forms = 0;
+            for (form, samples) in samples {
+                let kind = AgentFormKind::from_code(&form).unwrap();
+                let Some(kept) = bir_core::returns::kept_return(kind, &samples[0], None) else {
+                    assert_eq!(form, "2307", "the only one that is never filed");
+                    continue;
+                };
+                let place = bir_core::returns::return_place(kind, &samples[0]).unwrap();
+                let filed = json!({
+                    "submitted_payload": "the file", "submission_filename": "a name",
+                    "submitted_at": "2026-04-20T01:00:00+00:00",
+                    "confirmed_at": "2026-04-20T02:00:00+00:00",
+                });
+                for (state, status, filed) in
+                    [("draft", "Draft", None), ("filed", "Confirmed", Some(filed))]
+                {
+                    let mut content = kept.content.clone();
+                    content.as_object_mut().unwrap().remove("filed");
+                    if let Some(filed) = filed {
+                        content["filed"] = filed;
+                    }
+                    let id = mock.show_return(
+                        OWNER,
+                        FIRM,
+                        [&place.form, &place.period, state],
+                        content,
+                        json!({"view": "all", "forms": []}),
+                    );
+                    let asked = vec![json!(row), json!(TIN), json!(id)];
+                    let opened = call("owner_return_open", asked)
+                        .unwrap_or_else(|error| panic!("{form}, {state}: {error}"));
+                    assert_eq!(opened["status"], status, "{form}");
+                    assert_eq!(opened["editable"], false, "{form}");
+                    let print = |db: &bir_core::db::Database| {
+                        crate::screen_form_module::print_map(db, kind, &opened["draft"])
+                    };
+                    let (fields, ..) = crate::bir_module::with_database(print).unwrap();
+                    assert!(!fields.is_empty(), "{form} prints");
+                }
+                forms += 1;
+            }
+            assert_eq!(forms, 43);
+        });
+    }
 }
