@@ -73,7 +73,7 @@
   {
    "id": "rdo0a",
    "op": "wait_until",
-   "target": "fp-sections-sheet",
+   "target": "fp-section-1",
    "timeout_ms": 8000,
    "exists": false
   },

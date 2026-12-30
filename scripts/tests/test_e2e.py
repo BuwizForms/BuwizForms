@@ -4625,12 +4625,12 @@ class SuiteTests(unittest.TestCase):
 
     def test_android_queue_picks_the_rdo_in_view_before_it_scrolls_on(self):
         # Choosing Part I brings its card to the top of the page, with the RDO box in view. The RDO and the ZIP code are
-        # picked there, once the sections sheet and any message are gone, and only then does the page scroll on. The
-        # suite entry allows no scroll on Android.
+        # picked there, once the sheet's rows and any message are gone, and only then does the page scroll on. The
+        # sheet's own node stays in the tree when it is closed. The suite entry allows no scroll on Android.
         steps = E2E.recipe_steps(ROOT / "agent-recipes" / "e2e" / "queue-android.json")
         ids = [step.get("id") for step in steps]
         self.assertEqual(ids[ids.index("s16") + 1:ids.index("rdo1") + 1], ["rdo0a", "rdo0b", "rdo1"])
-        for step_id, target in (("rdo0a", "fp-sections-sheet"), ("rdo0b", "toast")):
+        for step_id, target in (("rdo0a", "fp-section-1"), ("rdo0b", "toast")):
             step = steps[ids.index(step_id)]
             self.assertEqual((step.get("op"), step.get("target"), step.get("exists")), ("wait_until", target, False))
         self.assertLess(ids.index("zip3"), ids.index("s17"))
