@@ -1,6 +1,7 @@
 """No wide-desktop-only testID in a recipe a phone or narrow-Linux host can run.
 
 Linux opens its desktop window narrow (420 px), so it shows `Narrow.tsx`, not the wide `Sidebar.tsx` account row.
+A suite with `"linux_window": "wide"` runs in the app's default desktop size there, so Linux is not narrow for it.
 The selector list is intentionally explicit and small; extend it with the wide/narrow source evidence when another
 id proves to be layout-specific.
 """
@@ -79,8 +80,10 @@ def suite_files(root):
             yield path, data
 
 
-def narrow_targets_for(suite_name):
+def narrow_targets_for(suite_name, suite=None):
     """The phone or narrow-Linux targets a suite can run on; desktop-only platform suites have none."""
+    if (suite or {}).get("linux_window") == "wide":
+        return {target: form for target, form in narrow_targets_for(suite_name).items() if target != "linux"}
     name = suite_name.lower()
     if "ios" in name:
         return {"ios": NARROW_TARGETS["ios"]}
@@ -99,7 +102,7 @@ def desktop_only_recipe_tuples(root):
     hits = []
     for suite_path, suite in suite_files(root):
         base = suite_path.parent
-        targets = narrow_targets_for(suite_path.name)
+        targets = narrow_targets_for(suite_path.name, suite)
         for index, entry in enumerate(suite["recipes"], 1):
             name = entry.get("name") or f"recipe {index}"
             for target, form_factor in targets.items():
@@ -148,6 +151,12 @@ class DesktopOnlySelectorTests(unittest.TestCase):
         self.assertEqual(narrow_targets_for("owner-forgot-pin-client-macos.json"), {})
         self.assertEqual(narrow_targets_for("owner-forgot-pin-client-windows.json"), {})
         self.assertEqual(narrow_targets_for("owner-forgot-pin-client-ios.json"), {"ios": "phone"})
+
+    def test_a_wide_linux_window_takes_only_linux_off_the_narrow_targets(self):
+        self.assertEqual(narrow_targets_for("returns-two-devices.json", {"linux_window": "wide"}),
+                         {"ios": "phone", "android": "phone"})
+        self.assertEqual(narrow_targets_for("returns-two-devices.json", {}), NARROW_TARGETS)
+        self.assertEqual(narrow_targets_for("proof-linux.json", {"linux_window": "wide"}), {})
 
     def test_no_desktop_only_selector_in_a_phone_or_narrow_linux_recipe(self):
         hits = desktop_only_recipe_tuples(ROOT)
