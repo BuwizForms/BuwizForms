@@ -33,7 +33,8 @@
 //   saved     true: 2551Q of last year's first quarter is saved and its page opens
 //   update    true: update_status answers a real-looking status (auto download on)
 //   noise     true: the fixture's fake host calls are listed (testID demo-calls) so a test sees what the page asked
-//   readout   true: the app state in one line (testID demo-state): theme, recent, compact, view, params, session, cloud, admin owner, mode
+//   readout   true: the app state in one line (testID demo-state): theme, recent, compact, view, params, session, cloud, admin owner, mode;
+//             with "saved" also how many returns of that form and year the database has, read again and again
 //   start     the dev route ("view=settings;section=jobs")      theme  the stored theme setting ("Dark")
 // It sits at the nsh root because a real-window run serves assets (fonts, icons) from the entry's folder down.
 import { effect, host, mount, signal, Text, untracked, View } from "nsh";
@@ -286,6 +287,14 @@ function fakeReturns(kind: NonNullable<Params["returns"]>): void {
   });
 }
 
+/** How many of openSaved's return the database has, past the store and its cache. */
+const savedCount = signal(0);
+
+function countSaved(): void {
+  const year = new Date().getFullYear() - 1;
+  savedCount.set(bir.list_returns("saved").filter((r) => r.form_code === "2551Q" && r.taxable_year === year).length);
+}
+
 /** Saves last year's first 2551Q, a quarter that is over on every day of the year, and opens its page once the frame is up. */
 function openSaved(): void {
   const tin = bir.list_taxpayers()[0].branches[0].tin;
@@ -439,6 +448,7 @@ function Demo() {
       if (!app.booted() || opened) return;
       opened = true;
       untracked(openSaved);
+      setInterval(countSaved, 100);
     });
   }
   if (p.update) fakeUpdate();
@@ -470,6 +480,7 @@ function Demo() {
               `ownerGate=${app.ownerGate()}`,
               `admin=${app.authState().admin_root}`,
               `mode=${app.authState().mode}`,
+              ...(p.saved ? [`saved=${savedCount()}`] : []),
             ].join(" ")}
           </Text>
         </View>

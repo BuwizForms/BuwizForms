@@ -1,7 +1,6 @@
 // The returns the account keeps, at phone and at desktop size: the question at Home, the card in Settings, "Delete this return" on the form
 // page. The account is the fixture's (SettingsDemo.tsx, param "returns"); the return is deleted by the real host in a scratch database.
 import { type App, expect, open, test } from "nsh/test";
-import { bir } from "../../bir";
 import { calls, ENTRY, expectTexts, openSettings, SIZES, state } from "../settings/testing";
 import { QUESTION_LINES, QUESTION_TITLE } from "./online";
 
@@ -78,14 +77,14 @@ for (const { name, size } of SIZES) {
     await app.waitFor("id:fp-delete-yes", { timeout: 5_000 });
     const year = new Date().getFullYear() - 1;
     expectTexts(app, [`2551Q · Q1 ${year} is deleted on all your devices. This cannot be undone.`]);
-    const saved = () => bir.list_returns("saved").filter((r) => r.form_code === "2551Q" && r.taxable_year === year).length;
-    expect(saved()).toBe(1);
+    await app.waitUntil(() => state(app).includes("saved=1"), { timeout: 5_000 });
     await app.press("id:fp-delete-yes");
     await app.waitUntil(() => state(app).includes("view=filings"), { timeout: 15_000 });
     expectTexts(app, ["Return deleted."]);
     await app.waitUntil(() => !app.texts().some((line) => line.includes("Delete on all my devices")), { timeout: 5_000 });
-    // The page that went saved nothing on its way out.
-    expect(saved()).toBe(0);
+    // The page that went saved nothing on its way out: two more counts of the database.
+    await app.wait(300);
+    expect(state(app)).toContain("saved=0");
   }, 90_000);
 }
 
