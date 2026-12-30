@@ -604,6 +604,14 @@ def without_profile_picker_steps(data):
     return data
 
 
+def with_the_linux_scroll_to_item_15(data):
+    # On a phone the Part II header stays at the top of the page while its items scroll under it. Android's shorter
+    # scroll (i15t) leaves Item 15 in the open, below that header; Linux keeps the longer one.
+    data = without_profile_picker_steps(data)
+    data["steps"] = [{**step, "dy": 600} if step.get("id") == "i15t" else step for step in data["steps"]]
+    return data
+
+
 def assert_minus_keyboard_hide_equals(testcase, phone_file, copy_file, also_strip=None):
     folder = ROOT / "agent-recipes" / "e2e"
     phone = json.loads((folder / phone_file).read_text(encoding="utf-8"))
@@ -4638,6 +4646,25 @@ class SuiteTests(unittest.TestCase):
         self.assertEqual((money[1].get("op"), money[1].get("target")),
                          ("click", "fp-frm2551Qv2018:amendedRtn_1"))
 
+    def test_android_queue_picks_the_rdo_in_view_before_it_scrolls_on(self):
+        # Choosing Part I brings its card to the top of the page, with the RDO box in view. The RDO and the ZIP code are
+        # picked there, once the sheet's rows and any message are gone, and only then does the page scroll on. The
+        # sheet's own node stays in the tree when it is closed. The suite entry allows no scroll on Android.
+        steps = E2E.recipe_steps(ROOT / "agent-recipes" / "e2e" / "queue-android.json")
+        ids = [step.get("id") for step in steps]
+        self.assertEqual(ids[ids.index("s16") + 1:ids.index("rdo1") + 1], ["rdo0a", "rdo0b", "rdo1"])
+        for step_id, target in (("rdo0a", "fp-section-1"), ("rdo0b", "toast")):
+            step = steps[ids.index(step_id)]
+            self.assertEqual((step.get("op"), step.get("target"), step.get("exists")), ("wait_until", target, False))
+        self.assertLess(ids.index("zip3"), ids.index("s17"))
+        self.assertLess(ids.index("s17"), ids.index("s19"))
+        # The scroll before Item 15 is short, so the box stops below the Part II header that stays at the top.
+        self.assertEqual(steps[ids.index("i15t")].get("dy"), 300)
+        # The picture right before the press on Item 15 shows where the box is and what is over it.
+        self.assertTrue(steps[ids.index("i15c") - 1].get("screenshot"))
+        entry = next(entry for entry in E2E.load_suite("smoke")["recipes"] if entry["name"] == "queue")
+        self.assertEqual(set(entry["may_scroll"]), {"linux"})
+
     def test_every_queue_variant_fills_item_15_before_check(self):
         # Each queue rehearsal opens its own fresh 2551Q return, where Item 15 (creditable percentage tax withheld)
         # starts empty and is required: Check would leave "1 item needs attention" and the recipe would stop at its
@@ -4761,7 +4788,8 @@ class SuiteTests(unittest.TestCase):
                                          ("queue-send-android.json", "queue-send-linux.json"),
                                          ("queue-after-send-android.json", "queue-after-send-linux.json")):
             with self.subTest(linux=linux_file):
-                assert_minus_keyboard_hide_equals(self, android_file, linux_file, also_strip=without_profile_picker_steps)
+                strip = with_the_linux_scroll_to_item_15 if android_file == "queue-android.json" else without_profile_picker_steps
+                assert_minus_keyboard_hide_equals(self, android_file, linux_file, also_strip=strip)
 
     def test_ios_keyboard_hide_is_a_needs_or_removed_per_recipe(self):
         suite = E2E.load_suite("smoke")
