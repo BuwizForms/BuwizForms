@@ -2,7 +2,7 @@
 
 use bir_core::forms::agent::AgentFormKind;
 use bir_core::forms::{FilingStatus, Form1601CDraft, Form2551QDraft};
-use bir_core::returns::{KeptState, kept_return, saved_from_kept};
+use bir_core::returns::{KeptState, kept_return, return_place, saved_from_kept};
 use serde_json::{Value, json};
 
 /// What the server keeps of one return at most.
@@ -54,11 +54,35 @@ fn every_sample_is_the_same_return_on_another_device() {
                 here["receipt_id"] = json!(12);
                 let here = as_its_form_writes_it(kind, &here);
 
+                // Named as the server wants it, with and without an email address.
+                let mut unsent = here.clone();
+                for (name, value) in unsent.as_object_mut().unwrap() {
+                    if name.contains("email") && value.is_string() {
+                        *value = json!("");
+                    }
+                }
+                let [place, early] = [&here, &unsent].map(|one| return_place(kind, one).unwrap());
+                assert!(place.form.len() <= 20, "{form}");
+                assert!(place.form.starts_with(|c: char| c.is_ascii_digit()));
+                let plain = place.form.chars().all(|c| c.is_ascii_alphanumeric());
+                assert!(plain, "{form}: {}", place.form);
+                let family = place.form.split('v').next().unwrap();
+                assert_eq!(AgentFormKind::from_code(family), Some(kind), "{form}");
+                assert_eq!((place.tin.len(), early.tin == place.tin), (14, true));
+                assert_eq!(early.form, place.form, "{form}");
+                assert_eq!(early.period, place.period, "{form}");
+
                 let kept = kept_return(kind, &here, None).unwrap();
                 assert_eq!(kept.state, KeptState::Filed, "{form}");
                 assert!(kept.content.to_string().len() < LIMIT, "{form}");
-                let there = saved_from_kept(kind, &kept.content, FilingStatus::Confirmed)
+                let number = sample["open_ended_key"].as_u64().unwrap_or(1) as u32;
+                let there = saved_from_kept(kind, &kept.content, FilingStatus::Confirmed, number)
                     .unwrap_or_else(|| panic!("{form}: the other device cannot read it"));
+                assert_eq!(
+                    there.get("open_ended_key").is_some(),
+                    sample.get("open_ended_key").is_some(),
+                    "{form}: only a form filed as often as needed has a number"
+                );
                 let mut there = as_its_form_writes_it(kind, &there);
                 let mut clean = clean;
                 for saved in [&mut there, &mut clean] {

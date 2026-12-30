@@ -3,16 +3,23 @@
 //! itself, and what was sent once it is filed. What belongs to one device (its
 //! queue, tickets, receipts, how a send stands) never goes along.
 
+use crate::filings::{ReturnName, tin_digits};
 pub use bir_submit::KeptState;
+use bir_submit::TinKey;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use sha2::{Digest, Sha256};
 
 use crate::forms::agent::AgentFormKind;
 use crate::forms::queueable::QueueableForm;
-use crate::forms::{FilingStatus, Form1601CDraft, Form2551QDraft};
+use crate::forms::{FilingPeriod, FilingStatus, Form1601CDraft, Form2551QDraft};
 
-/// The row's own: every device has another.
-pub(crate) const ROW_FIELDS: [&str; 2] = ["id", "status"];
+/// The row's own: every device has another. The key numbers the returns of a
+/// form that is filed as often as needed.
+pub(crate) const ROW_FIELDS: [&str; 3] = ["id", "status", NUMBER];
+
+const NUMBER: &str = "open_ended_key";
+const NUMBERED: [&str; 6] = ["1606", "1706", "1707", "1707A", "1800", "1801"];
 
 /// What a return says of itself, beside its boxes.
 pub(crate) const RECORD_FIELDS: [&str; 10] = [
@@ -147,13 +154,15 @@ pub fn kept_return(
     })
 }
 
-/// The `data_json` of a row with `status` made from a kept return's content.
+/// The `data_json` of a row with `status` made from a kept return's content;
+/// `number` is its key where the form's returns are numbered.
 /// Only the names above and the form's boxes are taken, so nothing in it can
 /// send the return from here. `None` when this version cannot read it.
 pub fn saved_from_kept(
     kind: AgentFormKind,
     content: &Value,
     status: FilingStatus,
+    number: u32,
 ) -> Option<Value> {
     let part = |name: &str| content.get(name).and_then(Value::as_object);
     let filed = matches!(
@@ -182,6 +191,9 @@ pub fn saved_from_kept(
         .map(|(name, value)| (name.clone(), without_device_fields(value)))
         .collect();
     saved.insert("id".into(), Value::Null);
+    if is_numbered(kind) {
+        saved.insert(NUMBER.into(), number.into());
+    }
     saved.insert("status".into(), serde_json::to_value(status).ok()?);
     let saved = Value::from(saved);
     readable(kind, &saved).then_some(saved)
@@ -201,6 +213,151 @@ fn without_device_fields(value: &Value) -> Value {
         Value::Array(items) => items.iter().map(without_device_fields).collect(),
         value => value.clone(),
     }
+}
+
+/// Where a saved return stands among the rows, and how its file is named.
+pub(crate) struct Place {
+    pub tin: String,
+    pub year: u16,
+    pub period: FilingPeriod,
+    pub file: String,
+}
+
+/// `saved` as its form writes it, and its place.
+pub(crate) fn typed(kind: AgentFormKind, saved: &Value) -> Option<(Value, Place)> {
+    fn read<F: QueueableForm>(saved: &Value) -> Option<(Value, Place)> {
+        let form = F::deserialize(saved).ok()?;
+        let place = Place {
+            tin: form.tin().to_owned(),
+            year: form.taxable_year(),
+            period: form.filing_period(),
+            file: form.submission_filename(),
+        };
+        Some((serde_json::to_value(form).ok()?, place))
+    }
+    match kind {
+        AgentFormKind::Form1601C => {
+            let form = Form1601CDraft::deserialize(saved).ok()?;
+            let place = Place {
+                tin: form.tin.clone(),
+                year: form.taxable_year,
+                period: FilingPeriod::Monthly(form.month),
+                file: form.default_submission_filename(),
+            };
+            Some((serde_json::to_value(form).ok()?, place))
+        }
+        AgentFormKind::Form2551Q => {
+            let form = Form2551QDraft::deserialize(saved).ok()?;
+            let place = Place {
+                tin: form.tin.clone(),
+                year: form.taxable_year,
+                period: FilingPeriod::Quarterly(form.quarter),
+                file: form.default_submission_filename(),
+            };
+            Some((serde_json::to_value(form).ok()?, place))
+        }
+        AgentFormKind::Queueable(kind) => crate::with_queueable_kind!(kind, F => read::<F>(saved)),
+    }
+}
+
+/// What the server is told of a return beside its content, as its file name
+/// has it.
+pub struct ReturnPlace {
+    /// Fourteen digits.
+    pub tin: String,
+    /// With its version.
+    pub form: String,
+    /// Without the clock and the number of an amendment; the year for a return
+    /// whose period is not filled in yet.
+    pub period: String,
+}
+
+/// `None` for a return its form cannot read.
+pub fn return_place(kind: AgentFormKind, saved: &Value) -> Option<ReturnPlace> {
+    let (_, place) = typed(kind, saved)?;
+    let file = crate::transport::iaf_basename(&place.file);
+    // A return can be saved before it has an email address.
+    let named = format!("{}#a@b#.xml", file.split('#').next()?);
+    let form = bir_submit::client::FileName::parse(&named)?.form;
+    let fits = |period: &String| {
+        let plain = |byte: u8| byte.is_ascii_alphanumeric() || b"_-".contains(&byte);
+        !period.is_empty() && period.len() <= 60 && period.bytes().all(plain)
+    };
+    let period = ReturnName::of_file(&named).map(|name| name.period);
+    Some(ReturnPlace {
+        tin: tin_digits(&TinKey::parse(&place.tin)?),
+        form,
+        period: period
+            .filter(fits)
+            .unwrap_or_else(|| place.year.to_string()),
+    })
+}
+
+/// Whether the returns of the form are numbered in the order they were made.
+pub(crate) fn is_numbered(kind: AgentFormKind) -> bool {
+    NUMBERED.contains(&kind.form_code())
+}
+
+pub(crate) fn number_of(saved: &Value) -> Option<u32> {
+    saved.get(NUMBER)?.as_u64()?.try_into().ok()
+}
+
+/// The fields of `saved` that belong to this device alone.
+pub(crate) fn device_part(saved: &Value) -> Map<String, Value> {
+    let fields = saved.as_object().into_iter().flatten();
+    (fields.filter(|(name, _)| DEVICE_FIELDS.contains(&name.as_str())))
+        .map(|(name, value)| (name.clone(), value.clone()))
+        .collect()
+}
+
+/// What two devices compare: the same for the same return, however its fields
+/// are ordered.
+pub(crate) fn fingerprint(kept: &KeptReturn) -> String {
+    fn put(value: &Value, hash: &mut Sha256) {
+        match value {
+            Value::Object(fields) => {
+                let mut sorted: Vec<_> = fields.iter().collect();
+                sorted.sort_by_key(|(name, _)| *name);
+                hash.update(b"{");
+                for (name, value) in sorted {
+                    put(&Value::from(name.as_str()), hash);
+                    put(value, hash);
+                }
+                hash.update(b"}");
+            }
+            Value::Array(items) => {
+                hash.update(b"[");
+                items.iter().for_each(|item| put(item, hash));
+                hash.update(b"]");
+            }
+            value => hash.update(format!("{value},")),
+        }
+    }
+    let mut hash = Sha256::new();
+    hash.update(kept.state.as_str());
+    put(&kept.content, &mut hash);
+    hex::encode(hash.finalize())
+}
+
+/// Whether the two differ at most in what is never a question: when the BIR's
+/// confirmation was seen, when the return was begun and last written, and
+/// whether its tax was paid.
+pub(crate) fn same_return(one: &KeptReturn, other: &KeptReturn) -> bool {
+    let plain = |kept: &KeptReturn| {
+        let mut kept = kept.clone();
+        if let Some(filed) = kept.content.get_mut("filed").and_then(Value::as_object_mut) {
+            filed.retain(|name, _| name != "paid" && name != "confirmed_at");
+        }
+        if let Some(record) = kept
+            .content
+            .get_mut("record")
+            .and_then(Value::as_object_mut)
+        {
+            record.retain(|name, _| name != "created_at" && name != "updated_at");
+        }
+        fingerprint(&kept)
+    };
+    plain(one) == plain(other)
 }
 
 fn never_filed(kind: AgentFormKind) -> bool {
@@ -268,7 +425,7 @@ mod tests {
             assert!(!text.contains(&format!("\"{name}\":")), "{name}");
         }
 
-        let back = saved_from_kept(FORM, &kept.content, FilingStatus::Confirmed).unwrap();
+        let back = saved_from_kept(FORM, &kept.content, FilingStatus::Confirmed, 1).unwrap();
         let again = kept_return(FORM, &back, paid_mark_of(&kept.content).as_ref()).unwrap();
         assert!(again == kept, "it is the same return on the other device");
     }
@@ -289,6 +446,28 @@ mod tests {
     }
 
     #[test]
+    fn the_same_return_compares_the_same_and_its_marks_ask_nothing() {
+        let kept = |saved: &Value| kept_return(FORM, saved, None).unwrap();
+        let one = kept(&saved("Confirmed"));
+        let mut turned = one.clone();
+        let form = turned.content["form"].as_object().unwrap().clone();
+        turned.content["form"] = form.into_iter().rev().collect::<Map<_, _>>().into();
+        assert_eq!(fingerprint(&one), fingerprint(&turned));
+
+        let mut later = saved("Confirmed");
+        later["confirmed_at"] = json!("2026-04-22T01:02:03+00:00");
+        later["updated_at"] = json!("2026-04-22T01:02:03+00:00");
+        assert_ne!(fingerprint(&one), fingerprint(&kept(&later)));
+        assert!(same_return(&one, &kept(&later)));
+        later["taxpayer_name"] = json!("Another name");
+        assert!(!same_return(&one, &kept(&later)));
+        assert!(!same_return(
+            &kept(&saved("Draft")),
+            &kept(&saved("Queued"))
+        ));
+    }
+
+    #[test]
     fn some_rows_are_never_kept() {
         let mut placeholder = saved("Submitted");
         placeholder[PLACEHOLDER] = json!(true);
@@ -306,7 +485,7 @@ mod tests {
         content["form"]["submitted_payload"] = json!("another file");
         content["record"]["queue_authorization"] = json!({"form": "2551Q"});
         content["filed"] = json!({"submitted_at": "2026-04-20T01:02:03+00:00"});
-        let saved = saved_from_kept(FORM, &content, FilingStatus::Draft).unwrap();
+        let saved = saved_from_kept(FORM, &content, FilingStatus::Draft, 1).unwrap();
         assert_eq!(saved["status"], "Draft");
         for name in [
             "submission_claim_token",
@@ -317,7 +496,7 @@ mod tests {
             assert_eq!(saved.get(name), None, "{name}");
         }
         content["form"] = json!({"tin": 5});
-        assert!(saved_from_kept(FORM, &content, FilingStatus::Draft).is_none());
+        assert!(saved_from_kept(FORM, &content, FilingStatus::Draft, 1).is_none());
     }
 
     #[test]

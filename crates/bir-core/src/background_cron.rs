@@ -341,6 +341,8 @@ async fn run_cron_loop(source: RoomSource, stop: CronStop, born: u64) {
                 Some(AccountConfirmationSyncCause::Open)
             } else if feed_open_tasks.is_empty() && mail_is_due(&tick.db) {
                 Some(AccountConfirmationSyncCause::Mail)
+            } else if feed_open_tasks.is_empty() && returns_are_due(&tick.db) {
+                Some(AccountConfirmationSyncCause::Returns)
             } else {
                 None
             };
@@ -403,6 +405,13 @@ fn mail_is_due(db: &Arc<Mutex<Database>>) -> bool {
     lock_timing::lock(db)
         .ok()
         .and_then(|guard| crate::confirmation_sync::mail_check_due(&guard).ok())
+        .unwrap_or(false)
+}
+
+fn returns_are_due(db: &Arc<Mutex<Database>>) -> bool {
+    let now = Utc::now().timestamp();
+    (lock_timing::lock(db).ok())
+        .and_then(|guard| guard.returns_are_due(now).ok())
         .unwrap_or(false)
 }
 
