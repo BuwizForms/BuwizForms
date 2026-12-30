@@ -9,6 +9,7 @@
   ]
  ],
  "mock_returns_online": true,
+ "linux_window": "wide",
  "launch_env": {
   "BIR_SHELL_POLL": "1"
  },
@@ -37,7 +38,7 @@
    "required": true,
    "accounts": "mock",
    "phone": "tax-year-narrow.wants",
-   "linux": "tax-year-narrow.wants"
+   "linux": "tax-year.wants"
   },
   {
    "name": "profile-facts",
@@ -58,7 +59,7 @@
    "accounts": "mock",
    "desktop": "returns-online-saved.wants",
    "phone": "returns-online-saved-phone.wants",
-   "linux": "returns-online-saved-linux.wants"
+   "linux": "returns-online-saved.wants"
   },
   {
    "name": "fresh-device",
@@ -73,7 +74,7 @@
    "accounts": "mock",
    "desktop": "sign-out-mock-desktop.wants",
    "phone": "sign-out-mock-phone.wants",
-   "linux": "sign-out-mock-phone.wants"
+   "linux": "sign-out-mock-desktop.wants"
   },
   {
    "name": "return-sign-in",
