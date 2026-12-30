@@ -20269,7 +20269,7 @@ mod tests {
         };
         for (code, paths) in [
             ("2551Q", ["/eopt_tier", "/compromise"]),
-            ("0619E", ["/penalty_taxpayer_class", "/compromise"]),
+            ("0619E", ["/penalty_taxpayer_class", "/item_17c_compromise"]),
         ] {
             tier(Some(bir_core::profile::EoptTier::Micro));
             save(code, &open_for(TIN, code, 2026, 1)["draft"]);
