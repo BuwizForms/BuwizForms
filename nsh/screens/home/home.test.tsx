@@ -282,7 +282,9 @@ for (const { name, size } of SIZES) {
     await app.waitFor("id:home-shared", { timeout: 30000 });
     expect(app.shows("id:home-taxpayers >> id:home-tp-000123453")).toBe(true);
     expect(app.shows("id:home-shared >> id:home-tp-000111225")).toBe(true);
-    expect(app.shows("id:home-tp-000123453-shared")).toBe(false);
+    const row = app.layout("id:home-tp-000111225")!;
+    const button = app.layout("id:home-tp-000111225-next")!;
+    expect(button.x + button.width <= row.x + row.width).toBe(true);
     const texts = app.texts();
     expect(texts).toContain("Yours");
     expect(texts).toContain("View only");
