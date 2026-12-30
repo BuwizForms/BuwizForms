@@ -703,7 +703,13 @@ async fn the_person_picks_one_of_two_versions_and_both_devices_have_it() {
 
         let answer = |on_screen: bool| {
             two.with(|db| {
-                db.settle_difference(SCOPE, &differ[0].return_id, keep_here, &|_| on_screen)
+                db.settle_difference(
+                    SCOPE,
+                    &differ[0].return_id,
+                    differ[0].version,
+                    keep_here,
+                    &|_| on_screen,
+                )
             })
         };
         if !keep_here {
@@ -727,6 +733,33 @@ async fn the_person_picks_one_of_two_versions_and_both_devices_have_it() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_answer_counts_only_for_the_versions_the_person_looked_at() {
+    let (_server, one, two) = two_devices().await;
+    one.write(1, 1.0);
+    one.sync().await;
+    two.sync().await;
+    one.write(1, 2.0);
+    one.sync().await;
+    two.write(1, 3.0);
+    two.sync().await;
+    let seen = two.with(|db| db.returns_that_differ(SCOPE)).remove(0);
+    one.write(1, 4.0);
+    one.sync().await;
+    two.sync().await;
+    let answer = |version: i64, keep_here: bool| {
+        two.with(|db| db.settle_difference(SCOPE, &seen.return_id, version, keep_here, &|_| false))
+    };
+    for keep_here in [true, false] {
+        assert_eq!(answer(seen.version, keep_here), Some(Waiting::Choose));
+        assert_eq!(two.says(1).as_deref(), Some("3"));
+    }
+    let now = two.with(|db| db.returns_that_differ(SCOPE)).remove(0);
+    assert!(now.version > seen.version);
+    assert_eq!(answer(now.version, false), None);
+    assert_eq!(two.says(1).as_deref(), Some("4"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn of_two_returns_of_one_period_the_picked_one_stays_everywhere() {
     for keep_here in [true, false] {
         let (_server, one, two) = two_devices().await;
@@ -740,8 +773,15 @@ async fn of_two_returns_of_one_period_the_picked_one_stays_everywhere() {
             (differ[0].why, differ[0].draft_id),
             (Waiting::SamePeriod, two.id(1))
         );
-        let done =
-            two.with(|db| db.settle_difference(SCOPE, &differ[0].return_id, keep_here, &|_| false));
+        let done = two.with(|db| {
+            db.settle_difference(
+                SCOPE,
+                &differ[0].return_id,
+                differ[0].version,
+                keep_here,
+                &|_| false,
+            )
+        });
         assert_eq!(done, None);
         two.sync().await;
         one.sync().await;
@@ -770,7 +810,15 @@ async fn a_return_that_is_gone_there_is_kept_or_deleted_here() {
         let differ = two.with(|db| db.returns_that_differ(SCOPE));
         assert_eq!((differ.len(), differ[0].why), (1, Waiting::Choose));
         assert!(differ[0].online.is_none());
-        two.with(|db| db.settle_difference(SCOPE, &differ[0].return_id, keep_here, &|_| false));
+        two.with(|db| {
+            db.settle_difference(
+                SCOPE,
+                &differ[0].return_id,
+                differ[0].version,
+                keep_here,
+                &|_| false,
+            )
+        });
         two.sync().await;
         one.sync().await;
         let kept = keep_here.then_some("2");

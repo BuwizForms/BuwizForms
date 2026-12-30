@@ -10,6 +10,7 @@ import { type FormIndex, returnTitle, whoLine } from "./model";
 
 interface Differ {
   id: string;
+  version: number;
   name: string;
   who: string;
   text: DiffersText;
@@ -22,16 +23,16 @@ export function DiffersGroup(props: { rows: ReturnRow[]; index: FormIndex }) {
       const row = props.rows.find((r) => r.id === d.draft_id);
       if (!row) return [];
       const name = returnTitle(props.index, row);
-      return [{ id: d.return_id, name, who: whoLine(row), text: differsText(d, row, name) }];
+      return [{ id: d.return_id, version: d.version, name, who: whoLine(row), text: differsText(d, row, name) }];
     }),
   );
   const open = () => list().find((d) => d.id === asked());
   const keep = (here: boolean) => {
-    const id = asked();
+    const d = open();
     asked.set(null);
-    if (!id) return;
+    if (!d) return;
     try {
-      store.write("settle_return", id, here);
+      store.write("settle_return", d.id, d.version, here);
       app.toast("Saved. Your other devices follow.", "check");
     } catch (error) {
       app.toast(errorText(error), "triangle-alert");

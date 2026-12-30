@@ -1478,12 +1478,14 @@ export interface ReturnDiffers {
     /** The return here that it stands against. */
     draft_id: number;
     total: number | null;
+    /** The account's version it is held against; 0 for none. The answer names it. */
+    version: number;
     /** null: deleted there, or no longer stored. changed_at is a Unix time. */
     online: { changed_at: number; filed: boolean; total: number | null } | null;
 }
 export function returns_that_differ(): ReturnDiffers[];
-/** The person's answer: keep the return here, or the one of the account. The other one goes from every device. */
-export function settle_return(return_id: string, keep_here: boolean): void;
+/** The person's answer: keep the return here, or the one of the account at `version`. The other one goes from every device. */
+export function settle_return(return_id: string, version: number, keep_here: boolean): void;
 /** The person's word that a return the BIR confirmed is paid, or is not. */
 export function set_return_paid(draft_id: number, paid: boolean): void;
 /** A return's page opened or closed: a newer version from another device is never put under it. */

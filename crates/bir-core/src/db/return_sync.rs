@@ -199,6 +199,8 @@ pub struct ReturnDiffers {
     /// The row here that it stands against.
     pub draft_id: i64,
     pub total: Option<f64>,
+    /// The account's version that this one is held against; 0 for none.
+    pub version: i64,
     /// `None`: it was deleted there, or is no longer stored.
     pub online: Option<ReturnElsewhere>,
 }
@@ -884,18 +886,21 @@ impl Database {
                 why,
                 draft_id,
                 total: self.draft_amount_payable(draft_id)?,
+                version: version_of(copy),
                 online: copy.and_then(elsewhere),
             });
         }
         Ok(differ)
     }
 
-    /// The person's answer for a return that waits for one. The other version
-    /// is gone from every device. Says why it could not be done yet.
+    /// The person's answer for a return that waits for one, with the account's
+    /// `version` they looked at. The other one is gone from every device. Says
+    /// why it could not be done yet: a newer version is looked at first.
     pub fn settle_difference(
         &self,
         scope: AccountScope,
         return_id: &str,
+        version: i64,
         keep_here: bool,
         on_screen: &dyn Fn(i64) -> bool,
     ) -> Result<Option<Waiting>, DbError> {
@@ -905,6 +910,9 @@ impl Database {
         };
         let copies = self.return_copies(scope)?;
         let copy = copies.iter().find(|copy| copy.online.id == return_id);
+        if version_of(copy) != version {
+            return Ok(Some(why));
+        }
         match (why, copy, keep_here) {
             (Waiting::Choose, Some(_), true) | (Waiting::NotStored, None, true) => {
                 self.keep_return_here(scope, return_id)?;
@@ -1147,6 +1155,10 @@ fn saved_copy(copy: &ReturnCopy) -> Option<(AgentFormKind, Value)> {
     };
     let saved = saved_from_kept(kind, here.content.as_ref()?, status, 1)?;
     Some((kind, saved))
+}
+
+fn version_of(copy: Option<&ReturnCopy>) -> i64 {
+    copy.map_or(0, |copy| copy.online.version)
 }
 
 fn elsewhere(copy: &ReturnCopy) -> Option<ReturnElsewhere> {
