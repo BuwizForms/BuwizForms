@@ -4477,7 +4477,8 @@ def run(args):
                     assert_android_dev_env_not_mock(env, log)
                 if not args.keep_data:
                     if args.accounts == "mock":
-                        dev_env = android_mock_dev_env(addr, mock_device_dir, captures=not args.android_no_captures)
+                        dev_env = android_mock_dev_env(addr, mock_device_dir, captures=not args.android_no_captures,
+                                                       shell_poll=env.get("BIR_SHELL_POLL") == "1")
                     elif args.accounts == "bypass":
                         dev_env = android_bypass_dev_env(addr)
                     else:
@@ -5373,9 +5374,10 @@ def android_bypass_dev_env(addr):
     )) + "\n"
 
 
-def android_mock_dev_env(addr, device_dir=None, captures=True):
+def android_mock_dev_env(addr, device_dir=None, captures=True, shell_poll=False):
     """The private Android dev.env of a mock run: the same pinned settings baked into the development build, with the
-    bypass set to 0 (set, but not exactly 1) so an old file cannot re-open the account gate."""
+    bypass set to 0 (set, but not exactly 1) so an old file cannot re-open the account gate. `shell_poll`: the suite's
+    launch_env asks for the frame's polls, which an Android app can only read from here."""
     return "\n".join((
         "EBIR_TEST_ENV=1",
         "BIR_AUTH_BYPASS=0",
@@ -5386,6 +5388,7 @@ def android_mock_dev_env(addr, device_dir=None, captures=True):
         "GPUI_AGENT=1",
         f"GPUI_AGENT_ADDR={addr}",
     ) + (("BIR_ANDROID_CAPTURES=1",) if captures else ())
+    + (("BIR_SHELL_POLL=1",) if shell_poll else ())
     + (("BIR_DEVICE_DIR=" + str(device_dir),) if device_dir is not None else ())) + "\n"
 
 

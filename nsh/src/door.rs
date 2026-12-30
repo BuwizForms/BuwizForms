@@ -188,9 +188,10 @@ pub fn test_environment() -> bool {
 const SHELL_POLL: &str = "BIR_SHELL_POLL";
 
 /// Whether a test environment asks for the frame's polls (`BIR_SHELL_POLL=1`): outside one they always run, and
-/// this is not what decides it.
+/// this is not what decides it. An Android app has no launch environment: there the name comes from its dev.env
+/// (`dev_env.rs`), which bir-core's configuration holds.
 pub fn shell_poll() -> bool {
-    test_environment() && bir_core::test_env::var(SHELL_POLL).is_ok_and(|value| value == "1")
+    test_environment() && bir_core::config::var(SHELL_POLL).is_ok_and(|value| value == "1")
 }
 
 const DATABASE_PATH: &str = "BIR_DATABASE_PATH";
