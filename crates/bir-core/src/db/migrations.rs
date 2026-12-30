@@ -850,6 +850,11 @@ fn migrate_v36_return_sync(conn: &Connection) -> Result<(), DbError> {
             PRIMARY KEY (server_url, account_key, return_id)
         );",
     )?;
+    if !column_exists(conn, "return_feed", "cannot_start")? {
+        conn.execute_batch(
+            "ALTER TABLE return_feed ADD COLUMN cannot_start INTEGER NOT NULL DEFAULT 0;",
+        )?;
+    }
     Ok(())
 }
 

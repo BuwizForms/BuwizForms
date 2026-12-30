@@ -97,6 +97,8 @@ impl std::fmt::Debug for OnlineReturn {
 pub struct ReturnPage {
     /// Whether the account keeps returns online.
     pub on: bool,
+    /// Whether the account may turn it on now.
+    pub can_start: bool,
     pub returns: Vec<OnlineReturn>,
     /// Where the next read begins.
     pub next: Option<String>,
@@ -279,6 +281,7 @@ impl ReturnPage {
         }
         Some(Self {
             on: body["on"].as_bool().unwrap_or(false),
+            can_start: body["can_start"].as_bool().unwrap_or(true),
             returns,
             next: body["next"].as_str().map(str::to_owned),
             more: body["more"].as_bool().unwrap_or(false),
@@ -433,6 +436,18 @@ mod tests {
         assert!(page.returns[1].kept == OnlineCopy::Deleted);
         assert!(page.returns[2].kept == OnlineCopy::Stopped);
         assert!(ReturnPage::read(&json!({"error": "no"})).is_none());
+    }
+
+    #[test]
+    fn an_account_can_start_unless_its_server_says_no() {
+        let can_start = |page: Value| ReturnPage::read(&page).unwrap().can_start;
+        assert!(can_start(json!({"returns": [], "on": false})));
+        assert!(can_start(
+            json!({"returns": [], "on": false, "can_start": true})
+        ));
+        assert!(!can_start(
+            json!({"returns": [], "on": false, "can_start": false})
+        ));
     }
 
     #[test]

@@ -16,6 +16,8 @@ export interface ReturnsOnline {
     /** The account's server offers it. While false nothing of it is shown. */
     offered: boolean;
     on: boolean;
+    /** The account may turn it on. While false the person is not asked. */
+    can_start: boolean;
     /** The person was not asked on this device yet. */
     ask: boolean;
     /** Returns that are on the account and on this device. */
@@ -102,7 +104,8 @@ fn returns_online(_: &HostArguments) -> HostResult {
         Ok(crate::bir_module::json(json!({
             "offered": state.on.is_some(),
             "on": state.on == Some(true),
-            "ask": state.on == Some(false) && !state.answered,
+            "can_start": !state.cannot_start,
+            "ask": state.on == Some(false) && !state.answered && !state.cannot_start,
             "kept": state.kept,
             "to_save": state.to_save,
             "waiting": waiting,
@@ -327,6 +330,26 @@ mod tests {
             ..ReturnFeed::default()
         };
         with_database(|db| Ok(db.store_returns_read(SCOPE, &feed, &[]).unwrap())).unwrap();
+    }
+
+    #[test]
+    fn an_account_that_cannot_start_is_not_asked() {
+        if crate::test_isolation::isolate() {
+            return;
+        }
+        let _folder = sign_in();
+        for (cannot_start, asks) in [(true, false), (false, true)] {
+            let feed = ReturnFeed {
+                on: Some(false),
+                cannot_start,
+                ..ReturnFeed::default()
+            };
+            with_database(|db| Ok(db.store_returns_read(SCOPE, &feed, &[]).unwrap())).unwrap();
+            let state = state();
+            assert_eq!(state["offered"], json!(true));
+            assert_eq!(state["can_start"], json!(!cannot_start));
+            assert_eq!(state["ask"], json!(asks));
+        }
     }
 
     fn a_draft() -> i64 {

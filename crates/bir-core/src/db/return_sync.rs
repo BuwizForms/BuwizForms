@@ -41,6 +41,8 @@ pub struct ReturnFeed {
     /// Whether the account keeps returns online; `None` where the server does
     /// not offer it.
     pub on: Option<bool>,
+    /// The server says that the account cannot turn it on now.
+    pub cannot_start: bool,
     pub next: Option<String>,
     /// The server wants no question before this, in Unix seconds.
     pub wait_until: Option<i64>,
@@ -201,6 +203,8 @@ struct Link {
 pub struct ReturnsOnline {
     /// `None`: the server does not offer it.
     pub on: Option<bool>,
+    /// The account cannot turn it on now.
+    pub cannot_start: bool,
     /// The person answered the question, here or on another device.
     pub answered: bool,
     /// Returns that are online and here.
@@ -254,7 +258,9 @@ fn answered_key(scope: AccountScope) -> String {
 
 impl Database {
     pub fn returns_online(&self, scope: AccountScope) -> Result<ReturnsOnline, DbError> {
-        let on = self.return_feed(scope)?.on;
+        let ReturnFeed {
+            on, cannot_start, ..
+        } = self.return_feed(scope)?;
         let kept: i64 = self.conn.query_row(
             "SELECT count(*) FROM return_links l JOIN saved_returns s ON s.return_id = l.return_id
              WHERE l.server_url = ?1 AND l.account_key = ?2 AND l.fingerprint IS NOT NULL
@@ -275,6 +281,7 @@ impl Database {
         }
         Ok(ReturnsOnline {
             on,
+            cannot_start,
             answered: self.get_setting(&answered_key(scope))?.is_some(),
             kept: usize::try_from(kept).unwrap_or_default(),
             to_save,
@@ -351,7 +358,7 @@ impl Database {
     pub fn return_feed(&self, scope: AccountScope) -> Result<ReturnFeed, DbError> {
         let feed = (self.conn)
             .query_row(
-                "SELECT kept_online, next, wait_until_unix FROM return_feed
+                "SELECT kept_online, next, wait_until_unix, cannot_start FROM return_feed
                  WHERE server_url = ?1 AND account_key = ?2",
                 params![scope.server_url, scope.account_key],
                 |row| {
@@ -359,6 +366,7 @@ impl Database {
                         on: row.get(0)?,
                         next: row.get(1)?,
                         wait_until: row.get(2)?,
+                        cannot_start: row.get(3)?,
                     })
                 },
             )
@@ -377,14 +385,15 @@ impl Database {
         let tx = Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?;
         tx.execute(
             "INSERT OR REPLACE INTO return_feed
-                (server_url, account_key, kept_online, next, wait_until_unix)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
+                (server_url, account_key, kept_online, next, wait_until_unix, cannot_start)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![
                 scope.server_url,
                 scope.account_key,
                 feed.on,
                 feed.next,
-                feed.wait_until
+                feed.wait_until,
+                feed.cannot_start
             ],
         )?;
         if feed.on == Some(true) {
