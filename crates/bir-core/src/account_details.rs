@@ -114,7 +114,7 @@ pub(crate) fn get<'a>(values: &'a DetailsValues, field: &str) -> &'a Option<Stri
     }
 }
 
-fn get_mut<'a>(values: &'a mut DetailsValues, field: &str) -> &'a mut Option<String> {
+pub(crate) fn get_mut<'a>(values: &'a mut DetailsValues, field: &str) -> &'a mut Option<String> {
     match field {
         "taxpayer_type" => &mut values.taxpayer_type,
         "registered_address" => &mut values.registered_address,
