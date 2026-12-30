@@ -4,7 +4,7 @@ import { View } from "nsh";
 import type { TinStatusRow } from "../../bir";
 import { app } from "../../shell/app";
 import { Banner, Chip, Text } from "../../ui";
-import { refreshTins, tinRow, tinsList } from "./tins";
+import { tinRow, tinsList } from "./tins";
 
 export const SHARED = "Shared with you";
 
@@ -37,9 +37,8 @@ export function SharedChip(props: { tinRoot: string; testID?: string }) {
   );
 }
 
-/** The line at the top of a shared taxpayer's page. */
+/** The line at the top of a shared taxpayer's page. From the list the app keeps: it asks for nothing itself. */
 export function SharedLine(props: { tinRoot?: string; branch?: string }) {
-  void refreshTins(60);
   const words = () => sharedWords(props.tinRoot, props.branch);
   return (
     <If when={words()}>
