@@ -171,8 +171,12 @@ fn delete_return(arguments: &HostArguments) -> HostResult {
 }
 
 fn return_on_screen(arguments: &HostArguments) -> HostResult {
-    crate::account_gate::ensure_unlocked()?;
-    bir_core::returns_sync::return_on_screen(arguments.integer(0)?, arguments.boolean(1)?);
+    let (draft_id, open) = (arguments.integer(0)?, arguments.boolean(1)?);
+    // A page that goes while the room is locked still lets its return go.
+    if open {
+        crate::account_gate::ensure_unlocked()?;
+    }
+    bir_core::returns_sync::return_on_screen(draft_id, open);
     Ok(HostValue::Null)
 }
 

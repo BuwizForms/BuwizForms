@@ -6027,15 +6027,14 @@ export class FormSession {
     return this.flushNowSync();
   }
 
-  /** The page goes: what is typed is flushed and, where autosave may, saved (a refusal is toasted); Undo and timers stop. */
-  /** The stored return this page holds: a newer version from another device waits until the page has gone. */
+  /** The stored return this page holds: a newer version from another device waits until every page that shows the return has gone. */
   private held: number | null = null;
   private hold(id: number | null): void {
     if (id === this.held) return;
     const before = this.held;
     this.held = id;
     try {
-      if (before !== null) bir.return_on_screen(before, false);
+      if (before !== null && ![...live].some((other) => other !== this && other.held === before)) bir.return_on_screen(before, false);
       if (id !== null) bir.return_on_screen(id, true);
     } catch {
       // A locked room: nothing of the account is written while it is.
@@ -6071,6 +6070,7 @@ export class FormSession {
     return true;
   }
 
+  /** The page goes: what is typed is flushed and, where autosave may, saved (a refusal is toasted); Undo and timers stop. */
   dispose() {
     if (this.disposed) return;
     // Only this page's bridge goes: a page beneath, or one made before this one went, keeps its own.

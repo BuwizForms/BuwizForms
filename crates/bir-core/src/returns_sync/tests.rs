@@ -707,6 +707,20 @@ async fn settings_say_how_many_are_kept_and_what_waits() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_yes_on_one_device_answers_for_the_others() {
+    let (_server, one, two) = two_devices().await;
+    let state = |device: &Device| {
+        let state = device.with(|db| db.returns_online(SCOPE));
+        (state.on, state.answered)
+    };
+    two.sync().await;
+    assert_eq!(state(&two), (Some(true), true));
+    one.account.keep_returns_online(false).await.unwrap();
+    two.sync().await;
+    assert_eq!(state(&two), (Some(false), true));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_answer_starts_a_check_and_stopping_loses_nothing() {
     let (server, one, two) = two_devices().await;
     one.write(1, 1.0);

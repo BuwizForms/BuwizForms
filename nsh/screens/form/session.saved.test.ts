@@ -66,3 +66,30 @@ test("an edit of a stored return is reported as before", async () => {
   expect(saved.length).toBe(1);
   s.dispose();
 });
+
+test("a return stays held until the last page that shows it has gone", async () => {
+  const held = new Set<number>();
+  const door = bir as unknown as { return_on_screen: typeof bir.return_on_screen };
+  const real = door.return_on_screen;
+  door.return_on_screen = (id, open) => {
+    if (open) held.add(id);
+    else held.delete(id);
+    return real(id, open);
+  };
+  const [first, second] = [new FormSession(FILED), new FormSession(FILED)];
+  try {
+    for (const s of [first, second]) {
+      expect(await s.open()).toBe(null);
+      await s.idle();
+    }
+    expect(held.size).toBe(1);
+    first.dispose();
+    expect(held.size).toBe(1);
+    second.dispose();
+    expect(held.size).toBe(0);
+  } finally {
+    first.dispose();
+    second.dispose();
+    door.return_on_screen = real;
+  }
+});
