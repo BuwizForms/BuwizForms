@@ -29,7 +29,7 @@
 //             readout (noise) and then done by the real host, so the box shows what was stored
 //   status    "refused" | "invalid": where the desktop host says the global hotkey stands (there is no desktop host in this fixture)
 //   returns   the returns the account keeps, faked: "ask" (the question is still open), "on" (12 kept), "waits" (on, with three that wait),
-//             "fail" (on; the account cannot be reached). keep_returns_online and "Not now" change it. Without it the server does not offer it.
+//             "fail" (on; the account cannot be reached), "closed" (off with 12 left, and the account cannot turn it on). keep_returns_online and "Not now" change it. Without it the server does not offer it.
 //   saved     true: 2551Q of last year's first quarter is saved and its page opens
 //   update    true: update_status answers a real-looking status (auto download on)
 //   noise     true: the fixture's fake host calls are listed (testID demo-calls) so a test sees what the page asked
@@ -69,7 +69,7 @@ interface Params {
   import?: "database" | "profile" | "invalid" | "cancelled" | "fail";
   ebir?: "found" | "standard" | "empty" | "wrong" | "cancelled" | "fail" | "importfail" | "slow" | "foundonce";
   status?: "refused" | "invalid";
-  returns?: "ask" | "on" | "waits" | "fail";
+  returns?: "ask" | "on" | "waits" | "fail" | "closed";
   saved?: boolean;
   update?: boolean;
   noise?: boolean;
@@ -269,7 +269,8 @@ function fakeEbir(kind: NonNullable<Params["ebir"]>): void {
 }
 
 function fakeReturns(kind: NonNullable<Params["returns"]>): void {
-  let state: ReturnsOnline = { offered: true, on: kind !== "ask", ask: kind === "ask", kept: kind === "ask" ? 0 : 12, to_save: 0, waiting: [] };
+  const closed = kind === "closed";
+  let state: ReturnsOnline = { offered: true, on: kind !== "ask" && !closed, can_start: !closed, ask: kind === "ask", kept: kind === "ask" ? 0 : 12, to_save: 0, waiting: [] };
   if (kind === "waits") state = { ...state, to_save: 1, waiting: [{ why: "choose", count: 1 }, { why: "tin_not_verified", count: 2 }] };
   swap("returns_online", () => () => state);
   swap("returns_online_not_now", () => () => {

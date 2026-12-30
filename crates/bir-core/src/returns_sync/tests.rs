@@ -870,6 +870,56 @@ async fn a_yes_on_one_device_answers_for_the_others() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_account_that_cannot_start_any_more_keeps_and_deletes_what_is_there() {
+    let (server, one, two) = two_devices().await;
+    for quarter in 1..=3 {
+        one.write(quarter, 1.0);
+    }
+    one.sync().await;
+    two.sync().await;
+    let stands = |device: &Device| {
+        let state = device.with(|db| db.returns_online(SCOPE));
+        (state.on, state.cannot_start)
+    };
+    assert_eq!(stands(&one), (Some(true), false));
+
+    server.set_returns_covered(EMAIL, false);
+    assert!(one.sync().await, "the pages read it again");
+    assert_eq!(stands(&one), (Some(false), true));
+    assert!(!one.sync().await);
+    // Changes stay here; a return deleted here still goes from the account.
+    one.write(1, 2.0);
+    let id = one.id(2);
+    one.with(|db| db.delete_return(Some(SCOPE), id));
+    one.sync().await;
+    two.sync().await;
+    assert_eq!(one.says(1).as_deref(), Some("2"));
+    assert_eq!(two.says(1).as_deref(), Some("1"));
+    assert_eq!(two.says(2), None);
+    // A device that comes now has what is there.
+    let new = Device::new(&server);
+    new.sync().await;
+    assert_eq!(new.says(3).as_deref(), Some("1"));
+    assert_eq!(stands(&new), (Some(false), true));
+    assert!(!new.with(|db| db.returns_online(SCOPE)).answered);
+
+    // It goes on by itself.
+    server.set_returns_covered(EMAIL, true);
+    assert!(one.sync().await);
+    two.sync().await;
+    assert_eq!(stands(&one), (Some(true), false));
+    assert_eq!(two.says(1).as_deref(), Some("2"));
+
+    // Once nothing is stored the server offers nothing.
+    server.set_returns_covered(EMAIL, false);
+    one.sync().await;
+    one.account.delete_all_returns_online().await.unwrap();
+    assert!(one.sync().await);
+    assert_eq!(stands(&one).0, None);
+    assert_eq!(one.says(1).as_deref(), Some("2"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_answer_starts_a_check_and_stopping_loses_nothing() {
     let (server, one, two) = two_devices().await;
     one.write(1, 1.0);
