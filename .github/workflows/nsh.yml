@@ -5,7 +5,7 @@ name: NSH app
 # Windows also the Windows development host; plus the plain-SQLite tests of the two crates the app is built on.
 #
 # The app depends on the NSH kit by relative path (nsh/Cargo.toml, ../../nsh/crates/...), so CI checks the pinned
-# repository and commit of nsh/kit-pins.toml out next to this repository. It runs on Blacksmith machines (macOS 15, Windows
+# repository and commit of nsh/kit-pins.toml out next to this repository. It runs on GitHub's machines (macOS 15, Windows
 # Server 2025 and Ubuntu 24.04), one new machine for each job; its
 # steps are the ones that pass on the owner's Mac (nsh/AGENTS.md "Commands"), and the Windows job's those that pass by
 # hand on Windows Server 2022.
@@ -85,7 +85,7 @@ jobs:
   # draft's explicit request. Any other label and every synchronize event skip even this job.
   plan:
     if: ${{ (github.event_name != 'pull_request' || (github.event.pull_request.state != 'closed' && github.event.action != 'closed' && (!github.event.pull_request.draft || github.event.action == 'labeled'))) && github.event.action != 'synchronize' && (github.event.action != 'labeled' || github.event.label.name == 'ci:suite' || github.event.label.name == 'ci:suite-linux' || github.event.label.name == 'ci:suite-windows' || github.event.label.name == 'ci:suite-macos' || github.event.label.name == 'ci:suite-all') }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       pull-requests: read
@@ -146,7 +146,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
-    runs-on: blacksmith-6vcpu-macos-15
+    runs-on: macos-15
     # Cold: with no saved dependency builds every shard builds the nsh command line and the test runner first, more than
     # an hour. Only main saves them, at the end of the job, so its first run on a new kit has to finish cold.
     timeout-minutes: 180
@@ -199,8 +199,8 @@ jobs:
 
       # The lead shard builds the nsh command line, the app's checks for three targets and the test runner on one disk;
       # with no saved builds that is more than the image leaves free. The Xcode kept is the one the build's own tools
-      # resolve (DEVELOPER_DIR, else xcode-select). GitHub's machines only: a Blacksmith Mac has about
-      # 140 GB free, and another Mac's Xcodes belong to somebody.
+      # resolve (DEVELOPER_DIR, else xcode-select). GitHub's machines only: another Mac's Xcodes belong to
+      # somebody.
       - name: Make room on the disk
         if: env.LEAD_SHARD == 'true' && runner.environment == 'github-hosted'
         run: |
@@ -333,7 +333,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     # Cold: with no saved dependency builds the lead shard compiles about 3,100 crates before its tests, a little over
     # two hours. Only main saves them, at the end of the job, so its first run on a new kit has to finish cold.
     timeout-minutes: 180
@@ -626,7 +626,7 @@ jobs:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     # Pinned, as the other jobs are: the steps below name paths of this image (Strawberry Perl, LLVM). windows-2025 is
     # Windows Server 2025 with Visual Studio 2026, the image the job was first verified on.
-    runs-on: blacksmith-4vcpu-windows-2025
+    runs-on: windows-2025
     # Cold: the nsh command line took 31 minutes on a 2-vCPU Windows machine; the host is a further debug build.
     timeout-minutes: 150
     env:
@@ -761,7 +761,7 @@ jobs:
     name: NSH app (Windows, build)
     needs: plan
     if: needs.plan.outputs.nsh_windows == 'true'
-    runs-on: blacksmith-4vcpu-windows-2025
+    runs-on: windows-2025
     timeout-minutes: 150
     env:
       RUSTUP_TOOLCHAIN: "1.99.0"
@@ -907,7 +907,7 @@ jobs:
     name: bir-core and bir-app-api, plain SQLite
     needs: plan
     if: needs.plan.outputs.core_plain == 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -956,7 +956,7 @@ jobs:
     name: ${{ needs.plan.outputs.lane != 'suite' && 'tests-not-requested' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && (github.event.label.name == 'ci:suite' || github.event.label.name == 'ci:suite-linux' || github.event.label.name == 'ci:suite-windows' || github.event.label.name == 'ci:suite-macos' || github.event.label.name == 'ci:suite-all')) && 'tests-ok' || 'tests-not-requested' }}
     needs: [ plan, nsh-macos, nsh-linux, nsh-windows, nsh-windows-build, core-plain-test, linux-packages ]
     if: ${{ always() && github.event_name == 'pull_request' && needs.plan.outputs.lane == 'suite' }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:

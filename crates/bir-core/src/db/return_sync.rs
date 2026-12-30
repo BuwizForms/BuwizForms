@@ -172,7 +172,7 @@ struct Link {
 pub struct ReturnsOnline {
     /// `None`: the server does not offer it.
     pub on: Option<bool>,
-    /// The person answered the question on this device.
+    /// The person answered the question, here or on another device.
     pub answered: bool,
     /// Returns that are online and here.
     pub kept: usize,
@@ -335,7 +335,8 @@ impl Database {
         Ok(feed.unwrap_or_default())
     }
 
-    /// Keep where the reading stands together with what it brought.
+    /// Keep where the reading stands together with what it brought. While the
+    /// account keeps the returns, the person has answered, on whatever device.
     pub fn store_returns_read(
         &self,
         scope: AccountScope,
@@ -355,6 +356,9 @@ impl Database {
                 feed.wait_until
             ],
         )?;
+        if feed.on == Some(true) {
+            self.returns_question_answered(scope)?;
+        }
         for copy in copies {
             keep_copy(&tx, scope, copy)?;
         }

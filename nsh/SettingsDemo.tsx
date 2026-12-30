@@ -30,7 +30,7 @@
 //   status    "refused" | "invalid": where the desktop host says the global hotkey stands (there is no desktop host in this fixture)
 //   returns   the returns the account keeps, faked: "ask" (the question is still open), "on" (12 kept), "waits" (on, with three that wait),
 //             "fail" (on; the account cannot be reached). keep_returns_online and "Not now" change it. Without it the server does not offer it.
-//   saved     true: 2551Q of this year's first quarter is saved and its page opens
+//   saved     true: 2551Q of last year's first quarter is saved and its page opens
 //   update    true: update_status answers a real-looking status (auto download on)
 //   noise     true: the fixture's fake host calls are listed (testID demo-calls) so a test sees what the page asked
 //   readout   true: the app state in one line (testID demo-state): theme, recent, compact, view, params, session, cloud, admin owner, mode
@@ -285,10 +285,10 @@ function fakeReturns(kind: NonNullable<Params["returns"]>): void {
   });
 }
 
-/** Saves this year's first 2551Q and opens its page once the frame is up. */
+/** Saves last year's first 2551Q, a quarter that is over on every day of the year, and opens its page once the frame is up. */
 function openSaved(): void {
   const tin = bir.list_taxpayers()[0].branches[0].tin;
-  const year = new Date().getFullYear();
+  const year = new Date().getFullYear() - 1;
   void bir.screen_form_open(tin, "2551Q", year, 1, null).then((opened) => {
     if (!("draft" in opened) || !opened.draft) throw new Error("2551Q did not open");
     bir.screen_form_save("2551Q", opened.draft);

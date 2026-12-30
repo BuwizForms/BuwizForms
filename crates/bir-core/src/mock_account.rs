@@ -3671,7 +3671,7 @@ fn tax_profiles(r: &Request, state: &mut State, query: &HashMap<String, String>)
         listed.sort_by_key(group);
         let reader_email = email_of(state, &account).unwrap_or_default();
         let copy_json = copy_value(state);
-        let mut profiles: Vec<Value> = listed
+        let profiles: Vec<Value> = listed
             .into_iter()
             .map(|claim| {
                 let owned_elsewhere = !matches!(claim.state, TinState::Approved | TinState::Paused)
