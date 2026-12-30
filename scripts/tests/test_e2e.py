@@ -1906,6 +1906,25 @@ class AccountsMockTests(unittest.TestCase):
         self.assertIn("BIR_DEVICE_DIR=/device/e2e-run", lines)
         protected = E2E.android_mock_dev_env("127.0.0.1:17421", "/device/e2e-run", captures=False)
         self.assertNotIn("BIR_ANDROID_CAPTURES=1", protected.splitlines())
+        self.assertNotIn("BIR_SHELL_POLL=1", lines)
+        polling = E2E.android_mock_dev_env("127.0.0.1:17421", "/device/e2e-run", shell_poll=True)
+        self.assertIn("BIR_SHELL_POLL=1", polling.splitlines())
+
+    def test_a_suites_shell_poll_reaches_the_phones(self):
+        """An Android app and a Simulator app do not see the launcher's environment: the name is handed over by the
+        runner's dev.env, the baked list and the Simulator's own variables, and the app takes it from the list."""
+        runner = (ROOT / "scripts" / "e2e" / "runner.py").read_text(encoding="utf-8")
+        self.assertIn('shell_poll=env.get("BIR_SHELL_POLL") == "1"', runner)
+        body = (ROOT / "justfile").read_text(encoding="utf-8")
+        unix = body[body.index("[unix]\nnsh-run-agent"):body.index("[windows]\nnsh-run-agent")]
+        windows = body[body.index("[windows]\nnsh-run-agent"):]
+        self.assertIn('android_dev_env="$android_dev_env;BIR_SHELL_POLL=1"', unix)
+        self.assertIn("export SIMCTL_CHILD_BIR_SHELL_POLL=1", unix)
+        self.assertLess(unix.index("source scripts/dotenv-skip-guard.sh"), unix.index("export SIMCTL_CHILD_BIR_SHELL_POLL=1"))
+        self.assertIn("$androidDevEnv += ';BIR_SHELL_POLL=1'", windows)
+        allowed = (ROOT / "nsh" / "src" / "dev_env.rs").read_text(encoding="utf-8").split("];", 1)[0]
+        self.assertIn('"BIR_SHELL_POLL",', allowed)
+        self.assertIn("|BIR_SHELL_POLL|", (ROOT / "scripts" / "setup-linux-nsh.sh").read_text(encoding="utf-8"))
 
     def test_android_mock_mode_overwrites_dev_env_with_the_pinned_set(self):
         calls = []

@@ -602,6 +602,33 @@ jobs:
           path: ~/BuwizNsh/evidence/e2e
           if-no-files-found: ignore
 
+      # A return kept online reaches a second device (returns-two-devices): the yes to the question, an amount in a
+      # 2551Q, the count in Settings, then every local record wiped and the same account signed in again. The loopback
+      # mock account server only. Same build as the two suites above. The suite runs in the app's default 1440 x 900
+      # window ("linux_window": "wide"), so the display is larger than that. xdotool sets the size; it is installed
+      # here, not with the other packages, because the runner would size the two suites above with it too.
+      - name: A return on two devices through the test driver
+        if: env.LEAD_SHARD == 'true' && env.SUITE_BUILD == 'true'
+        working-directory: buwiz-forms
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo -E apt-get install -y --no-install-recommends xdotool
+          . scripts/lib/prebuilt.sh
+          install_pinned_prebuilt_tool gpui-agent-cli "$(prebuilt_pin GPUI_AGENT_CLI_VERSION)"
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1920x1080x24' \
+            env -u BIR_AUTH_BYPASS GDK_BACKEND=x11 GSK_RENDERER=cairo \
+            python3 scripts/e2e linux returns-two-devices --accounts mock --out ~/BuwizNsh/evidence/returns-two-devices
+
+      # Kept on a pass too: the pictures show what the second device had.
+      - name: Keep the two-device evidence
+        if: always() && env.LEAD_SHARD == 'true' && env.SUITE_BUILD == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nsh-linux-e2e-returns-two-devices
+          path: ~/BuwizNsh/evidence/returns-two-devices
+          if-no-files-found: ignore
+
       - name: Headless TSX tests, file by file
         if: env.SUITE_SCREENS == 'true'
         working-directory: buwiz-forms/nsh
