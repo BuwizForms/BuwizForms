@@ -44,6 +44,8 @@ impl Default for ReturnLimits {
 #[derive(Default)]
 pub(super) struct Returns {
     on: HashSet<String>,
+    /// The emails whose accounts may not start to keep returns, nor save any. What is stored can be read and deleted.
+    not_covered: HashSet<String>,
     /// By account and id.
     kept: BTreeMap<(String, String), Kept>,
     /// Counts the changes: the order of the list.
@@ -54,6 +56,17 @@ pub(super) struct Returns {
 }
 
 impl Returns {
+    pub(super) fn set_covered(&mut self, email: &str, covered: bool) {
+        match covered {
+            true => self.not_covered.remove(email),
+            false => self.not_covered.insert(email.to_owned()),
+        };
+    }
+
+    fn has_any(&self, account: &str) -> bool {
+        (self.kept.iter()).any(|((owner, _), kept)| owner == account && kept.content.is_ok())
+    }
+
     pub(super) fn forget(&mut self) {
         self.kept.clear();
     }
@@ -163,7 +176,10 @@ fn answered(
     let (_, account, email) = confirmation_account(r, state)?;
     let asked: Value = serde_json::from_slice(&r.body).unwrap_or(Value::Null);
     let stops = r.method == "DELETE" || asked == json!({"on": false});
-    if !stops && (!state.options.returns_online || is_practice(state, &email)) {
+    let covered = !state.returns.not_covered.contains(&email);
+    let reads = r.method == "GET" && state.returns.has_any(&account);
+    let offered = state.options.returns_online && !is_practice(state, &email);
+    if !stops && !(offered && (covered || reads)) {
         return Err(api_error(
             403,
             "returns_off",
@@ -224,11 +240,12 @@ fn answered(
             let returns: Vec<Value> = (news.iter())
                 .map(|(id, kept)| kept.json(id, &row(kept), false))
                 .collect();
-            let on = all.on.contains(&account);
-            Ok(json_response(
-                200,
-                json!({"returns": returns, "next": format!("{next}-{stamp}"), "more": more, "on": on}),
-            ))
+            let on = covered && all.on.contains(&account);
+            let mut answer = json!({"returns": returns, "next": format!("{next}-{stamp}"), "more": more, "on": on});
+            if !covered {
+                answer["can_start"] = json!(false);
+            }
+            Ok(json_response(200, answer))
         }
         ("DELETE", None) => {
             all.on.remove(&account);

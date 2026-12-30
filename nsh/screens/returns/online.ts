@@ -2,7 +2,7 @@
 import type { ReturnsOnline, ReturnWaits } from "../../bir";
 
 /** What the store answers while the account's server does not offer it, and in a taxpayer client's session. */
-export const NOT_OFFERED: ReturnsOnline = { offered: false, on: false, ask: false, kept: 0, to_save: 0, waiting: [] };
+export const NOT_OFFERED: ReturnsOnline = { offered: false, on: false, can_start: true, ask: false, kept: 0, to_save: 0, waiting: [] };
 
 export const QUESTION_TITLE = "Keep your returns on your account?";
 export const QUESTION_LINES = [
