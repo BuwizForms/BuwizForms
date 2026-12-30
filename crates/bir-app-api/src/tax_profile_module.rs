@@ -1800,6 +1800,12 @@ async fn drain_details_outbox(
             Err(_) => return,
         };
         match result {
+            // A read-back older than the write it answers says nothing about
+            // that write: the row stays queued and is tried again.
+            Ok(answer) if answer.version == 0 || answer.version < step.base_version => {
+                let _ = ad::outbox_attempt(room.connection(), &step.tin);
+                return;
+            }
             Ok(answer) => {
                 conflict_retries = 0;
                 bad_field_retries = 0;
