@@ -14,7 +14,7 @@ class KitPinsTests(unittest.TestCase):
             "kit_repository": "hexuria/nsh",
             "kit_branch": "line/0.11.1",
             "kit_version": "0.11.1",
-            "kit_ref": "83abd2e308aa0b2ac89ce148286f04acbc8d54c1",
+            "kit_ref": "ed8760cdcce0d4b72e2fde50571e40bf825b76d1",
             "plug_repository": "hexuria/nsh-gpui-agent",
             "plug_ref": "da22bae5eda693798a572bb865d22c2501367195",
             "gpui_agent_version": "0.5.0",
@@ -40,7 +40,7 @@ class KitPinsTests(unittest.TestCase):
             result = subprocess.run([sys.executable, str(ROOT / "scripts/kit_pins.py"), argument], text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.splitlines()[0], first)
-            self.assertIn("83abd2e308aa0b2ac89ce148286f04acbc8d54c1", result.stdout)
+            self.assertIn("ed8760cdcce0d4b72e2fde50571e40bf825b76d1", result.stdout)
 
 
     def test_live_docs_name_no_different_kit_or_plug_commit(self):
