@@ -12,6 +12,8 @@ use bir_submit::{OnlineCopy, OnlineReturn, ReturnsError, SaveReturn, Submitter};
 use crate::db::{AccountScope, Database, DbError, ReturnCopy, ReturnFeed, ToSave, Waiting};
 use crate::filings::tin_digits;
 
+mod hand_over;
+
 /// One check reads at most this many pages of two hundred. The rest waits.
 const PAGES: usize = 50;
 /// How long a check pauses when the server says no time.
@@ -66,13 +68,15 @@ impl ReturnsCheck<'_> {
     pub async fn run(&self) -> Result<bool, DbError> {
         let mut changed = false;
         let before = self.account_keeps();
-        match self.both_ways(&mut changed).await {
-            Ok(()) | Err(End::Now) => {
-                let after = self.account_keeps();
-                Ok(changed || (after.is_some() && after != before))
+        let kept = self.both_ways(&mut changed).await;
+        let given = self.hand_over().await;
+        for end in [kept, given] {
+            if let Err(End::Db(error)) = end {
+                return Err(error);
             }
-            Err(End::Db(error)) => Err(error),
         }
+        let after = self.account_keeps();
+        Ok(changed || (after.is_some() && after != before))
     }
 
     fn account_keeps(&self) -> Option<(Option<bool>, bool)> {
@@ -410,5 +414,7 @@ pub async fn check_for_tests(
     check.run().await
 }
 
+#[cfg(test)]
+mod hand_over_tests;
 #[cfg(test)]
 mod tests;

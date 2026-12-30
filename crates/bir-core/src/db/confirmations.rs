@@ -225,6 +225,13 @@ pub(super) fn json_bool(value: &serde_json::Value, key: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// The ticket a stored return was sent with.
+pub(super) fn ticket_of(saved: &serde_json::Value) -> Option<String> {
+    json_text(saved, "relay_ticket_jti")
+        .map(str::to_owned)
+        .or_else(|| json_text(saved, "relay_receipt").and_then(jti_from_stored_receipt))
+}
+
 /// The payload of the compact receipt the client verified before the worker
 /// stored it. This is the upgrade path for rows written before plaintext
 /// `relay_ticket_jti` existed; no signature decision is made here.
@@ -370,10 +377,7 @@ impl Database {
             let Ok(data) = serde_json::from_str::<serde_json::Value>(&data_json) else {
                 continue;
             };
-            let jti = json_text(&data, "relay_ticket_jti")
-                .map(str::to_owned)
-                .or_else(|| json_text(&data, "relay_receipt").and_then(jti_from_stored_receipt));
-            let Some(jti) = jti else {
+            let Some(jti) = ticket_of(&data) else {
                 continue;
             };
             drafts.push(SubmittedRelayDraft {

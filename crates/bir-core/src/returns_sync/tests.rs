@@ -8,8 +8,8 @@ use crate::forms::{FilingStatus, Form2551QDraft};
 use crate::mock_account::{MockAccount, MockOptions, ReturnLimits, TinState};
 use crate::returns::PaidMark;
 
-const EMAIL: &str = "juana@example.com";
-const TIN: &str = "123456788";
+pub(super) const EMAIL: &str = "juana@example.com";
+pub(super) const TIN: &str = "123456788";
 
 struct SignedIn(String);
 
@@ -43,7 +43,7 @@ fn profile() -> crate::profile::TaxpayerProfile {
     .unwrap()
 }
 
-async fn server(limits: ReturnLimits) -> MockAccount {
+pub(super) async fn server(limits: ReturnLimits) -> MockAccount {
     let options = MockOptions {
         returns_online: true,
         returns_limits: limits,
@@ -57,24 +57,28 @@ async fn server(limits: ReturnLimits) -> MockAccount {
     server
 }
 
-struct Device {
+pub(super) struct Device {
     db: Arc<Mutex<Database>>,
-    account: Submitter,
+    pub(super) account: Submitter,
 }
 
-const SCOPE: AccountScope<'static> = AccountScope {
+pub(super) const SCOPE: AccountScope<'static> = AccountScope {
     server_url: "https://account.example",
     account_key: "user-1",
 };
 
 impl Device {
-    fn new(server: &MockAccount) -> Self {
+    pub(super) fn new(server: &MockAccount) -> Self {
+        Self::of(server, EMAIL)
+    }
+
+    pub(super) fn of(server: &MockAccount, email: &str) -> Self {
         let db = Database::open_in_memory_for_tests().unwrap();
         db.save_profile(profile()).unwrap();
         let account = Submitter::new(
             bir_submit::SubmitConfig::new(&server.url()).unwrap(),
             Box::new(bir_submit::secrets::MemoryStore::default()),
-            Arc::new(SignedIn(server.app_token(EMAIL))),
+            Arc::new(SignedIn(server.app_token(email))),
         );
         Self {
             db: Arc::new(Mutex::new(db)),
@@ -83,7 +87,7 @@ impl Device {
     }
 
     /// Says whether the pages have to read again.
-    async fn sync(&self) -> bool {
+    pub(super) async fn sync(&self) -> bool {
         let check = ReturnsCheck {
             server: &self.account,
             scope: SCOPE,
@@ -93,11 +97,11 @@ impl Device {
         check.run().await.unwrap()
     }
 
-    fn with<T>(&self, work: impl FnOnce(&Database) -> Result<T, DbError>) -> T {
+    pub(super) fn with<T>(&self, work: impl FnOnce(&Database) -> Result<T, DbError>) -> T {
         work(&self.db.lock().unwrap()).unwrap()
     }
 
-    fn write(&self, quarter: u8, sales: f64) {
+    pub(super) fn write(&self, quarter: u8, sales: f64) {
         let mut draft = match self.read(quarter) {
             Some(draft) => draft,
             None => Form2551QDraft::new_from_profile(&profile(), 2026, quarter),
@@ -115,7 +119,7 @@ impl Device {
         self.read(quarter).map(|draft| draft.contact_number)
     }
 
-    fn set(&self, quarter: u8, changes: &[(&str, serde_json::Value)]) {
+    pub(super) fn set(&self, quarter: u8, changes: &[(&str, serde_json::Value)]) {
         let id = self.id(quarter);
         self.with(|db| {
             for (name, value) in changes {
@@ -135,7 +139,7 @@ impl Device {
         });
     }
 
-    fn file(&self, quarter: u8) {
+    pub(super) fn file(&self, quarter: u8) {
         self.set(
             quarter,
             &[
