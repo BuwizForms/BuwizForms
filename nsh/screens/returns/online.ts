@@ -42,8 +42,11 @@ export function waitingLines(state: ReturnsOnline): string[] {
   return lines;
 }
 
+/** Added wherever a filed return would be deleted. */
+export const BIR_KEEPS = "The BIR keeps what you filed: deleting it here does not take it back.";
+
 /** The question before a return is deleted. `name`: "1701Q · Q1 2026". */
 export function deleteLines(name: string, filed: boolean): string[] {
   const all = `${name} is deleted on all your devices. This cannot be undone.`;
-  return filed ? [all, "The BIR keeps what you filed: deleting it here does not take it back."] : [all];
+  return filed ? [all, BIR_KEEPS] : [all];
 }
