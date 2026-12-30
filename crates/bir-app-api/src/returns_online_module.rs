@@ -43,12 +43,14 @@ export interface ReturnDiffers {
     /** The return here that it stands against. */
     draft_id: number;
     total: number | null;
+    /** The account's version it is held against; 0 for none. The answer names it. */
+    version: number;
     /** null: deleted there, or no longer stored. changed_at is a Unix time. */
     online: { changed_at: number; filed: boolean; total: number | null } | null;
 }
 export function returns_that_differ(): ReturnDiffers[];
-/** The person's answer: keep the return here, or the one of the account. The other one goes from every device. */
-export function settle_return(return_id: string, keep_here: boolean): void;
+/** The person's answer: keep the return here, or the one of the account at `version`. The other one goes from every device. */
+export function settle_return(return_id: string, version: number, keep_here: boolean): void;
 /** The person's word that a return the BIR confirmed is paid, or is not. */
 export function set_return_paid(draft_id: number, paid: boolean): void;
 /** A return's page opened or closed: a newer version from another device is never put under it. */
@@ -190,8 +192,12 @@ fn delete_return(arguments: &HostArguments) -> HostResult {
 }
 
 fn return_on_screen(arguments: &HostArguments) -> HostResult {
-    crate::account_gate::ensure_unlocked()?;
-    bir_core::returns_sync::return_on_screen(arguments.integer(0)?, arguments.boolean(1)?);
+    let (draft_id, open) = (arguments.integer(0)?, arguments.boolean(1)?);
+    // A page that goes while the room is locked still lets its return go.
+    if open {
+        crate::account_gate::ensure_unlocked()?;
+    }
+    bir_core::returns_sync::return_on_screen(draft_id, open);
     Ok(HostValue::Null)
 }
 
@@ -213,6 +219,7 @@ fn returns_that_differ(_: &HostArguments) -> HostResult {
                     "why": one.why.as_str(),
                     "draft_id": one.draft_id,
                     "total": one.total,
+                    "version": one.version,
                     "online": one.online.as_ref().map(|online| json!({
                         "changed_at": online.changed_at,
                         "filed": online.filed,
@@ -228,7 +235,7 @@ fn returns_that_differ(_: &HostArguments) -> HostResult {
 fn settle_return(arguments: &HostArguments) -> HostResult {
     crate::account_gate::ensure_unlocked()?;
     let return_id = arguments.string(0)?.to_owned();
-    let keep_here = arguments.boolean(1)?;
+    let (version, keep_here) = (arguments.integer(1)?, arguments.boolean(2)?);
     let account = current_scope()?.ok_or_else(|| host_error("Sign in to Buwiz first."))?;
     let waits = with_database(|db| {
         let scope = AccountScope {
@@ -236,7 +243,7 @@ fn settle_return(arguments: &HostArguments) -> HostResult {
             account_key: &account.account_key,
         };
         let on_screen = &bir_core::returns_sync::is_on_screen;
-        db.settle_difference(scope, &return_id, keep_here, on_screen)
+        db.settle_difference(scope, &return_id, version, keep_here, on_screen)
             .map_err(host_error)
     })?;
     bir_core::background_cron::wake();

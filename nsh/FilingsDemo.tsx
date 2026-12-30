@@ -128,8 +128,8 @@ function answerElsewhere(): void {
 
 function answerDiffers(): void {
   let differ: ReturnDiffers[] = [
-    { return_id: "changed", why: "choose", draft_id: IDS.draft, total: 1500, online: { changed_at: 1796011200, filed: true, total: 1750.5 } },
-    { return_id: "two", why: "same_period", draft_id: IDS.cebu, total: 0, online: { changed_at: 1796011200, filed: false, total: null } },
+    { return_id: "changed", why: "choose", draft_id: IDS.draft, total: 1500, version: 3, online: { changed_at: 1796011200, filed: true, total: 1750.5 } },
+    { return_id: "two", why: "same_period", draft_id: IDS.cebu, total: 0, version: 1, online: { changed_at: 1796011200, filed: false, total: null } },
   ];
   const table = bir as unknown as Record<string, unknown>;
   table.returns_that_differ = () => differ;
