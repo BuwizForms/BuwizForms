@@ -1,14 +1,16 @@
 // The group "Filed on another device" under Filings' board or list: what Buwiz has on record of the taxpayer in view (every branch of it)
-// that this device did not send, newest period first. A row opens nothing: the return itself is on the other device. A send of this account
+// that this device did not send, newest period first. The return itself is on the other device; one that came along and does not match what the
+// BIR has shows the BIR's copy. A send of this account
 // that broke off can be marked as not arrived, after a question. Nothing to draw until there is a row.
 import { computed, signal, View } from "nsh";
 import { bir } from "../../bir";
 import { errorText } from "../../lib/errors";
 import { app, store } from "../../shell";
 import { AppButton, Chip, Dialog, Line, ListGroup, ListRow, Text } from "../../ui";
+import { FiledBoxes } from "./FiledBoxes";
 import { type ElsewhereEntry, type ElsewhereLine, elsewhereLines } from "./elsewhere";
 
-function ElsewhereRow(props: { line: ElsewhereLine; onClear: () => void }) {
+function ElsewhereRow(props: { line: ElsewhereLine; onClear: () => void; onFile: () => void }) {
   const id = () => `elsewhere-${props.line.id}`;
   return (
     <ListRow testID={id()}>
@@ -26,6 +28,11 @@ function ElsewhereRow(props: { line: ElsewhereLine; onClear: () => void }) {
         <If when={props.line.note}>
           <Text testID={`${id()}-note`} variant="meta" tone="fg2">{props.line.note}</Text>
         </If>
+        <If when={props.line.file}>
+          <View class="mt-2 flex-row">
+            <AppButton testID={`${id()}-file`} label="View the BIR's copy" onPress={props.onFile} />
+          </View>
+        </If>
         <If when={props.line.canClear}>
           <View class="mt-2 flex-row">
             <AppButton testID={`${id()}-clear`} label="It did not arrive" onPress={props.onClear} />
@@ -40,6 +47,7 @@ function ElsewhereRow(props: { line: ElsewhereLine; onClear: () => void }) {
 export function ElsewhereGroup() {
   const asked = signal<string | null>(null);
   const busy = signal(false);
+  const shown = signal<{ id: string; title: string } | null>(null);
   const entries = computed<ElsewhereEntry[]>(() => {
     const t = app.taxpayer();
     return t ? t.branches.flatMap((b) => store.filedElsewhere(b.tin).map((row) => ({ row, branch: b.is_head_office ? "" : b.name }))) : [];
@@ -76,9 +84,10 @@ export function ElsewhereGroup() {
         </Text>
         <ListGroup testID="filings-elsewhere-list">
           <Each of={lines()} key={(l) => l.id}>
-            {(l) => <ElsewhereRow line={l()} onClear={() => asked.set(l().id)} />}
+            {(l) => <ElsewhereRow line={l()} onClear={() => asked.set(l().id)} onFile={() => shown.set({ id: l().id, title: l().title })} />}
           </Each>
         </ListGroup>
+        <FiledBoxes filing={shown()} onClose={() => shown.set(null)} />
         <Dialog testID="elsewhere-ask" width={420} open={asked() !== null} onOpenChange={(open) => !open && close()}>
           <View class="gap-3 p-5">
             <Text testID="elsewhere-ask-title" variant="title">Did the BIR's email arrive?</Text>

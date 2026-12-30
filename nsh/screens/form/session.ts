@@ -51,6 +51,7 @@ import { dateRange } from "./dateRules";
 import { extraPagesText } from "./extraPages";
 import { formatMoney as exactMoney, sameAmount } from "../../ui/mask";
 import type { BoxState, ChoiceOption, FormSchema, SchemaField, SchemaItem } from "./contract";
+import { filedForYouLine } from "../returns/online";
 import { addSentence, choiceLabel, dateParts, dateRanges, emptyCell, isPageNotice, isTinItem, keysOf, listedFields, oneDates, onePeriods, optionOf, plainRefusal, receiptQuestionWords, RESOLVE_ASK, ACCOUNT_FIX_CODES, sendWords, sentWords, splitOptionKey, withoutHidden, type DateParts, type DateRange, type OneDate, type OnePeriod } from "./schema";
 import { shownPesos } from "./controls/model";
 import { parsePeriod, periodLong, periodText, PERIOD_ERROR, PERIOD_TWO_DIGIT, periodYear4 } from "./periodRules";
@@ -308,6 +309,8 @@ export interface HeaderInfo {
   submittedLine: string;
   /** A BIR confirmation that fits this Submitted return and another one: the question and its answers, or null. */
   receiptQuestion: ReturnType<typeof receiptQuestionWords> | null;
+  /** Who filed it, when it was another account; "" else. */
+  filedForYou: string;
   /** A Draft the worker put back (`send` refused): the reason, shown as a notice on opening, or "". */
   sendNotice: string;
   /** A Queue press dropped because the return changed during the account read: the persistent line, or "". */
@@ -430,6 +433,8 @@ interface St {
   accountConfirmation: ScreenFormOpened["account_confirmation"] | null;
   /** A BIR confirmation that fits this return and another one alike (the host's `receipt_question`), or null. */
   receiptQuestion: ReceiptQuestion | null;
+  /** Another account filed it for the owner; `not_in_file` in words. */
+  filedForYou: { not_in_file: string[] } | null;
   confirmedAt: string | null;
   amends: ScreenFormStatus | null;
   filedOriginal: { id: number; status: string; filed_on: string | null } | null;
@@ -541,7 +546,7 @@ function freshState(target: FormTarget): St {
     blank: new Set(), needs: {}, whys: {}, waits: {}, off: {}, penalties: [], penaltyOpen: new Set(), poolTexts: {}, extraPages: null, heldRows: {}, tips: {},
     typed: new Set(), typedEdits: {}, periodParts: new Map(), periodSet: false, periodValues: {}, periodHeld: null, periodIncomplete: false, periodAsked: null,
     periodAnswered: null, periodComplete: false, periodSeq: 0, periodToken: 0, periodInFlight: null, opens: null,
-    existing: null, saveAfterAnswer: null, submittedAt: null, submittedDryRun: false, submittedViaRelay: false, confirmationOwnerOnly: false, send: null, accountConfirmation: null, receiptQuestion: null, confirmedAt: null, amends: null, filedOriginal: null,
+    existing: null, saveAfterAnswer: null, submittedAt: null, submittedDryRun: false, submittedViaRelay: false, confirmationOwnerOnly: false, send: null, accountConfirmation: null, receiptQuestion: null, filedForYou: null, confirmedAt: null, amends: null, filedOriginal: null,
     filedOriginalView: null, profileUpdates: [], profileDiffers: [], profilePrerequisites: [], notes: [], saved: false, quiet: null, kept: {},
     autoStops: [], stopEdits: {}, stopKeys: new Set(), stoppable: new Set(), passed: new Set(), stepAt: null,
     stepFromTop: false, asks: [], askAt: new Map(), askPick: {}, askText: {}, askSavedAt: new Map(), factErrors: [],
@@ -1422,6 +1427,7 @@ export class FormSession {
     s.send = r.send ?? null;
     s.accountConfirmation = r.account_confirmation ?? null;
     s.receiptQuestion = r.receipt_question ?? null;
+    s.filedForYou = r.filed_for_you ?? null;
     s.confirmedAt = r.confirmed_at || null;
     s.amends = r.amends || null;
     s.filedOriginal = r.filed_original || null;
@@ -5888,6 +5894,7 @@ export class FormSession {
       filedOriginalView: s.filedOriginalView,
       originalConfirmed: Boolean(s.filedOriginalView) && s.accountConfirmation?.match_state === "matched",
       submittedLine: !s.editable && !s.filedOriginalView ? sendLine || sentLine : "",
+      filedForYou: s.filedForYou && !s.editable && !s.filedOriginalView ? filedForYouLine(s.filedForYou.not_in_file) : "",
       receiptQuestion: s.receiptQuestion && !s.editable && !s.filedOriginalView ? receiptQuestionWords(s.receiptQuestion, new Date()) : null,
       queueDropNote: s.queueDropNote ?? "",
       sendNotice: send?.stage === "refused" && s.editable ? send.line : "",
@@ -6045,6 +6052,11 @@ export class FormSession {
     this.hold(!s.sample && s.target.mode === "return" ? ((s.draft as { id?: number | null } | null)?.id ?? null) : null);
   }
 
+  /** The stored return the page shows, by its row; null for a sample, a new return and a filed original. */
+  storedId(): number | null {
+    const h = this.header();
+    return h.loading || h.sample || h.filedOriginalView ? null : this.held;
+  }
   /** Whether the page shows a stored return that nothing is about to send. */
   canDelete(): boolean {
     const h = this.header();

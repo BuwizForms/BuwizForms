@@ -20,6 +20,7 @@ use crate::returns::{
     KeptReturn, PaidMark, ReturnPlace, device_part, fingerprint, is_numbered, kept_return,
     number_of, paid_mark_of, return_place, same_return, saved_from_kept, typed,
 };
+use crate::returns_proof::{boxes_of_file, proved};
 
 /// A row of `form_drafts` whose filing another device sent: nothing here waits
 /// for its confirmation.
@@ -40,6 +41,8 @@ pub struct ReturnFeed {
     /// Whether the account keeps returns online; `None` where the server does
     /// not offer it.
     pub on: Option<bool>,
+    /// The server says that the account cannot turn it on now.
+    pub cannot_start: bool,
     pub next: Option<String>,
     /// The server wants no question before this, in Unix seconds.
     pub wait_until: Option<i64>,
@@ -58,7 +61,8 @@ pub enum Waiting {
     Queued,
     /// Its taxpayer is not on this device yet.
     NoTaxpayer,
-    /// Another account filed it for this one.
+    /// Another account filed it for this one, and what it says is not what
+    /// the BIR has: only the file that was sent is shown.
     HandedOver,
     /// This version of the app cannot read it.
     Unreadable,
@@ -125,6 +129,33 @@ pub struct ReturnCopy {
     pub waiting: Option<Waiting>,
 }
 
+impl ReturnCopy {
+    /// What another account handed over, until the owner changed it: only the
+    /// owner's own devices say when a return was sent.
+    fn is_from_another_account(&self) -> bool {
+        let OnlineCopy::Here(here) = &self.online.kept else {
+            return false;
+        };
+        let unsaid = |content: &Value| content["filed"]["submitted_at"].is_null();
+        here.handed_over
+            && here.state == KeptState::Filed
+            && here.content.as_ref().is_some_and(unsaid)
+    }
+
+    /// What the BIR has of a return that waits as [`Waiting::HandedOver`].
+    pub fn boxes_of_file(&self) -> Vec<(String, String)> {
+        let OnlineCopy::Here(here) = &self.online.kept else {
+            return Vec::new();
+        };
+        let file = (here.content.as_ref())
+            .and_then(|content| content["filed"]["submitted_payload"].as_str());
+        match (AgentFormKind::from_code(without_version(&here.form)), file) {
+            (Some(kind), Some(file)) => boxes_of_file(kind, file),
+            _ => Vec::new(),
+        }
+    }
+}
+
 /// A return here that may differ from online. No `Debug`: it holds the return.
 pub struct ToSave {
     pub return_id: String,
@@ -172,6 +203,8 @@ struct Link {
 pub struct ReturnsOnline {
     /// `None`: the server does not offer it.
     pub on: Option<bool>,
+    /// The account cannot turn it on now.
+    pub cannot_start: bool,
     /// The person answered the question, here or on another device.
     pub answered: bool,
     /// Returns that are online and here.
@@ -191,6 +224,28 @@ pub enum ReturnDeleted {
     NotHere,
 }
 
+/// A return that is not the same here and on the account, for the person.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReturnDiffers {
+    pub return_id: String,
+    pub why: Waiting,
+    /// The row here that it stands against.
+    pub draft_id: i64,
+    pub total: Option<f64>,
+    /// The account's version that this one is held against; 0 for none.
+    pub version: i64,
+    /// `None`: it was deleted there, or is no longer stored.
+    pub online: Option<ReturnElsewhere>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReturnElsewhere {
+    /// Unix time.
+    pub changed_at: i64,
+    pub filed: bool,
+    pub total: Option<f64>,
+}
+
 /// A link's mark: the return is gone here, and goes online with the next check.
 const DELETING: &str = "deleting";
 
@@ -203,7 +258,9 @@ fn answered_key(scope: AccountScope) -> String {
 
 impl Database {
     pub fn returns_online(&self, scope: AccountScope) -> Result<ReturnsOnline, DbError> {
-        let on = self.return_feed(scope)?.on;
+        let ReturnFeed {
+            on, cannot_start, ..
+        } = self.return_feed(scope)?;
         let kept: i64 = self.conn.query_row(
             "SELECT count(*) FROM return_links l JOIN saved_returns s ON s.return_id = l.return_id
              WHERE l.server_url = ?1 AND l.account_key = ?2 AND l.fingerprint IS NOT NULL
@@ -224,6 +281,7 @@ impl Database {
         }
         Ok(ReturnsOnline {
             on,
+            cannot_start,
             answered: self.get_setting(&answered_key(scope))?.is_some(),
             kept: usize::try_from(kept).unwrap_or_default(),
             to_save,
@@ -267,11 +325,7 @@ impl Database {
             let version = self.known_return_version(scope, id)?;
             if version > 0 {
                 agree(&tx, scope, id, version, None, None)?;
-                tx.execute(
-                    "UPDATE return_links SET waiting = ?4
-                     WHERE server_url = ?1 AND account_key = ?2 AND return_id = ?3",
-                    params![scope.server_url, scope.account_key, id, DELETING],
-                )?;
+                mark_deleting(&tx, scope, id)?;
             }
             forget_copy(&tx, scope, id)?;
         }
@@ -304,7 +358,7 @@ impl Database {
     pub fn return_feed(&self, scope: AccountScope) -> Result<ReturnFeed, DbError> {
         let feed = (self.conn)
             .query_row(
-                "SELECT kept_online, next, wait_until_unix FROM return_feed
+                "SELECT kept_online, next, wait_until_unix, cannot_start FROM return_feed
                  WHERE server_url = ?1 AND account_key = ?2",
                 params![scope.server_url, scope.account_key],
                 |row| {
@@ -312,6 +366,7 @@ impl Database {
                         on: row.get(0)?,
                         next: row.get(1)?,
                         wait_until: row.get(2)?,
+                        cannot_start: row.get(3)?,
                     })
                 },
             )
@@ -330,14 +385,15 @@ impl Database {
         let tx = Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?;
         tx.execute(
             "INSERT OR REPLACE INTO return_feed
-                (server_url, account_key, kept_online, next, wait_until_unix)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
+                (server_url, account_key, kept_online, next, wait_until_unix, cannot_start)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![
                 scope.server_url,
                 scope.account_key,
                 feed.on,
                 feed.next,
-                feed.wait_until
+                feed.wait_until,
+                feed.cannot_start
             ],
         )?;
         if feed.on == Some(true) {
@@ -408,6 +464,23 @@ impl Database {
         copy: &ReturnCopy,
         on_screen: &dyn Fn(i64) -> bool,
     ) -> Result<Option<Waiting>, DbError> {
+        if copy.is_from_another_account() && self.row_of_return(&copy.online.id)?.is_none() {
+            if copy.waiting == Some(Waiting::HandedOver) {
+                return Ok(copy.waiting);
+            }
+            // Written first: a return that ends the app is not worked out
+            // again at its next start.
+            self.conn.execute(
+                "UPDATE return_copies SET waiting = ?4
+                 WHERE server_url = ?1 AND account_key = ?2 AND return_id = ?3",
+                params![
+                    scope.server_url,
+                    scope.account_key,
+                    copy.online.id,
+                    Waiting::HandedOver.as_str()
+                ],
+            )?;
+        }
         let tx = Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?;
         let waiting = self.settle(&tx, scope, copy, on_screen)?;
         match waiting {
@@ -473,9 +546,7 @@ impl Database {
             agree(tx, scope, id, copy.online.version, None, None)?;
             return Ok(None);
         };
-        if here.handed_over && row.is_none() {
-            return Ok(Some(Waiting::HandedOver));
-        }
+        let to_prove = row.is_none() && copy.is_from_another_account();
 
         // What this device would make of it.
         let (Some(kind), Some(content)) = (
@@ -493,11 +564,19 @@ impl Database {
         };
         let read = |number: u32| {
             let saved = saved_from_kept(kind, content, status.clone(), number)?;
-            typed(kind, &saved)
+            let (saved, place) = typed(kind, &saved)?;
+            match to_prove {
+                true => proved(kind, &saved).map(|ours| (ours, place)),
+                false => Some((saved, place)),
+            }
+        };
+        let not_read = match to_prove {
+            true => Waiting::HandedOver,
+            false => Waiting::Unreadable,
         };
         let of_row = row.as_ref().and_then(|row| number_of(&row.saved));
         let Some((mut saved, mut place)) = read(of_row.unwrap_or(1)) else {
-            return Ok(Some(Waiting::Unreadable));
+            return Ok(Some(not_read));
         };
         if TinKey::parse(&place.tin).map(|key| tin_digits(&key)) != Some(copy.tin.clone()) {
             return Ok(Some(Waiting::Unreadable));
@@ -513,7 +592,7 @@ impl Database {
             let next =
                 self.next_open_ended_period_number(&place.tin, kind.form_code(), place.year)?;
             let Some(numbered) = read(next) else {
-                return Ok(Some(Waiting::Unreadable));
+                return Ok(Some(not_read));
             };
             (saved, place) = numbered;
         }
@@ -617,8 +696,12 @@ impl Database {
         )?;
         if theirs_filed && !row.as_ref().is_some_and(Row::is_filed) {
             tx.execute(
-                "UPDATE saved_returns SET filed_elsewhere = ?2 WHERE draft_id = ?1",
-                params![draft_id, generation(&saved)],
+                "UPDATE saved_returns SET filed_elsewhere = ?2, handed_over = ?3 WHERE draft_id = ?1",
+                params![
+                    draft_id,
+                    generation(&saved),
+                    to_prove.then(|| generation(&saved))
+                ],
             )?;
         }
         if let Some(paid) = &paid {
@@ -847,6 +930,180 @@ impl Database {
         self.settle_return_copy(scope, copy, on_screen)
     }
 
+    /// The returns here that differ from the account's, those that wait for the
+    /// person and those that wait for the page or the queue.
+    pub fn returns_that_differ(&self, scope: AccountScope) -> Result<Vec<ReturnDiffers>, DbError> {
+        let copies = self.return_copies(scope)?;
+        let mut differ = Vec::new();
+        for (return_id, why) in self.waiting_returns(scope)? {
+            let copy = copies.iter().find(|copy| copy.online.id == return_id);
+            let draft_id = match (why, copy) {
+                (Waiting::SamePeriod, Some(copy)) => self.row_beside(copy)?,
+                (Waiting::Choose | Waiting::OnScreen | Waiting::Queued, Some(_))
+                | (Waiting::NotStored, None) => self.row_of_return(&return_id)?.map(|row| row.id),
+                _ => None,
+            };
+            let Some(draft_id) = draft_id else {
+                continue;
+            };
+            differ.push(ReturnDiffers {
+                return_id,
+                why,
+                draft_id,
+                total: self.draft_amount_payable(draft_id)?,
+                version: version_of(copy),
+                online: copy.and_then(elsewhere),
+            });
+        }
+        Ok(differ)
+    }
+
+    /// The person's answer for a return that waits for one, with the account's
+    /// `version` they looked at. The other one is gone from every device. Says
+    /// why it could not be done yet: a newer version is looked at first.
+    pub fn settle_difference(
+        &self,
+        scope: AccountScope,
+        return_id: &str,
+        version: i64,
+        keep_here: bool,
+        on_screen: &dyn Fn(i64) -> bool,
+    ) -> Result<Option<Waiting>, DbError> {
+        let waiting = self.waiting_returns(scope)?;
+        let Some((_, why)) = waiting.into_iter().find(|(id, _)| id == return_id) else {
+            return Ok(None);
+        };
+        let copies = self.return_copies(scope)?;
+        let copy = copies.iter().find(|copy| copy.online.id == return_id);
+        if version_of(copy) != version {
+            return Ok(Some(why));
+        }
+        match (why, copy, keep_here) {
+            (Waiting::Choose, Some(_), true) | (Waiting::NotStored, None, true) => {
+                self.keep_return_here(scope, return_id)?;
+                Ok(None)
+            }
+            (Waiting::Choose, Some(copy), false) => {
+                // Said before anything is written, so the question stays.
+                let row = self.row_of_return(return_id)?;
+                if row.is_some_and(|row| on_screen(row.id)) {
+                    return Ok(Some(Waiting::OnScreen));
+                }
+                self.take_return_from_online(scope, copy, on_screen)
+            }
+            (Waiting::SamePeriod, Some(copy), true) => {
+                if let Some(row) = self.row_of_return(return_id)? {
+                    let refused = self.remove_row(scope, row.id, on_screen)?;
+                    if refused.is_some() {
+                        return Ok(refused);
+                    }
+                }
+                self.delete_online(scope, return_id, copy.online.version)?;
+                Ok(None)
+            }
+            (Waiting::SamePeriod, Some(copy), false) => {
+                if let Some(beside) = self.row_beside(copy)? {
+                    let refused = self.remove_row(scope, beside, on_screen)?;
+                    if refused.is_some() {
+                        return Ok(refused);
+                    }
+                }
+                self.settle_return_copy(scope, copy, on_screen)
+            }
+            (Waiting::NotStored, None, false) => match self.row_of_return(return_id)? {
+                Some(row) => self.remove_row(scope, row.id, on_screen),
+                None => Ok(None),
+            },
+            _ => Ok(Some(why)),
+        }
+    }
+
+    fn remove_row(
+        &self,
+        scope: AccountScope,
+        draft_id: i64,
+        on_screen: &dyn Fn(i64) -> bool,
+    ) -> Result<Option<Waiting>, DbError> {
+        if on_screen(draft_id) {
+            return Ok(Some(Waiting::OnScreen));
+        }
+        let deleted = self.delete_return(Some(scope), draft_id)?;
+        Ok((deleted == ReturnDeleted::Queued).then_some(Waiting::Queued))
+    }
+
+    /// A return of the account goes from there with the next check.
+    fn delete_online(
+        &self,
+        scope: AccountScope,
+        return_id: &str,
+        version: i64,
+    ) -> Result<(), DbError> {
+        let tx = Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?;
+        agree(&tx, scope, return_id, version, None, None)?;
+        mark_deleting(&tx, scope, return_id)?;
+        forget_copy(&tx, scope, return_id)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// The row here at the period of a copy from the account.
+    fn row_beside(&self, copy: &ReturnCopy) -> Result<Option<i64>, DbError> {
+        let own = self.row_of_return(&copy.online.id)?;
+        let Some((kind, saved)) = saved_copy(copy) else {
+            return Ok(None);
+        };
+        let Some((_, place)) = typed(kind, &saved) else {
+            return Ok(None);
+        };
+        other_row(
+            &self.conn,
+            kind,
+            &place.tin,
+            i64::from(place.year),
+            period_column(&place.period),
+            &place.period.to_period_key(),
+            own.as_ref(),
+        )
+    }
+
+    /// Whether another account sent the filing of row `draft_id`.
+    pub fn is_filed_by_another_account(&self, draft_id: i64) -> Result<bool, DbError> {
+        Ok(self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM saved_returns s JOIN form_drafts f ON f.id = s.draft_id
+                WHERE f.id = ?1 AND s.handed_over = coalesce(
+                    json_extract(f.data_json, '$.filing_generation'), 1))",
+            [draft_id],
+            |row| row.get(0),
+        )?)
+    }
+
+    /// What another account filed is confirmed once the account's record says
+    /// so: a return that was handed over has its filing's name.
+    pub fn confirm_what_others_filed(&self, scope: AccountScope) -> Result<bool, DbError> {
+        let confirmed = self.conn.execute(
+            "UPDATE form_drafts SET status = 'Confirmed', data_json = json_set(data_json,
+                '$.status', 'Confirmed', '$.confirmed_at',
+                (SELECT strftime('%Y-%m-%dT%H:%M:%S+00:00', a.changed_at, 'unixepoch')
+                 FROM account_filings a JOIN saved_returns s ON s.return_id = a.id
+                 WHERE s.draft_id = form_drafts.id AND a.server_url = ?1 AND a.account_key = ?2))
+             WHERE status = 'Submitted' AND json_valid(data_json) AND id IN (
+                SELECT s.draft_id FROM saved_returns s JOIN account_filings a ON a.id = s.return_id
+                WHERE a.server_url = ?1 AND a.account_key = ?2 AND a.state = 'confirmed'
+                  AND s.handed_over = coalesce(
+                    json_extract(form_drafts.data_json, '$.filing_generation'), 1))",
+            params![scope.server_url, scope.account_key],
+        )?;
+        Ok(confirmed > 0)
+    }
+
+    /// Whether another device sent the filing of row `draft_id`.
+    pub fn is_filed_elsewhere(&self, draft_id: i64) -> Result<bool, DbError> {
+        let sql = format!(
+            "SELECT EXISTS (SELECT 1 FROM form_drafts WHERE id = ?1 AND {FILED_ELSEWHERE_SQL})"
+        );
+        Ok(self.conn.query_row(&sql, [draft_id], |row| row.get(0))?)
+    }
+
     fn row_of_return(&self, return_id: &str) -> Result<Option<Row>, DbError> {
         let id: Option<i64> = (self.conn)
             .query_row(
@@ -972,9 +1229,53 @@ fn agree(
     Ok(())
 }
 
+fn mark_deleting(conn: &Connection, scope: AccountScope, return_id: &str) -> Result<(), DbError> {
+    conn.execute(
+        "UPDATE return_links SET waiting = ?4
+         WHERE server_url = ?1 AND account_key = ?2 AND return_id = ?3",
+        params![scope.server_url, scope.account_key, return_id, DELETING],
+    )?;
+    Ok(())
+}
+
+/// A copy as a row here would hold it.
+fn saved_copy(copy: &ReturnCopy) -> Option<(AgentFormKind, Value)> {
+    let OnlineCopy::Here(here) = &copy.online.kept else {
+        return None;
+    };
+    let kind = AgentFormKind::from_code(without_version(&here.form))?;
+    let status = match here.state {
+        KeptState::Filed => FilingStatus::Submitted,
+        KeptState::Draft | KeptState::Queued => FilingStatus::Draft,
+    };
+    let saved = saved_from_kept(kind, here.content.as_ref()?, status, 1)?;
+    Some((kind, saved))
+}
+
+fn version_of(copy: Option<&ReturnCopy>) -> i64 {
+    copy.map_or(0, |copy| copy.online.version)
+}
+
+fn elsewhere(copy: &ReturnCopy) -> Option<ReturnElsewhere> {
+    let OnlineCopy::Here(here) = &copy.online.kept else {
+        return None;
+    };
+    let total = saved_copy(copy).and_then(|(kind, saved)| {
+        crate::forms::calendar_status::amount_payable_from_json(
+            kind.form_code(),
+            &saved.to_string(),
+        )
+    });
+    Some(ReturnElsewhere {
+        changed_at: copy.online.changed_at,
+        filed: here.state == KeptState::Filed,
+        total,
+    })
+}
+
 /// Another row at the place of a return: there can be only one.
 fn other_row(
-    tx: &Transaction<'_>,
+    tx: &Connection,
     kind: AgentFormKind,
     tin: &str,
     year: i64,

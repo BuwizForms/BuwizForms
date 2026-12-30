@@ -4,6 +4,7 @@ import type { ImageAsset } from "nsh";
 import i_archive from "../assets/icons/archive.svg";
 import i_arrow_left from "../assets/icons/arrow-left.svg";
 import i_arrow_right from "../assets/icons/arrow-right.svg";
+import i_banknote from "../assets/icons/banknote.svg";
 import i_bell from "../assets/icons/bell.svg";
 import i_building from "../assets/icons/building.svg";
 import i_calendar from "../assets/icons/calendar.svg";
@@ -71,6 +72,7 @@ export const ICONS = {
   archive: i_archive,
   "arrow-left": i_arrow_left,
   "arrow-right": i_arrow_right,
+  banknote: i_banknote,
   bell: i_bell,
   building: i_building,
   calendar: i_calendar,

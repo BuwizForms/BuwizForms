@@ -5,6 +5,7 @@ import { View } from "nsh";
 import type { ReturnRow } from "../../bir";
 import { statusChipName, statusWord } from "../../lib/statusWord";
 import { AppButton, Chip, Line, PressCard, StatusChip, Text } from "../../ui";
+import { canMarkPaid, PaidButton } from "../returns/PaidButton";
 import { cardLabel, dateLine, type FormIndex, namedBranch, returnConfirmationLine, returnTitle, sendChip } from "./model";
 
 /** Props of ReturnCard. */
@@ -16,6 +17,8 @@ export interface ReturnCardProps {
   onOpen: (row: ReturnRow) => void;
   onCancel: (row: ReturnRow) => void;
   onOpenConfirmation: (id: string) => void;
+  /** The phone's list: Mark as paid has a line of its own under the date. */
+  stacked?: boolean;
   /** False in a taxpayer client session, where the owner-only confirmation mail verbs are refused. */
   canOpenConfirmation: boolean;
 }
@@ -60,7 +63,12 @@ export function ReturnCard(props: ReturnCardProps) {
           </If>
         </View>
       </If>
-      <View testID={`return-${props.row.id}-meta`} class="w-full flex-row flex-wrap items-center gap-x-1.5 gap-y-0.5">
+      <If when={props.row.filed_elsewhere}>
+        <Line testID={`return-${props.row.id}-elsewhere`} variant="meta" tone="fg2">
+          {props.row.filed_elsewhere === "account" ? "Filed for you by another account" : "Filed on another device"}
+        </Line>
+      </If>
+      <View testID={`return-${props.row.id}-meta`} class={`w-full flex-row flex-wrap items-center gap-x-1.5 ${canMarkPaid(props.row.status) ? "gap-y-1.5" : "gap-y-0.5"}`}>
         <Text variant="cap" tone="fg3" class="shrink-0">{dateLine(props.row)}</Text>
         <If when={props.row.status === "Queued"}>
           <View class="ml-auto shrink-0">
@@ -71,6 +79,11 @@ export function ReturnCard(props: ReturnCardProps) {
               size="sm"
               onPress={() => props.onCancel(props.row)}
             />
+          </View>
+        </If>
+        <If when={canMarkPaid(props.row.status)}>
+          <View class={props.stacked ? "w-full flex-row" : "ml-auto shrink-0"}>
+            <PaidButton testID={`return-${props.row.id}-paid`} id={props.row.id} status={props.row.status} />
           </View>
         </If>
       </View>

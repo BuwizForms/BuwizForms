@@ -2,7 +2,7 @@
 import type { ReturnsOnline, ReturnWaits } from "../../bir";
 
 /** What the store answers while the account's server does not offer it, and in a taxpayer client's session. */
-export const NOT_OFFERED: ReturnsOnline = { offered: false, on: false, ask: false, kept: 0, to_save: 0, waiting: [] };
+export const NOT_OFFERED: ReturnsOnline = { offered: false, on: false, can_start: true, ask: false, kept: 0, to_save: 0, waiting: [] };
 
 export const QUESTION_TITLE = "Keep your returns on your account?";
 export const QUESTION_LINES = [
@@ -25,7 +25,7 @@ const WAITS: Record<ReturnWaits, (n: number) => string> = {
   on_screen: (n) => `${count(n)} with a newer version, shown once you close the page.`,
   queued: (n) => `${count(n)} in the queue here with a newer version on your account.`,
   no_taxpayer: (n) => `${count(n)} of a taxpayer that is not on this computer yet.`,
-  handed_over: (n) => `${count(n)} filed for you by another account.`,
+  handed_over: (n) => `${count(n)} filed for you by another account, shown in Filings as the BIR has ${n === 1 ? "it" : "them"}.`,
   unreadable: (n) => `${count(n)} need a newer version of Buwiz Forms.`,
   not_stored: (n) => `${count(n)} no longer on your account. Still on this computer.`,
   tin_not_verified: (n) => `${count(n)} wait until their TIN is verified on your account.`,
@@ -35,6 +35,15 @@ const WAITS: Record<ReturnWaits, (n: number) => string> = {
   refused: (n) => `${count(n)} could not be saved to your account. Update Buwiz Forms, then change the return.`,
 };
 
+/** On the page of a return that another account filed for the owner. */
+export function filedForYouLine(notInFile: readonly string[]): string {
+  const said = "Another account filed this return for you. It is the return the BIR received.";
+  if (notInFile.length === 0) return said;
+  const last = notInFile[notInFile.length - 1];
+  const list = notInFile.length === 1 ? last : `${notInFile.slice(0, -1).join(", ")} and ${last}`;
+  return `${said} The BIR's file does not hold ${list}: what you see there is what that account entered.`;
+}
+
 /** What is not the same here and on the account, one line for each reason. */
 export function waitingLines(state: ReturnsOnline): string[] {
   const lines = state.waiting.map((w) => WAITS[w.why]?.(w.count) ?? `${count(w.count)} wait.`);
@@ -42,8 +51,11 @@ export function waitingLines(state: ReturnsOnline): string[] {
   return lines;
 }
 
+/** Added wherever a filed return would be deleted. */
+export const BIR_KEEPS = "The BIR keeps what you filed: deleting it here does not take it back.";
+
 /** The question before a return is deleted. `name`: "1701Q · Q1 2026". */
 export function deleteLines(name: string, filed: boolean): string[] {
   const all = `${name} is deleted on all your devices. This cannot be undone.`;
-  return filed ? [all, "The BIR keeps what you filed: deleting it here does not take it back."] : [all];
+  return filed ? [all, BIR_KEEPS] : [all];
 }

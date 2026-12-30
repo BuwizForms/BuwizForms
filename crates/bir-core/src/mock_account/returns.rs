@@ -44,14 +44,29 @@ impl Default for ReturnLimits {
 #[derive(Default)]
 pub(super) struct Returns {
     on: HashSet<String>,
+    /// The emails whose accounts may not start to keep returns, nor save any. What is stored can be read and deleted.
+    not_covered: HashSet<String>,
     /// By account and id.
     kept: BTreeMap<(String, String), Kept>,
     /// Counts the changes: the order of the list.
     changes: usize,
     saves: HashMap<String, Vec<Instant>>,
+    /// How often an account asked what waits to be handed over.
+    pub(super) hand_over_reads: usize,
 }
 
 impl Returns {
+    pub(super) fn set_covered(&mut self, email: &str, covered: bool) {
+        match covered {
+            true => self.not_covered.remove(email),
+            false => self.not_covered.insert(email.to_owned()),
+        };
+    }
+
+    fn has_any(&self, account: &str) -> bool {
+        (self.kept.iter()).any(|((owner, _), kept)| owner == account && kept.content.is_ok())
+    }
+
     pub(super) fn forget(&mut self) {
         self.kept.clear();
     }
@@ -68,6 +83,8 @@ struct Kept {
     content: Result<Value, bool>,
     change: usize,
     changed_at: i64,
+    /// Another account filed it for the owner.
+    handed_over: bool,
 }
 
 impl Kept {
@@ -81,7 +98,7 @@ impl Kept {
         };
         let mut answer = json!({"id": id, "deleted": false, "tax_profile_id": row, "form": self.form,
             "period": self.period, "state": self.state, "version": self.version, "size": content.to_string().len(),
-            "handed_over": false, "changed_at": self.changed_at});
+            "handed_over": self.handed_over, "changed_at": self.changed_at});
         if whole {
             answer["content"] = content.clone();
         }
@@ -159,7 +176,10 @@ fn answered(
     let (_, account, email) = confirmation_account(r, state)?;
     let asked: Value = serde_json::from_slice(&r.body).unwrap_or(Value::Null);
     let stops = r.method == "DELETE" || asked == json!({"on": false});
-    if !stops && (!state.options.returns_online || is_practice(state, &email)) {
+    let covered = !state.returns.not_covered.contains(&email);
+    let reads = r.method == "GET" && state.returns.has_any(&account);
+    let offered = state.options.returns_online && !is_practice(state, &email);
+    if !stops && !(offered && (covered || reads)) {
         return Err(api_error(
             403,
             "returns_off",
@@ -220,11 +240,12 @@ fn answered(
             let returns: Vec<Value> = (news.iter())
                 .map(|(id, kept)| kept.json(id, &row(kept), false))
                 .collect();
-            let on = all.on.contains(&account);
-            Ok(json_response(
-                200,
-                json!({"returns": returns, "next": format!("{next}-{stamp}"), "more": more, "on": on}),
-            ))
+            let on = covered && all.on.contains(&account);
+            let mut answer = json!({"returns": returns, "next": format!("{next}-{stamp}"), "more": more, "on": on});
+            if !covered {
+                answer["can_start"] = json!(false);
+            }
+            Ok(json_response(200, answer))
         }
         ("DELETE", None) => {
             all.on.remove(&account);
@@ -271,6 +292,119 @@ fn answered(
         }
         _ => Err(api_error(405, "method_not_allowed", "Not here.")),
     }
+}
+
+/// The filings of `account` for the owner of a TIN shared with it for filing, each with that owner and the TIN.
+fn for_an_owner(state: &State, account: &str) -> Vec<(Value, String, (String, String))> {
+    (state.filings.iter().flatten())
+        .filter(|(filer, filing)| filer == account && filing["by"] == "you")
+        .filter_map(|(_, filing)| {
+            let row = (state.claims.iter())
+                .find(|claim| claim.account == account && filing["tax_profile_id"] == claim.id)?;
+            let share = state.shares.iter().find(|share| {
+                share.grantee_account == account
+                    && share.role == "file"
+                    && (&share.root, &share.branch) == (&row.root, &row.branch)
+            })?;
+            let tin = (row.root.clone(), row.branch.clone());
+            Some((filing.clone(), share.owner_account.clone(), tin))
+        })
+        .collect()
+}
+
+fn arrived(filing: &Value) -> bool {
+    filing["state"] == "filed" || filing["state"] == "confirmed"
+}
+
+/// `GET /api/filings/to-hand-over`, all on one page.
+pub(super) fn to_hand_over(r: &Request, state: &mut State) -> Response {
+    let (_, account, _) = match confirmation_account(r, state) {
+        Ok(signed_in) => signed_in,
+        Err(refused) => return refused,
+    };
+    state.returns.hand_over_reads += 1;
+    if state.filings.is_none() || !state.options.returns_online {
+        return not_found();
+    }
+    let given = |owner: &String, filing: &Value| {
+        let id = filing["id"].as_str().unwrap_or_default().to_owned();
+        state.returns.kept.contains_key(&(owner.clone(), id))
+    };
+    let waiting: Vec<Value> = (for_an_owner(state, &account).into_iter())
+        .filter(|(filing, owner, _)| {
+            arrived(filing) && state.returns.on.contains(owner) && !given(owner, filing)
+        })
+        .map(|(filing, ..)| filing)
+        .collect();
+    json_response(
+        200,
+        json!({"filings": waiting, "next": null, "more": false}),
+    )
+}
+
+/// `PUT /api/filings/{id}/return`. An entry of the record says in `sent_file` and `sent_as` what was sent, and under
+/// which name.
+pub(super) fn give(r: &Request, state: &mut State, path: &str) -> Response {
+    given(r, state, path).unwrap_or_else(|refused| refused)
+}
+
+fn given(r: &Request, state: &mut State, path: &str) -> Result<Response, Response> {
+    let (_, account, _) = confirmation_account(r, state)?;
+    let limits = state.options.returns_limits;
+    if let Some(refused) = per_sign_in(&mut state.returns.saves, &account, limits.saves, HOUR) {
+        return Err(refused);
+    }
+    let id = path
+        .strip_prefix("/api/filings/")
+        .and_then(|rest| rest.strip_suffix("/return"))
+        .ok_or_else(not_found)?;
+    let asked: Value = serde_json::from_slice(&r.body).unwrap_or(Value::Null);
+    if asked.as_object().is_none_or(|asked| asked.len() != 1) {
+        return Err(bad("bad_request", "Send content alone."));
+    }
+    let mut content = asked["content"].clone();
+    check(&content, "filed")?;
+    let (filing, owner, tin) = (for_an_owner(state, &account).into_iter())
+        .find(|(filing, ..)| filing["id"] == id)
+        .ok_or_else(not_found)?;
+    let done = json_response(200, json!({"handed_over": true}));
+    let key = (owner.clone(), id.to_owned());
+    if state.returns.kept.contains_key(&key) {
+        return Ok(done);
+    }
+    if !arrived(&filing) {
+        let message = "Only a return that went to the BIR is handed over.";
+        return Err(api_error(409, "not_filed", message));
+    }
+    let name = filing["sent_as"].as_str().unwrap_or_default();
+    let file = content["filed"]["submitted_payload"].clone();
+    let (Some(named), true) = (
+        bir_submit::client::FileName::parse(name),
+        file == filing["sent_file"],
+    ) else {
+        let message = "This is not the return that was sent with this filing.";
+        return Err(api_error(409, "not_what_was_sent", message));
+    };
+    if !state.returns.on.contains(&owner) {
+        let message = "The owner of this TIN takes no returns online now.";
+        return Err(api_error(403, "owner_takes_none", message));
+    }
+    content["filed"] = json!({"submitted_payload": file, "submission_filename": name});
+    let all = &mut state.returns;
+    all.changes += 1;
+    let kept = Kept {
+        tin,
+        form: named.form,
+        period: named.period,
+        state: "filed".into(),
+        version: 1,
+        content: Ok(content),
+        change: all.changes,
+        changed_at: unix_now(),
+        handed_over: true,
+    };
+    all.kept.insert(key, kept);
+    Ok(done)
 }
 
 fn changed(current: Option<Value>) -> Response {
@@ -398,6 +532,7 @@ fn save(state: &mut State, account: String, id: String, body: &[u8]) -> Result<R
         })
         .map(|(other, ..)| other.clone())
         .collect();
+    let handed_over = all.kept.get(&key).is_some_and(|kept| kept.handed_over);
     all.changes += 1;
     let kept = Kept {
         tin,
@@ -408,6 +543,7 @@ fn save(state: &mut State, account: String, id: String, body: &[u8]) -> Result<R
         content: Ok(content.clone()),
         change: all.changes,
         changed_at: unix_now(),
+        handed_over,
     };
     let answer = json!({"return": kept.json(&id, profile_id, false), "same_return": same});
     all.kept.insert(key, kept);

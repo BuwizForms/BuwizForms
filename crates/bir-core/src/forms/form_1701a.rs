@@ -1822,11 +1822,7 @@ impl QueueableForm for Form1701ADraft {
     /// The fixed layout, with each "(add more...)" modal's saved rows where
     /// the page's DOM has them: in `tblmodalPartIV<A|B>Repository`, just
     /// ahead of the modal's subtotal box `txtmodalPartIV<A|B>_C1`.
-    fn official_payload(&self) -> Result<String, Vec<(String, String)>> {
-        let errors = <Self as QueueableForm>::validate(self);
-        if !errors.is_empty() {
-            return Err(errors);
-        }
+    fn official_file(&self) -> Result<String, Vec<(String, String)>> {
         let xml_error = |error: String| vec![("xml".to_string(), error)];
         let layout = crate::official_xml::layout(Self::LAYOUT_ID)
             .map_err(|error| xml_error(error.to_string()))?;

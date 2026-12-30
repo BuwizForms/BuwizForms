@@ -12,6 +12,8 @@ use bir_submit::{OnlineCopy, OnlineReturn, ReturnsError, SaveReturn, Submitter};
 use crate::db::{AccountScope, Database, DbError, ReturnCopy, ReturnFeed, ToSave, Waiting};
 use crate::filings::tin_digits;
 
+mod hand_over;
+
 /// One check reads at most this many pages of two hundred. The rest waits.
 const PAGES: usize = 50;
 /// How long a check pauses when the server says no time.
@@ -61,14 +63,25 @@ impl From<DbError> for End {
 }
 
 impl ReturnsCheck<'_> {
-    /// Says whether there is news for the pages: a row here changed, or how
-    /// one stands online.
+    /// Says whether there is news for the pages: a row here changed, how one
+    /// stands online, or whether the account keeps the returns.
     pub async fn run(&self) -> Result<bool, DbError> {
         let mut changed = false;
-        match self.both_ways(&mut changed).await {
-            Ok(()) | Err(End::Now) => Ok(changed),
-            Err(End::Db(error)) => Err(error),
+        let before = self.account_keeps();
+        let kept = self.both_ways(&mut changed).await;
+        let given = self.hand_over().await;
+        for end in [kept, given] {
+            if let Err(End::Db(error)) = end {
+                return Err(error);
+            }
         }
+        let after = self.account_keeps();
+        Ok(changed || (after.is_some() && after != before))
+    }
+
+    fn account_keeps(&self) -> Option<(Option<bool>, bool)> {
+        let feed = self.with(|db| db.return_feed(self.scope)).ok()?;
+        Some((feed.on, feed.cannot_start))
     }
 
     async fn both_ways(&self, changed: &mut bool) -> Result<(), End> {
@@ -123,7 +136,7 @@ impl ReturnsCheck<'_> {
                 copies.extend(self.copy_of(online, &mut tin_of).await?);
             }
             let stuck = page.more && page.next == feed.next;
-            feed.on = Some(page.on);
+            (feed.on, feed.cannot_start) = (Some(page.on), !page.can_start);
             feed.next = page.next.or(feed.next.take());
             self.with(|db| db.store_returns_read(self.scope, feed, &copies))?;
             if !page.more || stuck {
@@ -204,6 +217,7 @@ impl ReturnsCheck<'_> {
                 self.with(|db| db.settle_return_copy(self.scope, &copy, &is_on_screen))?;
             changed |= waiting.is_none();
         }
+        changed |= self.with(|db| db.confirm_what_others_filed(self.scope))?;
         Ok(changed)
     }
 
@@ -401,5 +415,7 @@ pub async fn check_for_tests(
     check.run().await
 }
 
+#[cfg(test)]
+mod hand_over_tests;
 #[cfg(test)]
 mod tests;

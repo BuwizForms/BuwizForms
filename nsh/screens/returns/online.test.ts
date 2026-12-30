@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { deleteLines, keptLine, NOT_OFFERED, waitingLines } from "./online";
+import { deleteLines, filedForYouLine, keptLine, NOT_OFFERED, waitingLines } from "./online";
 
 test("the card says how many are kept, and one line for each reason a return waits", () => {
   const on = { ...NOT_OFFERED, offered: true, on: true };
@@ -20,4 +20,9 @@ test("the card says how many are kept, and one line for each reason a return wai
 test("the question names the return, all devices, and for a filed one the BIR", () => {
   expect(deleteLines("1701Q · Q1 2026", false)).toEqual(["1701Q · Q1 2026 is deleted on all your devices. This cannot be undone."]);
   expect(deleteLines("1701Q · Q1 2026", true)[1]).toContain("BIR");
+});
+
+test("a return another account filed says so, and what the BIR's file does not hold", () => {
+  expect(filedForYouLine([])).toBe("Another account filed this return for you. It is the return the BIR received.");
+  expect(filedForYouLine(["the payment details", "who signed", "the tax agent"])).toContain("does not hold the payment details, who signed and the tax agent: what");
 });

@@ -97,6 +97,8 @@ impl std::fmt::Debug for OnlineReturn {
 pub struct ReturnPage {
     /// Whether the account keeps returns online.
     pub on: bool,
+    /// Whether the account may turn it on now.
+    pub can_start: bool,
     pub returns: Vec<OnlineReturn>,
     /// Where the next read begins.
     pub next: Option<String>,
@@ -151,6 +153,9 @@ pub enum ReturnsError {
     Full,
     #[error("the return is too large to keep online")]
     TooLarge,
+    /// The owner of the TIN does not get this return: the server's code.
+    #[error("the return was not handed over: {0}")]
+    NotTaken(String),
     /// Not now: too many calls, or the server is busy.
     #[error("the server asks to wait")]
     Wait(Option<DateTime<Utc>>),
@@ -174,6 +179,7 @@ impl ReturnsError {
             }
             (_, "not_stored") => Self::NotStored,
             (_, "another_return") => Self::AnotherReturn,
+            (_, "owner_takes_none" | "not_filed" | "not_what_was_sent") => Self::NotTaken(code),
             (_, "too_many_returns") => Self::TooMany,
             (_, "storage_full") => Self::Full,
             (413, _) => Self::TooLarge,
@@ -191,7 +197,7 @@ impl ReturnsError {
         }
     }
 
-    fn unreadable() -> Self {
+    pub(crate) fn unreadable() -> Self {
         Self::Client(ClientError::Other("unreadable answer".into()))
     }
 }
@@ -275,6 +281,7 @@ impl ReturnPage {
         }
         Some(Self {
             on: body["on"].as_bool().unwrap_or(false),
+            can_start: body["can_start"].as_bool().unwrap_or(true),
             returns,
             next: body["next"].as_str().map(str::to_owned),
             more: body["more"].as_bool().unwrap_or(false),
@@ -283,9 +290,13 @@ impl ReturnPage {
 }
 
 /// An id is one part of a path and nothing else.
-fn return_path(id: &str) -> Result<String, ReturnsError> {
+pub(crate) fn is_plain_id(id: &str) -> bool {
     let plain = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'-';
-    match !id.is_empty() && id.bytes().all(plain) {
+    !id.is_empty() && id.bytes().all(plain)
+}
+
+fn return_path(id: &str) -> Result<String, ReturnsError> {
+    match is_plain_id(id) {
         true => Ok(format!("{RETURNS_PATH}/{id}")),
         false => Err(ReturnsError::NotFound),
     }
@@ -369,7 +380,7 @@ impl Submitter {
         nothing_there(self.returns_call(Method::DELETE, RETURNS_PATH, None).await)
     }
 
-    async fn returns_call(
+    pub(crate) async fn returns_call(
         &self,
         method: Method,
         path: &str,
@@ -425,6 +436,18 @@ mod tests {
         assert!(page.returns[1].kept == OnlineCopy::Deleted);
         assert!(page.returns[2].kept == OnlineCopy::Stopped);
         assert!(ReturnPage::read(&json!({"error": "no"})).is_none());
+    }
+
+    #[test]
+    fn an_account_can_start_unless_its_server_says_no() {
+        let can_start = |page: Value| ReturnPage::read(&page).unwrap().can_start;
+        assert!(can_start(json!({"returns": [], "on": false})));
+        assert!(can_start(
+            json!({"returns": [], "on": false, "can_start": true})
+        ));
+        assert!(!can_start(
+            json!({"returns": [], "on": false, "can_start": false})
+        ));
     }
 
     #[test]

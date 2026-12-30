@@ -1316,11 +1316,7 @@ impl QueueableForm for Form2200SDraft {
     }
     /// Added "Others" rows extend the page, so the plaintext follows
     /// [`Form2200SDraft::official_layout`].
-    fn official_payload(&self) -> Result<String, Vec<(String, String)>> {
-        let errors = <Self as FormValidator>::validate(self);
-        if !errors.is_empty() {
-            return Err(errors);
-        }
+    fn official_file(&self) -> Result<String, Vec<(String, String)>> {
         let layout = self
             .official_layout()
             .map_err(|error| vec![("xml".to_string(), error)])?;

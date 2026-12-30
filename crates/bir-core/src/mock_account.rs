@@ -1055,6 +1055,16 @@ impl MockAccount {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state.options.returns_busy = busy;
     }
+    /// How often an account asked which of its filings wait to be handed over.
+    pub fn hand_over_reads(&self) -> usize {
+        let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        state.returns.hand_over_reads
+    }
+    /// Whether the account of `email` may keep returns online from now on; every account may at the start.
+    pub fn set_returns_covered(&self, email: &str, covered: bool) {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        state.returns.set_covered(email, covered);
+    }
     /// The server loses every return: marks go after 90 days, and returns 30 days after their TIN left the account.
     pub fn forget_returns(&self) {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -1674,6 +1684,8 @@ fn dispatch(r: &Request, state: &mut State) -> Response {
         ("POST", "/api/devices") => register_device(r, state, &value),
         ("GET", "/api/bir-confirmations") => bir_confirmations(r, state, &query),
         ("GET", "/api/filings") => filings(r, state, &query),
+        ("GET", "/api/filings/to-hand-over") => returns::to_hand_over(r, state),
+        ("PUT", _) if path.starts_with("/api/filings/") => returns::give(r, state, path),
         ("POST", _) if path.starts_with("/api/filings/") => filing_not_arrived(r, state, path),
         ("POST", "/lab/bir-confirmations") => lab_insert_confirmation(r, state, &value),
         // Mock-only test support (loopback): flip `TIN_MAIL` and the copy seed

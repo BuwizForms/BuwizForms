@@ -71,6 +71,20 @@ impl Database {
             .optional()?)
     }
 
+    /// The person's word, just given: it is later than any known one, also
+    /// than one from a device whose clock is ahead. False for a return that
+    /// the BIR has not confirmed.
+    pub fn set_paid(&self, draft_id: i64, paid: bool) -> Result<bool, DbError> {
+        let now = chrono::Utc::now();
+        let known = self.paid_mark(draft_id)?;
+        let after = known
+            .and_then(|mark| chrono::DateTime::parse_from_rfc3339(&mark.changed_at).ok())
+            .map(|known| known.to_utc() + chrono::Duration::seconds(1));
+        let at = after.map_or(now, |after| now.max(after));
+        let changed_at = at.to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+        self.keep_paid_mark(draft_id, &PaidMark { paid, changed_at })
+    }
+
     /// Keep a word on the return in row `draft_id`, the person's or one that
     /// came from elsewhere: only a return that the BIR confirmed has one, and
     /// the later one stays. Whether it was kept.
@@ -150,6 +164,28 @@ mod tests {
         assert_eq!(db.return_id(1).unwrap().unwrap(), names[0]);
         assert_eq!(changes(&db, 1), before + 1);
         assert_eq!(changes(&db, 2), before, "the other return did not change");
+    }
+
+    #[test]
+    fn the_word_just_given_is_the_later_one_and_only_a_confirmed_return_has_one() {
+        let db = database(&["Confirmed", "Submitted", "Draft", "Queued"]);
+        let paid = |row| db.paid_mark(row).unwrap().map(|mark| mark.paid);
+        assert_eq!(paid(1), None);
+        assert!(db.set_paid(1, true).unwrap());
+        assert_eq!(paid(1), Some(true));
+        assert!(db.set_paid(1, false).unwrap());
+        assert_eq!(paid(1), Some(false));
+        // A device whose clock is ahead said paid; pressed here after that.
+        assert!(
+            db.keep_paid_mark(1, &word(true, "2999-01-01T00:00:00Z"))
+                .unwrap()
+        );
+        assert!(db.set_paid(1, false).unwrap());
+        assert_eq!(paid(1), Some(false));
+        for row in 2..=4 {
+            assert!(!db.set_paid(row, true).unwrap());
+            assert_eq!(paid(row), None);
+        }
     }
 
     #[test]
