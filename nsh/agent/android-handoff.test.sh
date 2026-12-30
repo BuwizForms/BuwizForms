@@ -50,7 +50,7 @@ devices)
 esac
 [ "$1" = -s ] || exit 64
 case "$*" in
-*"run-as com.longbridge.nsh.host true") [ -e "$FAKE_STATE/installed" ] ;;
+*"run-as dev.goldcoders.bir true") [ -e "$FAKE_STATE/installed" ] ;;
 *"shell -T"*) cat >"$FAKE_STATE/token-on-$2" ;;
 esac
 ADB
@@ -148,10 +148,10 @@ echo "$*" >>"$FAKE_LOG"
 shift 2
 case "$*" in
 "get-state") [ -e "$FAKE_STATE/device-gone" ] && exit 1; echo device ;;
-"shell run-as com.longbridge.nsh.host true") [ -e "$FAKE_STATE/installed" ] ;;
-"shell run-as com.longbridge.nsh.host mkdir -p "*) touch "$FAKE_STATE/device-dir-made" ;;
-"shell run-as com.longbridge.nsh.host test -d "*) [ -e "$FAKE_STATE/device-dir-made" ] ;;
-"shell pidof com.longbridge.nsh.host")
+"shell run-as dev.goldcoders.bir true") [ -e "$FAKE_STATE/installed" ] ;;
+"shell run-as dev.goldcoders.bir mkdir -p "*) touch "$FAKE_STATE/device-dir-made" ;;
+"shell run-as dev.goldcoders.bir test -d "*) [ -e "$FAKE_STATE/device-dir-made" ] ;;
+"shell pidof dev.goldcoders.bir")
     echo x >>"$FAKE_STATE/pidof-calls"
     pid="$(cat "$FAKE_STATE/curpid" 2>/dev/null)"
     [ -n "$pid" ] || exit 1
@@ -218,7 +218,7 @@ watcher=$!
 # nsh's own launch appears once the stale host is stopped.
 simulate_launch 222
 check "a new pid relaunches the activity" wait_for "$work/am-started"
-check "with the agent extras and the dev port" grep -q "am start -n com.longbridge.nsh.host/com.longbridge.nsh.DevActivity --es url ws://127.0.0.1:8347/ws --es GPUI_AGENT 1 --es GPUI_AGENT_ADDR 127.0.0.1:17421" "$FAKE_LOG"
+check "with the agent extras and the dev port" grep -q "am start -n dev.goldcoders.bir/com.longbridge.nsh.DevActivity --es url ws://127.0.0.1:8347/ws --es GPUI_AGENT 1 --es GPUI_AGENT_ADDR 127.0.0.1:17421" "$FAKE_LOG"
 check "and the window token was stored" [ -s "$work/writes" ]
 # The relaunched process is 222; once its one write is in, a restart to 333 must bring a second fresh token.
 # wait_for_write_count MIN PATTERN: poll until the fake adb's log holds at least MIN matching lines. The
@@ -278,7 +278,7 @@ hold_open &
 launcher=$!
 # nsh's own launch appears after the watcher's first force-stop of whatever was running before.
 simulate_launch 333
-E2E_ANDROID_DEVICE_DIR=/data/data/com.longbridge.nsh.host/files/nsh/dev.goldcoders.bir/test-data/e2e-run E2E_ANDROID_DEV_ENV=$'EBIR_TEST_ENV=1\nBIR_DEVICE_DIR=/data/data/com.longbridge.nsh.host/files/nsh/dev.goldcoders.bir/test-data/e2e-run\n' GPUI_AGENT_TOKEN=t "$handoff" plug "$plugsdk/adb" R58M123 "$launcher" 17421 8347 &
+E2E_ANDROID_DEVICE_DIR=/data/data/dev.goldcoders.bir/files/nsh/dev.goldcoders.bir/test-data/e2e-run E2E_ANDROID_DEV_ENV=$'EBIR_TEST_ENV=1\nBIR_DEVICE_DIR=/data/data/dev.goldcoders.bir/files/nsh/dev.goldcoders.bir/test-data/e2e-run\n' GPUI_AGENT_TOKEN=t "$handoff" plug "$plugsdk/adb" R58M123 "$launcher" 17421 8347 &
 watcher=$!
 check "a mock run's first pid is relaunched" wait_for "$work/am-started"
 check "after the device folder was made" bash -c 'mkdir_line=$(grep -n "mkdir -p /data/data/.*e2e-run" "$FAKE_LOG" | head -1 | cut -d: -f1); am_line=$(grep -n "am start" "$FAKE_LOG" | head -1 | cut -d: -f1); [ -n "$mkdir_line" ] && [ -n "$am_line" ] && [ "$mkdir_line" -lt "$am_line" ]'
@@ -299,8 +299,8 @@ launcher=$!
 # before it answers, so the second probe's line proves the first answer is in — the install must not reach
 # that first answer, or the watcher never sees the uninstalled state this scenario is about. get-state
 # lines interleave, so only the probe lines themselves count.
-(while [ "$(grep -c "run-as com.longbridge.nsh.host true" "$FAKE_LOG" 2>/dev/null)" -lt 2 ]; do sleep 0.05; done; touch "$work/installed") &
-E2E_ANDROID_DEVICE_DIR=/data/data/com.longbridge.nsh.host/files/nsh/dev.goldcoders.bir/test-data/e2e-run E2E_ANDROID_DEV_ENV=$'EBIR_TEST_ENV=1\nBIR_DEVICE_DIR=/data/data/com.longbridge.nsh.host/files/nsh/dev.goldcoders.bir/test-data/e2e-run\n' GPUI_AGENT_TOKEN=t "$handoff" plug "$plugsdk/adb" R58M123 "$launcher" 17421 8347 &
+(while [ "$(grep -c "run-as dev.goldcoders.bir true" "$FAKE_LOG" 2>/dev/null)" -lt 2 ]; do sleep 0.05; done; touch "$work/installed") &
+E2E_ANDROID_DEVICE_DIR=/data/data/dev.goldcoders.bir/files/nsh/dev.goldcoders.bir/test-data/e2e-run E2E_ANDROID_DEV_ENV=$'EBIR_TEST_ENV=1\nBIR_DEVICE_DIR=/data/data/dev.goldcoders.bir/files/nsh/dev.goldcoders.bir/test-data/e2e-run\n' GPUI_AGENT_TOKEN=t "$handoff" plug "$plugsdk/adb" R58M123 "$launcher" 17421 8347 &
 watcher=$!
 check "a mock first install is relaunched without a pid" wait_for "$work/am-started"
 check "its device folder was made first" bash -c 'mkdir_line=$(grep -n "mkdir -p /data/data/.*e2e-run" "$FAKE_LOG" | head -1 | cut -d: -f1); am_line=$(grep -n "am start" "$FAKE_LOG" | head -1 | cut -d: -f1); [ -n "$mkdir_line" ] && [ -n "$am_line" ] && [ "$mkdir_line" -lt "$am_line" ]'
