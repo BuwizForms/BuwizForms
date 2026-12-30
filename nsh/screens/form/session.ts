@@ -6036,15 +6036,19 @@ export class FormSession {
 
   /** The stored return this page holds: a newer version from another device waits until every page that shows the return has gone. */
   private held: number | null = null;
+  /** The row of the stored return this page shows, whether or not the host took the hold. */
+  private shownId: number | null = null;
   private hold(id: number | null): void {
+    this.shownId = id;
     if (id === this.held) return;
     const before = this.held;
-    this.held = id;
+    this.held = null;
     try {
       if (before !== null && ![...live].some((other) => other !== this && other.held === before)) bir.return_on_screen(before, false);
       if (id !== null) bir.return_on_screen(id, true);
+      this.held = id;
     } catch {
-      // A locked room: nothing of the account is written while it is.
+      // A locked room: nothing of the account is written while it is, and the page's next save asks again.
     }
   }
   private holdStored(): void {
@@ -6055,17 +6059,17 @@ export class FormSession {
   /** The stored return the page shows, by its row; null for a sample, a new return and a filed original. */
   storedId(): number | null {
     const h = this.header();
-    return h.loading || h.sample || h.filedOriginalView ? null : this.held;
+    return h.loading || h.sample || h.filedOriginalView ? null : this.shownId;
   }
   /** Whether the page shows a stored return that nothing is about to send. */
   canDelete(): boolean {
     const h = this.header();
-    return this.held !== null && !h.loading && !h.error && !h.sample && h.status !== "Queued";
+    return this.shownId !== null && !h.loading && !h.error && !h.sample && h.status !== "Queued";
   }
   /** Delete the stored return. What is typed goes with it: the page saves nothing more. */
   deleteReturn(): boolean {
     const s = this.st;
-    const id = this.held;
+    const id = this.shownId;
     if (id === null || this.disposed) return false;
     this.cancelAutosave();
     try {

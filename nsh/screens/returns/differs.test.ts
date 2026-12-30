@@ -15,6 +15,11 @@ test("both versions are named by their state, their day and their total", () => 
   expect(differsText({ ...differs, why: "same_period" }, row, "2551Q Q3 2026").title).toBe("Which 2551Q Q3 2026 do you keep?");
 });
 
+test("an overpayment has its sign before the peso sign", () => {
+  const text = differsText({ ...differs, total: -2000, online: { ...differs.online!, total: -1234.5 } }, row, "2551Q Q3 2026");
+  expect([text.here.hint, text.other.hint]).toEqual(["Draft · changed Dec 10, 2026 · -₱2,000.00", "Filed · changed Dec 12, 2026 · -₱1,234.50"]);
+});
+
 test("only a sent return is called filed", () => {
   const hint = (status: string, stage?: string) => differsText(differs, { ...row, status, send: stage ? { stage } : null } as ReturnRow, "2551Q Q3 2026").here.hint.split(" · ")[0];
   expect(["Draft", "Queued", "Submitted", "Confirmed", "Paid"].map((status) => hint(status))).toEqual(["Draft", "Queued", "Filed", "Filed", "Filed"]);
