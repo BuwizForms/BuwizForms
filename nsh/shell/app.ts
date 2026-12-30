@@ -26,7 +26,7 @@ import { loadMigrationNoteShown } from "../screens/auth/migrationNote";
 import { errorText } from "../lib/errors";
 import { DRY_RUN_WORD, isDryRun } from "../lib/statusWord";
 import { POLL, startPolls } from "../lib/poll";
-import { addRecent, bumpRecent, loadRecent, moveRecent, recentEntry, recentOpenOptions, sameReturn, type RecentEntry, type RecentInput } from "../lib/recent";
+import { addRecent, bumpRecent, isGone, loadRecent, markStored, moveRecent, recentEntry, recentOpenOptions, sameReturn, type RecentEntry, type RecentInput } from "../lib/recent";
 import type { FormTarget } from "../screens/form/FormPage";
 import { bumpRoomGeneration, saveNowDetailed } from "../screens/form/session";
 import { formUi } from "../screens/form/formUi";
@@ -1198,8 +1198,36 @@ export function openBranch(root: string, code: string): void {
 
 // ---------------------------------------------------------------- recent returns
 
+/** The stored returns this session sees, as Recent names a return (the two lists Home and Filings read). */
+const storedReturns = (): RecentInput[] =>
+  [...store.returns("filed"), ...store.returns("saved")].map((r) => ({ tin: r.tin, code: r.form_code, year: r.taxable_year, period: r.period, returnKey: r.return_key }));
+
+/** Recent without the returns that were deleted, here or on another device. */
+const listedRecent = computed(() => {
+  const list = recent();
+  if (!list.some((r) => r.stored)) return list;
+  const stored = storedReturns();
+  return list.filter((r) => !isGone(r, stored));
+});
+
+/** Recent learns which of its returns are stored. Started in boot(); nothing is read behind a lock. */
+function watchStoredRecent(): void {
+  effect(() => {
+    const list = recent();
+    if (!chromeVisible() || cloudLocked() || appLocked() || !list.some((r) => !r.stored)) return;
+    const next = markStored(list, storedReturns());
+    if (next === list) return;
+    recent.set(next);
+    writeLocal(KEYS.recent, next);
+  });
+}
+
 function pushRecent(opts: RecentInput): void {
-  const next = addRecent(recent(), opts);
+  // Deleted and opened again, the return is listed as a new one.
+  const entry = recentEntry(opts);
+  const shown = untracked(listedRecent);
+  const deleted = recent().find((r) => sameReturn(r, entry) && !shown.includes(r));
+  const next = addRecent(deleted ? recent().filter((r) => r !== deleted) : recent(), opts);
   if (next === recent()) return;
   recent.set(next);
   writeLocal(KEYS.recent, next);
@@ -2241,6 +2269,7 @@ async function watchAccountOpen(): Promise<AccountOpenOutcome> {
 export function boot(requested?: string, opts: { firstRun?: boolean; testEnvironment?: boolean } = {}): Promise<void> {
   bootPromise ??= (async () => {
     watchMigrationBehindOwnerLock();
+    watchStoredRecent();
     const start = allowedStart(requested, opts.testEnvironment ?? doorStatus().testEnvironment);
     FIRST_RUN_GATE.set(opts.firstRun === true);
     bootStart = start;
@@ -2404,6 +2433,7 @@ export const app = {
   layout: { narrow, overlayMode, sidebarDocked, panelDocked, mainWidth },
   // Preferences, Recent, notifications, theme.
   recent: readOnly(recent),
+  listedRecent,
   prefs: readOnly(prefs),
   themePref: readOnly(themePref),
   notifications,

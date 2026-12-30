@@ -93,3 +93,36 @@ test("a return stays held until the last page that shows it has gone", async () 
     door.return_on_screen = real;
   }
 });
+
+test("a hold the host refused is asked for again at the next save, and the page can still delete its return", async () => {
+  const asked: [number, boolean][] = [];
+  let refuses = true;
+  const door = bir as unknown as { return_on_screen: typeof bir.return_on_screen };
+  const real = door.return_on_screen;
+  door.return_on_screen = (id, open) => {
+    asked.push([id, open]);
+    if (refuses) throw new Error("locked");
+    return real(id, open);
+  };
+  const s = new FormSession({ ...FILED, period: 2, mode: "return" });
+  try {
+    expect(await s.open()).toBe(null);
+    await s.idle();
+    const id = s.storedId()!;
+    expect(id).not.toBe(null);
+    expect(asked).toEqual([[id, true]]);
+    expect(s.canDelete()).toBe(true);
+    refuses = false;
+    s.edit("txtNameWithHoldingAgent30", "Agent Three");
+    await s.flushNow();
+    expect(asked).toEqual([[id, true], [id, true]]);
+    s.edit("txtNameWithHoldingAgent30", "Agent Four");
+    await s.flushNow();
+    expect(asked.length).toBe(2);
+    s.dispose();
+    expect(asked[2]).toEqual([id, false]);
+  } finally {
+    s.dispose();
+    door.return_on_screen = real;
+  }
+});

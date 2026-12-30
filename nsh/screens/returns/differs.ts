@@ -17,8 +17,11 @@ export interface DiffersText {
 /** The reasons that wait for the person. */
 export const asksPerson = (d: ReturnDiffers): boolean => d.why === "choose" || d.why === "same_period" || d.why === "not_stored";
 
+/** "₱1,500.00"; an overpayment has its sign first, "-₱2,000.00". */
+const pesos = (total: number): string => `${total < 0 ? "-" : ""}₱${formatMoney(Math.abs(total))}`;
+
 const facts = (state: string, day: string, total: number | null): string =>
-  [state, `changed ${day}`, ...(total === null ? [] : [`₱${formatMoney(total)}`])].join(" · ");
+  [state, `changed ${day}`, ...(total === null ? [] : [pesos(total)])].join(" · ");
 
 /** `name`: the return as Filings names it. The caller puts "this computer" for a device where that fits. */
 export function differsText(d: ReturnDiffers, row: ReturnRow, name: string): DiffersText {
