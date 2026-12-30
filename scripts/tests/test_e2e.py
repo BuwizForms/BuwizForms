@@ -4623,6 +4623,23 @@ class SuiteTests(unittest.TestCase):
         self.assertEqual((money[1].get("op"), money[1].get("target")),
                          ("click", "fp-frm2551Qv2018:amendedRtn_1"))
 
+    def test_android_queue_picks_the_rdo_in_view_before_it_scrolls_on(self):
+        # Choosing Part I brings its card to the top of the page, with the RDO box in view. The RDO and the ZIP code are
+        # picked there, once the sections sheet and any message are gone, and only then does the page scroll on. The
+        # suite entry allows no scroll on Android.
+        steps = E2E.recipe_steps(ROOT / "agent-recipes" / "e2e" / "queue-android.json")
+        ids = [step.get("id") for step in steps]
+        self.assertEqual(ids[ids.index("s16") + 1:ids.index("rdo1") + 1], ["rdo0a", "rdo0b", "rdo1"])
+        for step_id, target in (("rdo0a", "fp-sections-sheet"), ("rdo0b", "toast")):
+            step = steps[ids.index(step_id)]
+            self.assertEqual((step.get("op"), step.get("target"), step.get("exists")), ("wait_until", target, False))
+        self.assertLess(ids.index("zip3"), ids.index("s17"))
+        self.assertLess(ids.index("s17"), ids.index("s19"))
+        # The picture right before the press on Item 15 shows where the box is and what is over it.
+        self.assertTrue(steps[ids.index("i15c") - 1].get("screenshot"))
+        entry = next(entry for entry in E2E.load_suite("smoke")["recipes"] if entry["name"] == "queue")
+        self.assertEqual(set(entry["may_scroll"]), {"linux"})
+
     def test_every_queue_variant_fills_item_15_before_check(self):
         # Each queue rehearsal opens its own fresh 2551Q return, where Item 15 (creditable percentage tax withheld)
         # starts empty and is required: Check would leave "1 item needs attention" and the recipe would stop at its
