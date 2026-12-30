@@ -89,8 +89,8 @@ SKIPPED_ALLOW_SEND = "skipped (needs --allow-send)"
 SUCCESS_STATUSES = ("pass", "skipped", SKIPPED_ALLOW_SEND)
 DEFAULT_ADDR = "127.0.0.1:17421"
 LINUX_NARROW_WINDOW = (420, 844)
-# The NSH development host's id on Android and on the iOS Simulator.
-ANDROID_HOST = "com.longbridge.nsh.host"
+# The development app's id on Android and on the iOS Simulator: `nsh run` installs it under nsh.json's `id`.
+ANDROID_HOST = "dev.goldcoders.bir"
 # The Android development build's guarded test database (EBIR_TEST_ENV): a fresh run removes it.
 ANDROID_TEST_DB = "files/nsh/dev.goldcoders.bir/test-data/bir_data.db"
 ANDROID_TEST_ACCOUNT = "files/nsh/dev.goldcoders.bir/test-data/buwiz-cloud-account.json"

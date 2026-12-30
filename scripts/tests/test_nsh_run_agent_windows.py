@@ -15,7 +15,7 @@ import unittest
 
 REPO = Path(__file__).resolve().parents[2]
 TOKEN = 'synthetic-token-0123456789abcdef'
-HOST = 'com.longbridge.nsh.host'
+HOST = 'dev.goldcoders.bir'
 TOKEN_PATH = 'files/nsh/dev.goldcoders.bir/agent-token'
 # The window plane's token (hexuria/nsh-gpui-agent), which the recipe stores for the same launch.
 WINDOW_TOKEN_PATH = 'files/gpui-agent-token'

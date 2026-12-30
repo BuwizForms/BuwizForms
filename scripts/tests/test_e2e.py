@@ -1304,13 +1304,13 @@ class AccountsMockTests(unittest.TestCase):
 
     def test_the_android_mock_device_folder_is_device_side_inside_test_data(self):
         db, folder = E2E.default_database("android", "20261202-010203", accounts="mock", unique="u")
-        expected = PurePosixPath("/data/data/com.longbridge.nsh.host/files/nsh/dev.goldcoders.bir/test-data/e2e-android-20261202-010203-u")
+        expected = PurePosixPath("/data/data/dev.goldcoders.bir/files/nsh/dev.goldcoders.bir/test-data/e2e-android-20261202-010203-u")
         self.assertEqual(folder, expected)
         self.assertEqual(db, expected / "test-data" / "bir_data.db")
         self.assertIsInstance(folder, PurePosixPath)
         self.assertNotIsInstance(folder, Path)
         self.assertTrue(E2E.is_android_device_path(folder))
-        windows_spelling = PureWindowsPath("/data/data/com.longbridge.nsh.host/files/nsh/dev.goldcoders.bir/test-data/x")
+        windows_spelling = PureWindowsPath("/data/data/dev.goldcoders.bir/files/nsh/dev.goldcoders.bir/test-data/x")
         self.assertTrue(E2E.is_android_device_path(windows_spelling))
         self.assertIsInstance(E2E.mock_layout_path(folder), PurePosixPath)
         self.assertNotIsInstance(E2E.mock_layout_path(folder), Path)
@@ -2019,7 +2019,7 @@ class AccountsMockTests(unittest.TestCase):
         message = str(raised.exception)
         self.assertIn("dev.env", message)
         self.assertIn("mock", message)
-        self.assertIn("remove it: adb -s emulator-5554 shell run-as com.longbridge.nsh.host rm -f "
+        self.assertIn("remove it: adb -s emulator-5554 shell run-as dev.goldcoders.bir rm -f "
                       "files/nsh/dev.goldcoders.bir/dev.env", message)
         self.assertNotIn("or run --accounts mock", message)
         self.assertNotIn("3008", message, "the refusal names the settings, not the file's contents")
@@ -3369,7 +3369,7 @@ class AccountsMockTests(unittest.TestCase):
         self.assertEqual(E2E.platform_default_data_dir("windows", {"LOCALAPPDATA": "C:\\Local"}, home), Path("C:\\Local/dev.goldcoders.bir"))
         self.assertEqual(E2E.platform_default_data_dir("windows", {}, home), home / "AppData" / "Local" / "dev.goldcoders.bir")
         android = E2E.platform_default_data_dir("android", {}, home)
-        self.assertEqual(android, PurePosixPath("/data/data/com.longbridge.nsh.host/files/nsh/dev.goldcoders.bir"))
+        self.assertEqual(android, PurePosixPath("/data/data/dev.goldcoders.bir/files/nsh/dev.goldcoders.bir"))
         self.assertIsInstance(android, PurePosixPath)
         self.assertNotIsInstance(android, Path)
 
@@ -3453,7 +3453,7 @@ class AccountsMockTests(unittest.TestCase):
             calls.append((command, input))
             return subprocess.CompletedProcess(command, 0, "", "")
 
-        folder = "/data/data/com.longbridge.nsh.host/files/nsh/dev.goldcoders.bir/test-data/e2e-android-x"
+        folder = "/data/data/dev.goldcoders.bir/files/nsh/dev.goldcoders.bir/test-data/e2e-android-x"
         log = E2E.RunLog(None, echo=False)
         with mock.patch.object(E2E, "just_has_recipe", return_value=True), \
                 mock.patch.object(E2E, "android_adb", return_value="adb"), \
@@ -3547,10 +3547,10 @@ class AccountsMockTests(unittest.TestCase):
         with mock.patch.object(E2E, "os", types.SimpleNamespace(name="nt")):
             self.assertEqual(E2E.command_for_user(["adb"] + command[1:]),
                              "adb -s emulator-5554 shell run-as "
-                             "com.longbridge.nsh.host rm -f files/nsh/dev.goldcoders.bir/dev.env")
+                             "dev.goldcoders.bir rm -f files/nsh/dev.goldcoders.bir/dev.env")
             self.assertEqual(E2E.command_for_user(command),
                              "& 'C:\\Android SDK\\platform-tools\\adb.exe' -s emulator-5554 shell run-as "
-                             "com.longbridge.nsh.host rm -f files/nsh/dev.goldcoders.bir/dev.env")
+                             "dev.goldcoders.bir rm -f files/nsh/dev.goldcoders.bir/dev.env")
         with mock.patch.object(E2E, "os", types.SimpleNamespace(name="posix")):
             self.assertEqual(E2E.command_for_user(command), E2E.shlex.join(command))
 
@@ -3893,7 +3893,7 @@ class ProcessControlTests(unittest.TestCase):
         self.assertIn("`queue` and `queue-send` recipes need a fresh database", text)
         self.assertNotIn("taskkill /F /IM mock_account.exe", text)
         self.assertIn("taskkill /PID <pid> /T /F", text)
-        self.assertIn("adb -s <serial> shell run-as com.longbridge.nsh.host rm -f "
+        self.assertIn("adb -s <serial> shell run-as dev.goldcoders.bir rm -f "
                       "files/nsh/dev.goldcoders.bir/dev.env", text)
         self.assertIn("adb -s <serial> reverse --remove tcp:3008", text)
 
@@ -6528,7 +6528,7 @@ class ExternalSystemTests(unittest.TestCase):
             output = ""
             if "dumpsys" in command:
                 output = ("topResumedActivity=ActivityRecord{u0 "
-                          "com.longbridge.nsh.host/com.longbridge.nsh.DevActivity t1}")
+                          "dev.goldcoders.bir/com.longbridge.nsh.DevActivity t1}")
             return subprocess.CompletedProcess(command, 0, output, "")
 
         with mock.patch.object(E2E, "android_adb", return_value="adb"), \
@@ -6537,7 +6537,7 @@ class ExternalSystemTests(unittest.TestCase):
                 mock.patch.object(E2E.time, "sleep", return_value=None):
             self.assertIsNone(E2E.android_system_foreground(FakeLog()))
         start = next(command for command in calls if "am" in command)
-        self.assertIn("com.longbridge.nsh.host/com.longbridge.nsh.DevActivity", start)
+        self.assertIn("dev.goldcoders.bir/com.longbridge.nsh.DevActivity", start)
         self.assertNotIn("-S", start)
 
     def test_windows_foreground_minimizes_before_restore_and_waits_for_focus_return(self):

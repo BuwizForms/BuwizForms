@@ -46,7 +46,7 @@ token)
         fi
         # A launch that failed or was cancelled installs nothing more: stop, and leave the container as it is.
         kill -0 "$launcher" 2>/dev/null || exit 0
-        data="$(xcrun simctl get_app_container "$device" com.longbridge.nsh.host data 2>/dev/null || true)"
+        data="$(xcrun simctl get_app_container "$device" dev.goldcoders.bir data 2>/dev/null || true)"
         if [ -n "$data" ]; then
             file="$data/Library/Caches/gpui-agent-token"
             # Written when absent, and when it holds another token: a run that ended can leave its own behind, and
