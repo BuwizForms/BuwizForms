@@ -217,6 +217,7 @@ impl ReturnsCheck<'_> {
                 self.with(|db| db.settle_return_copy(self.scope, &copy, &is_on_screen))?;
             changed |= waiting.is_none();
         }
+        changed |= self.with(|db| db.confirm_what_others_filed(self.scope))?;
         Ok(changed)
     }
 

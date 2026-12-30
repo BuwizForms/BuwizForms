@@ -25,7 +25,7 @@ const WAITS: Record<ReturnWaits, (n: number) => string> = {
   on_screen: (n) => `${count(n)} with a newer version, shown once you close the page.`,
   queued: (n) => `${count(n)} in the queue here with a newer version on your account.`,
   no_taxpayer: (n) => `${count(n)} of a taxpayer that is not on this computer yet.`,
-  handed_over: (n) => `${count(n)} filed for you by another account.`,
+  handed_over: (n) => `${count(n)} filed for you by another account, shown in Filings as the BIR has ${n === 1 ? "it" : "them"}.`,
   unreadable: (n) => `${count(n)} need a newer version of Buwiz Forms.`,
   not_stored: (n) => `${count(n)} no longer on your account. Still on this computer.`,
   tin_not_verified: (n) => `${count(n)} wait until their TIN is verified on your account.`,
@@ -34,6 +34,15 @@ const WAITS: Record<ReturnWaits, (n: number) => string> = {
   too_large: (n) => `${count(n)} too large to keep.`,
   refused: (n) => `${count(n)} could not be saved to your account. Update Buwiz Forms, then change the return.`,
 };
+
+/** On the page of a return that another account filed for the owner. */
+export function filedForYouLine(notInFile: readonly string[]): string {
+  const said = "Another account filed this return for you. It is the return the BIR received.";
+  if (notInFile.length === 0) return said;
+  const last = notInFile[notInFile.length - 1];
+  const list = notInFile.length === 1 ? last : `${notInFile.slice(0, -1).join(", ")} and ${last}`;
+  return `${said} The BIR's file does not hold ${list}: what you see there is what that account entered.`;
+}
 
 /** What is not the same here and on the account, one line for each reason. */
 export function waitingLines(state: ReturnsOnline): string[] {

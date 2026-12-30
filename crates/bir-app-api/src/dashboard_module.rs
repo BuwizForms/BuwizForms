@@ -97,8 +97,8 @@ export interface ReturnRow {
     submitted_via_relay: boolean;
     /** The worker sent it feed-path through a file grant: its BIR confirmation goes to the TIN owner's Buwiz account, never this account's feed. */
     confirmation_owner_only: boolean;
-    /** Another device of the account sent it; absent for one sent here. */
-    filed_elsewhere?: true;
+    /** Another device of the account sent it, or another account did for the TIN's owner; absent for one sent here. */
+    filed_elsewhere?: "device" | "account";
     /** What the screens say about its send (refused, held, waiting, needs attention ...); null where they keep the status alone. */
     send: SendState | null;
     /** The account-server confirmation matched to this return, including one whose BIR time is missing; null when none matches. */
@@ -551,7 +551,9 @@ fn return_rows(db: &Database, which: &str) -> Result<Vec<Value>, HostError> {
         };
         row.insert("status".into(), json!(status_name(&status)));
         if db.is_filed_elsewhere(summary.id).map_err(error)? {
-            row.insert("filed_elsewhere".into(), json!(true));
+            let by_another = db.is_filed_by_another_account(summary.id).map_err(error)?;
+            let by = if by_another { "account" } else { "device" };
+            row.insert("filed_elsewhere".into(), json!(by));
         }
         row.insert("updated_at".into(), json!(summary.updated_at));
         row.insert(

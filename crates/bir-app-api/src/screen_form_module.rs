@@ -149,6 +149,8 @@ export interface ScreenFormOpened {
     period_parts: ScreenFormPeriodPart[];
     /** A sample rebuilt for a period its filer completed. */
     period_set: boolean;
+    /** Another account filed it for this one's owner, and its boxes were proved by the file the BIR has. `not_in_file`: what that file does not hold, in words. */
+    filed_for_you?: { not_in_file: string[] } | null;
     /** An amended return's filed version, kept in its history (null when never amended): open it with `screen_form_filed_original`. */
     filed_original?: { id: number; status: string; filed_on: string | null } | null;
     /** Set on the read-only view of a filed original. */
@@ -4256,6 +4258,19 @@ fn open_screen_form(
         }),
         _ => Value::Null,
     };
+    let filed_for_you = match draft["id"].as_i64() {
+        Some(id)
+            if !sample
+                && with_database(|db| {
+                    db.is_filed_by_another_account(id)
+                        .map_err(|error| host_error(error.to_string()))
+                })
+                .unwrap_or(false) =>
+        {
+            json!({ "not_in_file": bir_core::returns_proof::not_in_file(kind) })
+        }
+        _ => Value::Null,
+    };
     let receipt_question = if sample {
         Value::Null
     } else {
@@ -4291,6 +4306,7 @@ fn open_screen_form(
         opened["send"] = send;
         opened["account_confirmation"] = account_confirmation;
         opened["receipt_question"] = receipt_question;
+        opened["filed_for_you"] = filed_for_you;
         for (field, value) in carried {
             opened[field] = value;
         }
