@@ -174,6 +174,23 @@ pub(super) fn fact_fields(kind: AgentFormKind) -> BTreeSet<&'static str> {
         .collect()
 }
 
+/// The draft fields of the facts that are not set for the return's year on
+/// this device: what the profile makes in them is a guess.
+pub(super) fn absent_fields(
+    db: &Database,
+    kind: AgentFormKind,
+    draft: &Value,
+) -> BTreeSet<&'static str> {
+    context_of(db, kind, draft)
+        .map(|ctx| {
+            unset(kind, &ctx)
+                .into_iter()
+                .flat_map(|fact| fills(fact).iter().copied())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// Where a fact sits on the page: the item, the box a card and a message
 /// go on, and whether the form requires it.
 #[derive(Debug, Clone)]

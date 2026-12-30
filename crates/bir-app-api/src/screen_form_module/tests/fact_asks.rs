@@ -1428,6 +1428,119 @@ fn a_guessed_private_category_is_listed_until_the_filer_picks() {
     });
 }
 
+/// A self-employed person's returns opened on a device that lacks one of the
+/// facts, or all of them: the income type, the 8% or graduated choice, the
+/// size, the start of the business, the line of business, the usual ATC and
+/// the birth date. The boxes and the stored return stay, and so they do on a
+/// device that has the facts.
+#[test]
+fn a_self_employed_persons_returns_stay_where_the_facts_are_not_set() {
+    use bir_core::profile::{EoptTier, IncomeTaxElection, TaxClassification};
+
+    let birth_date = |date: Option<&str>| {
+        with_database(|db| {
+            let update = TaxpayerUpdate {
+                birth_date: Some(date.map(|date| date.parse().unwrap())),
+                ..TaxpayerUpdate::default()
+            };
+            db.update_taxpayer(ROOT, update)
+                .map(|_| ())
+                .map_err(|error| HostError::new(error.to_string()))
+        })
+        .unwrap();
+    };
+    let none = || YearFactsPatch {
+        tax_classification: Some(None),
+        income_tax_election: Some(None),
+        eopt_tier: Some(None),
+        business_start_date: Some(None),
+        line_of_business: Some(None),
+        is_government_withholding_entity: Some(None),
+        atc_codes: Some(Vec::new()),
+    };
+    let one = |clear: fn(&mut YearFactsPatch)| {
+        let mut patch = YearFactsPatch::default();
+        clear(&mut patch);
+        patch
+    };
+    for (election, atc) in [
+        (IncomeTaxElection::EightPercent, "II015"),
+        (IncomeTaxElection::GraduatedOsd, "II012"),
+    ] {
+        setup_juana();
+        let known = || {
+            birth_date(Some("1980-02-03"));
+            set_facts(
+                JUANA,
+                YearFactsPatch {
+                    tax_classification: Some(Some(TaxClassification::SelfEmployed)),
+                    income_tax_election: Some(Some(election.clone())),
+                    eopt_tier: Some(Some(EoptTier::Micro)),
+                    business_start_date: Some(Some("2015-01-02".parse().unwrap())),
+                    line_of_business: Some(Some("Retail".into())),
+                    atc_codes: Some(vec![atc.into()]),
+                    ..YearFactsPatch::default()
+                },
+            );
+        };
+        known();
+        let stored: Vec<_> = [
+            ("2551Q", 1),
+            ("2551Q", 2),
+            ("1701Q", 1),
+            ("1701", 0),
+            ("1701A", 0),
+        ]
+        .into_iter()
+        .map(|(code, period)| {
+            save(code, &open_as(JUANA, code, period)["draft"]);
+            let opened = open_as(JUANA, code, period);
+            let id = save(code, &opened["draft"])["id"].as_i64().unwrap();
+            let opened = open_as(JUANA, code, period);
+            (code, period, opened, raw_row(id), id)
+        })
+        .collect();
+        let lacks = [
+            ("everything", none()),
+            (
+                "the income type",
+                one(|p| p.tax_classification = Some(None)),
+            ),
+            ("the choice", one(|p| p.income_tax_election = Some(None))),
+            ("the size", one(|p| p.eopt_tier = Some(None))),
+            ("the start", one(|p| p.business_start_date = Some(None))),
+            ("the business", one(|p| p.line_of_business = Some(None))),
+            ("the ATC", one(|p| p.atc_codes = Some(Vec::new()))),
+        ];
+        for (what, patch) in lacks {
+            set_facts(JUANA, patch);
+            if what == "everything" {
+                birth_date(None);
+            }
+            for with_facts in [false, true] {
+                if with_facts {
+                    known();
+                }
+                for (code, period, before, row, id) in &stored {
+                    let said =
+                        format!("{election:?} {code} {period}, without {what}, {with_facts}");
+                    let opened = open_as(JUANA, code, *period);
+                    assert_eq!(opened["values"], before["values"], "{said}");
+                    assert_eq!(opened["profile_updates"], json!([]), "{said}");
+                    for path in [
+                        "annual_income_tax_election",
+                        "item_13_election",
+                        "eopt_tier",
+                    ] {
+                        assert_eq!(opened["draft"][path], before["draft"][path], "{said}");
+                    }
+                    assert_eq!(&raw_row(*id), row, "{said}: opening writes nothing");
+                }
+            }
+        }
+    }
+}
+
 fn year_facts() -> bir_core::tax_profile::YearFacts {
     with_database(|db| {
         db.effective_year_facts(JUANA, 2026)
