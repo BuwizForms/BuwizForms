@@ -1482,12 +1482,14 @@ export interface ReturnDiffers {
     /** The return here that it stands against. */
     draft_id: number;
     total: number | null;
+    /** The account's version it is held against; 0 for none. The answer names it. */
+    version: number;
     /** null: deleted there, or no longer stored. changed_at is a Unix time. */
     online: { changed_at: number; filed: boolean; total: number | null } | null;
 }
 export function returns_that_differ(): ReturnDiffers[];
-/** The person's answer: keep the return here, or the one of the account. The other one goes from every device. */
-export function settle_return(return_id: string, keep_here: boolean): void;
+/** The person's answer: keep the return here, or the one of the account at `version`. The other one goes from every device. */
+export function settle_return(return_id: string, version: number, keep_here: boolean): void;
 /** What the BIR has of a filing with `file` (list_account_filings): the filled boxes of the file that was sent, in its order. */
 export function boxes_of_filing(filing_id: string): { label: string; value: string }[];
 /** The person's word that a return the BIR confirmed is paid, or is not. */
