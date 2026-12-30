@@ -1,0 +1,8 @@
+# The question whether the account keeps the returns stands at Home after the first choice. Yes: nothing of a return left before it.
+click setup-solo
+wait_until returns-question-yes --timeout-ms 20000 --screenshot
+click returns-question-yes
+wait_until frame --timeout-ms 20000
+wait_until home-tp-000222333 --timeout-ms 20000
+click home-tp-000222333
+wait_until tp-tabs-forms --timeout-ms 20000

@@ -1691,11 +1691,7 @@ impl QueueableForm for Form1601FqDraft {
     }
     /// The generic writer over [`Self::official_layout`], which carries the
     /// controls the page draws at run time.
-    fn official_payload(&self) -> Result<String, Vec<(String, String)>> {
-        let errors = QueueableForm::validate(self);
-        if !errors.is_empty() {
-            return Err(errors);
-        }
+    fn official_file(&self) -> Result<String, Vec<(String, String)>> {
         let layout = self
             .official_layout()
             .map_err(|error| vec![("xml".to_string(), error.to_string())])?;

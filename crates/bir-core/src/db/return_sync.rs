@@ -20,6 +20,7 @@ use crate::returns::{
     KeptReturn, PaidMark, ReturnPlace, device_part, fingerprint, is_numbered, kept_return,
     number_of, paid_mark_of, return_place, same_return, saved_from_kept, typed,
 };
+use crate::returns_proof::{boxes_of_file, proved};
 
 /// A row of `form_drafts` whose filing another device sent: nothing here waits
 /// for its confirmation.
@@ -60,7 +61,8 @@ pub enum Waiting {
     Queued,
     /// Its taxpayer is not on this device yet.
     NoTaxpayer,
-    /// Another account filed it for this one.
+    /// Another account filed it for this one, and what it says is not what
+    /// the BIR has: only the file that was sent is shown.
     HandedOver,
     /// This version of the app cannot read it.
     Unreadable,
@@ -125,6 +127,33 @@ pub struct ReturnCopy {
     /// Of the account's row it belongs to, fourteen digits.
     pub tin: String,
     pub waiting: Option<Waiting>,
+}
+
+impl ReturnCopy {
+    /// What another account handed over, until the owner changed it: only the
+    /// owner's own devices say when a return was sent.
+    fn is_from_another_account(&self) -> bool {
+        let OnlineCopy::Here(here) = &self.online.kept else {
+            return false;
+        };
+        let unsaid = |content: &Value| content["filed"]["submitted_at"].is_null();
+        here.handed_over
+            && here.state == KeptState::Filed
+            && here.content.as_ref().is_some_and(unsaid)
+    }
+
+    /// What the BIR has of a return that waits as [`Waiting::HandedOver`].
+    pub fn boxes_of_file(&self) -> Vec<(String, String)> {
+        let OnlineCopy::Here(here) = &self.online.kept else {
+            return Vec::new();
+        };
+        let file = (here.content.as_ref())
+            .and_then(|content| content["filed"]["submitted_payload"].as_str());
+        match (AgentFormKind::from_code(without_version(&here.form)), file) {
+            (Some(kind), Some(file)) => boxes_of_file(kind, file),
+            _ => Vec::new(),
+        }
+    }
 }
 
 /// A return here that may differ from online. No `Debug`: it holds the return.
@@ -435,6 +464,23 @@ impl Database {
         copy: &ReturnCopy,
         on_screen: &dyn Fn(i64) -> bool,
     ) -> Result<Option<Waiting>, DbError> {
+        if copy.is_from_another_account() && self.row_of_return(&copy.online.id)?.is_none() {
+            if copy.waiting == Some(Waiting::HandedOver) {
+                return Ok(copy.waiting);
+            }
+            // Written first: a return that ends the app is not worked out
+            // again at its next start.
+            self.conn.execute(
+                "UPDATE return_copies SET waiting = ?4
+                 WHERE server_url = ?1 AND account_key = ?2 AND return_id = ?3",
+                params![
+                    scope.server_url,
+                    scope.account_key,
+                    copy.online.id,
+                    Waiting::HandedOver.as_str()
+                ],
+            )?;
+        }
         let tx = Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?;
         let waiting = self.settle(&tx, scope, copy, on_screen)?;
         match waiting {
@@ -500,9 +546,7 @@ impl Database {
             agree(tx, scope, id, copy.online.version, None, None)?;
             return Ok(None);
         };
-        if here.handed_over && row.is_none() {
-            return Ok(Some(Waiting::HandedOver));
-        }
+        let to_prove = row.is_none() && copy.is_from_another_account();
 
         // What this device would make of it.
         let (Some(kind), Some(content)) = (
@@ -520,11 +564,19 @@ impl Database {
         };
         let read = |number: u32| {
             let saved = saved_from_kept(kind, content, status.clone(), number)?;
-            typed(kind, &saved)
+            let (saved, place) = typed(kind, &saved)?;
+            match to_prove {
+                true => proved(kind, &saved).map(|ours| (ours, place)),
+                false => Some((saved, place)),
+            }
+        };
+        let not_read = match to_prove {
+            true => Waiting::HandedOver,
+            false => Waiting::Unreadable,
         };
         let of_row = row.as_ref().and_then(|row| number_of(&row.saved));
         let Some((mut saved, mut place)) = read(of_row.unwrap_or(1)) else {
-            return Ok(Some(Waiting::Unreadable));
+            return Ok(Some(not_read));
         };
         if TinKey::parse(&place.tin).map(|key| tin_digits(&key)) != Some(copy.tin.clone()) {
             return Ok(Some(Waiting::Unreadable));
@@ -540,7 +592,7 @@ impl Database {
             let next =
                 self.next_open_ended_period_number(&place.tin, kind.form_code(), place.year)?;
             let Some(numbered) = read(next) else {
-                return Ok(Some(Waiting::Unreadable));
+                return Ok(Some(not_read));
             };
             (saved, place) = numbered;
         }
@@ -644,8 +696,12 @@ impl Database {
         )?;
         if theirs_filed && !row.as_ref().is_some_and(Row::is_filed) {
             tx.execute(
-                "UPDATE saved_returns SET filed_elsewhere = ?2 WHERE draft_id = ?1",
-                params![draft_id, generation(&saved)],
+                "UPDATE saved_returns SET filed_elsewhere = ?2, handed_over = ?3 WHERE draft_id = ?1",
+                params![
+                    draft_id,
+                    generation(&saved),
+                    to_prove.then(|| generation(&saved))
+                ],
             )?;
         }
         if let Some(paid) = &paid {
@@ -1008,6 +1064,36 @@ impl Database {
             &place.period.to_period_key(),
             own.as_ref(),
         )
+    }
+
+    /// Whether another account sent the filing of row `draft_id`.
+    pub fn is_filed_by_another_account(&self, draft_id: i64) -> Result<bool, DbError> {
+        Ok(self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM saved_returns s JOIN form_drafts f ON f.id = s.draft_id
+                WHERE f.id = ?1 AND s.handed_over = coalesce(
+                    json_extract(f.data_json, '$.filing_generation'), 1))",
+            [draft_id],
+            |row| row.get(0),
+        )?)
+    }
+
+    /// What another account filed is confirmed once the account's record says
+    /// so: a return that was handed over has its filing's name.
+    pub fn confirm_what_others_filed(&self, scope: AccountScope) -> Result<bool, DbError> {
+        let confirmed = self.conn.execute(
+            "UPDATE form_drafts SET status = 'Confirmed', data_json = json_set(data_json,
+                '$.status', 'Confirmed', '$.confirmed_at',
+                (SELECT strftime('%Y-%m-%dT%H:%M:%S+00:00', a.changed_at, 'unixepoch')
+                 FROM account_filings a JOIN saved_returns s ON s.return_id = a.id
+                 WHERE s.draft_id = form_drafts.id AND a.server_url = ?1 AND a.account_key = ?2))
+             WHERE status = 'Submitted' AND json_valid(data_json) AND id IN (
+                SELECT s.draft_id FROM saved_returns s JOIN account_filings a ON a.id = s.return_id
+                WHERE a.server_url = ?1 AND a.account_key = ?2 AND a.state = 'confirmed'
+                  AND s.handed_over = coalesce(
+                    json_extract(form_drafts.data_json, '$.filing_generation'), 1))",
+            params![scope.server_url, scope.account_key],
+        )?;
+        Ok(confirmed > 0)
     }
 
     /// Whether another device sent the filing of row `draft_id`.

@@ -22,6 +22,8 @@ export interface ElsewhereLine {
   meta: string;
   /** What the person can do about it, or "". */
   note: string;
+  /** The boxes of the file that was sent can be shown. */
+  file: boolean;
   /** The person may say that it never arrived. */
   canClear: boolean;
   branch: string;
@@ -48,6 +50,8 @@ const NOTES: Readonly<Partial<Record<AccountFiling["state"], string>>> = {
   unknown: "Buwiz has news of this return that this version of the app cannot read.",
 };
 
+const DOES_NOT_MATCH = "The return that account sent you does not match what the BIR received, so only the BIR's copy is shown.";
+
 const WHO: Readonly<Record<AccountFiling["by"], string>> = {
   you: "From your account",
   owner: "By the TIN's owner",
@@ -65,7 +69,8 @@ export function elsewhereLines(entries: readonly ElsewhereEntry[], catalog: read
       amended: row.amended === true,
       chip: CHIPS[row.state] ?? CHIPS.unknown,
       meta: row.filed_at === null ? WHO[row.by] : `${WHO[row.by]}, ${unixShortDate(row.filed_at)}`,
-      note: NOTES[row.state] ?? "",
+      note: row.file ? DOES_NOT_MATCH : (NOTES[row.state] ?? ""),
+      file: row.file,
       canClear: row.state === "maybe_filed" && row.by === "you",
       branch,
     }));

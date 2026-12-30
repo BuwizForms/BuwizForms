@@ -152,7 +152,7 @@ export function SettingRow(props: { title: string; hint?: string; children?: JSX
       <View class="min-w-0 flex-1">
         <Text variant="control">{props.title}</Text>
         <If when={props.hint}>
-          <Text variant="meta" tone="fg3">{props.hint}</Text>
+          <Text testID={props.testID && `${props.testID}-hint`} variant="meta" tone="fg3">{props.hint}</Text>
         </If>
       </View>
       {props.children}

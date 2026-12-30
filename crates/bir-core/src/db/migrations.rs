@@ -804,13 +804,16 @@ fn migrate_v34_account_filings(conn: &Connection) -> Result<(), DbError> {
 
 /// v36: how the returns here and those kept online stand to each other
 /// (`db/return_sync.rs`). `filed_elsewhere` is the filing of a row that another
-/// device sent. `return_links` is made last (`SHAPE_MARKS`).
+/// device sent, `handed_over` the one that another account did. `return_links` is made last (`SHAPE_MARKS`).
 fn migrate_v36_return_sync(conn: &Connection) -> Result<(), DbError> {
     if !table_exists(conn, "saved_returns")? {
         return Ok(());
     }
     if !column_exists(conn, "saved_returns", "filed_elsewhere")? {
         conn.execute_batch("ALTER TABLE saved_returns ADD COLUMN filed_elsewhere INTEGER;")?;
+    }
+    if !column_exists(conn, "saved_returns", "handed_over")? {
+        conn.execute_batch("ALTER TABLE saved_returns ADD COLUMN handed_over INTEGER;")?;
     }
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS return_feed (

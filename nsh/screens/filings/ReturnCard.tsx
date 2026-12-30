@@ -64,7 +64,9 @@ export function ReturnCard(props: ReturnCardProps) {
         </View>
       </If>
       <If when={props.row.filed_elsewhere}>
-        <Line testID={`return-${props.row.id}-elsewhere`} variant="meta" tone="fg2">Filed on another device</Line>
+        <Line testID={`return-${props.row.id}-elsewhere`} variant="meta" tone="fg2">
+          {props.row.filed_elsewhere === "account" ? "Filed for you by another account" : "Filed on another device"}
+        </Line>
       </If>
       <View testID={`return-${props.row.id}-meta`} class={`w-full flex-row flex-wrap items-center gap-x-1.5 ${canMarkPaid(props.row.status) ? "gap-y-1.5" : "gap-y-0.5"}`}>
         <Text variant="cap" tone="fg3" class="shrink-0">{dateLine(props.row)}</Text>

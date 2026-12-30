@@ -53,6 +53,8 @@ export interface ReturnDiffers {
 export function returns_that_differ(): ReturnDiffers[];
 /** The person's answer: keep the return here, or the one of the account at `version`. The other one goes from every device. */
 export function settle_return(return_id: string, version: number, keep_here: boolean): void;
+/** What the BIR has of a filing with `file` (list_account_filings): the filled boxes of the file that was sent, in its order. */
+export function boxes_of_filing(filing_id: string): { label: string; value: string }[];
 /** The person's word that a return the BIR confirmed is paid, or is not. */
 export function set_return_paid(draft_id: number, paid: boolean): void;
 /** A return's page opened or closed: a newer version from another device is never put under it. */
@@ -69,6 +71,7 @@ pub fn register(module: HostModule) -> HostModule {
         .function("returns_that_differ", returns_that_differ)
         .function("settle_return", settle_return)
         .function("set_return_paid", set_return_paid)
+        .function("boxes_of_filing", boxes_of_filing)
 }
 
 fn host_error(error: impl std::fmt::Display) -> HostError {
@@ -232,6 +235,29 @@ fn returns_that_differ(_: &HostArguments) -> HostResult {
             })
             .collect();
         Ok(crate::bir_module::json(json!(rows)))
+    })
+}
+
+fn boxes_of_filing(arguments: &HostArguments) -> HostResult {
+    let id = arguments.string(0)?.to_owned();
+    let account = current_scope()?;
+    with_reader(|db| {
+        let copies = match &account {
+            Some(account) => db
+                .return_copies(AccountScope {
+                    server_url: &account.server_url,
+                    account_key: &account.account_key,
+                })
+                .map_err(host_error)?,
+            None => Vec::new(),
+        };
+        let copy = (copies.iter())
+            .find(|copy| copy.online.id == id && copy.waiting == Some(Waiting::HandedOver));
+        let boxes = copy.map(|copy| copy.boxes_of_file()).unwrap_or_default();
+        let boxes: Vec<_> = (boxes.iter())
+            .map(|(label, value)| json!({ "label": label, "value": value }))
+            .collect();
+        Ok(crate::bir_module::json(json!(boxes)))
     })
 }
 

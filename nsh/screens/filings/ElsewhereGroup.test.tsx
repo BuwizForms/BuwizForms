@@ -17,6 +17,12 @@ for (const [name, size] of [["desktop", WIDE], ["phone", {}]] as const) {
     expect(app.shows("id:elsewhere-f-2-clear")).toBe(false);
     expect(app.texts()).toContain("By the TIN's owner, Aug 12, 2026");
 
+    expect(app.shows("id:elsewhere-f-2-file")).toBe(false);
+    await app.press("id:elsewhere-f-3-file");
+    await app.waitFor("text:14 Total Amount of Compensation");
+    expect(app.texts()).toContain("1601C Jul 2026, as the BIR has it");
+    await app.press("label:Close");
+
     await app.press("id:elsewhere-f-1-clear");
     await app.waitFor("id:elsewhere-ask-yes");
     await app.press("id:elsewhere-ask-cancel");
@@ -34,3 +40,11 @@ test("nothing is drawn when Buwiz has nothing on record", async () => {
   await app.waitFor("id:filings-board", { timeout: 20000 });
   expect(app.shows("id:filings-elsewhere")).toBe(false);
 });
+
+test("the card and the page of a return that another account filed say so", async () => {
+  const app = await open(ENTRY, { ...WIDE, host: { params: { opens: true, forYou: true } } });
+  await app.waitFor("text:Filed for you by another account", { timeout: 30000 });
+  await app.press("id:return-4");
+  await app.waitFor("id:fp-filed-for-you", { timeout: 30000 });
+  expect(app.texts().some((text) => text.includes("does not hold the payment details, who signed and the tax agent"))).toBe(true);
+}, 90000);

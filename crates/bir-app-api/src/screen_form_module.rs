@@ -149,6 +149,8 @@ export interface ScreenFormOpened {
     period_parts: ScreenFormPeriodPart[];
     /** A sample rebuilt for a period its filer completed. */
     period_set: boolean;
+    /** Another account filed it for this one's owner, and its boxes were proved by the file the BIR has. `not_in_file`: what that file does not hold, in words. */
+    filed_for_you?: { not_in_file: string[] } | null;
     /** An amended return's filed version, kept in its history (null when never amended): open it with `screen_form_filed_original`. */
     filed_original?: { id: number; status: string; filed_on: string | null } | null;
     /** Set on the read-only view of a filed original. */
@@ -3015,6 +3017,17 @@ fn has_profile_baseline(draft: &Value) -> bool {
         .is_some_and(|baseline| !baseline.is_empty())
 }
 
+/// Whether a profile value is none: no text, or an all-zero code (the
+/// official runtime's empty RDO).
+fn says_nothing(value: &Value) -> bool {
+    match value {
+        Value::Null => true,
+        Value::String(text) => text.trim().chars().all(|c| c == '0'),
+        Value::Array(items) => items.is_empty(),
+        _ => false,
+    }
+}
+
 /// Record what the profile makes now as the draft's baseline (in the draft
 /// only: the next save keeps it).
 fn set_profile_baseline(kind: AgentFormKind, draft: &mut Value, from_profile: &Value) {
@@ -3210,10 +3223,17 @@ fn use_profile_values(
 /// box moved (the baseline is then only moved in the draft, kept by its
 /// next save), always on a return that left Draft. The profile is only
 /// read, never written.
+///
+/// What the profile on this device does not have never replaces what the
+/// return holds: a blank box of the profile, and the fields of a fact that
+/// is not set for the year (`absent`), whose values are only guesses. The
+/// return may come from a device that has them. Such a box keeps its
+/// baseline too, so it follows again once the profile has a value.
 fn follow_profile(
     kind: AgentFormKind,
     draft: &mut Value,
     from_profile: &Value,
+    absent: &BTreeSet<&str>,
 ) -> Result<Option<Vec<String>>, String> {
     if agent::identity(kind, draft)?.status != FilingStatus::Draft || !has_profile_baseline(draft) {
         return Ok(None);
@@ -3225,7 +3245,14 @@ fn follow_profile(
         .and_then(Value::as_object)
         .cloned()
         .unwrap_or_default();
-    let now = profile_values(kind, from_profile);
+    let mut now = profile_values(kind, from_profile);
+    for (path, want) in &mut now {
+        if let Some(was) = baseline.get(path)
+            && (absent.contains(path.as_str()) || says_nothing(want))
+        {
+            *want = was.clone();
+        }
+    }
     let mut next = draft.clone();
     let mut moved = false;
     for (path, want) in now.iter().filter(|(path, _)| !kept.contains(path.as_str())) {
@@ -4082,7 +4109,8 @@ fn open_screen_form(
             let followed = if sample {
                 None
             } else {
-                follow_profile(kind, &mut draft, &from_profile).unwrap_or_else(|error| {
+                let absent = fact_asks::absent_fields(db, kind, &draft);
+                follow_profile(kind, &mut draft, &from_profile, &absent).unwrap_or_else(|error| {
                     tracing::warn!("{code}: following the tax profile failed: {error}");
                     None
                 })
@@ -4230,6 +4258,19 @@ fn open_screen_form(
         }),
         _ => Value::Null,
     };
+    let filed_for_you = match draft["id"].as_i64() {
+        Some(id)
+            if !sample
+                && with_database(|db| {
+                    db.is_filed_by_another_account(id)
+                        .map_err(|error| host_error(error.to_string()))
+                })
+                .unwrap_or(false) =>
+        {
+            json!({ "not_in_file": bir_core::returns_proof::not_in_file(kind) })
+        }
+        _ => Value::Null,
+    };
     let receipt_question = if sample {
         Value::Null
     } else {
@@ -4265,6 +4306,7 @@ fn open_screen_form(
         opened["send"] = send;
         opened["account_confirmation"] = account_confirmation;
         opened["receipt_question"] = receipt_question;
+        opened["filed_for_you"] = filed_for_you;
         for (field, value) in carried {
             opened[field] = value;
         }
@@ -20009,6 +20051,272 @@ mod tests {
             assert_eq!(third["values"], reopened["values"], "{code}");
         }
         assert!(followed >= 30, "{followed} forms say RDO 039 → 043");
+    }
+
+    /// This device's profile without its contact details and without any of
+    /// the year's facts, as on a second device that has only the name.
+    fn empty_profile() {
+        with_database(|db| {
+            let mut profile = db
+                .get_profile_by_tin(TIN)
+                .map_err(|error| HostError::new(error.to_string()))?
+                .expect("profile");
+            profile.rdo_code = String::new();
+            profile.registered_address = String::new();
+            profile.zip_code = String::new();
+            profile.phone = String::new();
+            profile.email = String::new();
+            profile.line_of_business = String::new();
+            profile.birth_date = None;
+            db.save_profile(profile)
+                .map_err(|error| HostError::new(error.to_string()))?;
+            db.set_year_facts(
+                TIN,
+                YEAR as u16,
+                &bir_core::tax_profile::YearFactsPatch {
+                    tax_classification: Some(None),
+                    income_tax_election: Some(None),
+                    eopt_tier: Some(None),
+                    business_start_date: Some(None),
+                    line_of_business: Some(None),
+                    is_government_withholding_entity: Some(None),
+                    atc_codes: Some(Vec::new()),
+                },
+            )
+            .map(|_| ())
+            .map_err(|error| HostError::new(error.to_string()))
+        })
+        .unwrap();
+    }
+
+    /// What this device's profile does not have never replaces what a stored
+    /// return holds, on any form: opening the return shows the same boxes and
+    /// writes nothing. Once the profile has a value again, the return follows.
+    #[test]
+    fn a_profile_without_details_changes_no_stored_return_on_any_form() {
+        setup();
+        with_database(|db| {
+            db.set_year_facts(
+                TIN,
+                YEAR as u16,
+                &bir_core::tax_profile::YearFactsPatch {
+                    eopt_tier: Some(Some(bir_core::profile::EoptTier::Micro)),
+                    is_government_withholding_entity: Some(Some(true)),
+                    ..Default::default()
+                },
+            )
+            .map(|_| ())
+            .map_err(|error| HostError::new(error.to_string()))
+        })
+        .unwrap();
+        let mut stored = Vec::new();
+        for kind in AgentFormKind::all() {
+            let code = kind.form_code();
+            save(code, &open(code, page_period_of(code))["draft"]);
+            // Once more, so that what an opening itself settles is stored.
+            let opened = open(code, page_period_of(code));
+            let id = save(code, &opened["draft"])["id"].as_i64().unwrap();
+            let values = open(code, page_period_of(code))["values"].clone();
+            stored.push((code, id, values, raw_row(id)));
+        }
+        empty_profile();
+        for (code, id, values, row) in &stored {
+            let opened = open(code, page_period_of(code));
+            assert_eq!(opened["profile_updates"], json!([]), "{code}");
+            assert_eq!(&opened["values"], values, "{code}: the same boxes");
+            assert_eq!(&raw_row(*id), row, "{code}: opening writes nothing");
+        }
+        change_profile();
+        let followed = stored
+            .iter()
+            .filter(|(code, ..)| {
+                strings(&open(code, page_period_of(code))["profile_updates"])
+                    .iter()
+                    .any(|note| note.starts_with("RDO 039 → 043"))
+            })
+            .count();
+        assert!(followed >= 30, "{followed} forms say RDO 039 → 043");
+    }
+
+    /// Two devices of one account, the second with a profile of nothing but the
+    /// name: a late return opened there and then on the first one again is not
+    /// saved, does not go to the account and raises no question.
+    #[test]
+    fn a_return_opened_on_a_device_without_the_details_stays_the_same_on_both() {
+        use bir_core::bir_submit::{self, Submitter};
+        use bir_core::db::AccountScope;
+        use bir_core::mock_account::{MockAccount, MockOptions, TinState};
+
+        const EMAIL: &str = "filer@example.test";
+        const SCOPE: AccountScope<'static> = AccountScope {
+            server_url: "https://account.example",
+            account_key: "user-1",
+        };
+        struct SignedIn(String);
+        impl bir_submit::TokenSource for SignedIn {
+            fn access_token(
+                &self,
+                _force_refresh: bool,
+            ) -> std::pin::Pin<
+                Box<
+                    dyn std::future::Future<Output = Result<String, bir_submit::ClientError>>
+                        + Send
+                        + '_,
+                >,
+            > {
+                let token = self.0.clone();
+                Box::pin(async move { Ok(token) })
+            }
+
+            fn login(&self) -> Option<String> {
+                Some(EMAIL.into())
+            }
+
+            fn session_ended(&self) {}
+        }
+
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let options = MockOptions {
+            returns_online: true,
+            account_origin: Some(bir_submit::tins::account_site()),
+            ..MockOptions::default()
+        };
+        let server = runtime
+            .block_on(MockAccount::start_with(
+                "127.0.0.1:0".parse().unwrap(),
+                options,
+            ))
+            .unwrap();
+        server.add_tin(EMAIL, &TIN[..9], TinState::Approved);
+        let account = Submitter::new(
+            bir_submit::SubmitConfig::new(&server.url()).unwrap(),
+            Box::new(bir_submit::secrets::MemoryStore::default()),
+            std::sync::Arc::new(SignedIn(server.app_token(EMAIL))),
+        );
+        runtime.block_on(account.keep_returns_online(true)).unwrap();
+        let sync = |device: &std::sync::Arc<std::sync::Mutex<Database>>| {
+            runtime
+                .block_on(bir_core::returns_sync::check_for_tests(
+                    &account, SCOPE, device,
+                ))
+                .unwrap()
+        };
+        let version = || {
+            let online = runtime.block_on(account.returns_online(None)).unwrap();
+            assert_eq!(online.returns.len(), 1);
+            online.returns[0].version
+        };
+        let still = |device: &std::sync::Arc<std::sync::Mutex<Database>>| {
+            let db = device.lock().unwrap();
+            assert!(db.returns_to_look_at(SCOPE).unwrap().is_empty());
+            assert!(db.waiting_returns(SCOPE).unwrap().is_empty());
+        };
+
+        for code in ["2551Q", "0619E"] {
+            server.forget_returns();
+            runtime.block_on(account.keep_returns_online(true)).unwrap();
+            // The second device first: this thread's database, set aside.
+            setup();
+            empty_profile();
+            let other =
+                std::sync::Arc::new(std::sync::Mutex::new(Database::open_ephemeral().unwrap()));
+            let second = crate::bir_module::swap_database(other.clone());
+            install_profile();
+            with_database(|db| {
+                db.set_year_facts(
+                    TIN,
+                    2026,
+                    &bir_core::tax_profile::YearFactsPatch {
+                        eopt_tier: Some(Some(bir_core::profile::EoptTier::Micro)),
+                        ..Default::default()
+                    },
+                )
+                .map(|_| ())
+                .map_err(|error| HostError::new(error.to_string()))
+            })
+            .unwrap();
+            let first = other;
+            save(code, &open_for(TIN, code, 2026, 1)["draft"]);
+            let opened = open_for(TIN, code, 2026, 1);
+            save(code, &opened["draft"]);
+            let shown = open_for(TIN, code, 2026, 1)["values"].clone();
+            sync(&first);
+            sync(&second);
+            let before = version();
+
+            crate::bir_module::swap_database(second.clone());
+            let there = open_for(TIN, code, 2026, 1);
+            assert!(there["draft"]["id"].is_number(), "{code}: it is there");
+            assert_eq!(there["values"], shown, "{code}: the same boxes");
+            assert_eq!(there["profile_updates"], json!([]), "{code}");
+            still(&second);
+            sync(&second);
+
+            crate::bir_module::swap_database(first.clone());
+            assert_eq!(open_for(TIN, code, 2026, 1)["values"], shown, "{code}");
+            still(&first);
+            sync(&first);
+            assert_eq!(version(), before, "{code}: nothing went to the account");
+            still(&first);
+            still(&second);
+        }
+    }
+
+    /// The penalty of a late return is of the taxpayer's size. A device whose
+    /// profile has no size for the year keeps the return's, also when a box
+    /// is typed there.
+    #[test]
+    fn a_late_return_keeps_its_penalty_where_the_size_is_not_set() {
+        setup();
+        let tier = |tier| {
+            with_database(|db| {
+                db.set_year_facts(
+                    TIN,
+                    2026,
+                    &bir_core::tax_profile::YearFactsPatch {
+                        eopt_tier: Some(tier),
+                        ..Default::default()
+                    },
+                )
+                .map(|_| ())
+                .map_err(|error| HostError::new(error.to_string()))
+            })
+            .unwrap();
+        };
+        for (code, paths) in [
+            ("2551Q", ["/eopt_tier", "/compromise"]),
+            ("0619E", ["/penalty_taxpayer_class", "/item_17c_compromise"]),
+        ] {
+            tier(Some(bir_core::profile::EoptTier::Micro));
+            save(code, &open_for(TIN, code, 2026, 1)["draft"]);
+            let before = open_for(TIN, code, 2026, 1);
+            let id = save(code, &before["draft"])["id"].as_i64().unwrap();
+            let row = raw_row(id);
+            tier(None);
+            let opened = open_for(TIN, code, 2026, 1);
+            assert_eq!(opened["values"], before["values"], "{code}");
+            assert_eq!(raw_row(id), row, "{code}: opening writes nothing");
+            let typed = fill(code, &opened["draft"], json!({}))["draft"].clone();
+            for path in paths {
+                assert!(
+                    !before["draft"].pointer(path).unwrap().is_null(),
+                    "{code} {path}"
+                );
+                assert_eq!(
+                    typed.pointer(path),
+                    before["draft"].pointer(path),
+                    "{code} {path}"
+                );
+            }
+            // A size that is set is the taxpayer's own again.
+            tier(Some(bir_core::profile::EoptTier::Large));
+            let large = open_for(TIN, code, 2026, 1);
+            assert_ne!(
+                large["draft"].pointer(paths[0]),
+                before["draft"].pointer(paths[0]),
+                "{code}"
+            );
+        }
     }
 
     /// Rewrite a stored 0619E row's JSON as another writer would.

@@ -1920,11 +1920,7 @@ impl QueueableForm for Form1702ExDraft {
 
     /// Written through [`Form1702ExDraft::official_layout`], so popup rows
     /// land where the DOM has them.
-    fn official_payload(&self) -> Result<String, Vec<(String, String)>> {
-        let errors = <Self as QueueableForm>::validate(self);
-        if !errors.is_empty() {
-            return Err(errors);
-        }
+    fn official_file(&self) -> Result<String, Vec<(String, String)>> {
         let layout = self
             .official_layout()
             .map_err(|error| vec![("xml".to_string(), error)])?;
