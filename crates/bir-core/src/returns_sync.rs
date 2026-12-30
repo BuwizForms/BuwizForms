@@ -61,14 +61,23 @@ impl From<DbError> for End {
 }
 
 impl ReturnsCheck<'_> {
-    /// Says whether there is news for the pages: a row here changed, or how
-    /// one stands online.
+    /// Says whether there is news for the pages: a row here changed, how one
+    /// stands online, or whether the account keeps the returns.
     pub async fn run(&self) -> Result<bool, DbError> {
         let mut changed = false;
+        let before = self.account_keeps();
         match self.both_ways(&mut changed).await {
-            Ok(()) | Err(End::Now) => Ok(changed),
+            Ok(()) | Err(End::Now) => {
+                let after = self.account_keeps();
+                Ok(changed || (after.is_some() && after != before))
+            }
             Err(End::Db(error)) => Err(error),
         }
+    }
+
+    fn account_keeps(&self) -> Option<(Option<bool>, bool)> {
+        let feed = self.with(|db| db.return_feed(self.scope)).ok()?;
+        Some((feed.on, feed.cannot_start))
     }
 
     async fn both_ways(&self, changed: &mut bool) -> Result<(), End> {
@@ -123,7 +132,7 @@ impl ReturnsCheck<'_> {
                 copies.extend(self.copy_of(online, &mut tin_of).await?);
             }
             let stuck = page.more && page.next == feed.next;
-            feed.on = Some(page.on);
+            (feed.on, feed.cannot_start) = (Some(page.on), !page.can_start);
             feed.next = page.next.or(feed.next.take());
             self.with(|db| db.store_returns_read(self.scope, feed, &copies))?;
             if !page.more || stuck {

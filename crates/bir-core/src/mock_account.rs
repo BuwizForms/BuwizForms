@@ -1055,6 +1055,11 @@ impl MockAccount {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state.options.returns_busy = busy;
     }
+    /// Whether the account of `email` may keep returns online from now on; every account may at the start.
+    pub fn set_returns_covered(&self, email: &str, covered: bool) {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        state.returns.set_covered(email, covered);
+    }
     /// The server loses every return: marks go after 90 days, and returns 30 days after their TIN left the account.
     pub fn forget_returns(&self) {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());

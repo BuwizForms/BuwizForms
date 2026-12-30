@@ -1451,6 +1451,8 @@ export interface ReturnsOnline {
     /** The account's server offers it. While false nothing of it is shown. */
     offered: boolean;
     on: boolean;
+    /** The account may turn it on. While false the person is not asked. */
+    can_start: boolean;
     /** The person was not asked on this device yet. */
     ask: boolean;
     /** Returns that are on the account and on this device. */

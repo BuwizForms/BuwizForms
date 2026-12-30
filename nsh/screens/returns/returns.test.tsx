@@ -54,6 +54,21 @@ for (const { name, size } of SIZES) {
     expect(app.shows("id:settings-returns-left")).toBe(false);
   }, 60_000);
 
+  test(`${name}: an account that cannot turn it on is not asked, and can delete what is left there`, async () => {
+    const home = await start(size, { returns: "closed" });
+    await home.waitFor("id:frame", { timeout: 30_000 });
+    expect(home.shows("id:returns-question")).toBe(false);
+    const app = await openSettings(size, { solo: true, returns: "closed" }, "account");
+    await app.waitFor("id:settings-returns-switch", { timeout: 15_000 });
+    expectTexts(app, ["Off. 12 returns still on your account, without new changes."]);
+    expect(String(await app.press("id:settings-returns-switch").then(() => "pressed", (e) => e))).toContain("is disabled");
+    await app.press("id:settings-returns-left-delete");
+    await app.waitFor("id:settings-returns-delete-yes", { timeout: 5_000 });
+    await app.press("id:settings-returns-delete-yes");
+    await app.waitUntil(() => calls(app).includes("keep_returns_online false true"), { timeout: 5_000 });
+    expect(calls(app).some((call) => call.startsWith("keep_returns_online true"))).toBe(false);
+  }, 90_000);
+
   test(`${name}: a saved return is deleted after a question that names it`, async () => {
     const app = await start(size, { returns: "on", saved: true });
     await app.waitFor("id:fp-delete", { timeout: 30_000 });
