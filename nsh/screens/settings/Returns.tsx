@@ -43,7 +43,7 @@ function ReturnsCard() {
           testID="settings-returns-switch"
           label="Have my returns on all my devices"
           checked={state().on}
-          disabled={busy()}
+          disabled={busy() || !(state().on || state().can_start)}
           onChange={(on) => (on ? void keep(true, false) : stopping.set(true))}
         >
           <></>
