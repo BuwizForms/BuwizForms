@@ -1904,7 +1904,7 @@ nsh-run-agent target $db=env_var_or_default("BIR_DATABASE_PATH", "") *args="": (
         # The writer lives no longer than the launch: it is stopped when `nsh run` returns or is interrupted (below), and
         # stops itself when this shell is gone (a closed window, a killed process). It keeps the token in memory and
         # writes it to adb's standard input itself, so no file on this machine holds it.
-        $agentHost = 'com.longbridge.nsh.host'
+        $agentHost = 'dev.goldcoders.bir'
         $tokenDir = 'files/nsh/dev.goldcoders.bir'
         Trace-Step 'writer-job-start'
         $writer = Start-Job -ScriptBlock {

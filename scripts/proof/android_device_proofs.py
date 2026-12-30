@@ -10,7 +10,7 @@ from scripts.e2e import runner as R
 ADB = str(Path(os.environ.get("ANDROID_HOME", Path.home() / "Android" / "Sdk")) / "platform-tools" / "adb")
 CLI = os.environ.get("GPUI_AGENT_CLI") or shutil.which("gpui-agent") or str(Path.home() / ".local" / "bin" / "gpui-agent")
 SERIAL = os.environ.get("ANDROID_SERIAL", "")
-HOST = "com.longbridge.nsh.host"
+HOST = R.ANDROID_HOST
 ACTIVITY = f"{HOST}/com.longbridge.nsh.DevActivity"
 PIN = "1357"
 CLIENT_PIN = "4321"

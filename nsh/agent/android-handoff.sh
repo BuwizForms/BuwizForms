@@ -17,7 +17,7 @@
 # anything is built: the token would go to a device the app is not started on.
 set -euo pipefail
 
-host=com.longbridge.nsh.host
+host=dev.goldcoders.bir
 dir=files/nsh/dev.goldcoders.bir
 
 fail() {
