@@ -1,0 +1,55 @@
+name: Kit try
+on:
+  push:
+    branches: ["evidence/typed-text-kit-0-12"]
+permissions:
+  contents: read
+jobs:
+  screens:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        kit: [v0.11.1, v0.12.0]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Libraries
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libgtk-4-1 libwebkitgtk-6.0-4 libasound2t64 libfontconfig1 libgstreamer1.0-0 libgstreamer-plugins-base1.0-0
+      - name: Kit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/kit" && cd "$RUNNER_TEMP/kit"
+          gh release download "${{ matrix.kit }}" -R longbridge/nsh -p 'nsh-linux-x86_64.tar.gz*'
+          sha256sum -c nsh-linux-x86_64.tar.gz.sha256 || { cat nsh-linux-x86_64.tar.gz.sha256; sha256sum nsh-linux-x86_64.tar.gz; exit 1; }
+          tar xzf nsh-linux-x86_64.tar.gz
+          find . -maxdepth 3 | head -40
+          dirname "$(find "$PWD" -type f -name nsh | head -1)" >> "$GITHUB_PATH"
+      - name: The screens that need no Rust code
+        run: |
+          nsh --version
+          cd nsh
+          python3 - <<'E'
+          import json
+          c = json.load(open("nsh.json"))
+          for k in ("rust", "dependencies", "icon", "updater", "android", "ios", "macos", "features"):
+              c.pop(k, None)
+          json.dump(c, open("nsh.json", "w"), indent=1)
+          E
+          grep -rlE "bir/|/bir\"" --include='*.test.ts' --include='*.test.tsx' . | xargs rm -f
+          rm -rf e2e shots
+          nsh test screens/form/typedText.test.tsx > "$RUNNER_TEMP/new.txt" 2>&1 || true
+          echo "== typedText on this branch"; grep -v '✓ screens' "$RUNNER_TEMP/new.txt" | head -80
+          cp screens/form/periodField.tsx "$RUNNER_TEMP/periodField.tsx"
+          cp ../.kit-try/periodField.main.tsx screens/form/periodField.tsx
+          nsh test screens/form/typedText.test.tsx > "$RUNNER_TEMP/old.txt" 2>&1 || true
+          echo "== typedText on main's period field"; grep -v '✓ screens' "$RUNNER_TEMP/old.txt" | head -80
+          cp "$RUNNER_TEMP/periodField.tsx" screens/form/periodField.tsx
+          nsh test > "$RUNNER_TEMP/all.txt" 2>&1 || true
+          echo "== all"; tail -1 "$RUNNER_TEMP/all.txt"
+          grep '^✗' "$RUNNER_TEMP/all.txt" | sed -E 's/ \([0-9.]+m?s\)$//' | sort > "$RUNNER_TEMP/failed.txt" || true
+          echo "== failed names"; cat "$RUNNER_TEMP/failed.txt"
+          echo "== details"; grep -v '^✓' "$RUNNER_TEMP/all.txt" | head -600
