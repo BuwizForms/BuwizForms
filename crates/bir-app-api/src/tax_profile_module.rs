@@ -4308,7 +4308,7 @@ fn check_inbox_now(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::bir_module::use_ephemeral_database;
     use serde_json::json;
@@ -7069,7 +7069,7 @@ mod tests {
         against_the_account_with(bir_core::mock_account::MockOptions::default(), body);
     }
 
-    fn against_the_account_with(
+    pub(crate) fn against_the_account_with(
         options: bir_core::mock_account::MockOptions,
         body: impl FnOnce(&bir_core::mock_account::MockAccount),
     ) {

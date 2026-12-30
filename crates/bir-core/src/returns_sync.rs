@@ -80,6 +80,7 @@ impl ReturnsCheck<'_> {
         feed.wait_until = None;
         self.read(&mut feed).await?;
         *changed |= self.settle()?;
+        self.delete(&mut feed).await?;
         if feed.on == Some(true) {
             self.save(&mut feed, changed).await?;
             *changed |= self.settle()?;
@@ -204,6 +205,27 @@ impl ReturnsCheck<'_> {
             changed |= waiting.is_none();
         }
         Ok(changed)
+    }
+
+    /// Take from the account what the person deleted here. A return that
+    /// changed on another device since comes back instead: they never saw that.
+    async fn delete(&self, feed: &mut ReturnFeed) -> Result<(), End> {
+        let mut tin_of = None;
+        for (id, version) in self.with(|db| db.returns_to_delete(self.scope))? {
+            let version = match self.server.delete_return_online(&id, version).await {
+                Ok(version) => version,
+                Err(ReturnsError::NotFound | ReturnsError::NotStored) => 0,
+                Err(ReturnsError::Changed(Some(current))) => {
+                    if let Some(copy) = self.copy_of(*current, &mut tin_of).await? {
+                        self.with(|db| db.store_returns_read(self.scope, feed, &[copy]))?;
+                    }
+                    continue;
+                }
+                Err(error) => return Err(self.end(feed, Some(error))),
+            };
+            self.with(|db| db.return_is_deleted(self.scope, &id, version))?;
+        }
+        Ok(())
     }
 
     /// Save online what changed here.

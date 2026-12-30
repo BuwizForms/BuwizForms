@@ -28,14 +28,18 @@
 //   hotkey    "refuse": set_global_hotkey is refused, as the host does for a chord it cannot register; "note": it is listed in the calls
 //             readout (noise) and then done by the real host, so the box shows what was stored
 //   status    "refused" | "invalid": where the desktop host says the global hotkey stands (there is no desktop host in this fixture)
+//   returns   the returns the account keeps, faked: "ask" (the question is still open), "on" (12 kept), "waits" (on, with three that wait),
+//             "fail" (on; the account cannot be reached). keep_returns_online and "Not now" change it. Without it the server does not offer it.
+//   saved     true: 2551Q of last year's first quarter is saved and its page opens
 //   update    true: update_status answers a real-looking status (auto download on)
 //   noise     true: the fixture's fake host calls are listed (testID demo-calls) so a test sees what the page asked
-//   readout   true: the app state in one line (testID demo-state): theme, recent, compact, view, params, session, cloud, admin owner, mode
+//   readout   true: the app state in one line (testID demo-state): theme, recent, compact, view, params, session, cloud, admin owner, mode;
+//             with "saved" also how many returns of that form and year the database has, read again and again
 //   start     the dev route ("view=settings;section=jobs")      theme  the stored theme setting ("Dark")
 // It sits at the nsh root because a real-window run serves assets (fonts, icons) from the entry's folder down.
 import { effect, host, mount, signal, Text, untracked, View } from "nsh";
 import "./theme/fonts";
-import { bir, type BackgroundJob, type CloudAccountStatus, type InboxState, type UpdateStatus } from "./bir";
+import { bir, type BackgroundJob, type CloudAccountStatus, type InboxState, type ReturnsOnline, type UpdateStatus } from "./bir";
 import type { LegacyScanAnswer, LegacyScanSummary } from "./bir";
 import { store } from "./shell/store";
 import { fakeEmail } from "./screens/auth/testEmail";
@@ -66,6 +70,8 @@ interface Params {
   import?: "database" | "profile" | "invalid" | "cancelled" | "fail";
   ebir?: "found" | "standard" | "empty" | "wrong" | "cancelled" | "fail" | "importfail" | "slow" | "foundonce";
   status?: "refused" | "invalid";
+  returns?: "ask" | "on" | "waits" | "fail";
+  saved?: boolean;
   update?: boolean;
   noise?: boolean;
   waiting?: number;
@@ -263,6 +269,42 @@ function fakeEbir(kind: NonNullable<Params["ebir"]>): void {
   });
 }
 
+function fakeReturns(kind: NonNullable<Params["returns"]>): void {
+  let state: ReturnsOnline = { offered: true, on: kind !== "ask", ask: kind === "ask", kept: kind === "ask" ? 0 : 12, to_save: 0, waiting: [] };
+  if (kind === "waits") state = { ...state, to_save: 1, waiting: [{ why: "choose", count: 1 }, { why: "tin_not_verified", count: 2 }] };
+  swap("returns_online", () => () => state);
+  swap("returns_online_not_now", () => () => {
+    note("returns_online_not_now");
+    state = { ...state, ask: false };
+    return null;
+  });
+  swap("keep_returns_online", () => async (on, deleteKept) => {
+    note(`keep_returns_online ${on} ${deleteKept}`);
+    if (kind === "fail") throw new Error("Buwiz is busy or could not be reached. Try again in a minute.");
+    state = { ...state, on: Boolean(on), ask: false, kept: deleteKept ? 0 : state.kept };
+    return null;
+  });
+}
+
+/** How many of openSaved's return the database has, past the store and its cache. */
+const savedCount = signal(0);
+
+function countSaved(): void {
+  const year = new Date().getFullYear() - 1;
+  savedCount.set(bir.list_returns("saved").filter((r) => r.form_code === "2551Q" && r.taxable_year === year).length);
+}
+
+/** Saves last year's first 2551Q, a quarter that is over on every day of the year, and opens its page once the frame is up. */
+function openSaved(): void {
+  const tin = bir.list_taxpayers()[0].branches[0].tin;
+  const year = new Date().getFullYear() - 1;
+  void bir.screen_form_open(tin, "2551Q", year, 1, null).then((opened) => {
+    if (!("draft" in opened) || !opened.draft) throw new Error("2551Q did not open");
+    bir.screen_form_save("2551Q", opened.draft);
+    app.openReturn({ tin, code: "2551Q", year, period: 1 });
+  });
+}
+
 function fakeUpdate(): void {
   let auto = true;
   swap("update_status", () => (): UpdateStatus => ({ phase: "idle", version: null, message: null, auto_download: auto, current_version: "0.2.0" }));
@@ -398,6 +440,16 @@ function Demo() {
   }
   if (p.import) fakeImport(p.import);
   if (p.ebir) fakeEbir(p.ebir);
+  if (p.returns) fakeReturns(p.returns);
+  if (p.saved) {
+    let opened = false;
+    effect(() => {
+      if (!app.booted() || opened) return;
+      opened = true;
+      untracked(openSaved);
+      setInterval(countSaved, 100);
+    });
+  }
   if (p.update) fakeUpdate();
   if (p.biometric) fakeBiometric();
   if (p.clientpin) fakeClientPin(p.clientpin === "on");
@@ -427,6 +479,7 @@ function Demo() {
               `ownerGate=${app.ownerGate()}`,
               `admin=${app.authState().admin_root}`,
               `mode=${app.authState().mode}`,
+              ...(p.saved ? [`saved=${savedCount()}`] : []),
             ].join(" ")}
           </Text>
         </View>

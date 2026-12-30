@@ -167,7 +167,140 @@ struct Link {
     fingerprint: Option<String>,
 }
 
+/// How the account keeps its returns, for Settings.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ReturnsOnline {
+    /// `None`: the server does not offer it.
+    pub on: Option<bool>,
+    /// The person answered the question, here or on another device.
+    pub answered: bool,
+    /// Returns that are online and here.
+    pub kept: usize,
+    /// Changed here, and not looked at yet.
+    pub to_save: usize,
+    /// Every return that waits, by its reason.
+    pub waiting: Vec<Waiting>,
+}
+
+/// What became of a return the person wants gone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReturnDeleted {
+    Yes,
+    /// It is queued: that is taken back first.
+    Queued,
+    NotHere,
+}
+
+/// A link's mark: the return is gone here, and goes online with the next check.
+const DELETING: &str = "deleting";
+
+fn answered_key(scope: AccountScope) -> String {
+    format!(
+        "returns_online_answered:{}:{}",
+        scope.server_url, scope.account_key
+    )
+}
+
 impl Database {
+    pub fn returns_online(&self, scope: AccountScope) -> Result<ReturnsOnline, DbError> {
+        let on = self.return_feed(scope)?.on;
+        let kept: i64 = self.conn.query_row(
+            "SELECT count(*) FROM return_links l JOIN saved_returns s ON s.return_id = l.return_id
+             WHERE l.server_url = ?1 AND l.account_key = ?2 AND l.fingerprint IS NOT NULL
+               AND l.version > 0 AND s.draft_id IS NOT NULL",
+            params![scope.server_url, scope.account_key],
+            |row| row.get(0),
+        )?;
+        let waiting = self.waiting_returns(scope)?;
+        let mut to_save = 0;
+        if on == Some(true) {
+            for row in self.returns_to_look_at(scope)? {
+                let saved = self.return_to_save(scope, row)?;
+                let waits = |id: &String| waiting.iter().any(|(waits, _)| waits == id);
+                to_save += usize::from(saved.is_some_and(|saved| {
+                    saved.kept.is_some() && !saved.same && !waits(&saved.return_id)
+                }));
+            }
+        }
+        Ok(ReturnsOnline {
+            on,
+            answered: self.get_setting(&answered_key(scope))?.is_some(),
+            kept: usize::try_from(kept).unwrap_or_default(),
+            to_save,
+            waiting: waiting.into_iter().map(|(_, waiting)| waiting).collect(),
+        })
+    }
+
+    /// The person answered the question; it is not asked here again.
+    pub fn returns_question_answered(&self, scope: AccountScope) -> Result<(), DbError> {
+        self.set_setting(&answered_key(scope), "1")
+    }
+
+    /// The server was told whether it keeps the returns.
+    pub fn returns_are_kept(&self, scope: AccountScope, on: bool) -> Result<(), DbError> {
+        let feed = ReturnFeed {
+            on: Some(on),
+            // A check is due at once: another device may have returns there.
+            wait_until: Some(0),
+            ..self.return_feed(scope)?
+        };
+        self.store_returns_read(scope, &feed, &[])
+    }
+
+    /// Delete one return here. Where it is online too, it goes there and from
+    /// every other device with the next check. The filed original of an
+    /// amended return stays in the history of its period.
+    pub fn delete_return(
+        &self,
+        scope: Option<AccountScope>,
+        draft_id: i64,
+    ) -> Result<ReturnDeleted, DbError> {
+        let Some(row) = self.row(draft_id)? else {
+            return Ok(ReturnDeleted::NotHere);
+        };
+        if row.status == "Queued" {
+            return Ok(ReturnDeleted::Queued);
+        }
+        let id = self.return_id(draft_id)?;
+        let tx = Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?;
+        if let (Some(scope), Some(id)) = (scope, &id) {
+            let version = self.known_return_version(scope, id)?;
+            if version > 0 {
+                agree(&tx, scope, id, version, None, None)?;
+                tx.execute(
+                    "UPDATE return_links SET waiting = ?4
+                     WHERE server_url = ?1 AND account_key = ?2 AND return_id = ?3",
+                    params![scope.server_url, scope.account_key, id, DELETING],
+                )?;
+            }
+            forget_copy(&tx, scope, id)?;
+        }
+        tx.execute("DELETE FROM form_drafts WHERE id = ?1", [draft_id])?;
+        tx.commit()?;
+        Ok(ReturnDeleted::Yes)
+    }
+
+    /// The returns that are gone here and not yet online, with the version the
+    /// person deleted.
+    pub fn returns_to_delete(&self, scope: AccountScope) -> Result<Vec<(String, i64)>, DbError> {
+        let mut statement = self.conn.prepare(
+            "SELECT return_id, version FROM return_links
+             WHERE server_url = ?1 AND account_key = ?2 AND waiting = ?3 ORDER BY return_id",
+        )?;
+        let of = params![scope.server_url, scope.account_key, DELETING];
+        let rows = statement.query_map(of, |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    pub fn return_is_deleted(
+        &self,
+        scope: AccountScope,
+        id: &str,
+        version: i64,
+    ) -> Result<(), DbError> {
+        agree(&self.conn, scope, id, version, None, None)
+    }
+
     pub fn return_feed(&self, scope: AccountScope) -> Result<ReturnFeed, DbError> {
         let feed = (self.conn)
             .query_row(
@@ -186,7 +319,8 @@ impl Database {
         Ok(feed.unwrap_or_default())
     }
 
-    /// Keep where the reading stands together with what it brought.
+    /// Keep where the reading stands together with what it brought. While the
+    /// account keeps the returns, the person has answered, on whatever device.
     pub fn store_returns_read(
         &self,
         scope: AccountScope,
@@ -206,6 +340,9 @@ impl Database {
                 feed.wait_until
             ],
         )?;
+        if feed.on == Some(true) {
+            self.returns_question_answered(scope)?;
+        }
         for copy in copies {
             keep_copy(&tx, scope, copy)?;
         }
@@ -520,6 +657,14 @@ impl Database {
     pub fn returns_are_due(&self, now: i64) -> Result<bool, DbError> {
         Ok(self.conn.query_row(
             "SELECT EXISTS (
+                SELECT 1 FROM return_feed
+                WHERE kept_online IS NOT NULL AND wait_until_unix <= ?1
+             ) OR EXISTS (
+                SELECT 1 FROM return_feed d
+                JOIN return_links l ON l.server_url = d.server_url
+                    AND l.account_key = d.account_key AND l.waiting = 'deleting'
+                WHERE d.kept_online IS NOT NULL AND coalesce(d.wait_until_unix, 0) <= ?1
+             ) OR EXISTS (
                 SELECT 1 FROM return_feed d
                 JOIN saved_returns s ON s.draft_id IS NOT NULL
                 JOIN form_drafts f ON f.id = s.draft_id

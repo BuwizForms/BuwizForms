@@ -62,7 +62,7 @@ export const SETTINGS_ROWS: Readonly<Record<string, readonly SettingsRow[]>> = {
     { id: "privacy", search: "privacy policy" },
   ],
   account: [
-    { id: "buwiz", search: "buwiz server cloud sign in sign out device" },
+    { id: "buwiz", search: "buwiz server cloud sign in sign out device returns on all my devices" },
     { id: "identity", search: "account name email tin profile sign out add account taxpayer new tax profile" },
     { id: "security", search: "pin authenticator recovery key security" },
   ],
