@@ -579,14 +579,18 @@ const ERROR_BODY_LIMIT: usize = 16 * 1024;
 
 /// A non-2xx body, capped before JSON parsing: a refusal never makes the
 /// client hold an unbounded server answer in memory.
-async fn capped_error_json(mut response: reqwest::Response) -> Value {
+async fn capped_error_json(response: reqwest::Response) -> Value {
+    error_json_within(response, ERROR_BODY_LIMIT).await
+}
+
+async fn error_json_within(mut response: reqwest::Response, limit: usize) -> Value {
     let mut bytes = Vec::new();
-    while bytes.len() < ERROR_BODY_LIMIT {
+    while bytes.len() < limit {
         let chunk = match response.chunk().await {
             Ok(Some(chunk)) => chunk,
             Ok(None) | Err(_) => break,
         };
-        let remaining = ERROR_BODY_LIMIT - bytes.len();
+        let remaining = limit - bytes.len();
         bytes.extend_from_slice(&chunk[..chunk.len().min(remaining)]);
         if chunk.len() >= remaining {
             break;
@@ -678,6 +682,21 @@ impl Submitter {
         path: &str,
         body: Option<&Value>,
     ) -> Result<Value, RawAnswer> {
+        let few = std::time::Duration::from_secs(5);
+        self.bearer_send_within(method, path, body, few, ERROR_BODY_LIMIT)
+            .await
+    }
+
+    /// [`Self::bearer_send_raw`] for calls that carry more than a few
+    /// fields: with the time and the size of a refusal's body they need.
+    pub(crate) async fn bearer_send_within(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        body: Option<&Value>,
+        time: std::time::Duration,
+        error_limit: usize,
+    ) -> Result<Value, RawAnswer> {
         let mut refreshed = false;
         loop {
             let access_token = self
@@ -688,7 +707,7 @@ impl Submitter {
             let mut request = self
                 .request(method.clone(), path)
                 .bearer_auth(&access_token)
-                .timeout(std::time::Duration::from_secs(5));
+                .timeout(time);
             if let Some(json) = body {
                 request = request.json(json);
             }
@@ -710,7 +729,7 @@ impl Submitter {
                 .get(reqwest::header::RETRY_AFTER)
                 .and_then(|value| value.to_str().ok())
                 .and_then(|value| value.trim().parse::<i64>().ok());
-            let body: Value = capped_error_json(response).await;
+            let body = error_json_within(response, error_limit).await;
             let code = body["error"]["code"]
                 .as_str()
                 .unwrap_or_default()
@@ -1831,7 +1850,7 @@ impl Submitter {
 /// The error a non-2xx answer with `body` stands for. A hold code or class
 /// `ours` is [`ClientError::NotATry`], with the body's `wait_until`, else
 /// `Retry-After` (the header, then the body's `retry_after`) from `now`.
-fn server_error(
+pub(crate) fn server_error(
     status: u16,
     retry_after: Option<i64>,
     body: &Value,
