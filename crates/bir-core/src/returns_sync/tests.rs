@@ -321,6 +321,18 @@ async fn a_filed_return_is_filed_on_the_other_device_which_waits_for_nothing() {
     for device in [&one, &two] {
         assert_eq!(device.paid(1).as_ref(), Some(&last));
     }
+
+    // One takes the mark back: the other shows the return as unpaid too.
+    let unpaid = mark(false, "2026-04-24T00:00:00+00:00");
+    one.mark(1, &unpaid);
+    one.sync().await;
+    two.sync().await;
+    for device in [&one, &two] {
+        assert_eq!(device.paid(1).as_ref(), Some(&unpaid));
+        assert_eq!(device.read(1).unwrap().status, FilingStatus::Confirmed);
+        assert!(device.waiting().is_empty());
+        assert!(!device.sync().await, "no news");
+    }
     assert_eq!(
         one.read(1).unwrap().relay_ticket_jti.as_deref(),
         Some("a ticket")
