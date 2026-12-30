@@ -20122,6 +20122,130 @@ mod tests {
         assert!(followed >= 30, "{followed} forms say RDO 039 → 043");
     }
 
+    /// Two devices of one account, the second with a profile of nothing but the
+    /// name: a late return opened there and then on the first one again is not
+    /// saved, does not go to the account and raises no question.
+    #[test]
+    fn a_return_opened_on_a_device_without_the_details_stays_the_same_on_both() {
+        use bir_core::bir_submit::{self, Submitter};
+        use bir_core::db::AccountScope;
+        use bir_core::mock_account::{MockAccount, MockOptions, TinState};
+
+        const EMAIL: &str = "filer@example.test";
+        const SCOPE: AccountScope<'static> = AccountScope {
+            server_url: "https://account.example",
+            account_key: "user-1",
+        };
+        struct SignedIn(String);
+        impl bir_submit::TokenSource for SignedIn {
+            fn access_token(
+                &self,
+                _force_refresh: bool,
+            ) -> std::pin::Pin<
+                Box<
+                    dyn std::future::Future<Output = Result<String, bir_submit::ClientError>>
+                        + Send
+                        + '_,
+                >,
+            > {
+                let token = self.0.clone();
+                Box::pin(async move { Ok(token) })
+            }
+
+            fn login(&self) -> Option<String> {
+                Some(EMAIL.into())
+            }
+
+            fn session_ended(&self) {}
+        }
+
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let options = MockOptions {
+            returns_online: true,
+            account_origin: Some(bir_submit::tins::account_site()),
+            ..MockOptions::default()
+        };
+        let server = runtime
+            .block_on(MockAccount::start_with(
+                "127.0.0.1:0".parse().unwrap(),
+                options,
+            ))
+            .unwrap();
+        server.add_tin(EMAIL, &TIN[..9], TinState::Approved);
+        let account = Submitter::new(
+            bir_submit::SubmitConfig::new(&server.url()).unwrap(),
+            Box::new(bir_submit::secrets::MemoryStore::default()),
+            std::sync::Arc::new(SignedIn(server.app_token(EMAIL))),
+        );
+        runtime.block_on(account.keep_returns_online(true)).unwrap();
+        let sync = |device: &std::sync::Arc<std::sync::Mutex<Database>>| {
+            runtime
+                .block_on(bir_core::returns_sync::check_for_tests(
+                    &account, SCOPE, device,
+                ))
+                .unwrap()
+        };
+        let version = || {
+            let online = runtime.block_on(account.returns_online(None)).unwrap();
+            assert_eq!(online.returns.len(), 1);
+            online.returns[0].version
+        };
+        let still = |device: &std::sync::Arc<std::sync::Mutex<Database>>| {
+            let db = device.lock().unwrap();
+            assert!(db.returns_to_look_at(SCOPE).unwrap().is_empty());
+            assert!(db.waiting_returns(SCOPE).unwrap().is_empty());
+        };
+
+        for code in ["2551Q", "0619E"] {
+            server.forget_returns();
+            runtime.block_on(account.keep_returns_online(true)).unwrap();
+            // The second device first: this thread's database, set aside.
+            setup();
+            empty_profile();
+            let other =
+                std::sync::Arc::new(std::sync::Mutex::new(Database::open_ephemeral().unwrap()));
+            let second = crate::bir_module::swap_database(other.clone());
+            install_profile();
+            with_database(|db| {
+                db.set_year_facts(
+                    TIN,
+                    2026,
+                    &bir_core::tax_profile::YearFactsPatch {
+                        eopt_tier: Some(Some(bir_core::profile::EoptTier::Micro)),
+                        ..Default::default()
+                    },
+                )
+                .map(|_| ())
+                .map_err(|error| HostError::new(error.to_string()))
+            })
+            .unwrap();
+            let first = other;
+            save(code, &open_for(TIN, code, 2026, 1)["draft"]);
+            let opened = open_for(TIN, code, 2026, 1);
+            save(code, &opened["draft"]);
+            let shown = open_for(TIN, code, 2026, 1)["values"].clone();
+            sync(&first);
+            sync(&second);
+            let before = version();
+
+            crate::bir_module::swap_database(second.clone());
+            let there = open_for(TIN, code, 2026, 1);
+            assert!(there["draft"]["id"].is_number(), "{code}: it is there");
+            assert_eq!(there["values"], shown, "{code}: the same boxes");
+            assert_eq!(there["profile_updates"], json!([]), "{code}");
+            still(&second);
+            sync(&second);
+
+            crate::bir_module::swap_database(first.clone());
+            assert_eq!(open_for(TIN, code, 2026, 1)["values"], shown, "{code}");
+            still(&first);
+            sync(&first);
+            assert_eq!(version(), before, "{code}: nothing went to the account");
+            still(&first);
+            still(&second);
+        }
+    }
+
     /// The penalty of a late return is of the taxpayer's size. A device whose
     /// profile has no size for the year keeps the return's, also when a box
     /// is typed there.
