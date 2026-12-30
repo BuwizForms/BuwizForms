@@ -49,6 +49,8 @@
   {
    "name": "fill",
    "file": "returns-online-fill.json",
+   "phone": "returns-online-fill-phone.json",
+   "android": "returns-online-fill-android.json",
    "required": true,
    "accounts": "mock"
   },
@@ -85,6 +87,7 @@
   {
    "name": "there",
    "file": "returns-online-there.json",
+   "phone": "returns-online-there-phone.json",
    "required": true,
    "accounts": "mock"
   }
