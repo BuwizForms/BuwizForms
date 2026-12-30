@@ -1,6 +1,6 @@
 [package]
 name = "bir-print"
-version = "1.0.4"
+version = "1.0.5"
 edition = "2021"
 license.workspace = true
 description = "Validation and stamping of the PDFs Buwiz Forms prints."
@@ -13,5 +13,5 @@ lopdf = "0.34"
 sha2.workspace = true
 
 [dev-dependencies]
-bir-sheet = { path = "../bir-sheet", version = "1.0.4" }
+bir-sheet = { path = "../bir-sheet", version = "1.0.5" }
 serde_json.workspace = true
