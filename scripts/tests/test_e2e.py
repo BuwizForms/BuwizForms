@@ -604,6 +604,14 @@ def without_profile_picker_steps(data):
     return data
 
 
+def with_the_linux_scroll_to_item_15(data):
+    # On a phone the Part II header stays at the top of the page while its items scroll under it. Android's shorter
+    # scroll (i15t) leaves Item 15 in the open, below that header; Linux keeps the longer one.
+    data = without_profile_picker_steps(data)
+    data["steps"] = [{**step, "dy": 600} if step.get("id") == "i15t" else step for step in data["steps"]]
+    return data
+
+
 def assert_minus_keyboard_hide_equals(testcase, phone_file, copy_file, also_strip=None):
     folder = ROOT / "agent-recipes" / "e2e"
     phone = json.loads((folder / phone_file).read_text(encoding="utf-8"))
@@ -4635,6 +4643,8 @@ class SuiteTests(unittest.TestCase):
             self.assertEqual((step.get("op"), step.get("target"), step.get("exists")), ("wait_until", target, False))
         self.assertLess(ids.index("zip3"), ids.index("s17"))
         self.assertLess(ids.index("s17"), ids.index("s19"))
+        # The scroll before Item 15 is short, so the box stops below the Part II header that stays at the top.
+        self.assertEqual(steps[ids.index("i15t")].get("dy"), 300)
         # The picture right before the press on Item 15 shows where the box is and what is over it.
         self.assertTrue(steps[ids.index("i15c") - 1].get("screenshot"))
         entry = next(entry for entry in E2E.load_suite("smoke")["recipes"] if entry["name"] == "queue")
@@ -4763,7 +4773,8 @@ class SuiteTests(unittest.TestCase):
                                          ("queue-send-android.json", "queue-send-linux.json"),
                                          ("queue-after-send-android.json", "queue-after-send-linux.json")):
             with self.subTest(linux=linux_file):
-                assert_minus_keyboard_hide_equals(self, android_file, linux_file, also_strip=without_profile_picker_steps)
+                strip = with_the_linux_scroll_to_item_15 if android_file == "queue-android.json" else without_profile_picker_steps
+                assert_minus_keyboard_hide_equals(self, android_file, linux_file, also_strip=strip)
 
     def test_ios_keyboard_hide_is_a_needs_or_removed_per_recipe(self):
         suite = E2E.load_suite("smoke")
