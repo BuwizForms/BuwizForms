@@ -774,9 +774,16 @@ fn a_locked_legacy_room_refuses_every_filing_path_until_the_admin_check() {
                 ("delete_return", vec![HostValue::Number(1.0)]),
                 ("returns_that_differ", vec![]),
                 ("boxes_of_filing", vec![text("f-1")]),
-                ("settle_return", vec![text("a"), HostValue::Bool(true)]),
+                (
+                    "settle_return",
+                    vec![text("a"), HostValue::Number(1.0), HostValue::Bool(true)],
+                ),
                 (
                     "set_return_paid",
+                    vec![HostValue::Number(1.0), HostValue::Bool(true)],
+                ),
+                (
+                    "return_on_screen",
                     vec![HostValue::Number(1.0), HostValue::Bool(true)],
                 ),
             ] {
@@ -784,6 +791,15 @@ fn a_locked_legacy_room_refuses_every_filing_path_until_the_admin_check() {
                 let module = crate::returns_online_module::register(module);
                 locked(module.call(name, &args(answer)), name);
             }
+            // A page that was open when the room locked can still close.
+            bir_core::returns_sync::return_on_screen(1, true);
+            crate::returns_online_module::register(gpui_shell::HostModule::new("returns"))
+                .call(
+                    "return_on_screen",
+                    &args(vec![HostValue::Number(1.0), HostValue::Bool(false)]),
+                )
+                .unwrap();
+            assert!(!bir_core::returns_sync::is_on_screen(1));
             let export = room.folder.path().join("locked-export.zip");
             locked(export_profile_to(TIN, Some("0817"), &export), "export");
             assert!(!export.exists(), "the locked export wrote nothing");

@@ -3,7 +3,7 @@ import type { ReturnDiffers, ReturnRow } from "../../bir";
 import { asksPerson, differsText, pageLine } from "./differs";
 
 const row = { status: "Draft", updated_at: "2026-12-10 02:00:00" } as ReturnRow;
-const differs: ReturnDiffers = { return_id: "a", why: "choose", draft_id: 1, total: 1500, online: { changed_at: Date.UTC(2026, 11, 12, 4) / 1000, filed: true, total: null } };
+const differs: ReturnDiffers = { return_id: "a", why: "choose", draft_id: 1, total: 1500, version: 2, online: { changed_at: Date.UTC(2026, 11, 12, 4) / 1000, filed: true, total: null } };
 
 test("both versions are named by their state, their day and their total", () => {
   const text = differsText(differs, row, "2551Q Q3 2026");
