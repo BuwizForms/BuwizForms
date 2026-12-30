@@ -1613,6 +1613,7 @@ nsh-run-agent target db=env_var_or_default("BIR_DATABASE_PATH", "") *args="": (_
         android_dev_env="EBIR_TEST_ENV=1"
         if [ -n "${BIR_AUTH_BYPASS:-}" ]; then android_dev_env="$android_dev_env;BIR_AUTH_BYPASS=$BIR_AUTH_BYPASS"; fi
         android_dev_env="$android_dev_env;BUWIZ_NO_KEYCHAIN=1;BIR_SFTP_DRY_RUN=1"
+        if [ "${BIR_SHELL_POLL:-}" = 1 ]; then android_dev_env="$android_dev_env;BIR_SHELL_POLL=1"; fi
         account_settings=""
         device_settings=""
         if [ "${E2E_ACCOUNTS:-bypass}" = mock ]; then
@@ -1656,6 +1657,8 @@ nsh-run-agent target db=env_var_or_default("BIR_DATABASE_PATH", "") *args="": (_
         # The guard already removed every SIMCTL_CHILD_ twin dotenv-load exported; this block re-pins the
         # ones the child must carry and nothing else.
         export SIMCTL_CHILD_BUWIZ_NO_KEYCHAIN=1 SIMCTL_CHILD_EBIR_TEST_ENV=1 SIMCTL_CHILD_BIR_SFTP_DRY_RUN=1
+        # A suite's wish for the frame's own looks (launch_env).
+        if [ "${BIR_SHELL_POLL:-}" = 1 ]; then export SIMCTL_CHILD_BIR_SHELL_POLL=1; else unset SIMCTL_CHILD_BIR_SHELL_POLL; fi
         if [ "${E2E_ACCOUNTS:-bypass}" = mock ] && [ "${BUWIZ_RELAY_SEND:-}" = 1 ] && [ -n "${BUWIZ_TRUST_KEYS:-}" ]; then
             export SIMCTL_CHILD_BUWIZ_RELAY_SEND=1 SIMCTL_CHILD_BUWIZ_TRUST_KEYS="$BUWIZ_TRUST_KEYS"
         else
@@ -1869,6 +1872,7 @@ nsh-run-agent target $db=env_var_or_default("BIR_DATABASE_PATH", "") *args="": (
         $androidDevEnv = 'EBIR_TEST_ENV=1'
         if ($env:BIR_AUTH_BYPASS) { $androidDevEnv += ";BIR_AUTH_BYPASS=$env:BIR_AUTH_BYPASS" }
         $androidDevEnv += ";BUWIZ_NO_KEYCHAIN=1;BIR_SFTP_DRY_RUN=1"
+        if ($env:BIR_SHELL_POLL -eq '1') { $androidDevEnv += ';BIR_SHELL_POLL=1' }
         $accountSettings = if ($env:E2E_ACCOUNTS -eq 'mock') { "BUWIZ_SERVER_URL=$($env:E2E_MOCK_ACCOUNT_URL);BUWIZ_ACCOUNT_URL=$($env:E2E_MOCK_ACCOUNT_URL);" } else { '' }
         $deviceSettings = if ($env:E2E_ACCOUNTS -eq 'mock') { "BIR_DEVICE_DIR=$($env:BIR_DEVICE_DIR);BIR_DATABASE_PATH=$($env:BIR_DATABASE_PATH);" } else { '' }
         $env:BUWIZ_ANDROID_DEV_ENV = "$androidDevEnv;$($accountSettings)$($deviceSettings)GPUI_AGENT=1;GPUI_AGENT_ADDR=127.0.0.1:$port"
