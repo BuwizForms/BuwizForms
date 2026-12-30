@@ -35,6 +35,24 @@ export function returns_online_not_now(): void;
 export function keep_returns_online(on: boolean, delete_kept: boolean): Promise<void>;
 /** Delete a saved or filed return here, and where the account keeps it also there and on every other device. */
 export function delete_return(draft_id: number): void;
+/** A return that is not the same here and on the account. */
+export interface ReturnDiffers {
+    return_id: string;
+    /** "choose", "same_period" and "not_stored" wait for the person; "on_screen" and "queued" settle by themselves later. */
+    why: ReturnWaits;
+    /** The return here that it stands against. */
+    draft_id: number;
+    total: number | null;
+    /** The account's version it is held against; 0 for none. The answer names it. */
+    version: number;
+    /** null: deleted there, or no longer stored. changed_at is a Unix time. */
+    online: { changed_at: number; filed: boolean; total: number | null } | null;
+}
+export function returns_that_differ(): ReturnDiffers[];
+/** The person's answer: keep the return here, or the one of the account at `version`. The other one goes from every device. */
+export function settle_return(return_id: string, version: number, keep_here: boolean): void;
+/** The person's word that a return the BIR confirmed is paid, or is not. */
+export function set_return_paid(draft_id: number, paid: boolean): void;
 /** A return's page opened or closed: a newer version from another device is never put under it. */
 export function return_on_screen(draft_id: number, open: boolean): void;
 "#;
@@ -46,6 +64,9 @@ pub fn register(module: HostModule) -> HostModule {
         .async_function("keep_returns_online", keep_returns_online)
         .function("delete_return", delete_return)
         .function("return_on_screen", return_on_screen)
+        .function("returns_that_differ", returns_that_differ)
+        .function("settle_return", settle_return)
+        .function("set_return_paid", set_return_paid)
 }
 
 fn host_error(error: impl std::fmt::Display) -> HostError {
@@ -180,6 +201,76 @@ fn return_on_screen(arguments: &HostArguments) -> HostResult {
     Ok(HostValue::Null)
 }
 
+fn returns_that_differ(_: &HostArguments) -> HostResult {
+    let account = current_scope()?;
+    with_reader(|db| {
+        let Some(account) = &account else {
+            return Ok(crate::bir_module::json(json!([])));
+        };
+        let scope = AccountScope {
+            server_url: &account.server_url,
+            account_key: &account.account_key,
+        };
+        let differ = db.returns_that_differ(scope).map_err(host_error)?;
+        let rows: Vec<_> = (differ.iter())
+            .map(|one| {
+                json!({
+                    "return_id": one.return_id,
+                    "why": one.why.as_str(),
+                    "draft_id": one.draft_id,
+                    "total": one.total,
+                    "version": one.version,
+                    "online": one.online.as_ref().map(|online| json!({
+                        "changed_at": online.changed_at,
+                        "filed": online.filed,
+                        "total": online.total,
+                    })),
+                })
+            })
+            .collect();
+        Ok(crate::bir_module::json(json!(rows)))
+    })
+}
+
+fn settle_return(arguments: &HostArguments) -> HostResult {
+    crate::account_gate::ensure_unlocked()?;
+    let return_id = arguments.string(0)?.to_owned();
+    let (version, keep_here) = (arguments.integer(1)?, arguments.boolean(2)?);
+    let account = current_scope()?.ok_or_else(|| host_error("Sign in to Buwiz first."))?;
+    let waits = with_database(|db| {
+        let scope = AccountScope {
+            server_url: &account.server_url,
+            account_key: &account.account_key,
+        };
+        let on_screen = &bir_core::returns_sync::is_on_screen;
+        db.settle_difference(scope, &return_id, version, keep_here, on_screen)
+            .map_err(host_error)
+    })?;
+    bir_core::background_cron::wake();
+    match waits {
+        None => Ok(HostValue::Null),
+        Some(Waiting::OnScreen) => Err(host_error("Close the return's page first, then choose.")),
+        Some(Waiting::Queued) => Err(host_error(
+            "This return is in the queue. Cancel the queue first, then choose.",
+        )),
+        Some(_) => Err(host_error(
+            "The return changed again. Look at both, then choose.",
+        )),
+    }
+}
+
+fn set_return_paid(arguments: &HostArguments) -> HostResult {
+    crate::account_gate::ensure_unlocked()?;
+    let (draft_id, paid) = (arguments.integer(0)?, arguments.boolean(1)?);
+    if !with_database(|db| db.set_paid(draft_id, paid).map_err(host_error))? {
+        return Err(host_error(
+            "Only a return that the BIR confirmed can be marked as paid.",
+        ));
+    }
+    bir_core::background_cron::wake();
+    Ok(HostValue::Null)
+}
+
 #[cfg(test)]
 mod tests {
     use bir_core::db::ReturnFeed;
@@ -302,6 +393,50 @@ mod tests {
         assert_eq!(state()["kept"], 0);
         let again = delete_return(&arguments(vec![json!(id)]));
         assert!(again.unwrap_err().message().contains("no longer"));
+    }
+
+    #[test]
+    fn only_a_confirmed_return_is_marked_and_lists_and_page_say_paid() {
+        if crate::test_isolation::isolate() {
+            return;
+        }
+        let _folder = sign_in();
+        let id = a_draft();
+        let mark = |paid: bool| set_return_paid(&arguments(vec![json!(id), json!(paid)]));
+        let set_status = |status: &str| {
+            with_database(|db| {
+                let sql = "UPDATE form_drafts SET status = ?1,
+                           data_json = json_set(data_json, '$.status', ?1) WHERE id = ?2";
+                Ok(db.conn_for_tests().execute(sql, (status, id)).unwrap())
+            })
+            .unwrap()
+        };
+        for status in ["Draft", "Queued", "Submitted"] {
+            set_status(status);
+            assert!(mark(true).is_err(), "{status}");
+        }
+        set_status("Confirmed");
+        // What Filings lists and what the form page opens say the same.
+        let shown = || {
+            let rows = crate::dashboard_module::list_returns(&arguments(vec![json!("filed")]));
+            let listed = to_json(&rows.unwrap())[0]["status"].clone();
+            let which = vec![
+                json!("00012345300000"),
+                json!("2551Q"),
+                json!(2026),
+                json!(1),
+            ];
+            let page = crate::bir_module::module().begin("screen_form_open", &arguments(which));
+            let page = to_json(&futures::executor::block_on(page.unwrap()).unwrap());
+            assert_eq!(page["status"], listed);
+            assert_eq!(page["editable"], false);
+            listed
+        };
+        assert_eq!(shown(), "Confirmed");
+        mark(true).unwrap();
+        assert_eq!(shown(), "Paid");
+        mark(false).unwrap();
+        assert_eq!(shown(), "Confirmed");
     }
 
     #[test]

@@ -1331,6 +1331,8 @@ export interface ReturnRow {
     submitted_via_relay: boolean;
     /** The worker sent it feed-path through a file grant: its BIR confirmation goes to the TIN owner's Buwiz account, never this account's feed. */
     confirmation_owner_only: boolean;
+    /** Another device of the account sent it; absent for one sent here. */
+    filed_elsewhere?: true;
     /** What the screens say about its send (refused, held, waiting, needs attention ...); null where they keep the status alone. */
     send: SendState | null;
     /** The account-server confirmation matched to this return, including one whose BIR time is missing; null when none matches. */
@@ -1468,6 +1470,24 @@ export function returns_online_not_now(): void;
 export function keep_returns_online(on: boolean, delete_kept: boolean): Promise<void>;
 /** Delete a saved or filed return here, and where the account keeps it also there and on every other device. */
 export function delete_return(draft_id: number): void;
+/** A return that is not the same here and on the account. */
+export interface ReturnDiffers {
+    return_id: string;
+    /** "choose", "same_period" and "not_stored" wait for the person; "on_screen" and "queued" settle by themselves later. */
+    why: ReturnWaits;
+    /** The return here that it stands against. */
+    draft_id: number;
+    total: number | null;
+    /** The account's version it is held against; 0 for none. The answer names it. */
+    version: number;
+    /** null: deleted there, or no longer stored. changed_at is a Unix time. */
+    online: { changed_at: number; filed: boolean; total: number | null } | null;
+}
+export function returns_that_differ(): ReturnDiffers[];
+/** The person's answer: keep the return here, or the one of the account at `version`. The other one goes from every device. */
+export function settle_return(return_id: string, version: number, keep_here: boolean): void;
+/** The person's word that a return the BIR confirmed is paid, or is not. */
+export function set_return_paid(draft_id: number, paid: boolean): void;
 /** A return's page opened or closed: a newer version from another device is never put under it. */
 export function return_on_screen(draft_id: number, open: boolean): void;
 

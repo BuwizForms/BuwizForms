@@ -7,6 +7,7 @@ Names:
 - archive
 - arrow-left
 - arrow-right
+- banknote
 - bell
 - building
 - calendar

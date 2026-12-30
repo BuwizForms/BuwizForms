@@ -13,14 +13,16 @@
 //   send   true: bir.list_returns answers the send states the worker leaves (SENDS below) on four seeded returns: the 2551Q draft
 //          refused, the queued 1601C with an unknown outcome, the Cebu 2551Q held and the second taxpayer's 1601C waiting for its next
 //          try (those two as Queued). A worker that leaves them cannot run here (nothing is sent from a test), so a test stands in for it.
+//   differs true: the account has another version of the 2551Q draft and another Cebu 2551Q (faked); the answer to either is taken
+//   opens  true: the confirmed 1701Q has real content, so its page opens
 //   dry    true: bir.list_returns answers the seeded Submitted 2550Q as the dry-run worker leaves it (send "test_sent": only simulated,
 //          nothing reached BIR); the cards show "Test send: not filed". The page's save never stores a dry-run fact, so a test stands in for the worker.
 // It sits at the nsh root because a real-window run serves assets (fonts, icons) from the entry's folder down.
-import { batch, effect, host, mount, untracked, View } from "nsh";
+import { batch, effect, host, mount, signal, untracked, View } from "nsh";
 import "./theme/fonts";
-import { bir, type AccountConfirmationRow, type AccountFiling, type LegacyFiledReturn, type ReturnRow, type SendState } from "./bir";
+import { bir, type AccountConfirmationRow, type AccountFiling, type LegacyFiledReturn, type ReturnDiffers, type ReturnRow, type SendState } from "./bir";
 import { createDemoTaxpayer, DEMO } from "./bir/testing";
-import { CEBU, IDS, SECOND, seedFilings } from "./screens/filings/seed";
+import { CEBU, confirmedReturn, IDS, SECOND, seedFilings } from "./screens/filings/seed";
 import { go, store } from "./shell";
 import { app } from "./shell/app";
 import { Shell } from "./shell/Shell";
@@ -34,6 +36,8 @@ interface Params {
   elsewhere?: "rows";
   send?: boolean;
   dry?: boolean;
+  differs?: boolean;
+  opens?: boolean;
   confirmation?: boolean;
   taxpayerScope?: string;
 }
@@ -122,6 +126,18 @@ function answerElsewhere(): void {
   };
 }
 
+function answerDiffers(): void {
+  let differ: ReturnDiffers[] = [
+    { return_id: "changed", why: "choose", draft_id: IDS.draft, total: 1500, version: 3, online: { changed_at: 1796011200, filed: true, total: 1750.5 } },
+    { return_id: "two", why: "same_period", draft_id: IDS.cebu, total: 0, version: 1, online: { changed_at: 1796011200, filed: false, total: null } },
+  ];
+  const table = bir as unknown as Record<string, unknown>;
+  table.returns_that_differ = () => differ;
+  table.settle_return = (id: string) => {
+    differ = differ.filter((one) => one.return_id !== id);
+  };
+}
+
 /** A generated queued return (not in the database): what a window shows for the moment the worker has not taken one. */
 const QUEUED: ReturnRow = {
   id: 9001, tin: DEMO.tin, tin_root: "000123453", branch_code: "00000", branch_name: "Head office", taxpayer_name: "Juana Santos", branch_count: 2,
@@ -134,8 +150,15 @@ function Demo() {
   if (p.elsewhere) answerElsewhere();
   if (p.send) answerSends();
   if (p.dry) answerDryRun();
+  if (p.differs) answerDiffers();
   if (p.confirmation) answerConfirmation();
-  if (p.seed === "none") createDemoTaxpayer();
+  const ready = signal(!p.opens);
+  if (p.opens) {
+    void confirmedReturn().then((content) => {
+      seedFilings(content);
+      ready.set(true);
+    });
+  } else if (p.seed === "none") createDemoTaxpayer();
   else seedFilings();
   if (p.taxpayerScope) {
     const root = p.taxpayerScope;
@@ -167,7 +190,9 @@ function Demo() {
   }
   return (
     <View class="flex-1">
-      <Shell start={p.start ?? "view=filings"} polling={false} />
+      <If when={ready()}>
+        <Shell start={p.start ?? "view=filings"} polling={false} />
+      </If>
     </View>
   );
 }

@@ -772,6 +772,15 @@ fn a_locked_legacy_room_refuses_every_filing_path_until_the_admin_check() {
                 ("returns_online", vec![]),
                 ("returns_online_not_now", vec![]),
                 ("delete_return", vec![HostValue::Number(1.0)]),
+                ("returns_that_differ", vec![]),
+                (
+                    "settle_return",
+                    vec![text("a"), HostValue::Number(1.0), HostValue::Bool(true)],
+                ),
+                (
+                    "set_return_paid",
+                    vec![HostValue::Number(1.0), HostValue::Bool(true)],
+                ),
                 (
                     "return_on_screen",
                     vec![HostValue::Number(1.0), HostValue::Bool(true)],

@@ -377,6 +377,9 @@ export const returns_online = (...args: Parameters<typeof Host.returns_online>):
 export const returns_online_not_now = (...args: Parameters<typeof Host.returns_online_not_now>): ReturnType<typeof Host.returns_online_not_now> =>
   Door.call("returns_online_not_now", args) as ReturnType<typeof Host.returns_online_not_now>;
 
+export const returns_that_differ = (...args: Parameters<typeof Host.returns_that_differ>): ReturnType<typeof Host.returns_that_differ> =>
+  Door.call("returns_that_differ", args) as ReturnType<typeof Host.returns_that_differ>;
+
 export const returns_waiting_count = (...args: Parameters<typeof Host.returns_waiting_count>): ReturnType<typeof Host.returns_waiting_count> =>
   Door.call("returns_waiting_count", args) as ReturnType<typeof Host.returns_waiting_count>;
 
@@ -497,6 +500,9 @@ export const set_owner_biometrics = (...args: Parameters<typeof Host.set_owner_b
 export const set_owner_pin = (...args: Parameters<typeof Host.set_owner_pin>): ReturnType<typeof Host.set_owner_pin> =>
   Door.callAsync("set_owner_pin", args) as unknown as ReturnType<typeof Host.set_owner_pin>;
 
+export const set_return_paid = (...args: Parameters<typeof Host.set_return_paid>): ReturnType<typeof Host.set_return_paid> =>
+  Door.call("set_return_paid", args) as ReturnType<typeof Host.set_return_paid>;
+
 export const set_setting = (...args: Parameters<typeof Host.set_setting>): ReturnType<typeof Host.set_setting> =>
   Door.call("set_setting", args) as ReturnType<typeof Host.set_setting>;
 
@@ -517,6 +523,9 @@ export const set_year_facts = (...args: Parameters<typeof Host.set_year_facts>):
 
 export const set_yearly_forms = (...args: Parameters<typeof Host.set_yearly_forms>): ReturnType<typeof Host.set_yearly_forms> =>
   Door.call("set_yearly_forms", args) as ReturnType<typeof Host.set_yearly_forms>;
+
+export const settle_return = (...args: Parameters<typeof Host.settle_return>): ReturnType<typeof Host.settle_return> =>
+  Door.call("settle_return", args) as ReturnType<typeof Host.settle_return>;
 
 export const setup_helpdesk = (...args: Parameters<typeof Host.setup_helpdesk>): ReturnType<typeof Host.setup_helpdesk> =>
   Door.call("setup_helpdesk", args) as ReturnType<typeof Host.setup_helpdesk>;
@@ -721,6 +730,7 @@ export type {
   AccountFiling,
   ReturnsOnline,
   ReturnWaits,
+  ReturnDiffers,
   OwnerLockState,
   BiometricKind,
   OwnerProof,
@@ -856,6 +866,7 @@ export const bir = {
   return_on_screen,
   returns_online,
   returns_online_not_now,
+  returns_that_differ,
   returns_waiting_count,
   revoke_send,
   safety_copy_status,
@@ -896,6 +907,7 @@ export const bir = {
   set_log_retention,
   set_owner_biometrics,
   set_owner_pin,
+  set_return_paid,
   set_setting,
   set_taxpayer_archived,
   set_taxpayer_pin,
@@ -903,6 +915,7 @@ export const bir = {
   set_template_stop,
   set_year_facts,
   set_yearly_forms,
+  settle_return,
   setup_helpdesk,
   setup_solo,
   shell_set_chrome,
@@ -1062,6 +1075,7 @@ export const WRAPPED: readonly { name: string; kind: "sync" | "async" }[] = [
   { name: "return_on_screen", kind: "sync" },
   { name: "returns_online", kind: "sync" },
   { name: "returns_online_not_now", kind: "sync" },
+  { name: "returns_that_differ", kind: "sync" },
   { name: "returns_waiting_count", kind: "sync" },
   { name: "revoke_send", kind: "sync" },
   { name: "safety_copy_status", kind: "sync" },
@@ -1102,6 +1116,7 @@ export const WRAPPED: readonly { name: string; kind: "sync" | "async" }[] = [
   { name: "set_log_retention", kind: "sync" },
   { name: "set_owner_biometrics", kind: "async" },
   { name: "set_owner_pin", kind: "async" },
+  { name: "set_return_paid", kind: "sync" },
   { name: "set_setting", kind: "sync" },
   { name: "set_taxpayer_archived", kind: "sync" },
   { name: "set_taxpayer_pin", kind: "sync" },
@@ -1109,6 +1124,7 @@ export const WRAPPED: readonly { name: string; kind: "sync" | "async" }[] = [
   { name: "set_template_stop", kind: "sync" },
   { name: "set_year_facts", kind: "sync" },
   { name: "set_yearly_forms", kind: "sync" },
+  { name: "settle_return", kind: "sync" },
   { name: "setup_helpdesk", kind: "sync" },
   { name: "setup_solo", kind: "sync" },
   { name: "shell_set_chrome", kind: "sync" },
