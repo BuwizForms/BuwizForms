@@ -1374,6 +1374,18 @@ pub(crate) fn use_ephemeral_database() {
     RELEASED.set(false);
 }
 
+/// The app's database is `next` from now on: a test's other device. Answers
+/// the one it was.
+#[cfg(test)]
+pub(crate) fn swap_database(
+    next: std::sync::Arc<std::sync::Mutex<Database>>,
+) -> std::sync::Arc<std::sync::Mutex<Database>> {
+    drop_reader();
+    DATABASE
+        .with(|slot| slot.borrow_mut().replace(next))
+        .expect("a test's database is open")
+}
+
 /// `serde_json::Value` → `HostValue`. bir-core serializes cleanly; the
 /// boundary keeps JSON's six shapes exactly.
 pub fn json(value: serde_json::Value) -> HostValue {
