@@ -47,6 +47,8 @@ pub struct YearsMet {
 }
 
 struct Stored {
+    /// The row of the account it was read from.
+    profile_id: String,
     known: KnownYears,
     /// The account does not take this list as this version of the app sends it.
     refused: Option<Years>,
@@ -285,7 +287,8 @@ impl Database {
     ) -> Result<Option<Stored>, DbError> {
         let row = (self.conn)
             .query_row(
-                "SELECT version, years_json, open_json, told_json, refused_json FROM year_lists
+                "SELECT version, years_json, open_json, told_json, refused_json, profile_id
+                 FROM year_lists
                  WHERE server_url = ?1 AND account_key = ?2 AND tin = ?3 AND list = ?4",
                 params![scope.server_url, scope.account_key, tin, list.as_str()],
                 |row| {
@@ -296,14 +299,16 @@ impl Database {
                         text(2)?,
                         text(3)?,
                         row.get::<_, Option<String>>(4)?,
+                        text(5)?,
                     ))
                 },
             )
             .optional()?;
-        let Some((version, years, open, told, refused)) = row else {
+        let Some((version, years, open, told, refused, profile_id)) = row else {
             return Ok(None);
         };
         Ok(Some(Stored {
+            profile_id,
             known: KnownYears {
                 version,
                 years: serde_json::from_str(&years)?,
@@ -397,11 +402,15 @@ impl Database {
         let Some(here) = tin_here(&tx, &row.tin)? else {
             return Ok(YearsMet::default());
         };
-        // Taken back and given again, or a new start of the server: what is
-        // missing there was not taken out by another device.
+        // Taken back and given again, or a TIN that left the account and came
+        // back: what is missing there was not taken out by another device.
         let stored = self.stored_years(scope, &row.tin, list)?;
-        let stored =
-            stored.filter(|stored| !online.stopped && online.version >= stored.known.version);
+        let stored = stored.filter(|stored| {
+            let last = stored.known.version;
+            !online.stopped
+                && stored.profile_id == row.profile_id
+                && (online.began..=online.version).contains(&last)
+        });
         let known = stored.as_ref().map(|stored| &stored.known);
         let before = years_here(&tx, row, &here, list, &online.years)?;
         let met = meet(list, known, &before, &online.years);
@@ -416,18 +425,17 @@ impl Database {
             .filter(|send| {
                 stored.as_ref().and_then(|stored| stored.refused.as_ref()) != Some(&send.years)
             });
-        // One that was taken back is known once it is written again.
-        if !online.stopped {
-            let known = KnownYears {
-                version: online.version,
-                years: online.years.clone(),
-                open: met.open,
-                told: met.told,
-            };
-            Self::store_years(&tx, scope, row, list, &known, now)?;
-            if let Some(refused) = stored.and_then(|stored| stored.refused) {
-                keep_refused(&tx, scope, &row.tin, list, &refused)?;
-            }
+        // After a yes that was taken back this is a new start: an empty list,
+        // nothing open and nothing told.
+        let known = KnownYears {
+            version: online.version,
+            years: online.years.clone(),
+            open: met.open,
+            told: met.told,
+        };
+        Self::store_years(&tx, scope, row, list, &known, now)?;
+        if let Some(refused) = stored.and_then(|stored| stored.refused) {
+            keep_refused(&tx, scope, &row.tin, list, &refused)?;
         }
         tx.commit()?;
         Ok(YearsMet { changed, send })
@@ -489,6 +497,16 @@ impl Database {
             ..before
         };
         Self::store_years(&self.conn, scope, &sent.row, sent.list, &known, now)
+    }
+
+    /// The account does not keep the years of this row any more. Once it does
+    /// again, its lists are read as at the first time.
+    pub fn forget_years(&self, scope: AccountScope, row: &YearsRow) -> Result<(), DbError> {
+        self.conn.execute(
+            "DELETE FROM year_lists WHERE server_url = ?1 AND account_key = ?2 AND tin = ?3",
+            params![scope.server_url, scope.account_key, row.tin],
+        )?;
+        Ok(())
     }
 
     /// The account does not take it: it goes again once it is another.

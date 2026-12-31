@@ -58,6 +58,8 @@ struct List {
     version: i64,
     /// By year. None: taken back with the yes, and not written since.
     years: Option<BTreeMap<u64, Value>>,
+    /// Its version when it was taken back last.
+    began: i64,
     updated_at: i64,
 }
 
@@ -66,16 +68,24 @@ impl YearLists {
         self.yes.contains(account)
     }
 
-    /// The facts go with the yes, and their version moves on; the forms stay.
+    /// The TIN (root and branch) is off the account: its lists are gone.
+    pub(super) fn forget(&mut self, account: &str, tin: &str) {
+        (self.lists).retain(|(owner, root, branch, _), _| {
+            owner != account || format!("{root}{branch}") != tin
+        });
+    }
+
+    /// Both lists go with the yes, and their versions move on.
     pub(super) fn say(&mut self, account: &str, yes: bool) {
         if yes {
             self.yes.insert(account.to_owned());
             return;
         }
         self.yes.remove(account);
-        for ((owner, _, _, facts), list) in &mut self.lists {
-            if owner == account && *facts && list.years.is_some() {
+        for ((owner, ..), list) in &mut self.lists {
+            if owner == account && list.years.is_some() {
                 (list.version, list.years) = (list.version + 1, None);
+                list.began = list.version;
             }
         }
     }
@@ -97,13 +107,14 @@ pub(super) fn kept(state: &State, claim: &Claim, email: &str) -> bool {
 fn json_of(list: Option<&List>, facts: bool) -> Value {
     let name = if facts { "facts" } else { "forms" };
     let Some(list) = list else {
-        return json!({"version": 0, "updated_at": null, "years": []});
+        return json!({"version": 0, "began": 0, "updated_at": null, "years": []});
     };
     let years: Vec<Value> = (list.years.iter().flatten())
         .map(|(year, has)| json!({"year": year, name: has}))
         .collect();
-    let mut said = json!({"version": list.version, "updated_at": list.updated_at, "years": years});
-    if facts && list.years.is_none() {
+    let mut said = json!({"version": list.version, "began": list.began,
+        "updated_at": list.updated_at, "years": years});
+    if list.years.is_none() {
         said["stopped"] = json!(true);
     }
     said
@@ -240,6 +251,7 @@ fn answered(r: &Request, state: &mut State, id: &str, facts: bool) -> Result<Res
         ));
     }
     let list = List {
+        began: there.map_or(0, |list| list.began),
         version: version + 1,
         years: Some(years),
         updated_at: unix_now(),

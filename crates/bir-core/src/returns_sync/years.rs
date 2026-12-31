@@ -45,7 +45,10 @@ impl ReturnsCheck<'_> {
             for list in YearList::ALL {
                 let online = match self.server.years_online(&row.profile_id, list).await {
                     Ok(online) => online,
-                    Err(ReturnsError::Off | ReturnsError::NotFound) => continue,
+                    Err(ReturnsError::Off | ReturnsError::NotFound) => {
+                        self.with(|db| db.forget_years(self.scope, &row))?;
+                        break;
+                    }
                     Err(error) => return Err(self.years_end(error)),
                 };
                 let met = self.with(|db| db.years_met(self.scope, &row, list, &online, now))?;
@@ -70,7 +73,10 @@ impl ReturnsCheck<'_> {
                     return self.with(|db| db.years_are_saved(self.scope, &send, &saved, now));
                 }
                 Ok(YearsWritten::Changed(there)) => there,
-                Err(ReturnsError::Off | ReturnsError::NotFound) => return Ok(()),
+                // The account does not keep this row now: nothing of it is due.
+                Err(ReturnsError::Off | ReturnsError::NotFound) => {
+                    return self.with(|db| db.forget_years(self.scope, &send.row));
+                }
                 Err(ReturnsError::Refused { code, field }) => {
                     tracing::warn!("the account does not take a list of years: {code} {field}");
                     return self.with(|db| db.years_are_refused(self.scope, &send));

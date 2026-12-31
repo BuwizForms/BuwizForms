@@ -48,6 +48,9 @@ pub struct OnlineYears {
     /// The yes to them was taken back and given again: nothing is there, and
     /// nothing was taken out by another device.
     pub stopped: bool,
+    /// The version the list had when it was taken back last, 0 when it never
+    /// was: who read an older one last starts anew with it.
+    pub began: i64,
     pub years: Years,
 }
 
@@ -56,6 +59,7 @@ impl std::fmt::Debug for OnlineYears {
         f.debug_struct("OnlineYears")
             .field("version", &self.version)
             .field("stopped", &self.stopped)
+            .field("began", &self.began)
             .field("years", &self.years.len())
             .finish()
     }
@@ -88,6 +92,7 @@ impl OnlineYears {
         Some(Self {
             version: body["version"].as_i64()?,
             stopped: body["stopped"].as_bool().unwrap_or(false),
+            began: body["began"].as_i64().unwrap_or(0),
             years,
         })
     }
@@ -189,7 +194,7 @@ mod tests {
             YearList::Forms,
             json!({"version": 2, "updated_at": 5, "years": said}),
         );
-        assert_eq!((forms.version, forms.stopped), (2, false));
+        assert_eq!((forms.version, forms.stopped, forms.began), (2, false, 0));
         assert_eq!(forms.years[&2025].len(), 0);
         assert_eq!(json!(wire(YearList::Forms, &forms.years)), said);
 
@@ -197,8 +202,9 @@ mod tests {
         let facts = years(YearList::Facts, json!({"version": 1, "years": said}));
         assert_eq!(json!(wire(YearList::Facts, &facts.years)), said);
 
-        let gone = json!({"version": 4, "years": [], "stopped": true});
-        assert!(years(YearList::Facts, gone).stopped);
+        let gone = json!({"version": 4, "years": [], "stopped": true, "began": 4});
+        let gone = years(YearList::Facts, gone);
+        assert_eq!((gone.stopped, gone.began), (true, 4));
         assert_eq!(
             OnlineYears::read(YearList::Facts, &json!({"version": 1})),
             None

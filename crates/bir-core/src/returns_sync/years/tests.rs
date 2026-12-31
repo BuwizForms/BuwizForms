@@ -5,8 +5,12 @@ use bir_submit::YearList;
 use serde_json::json;
 
 use super::super::tests::{Device, EMAIL, SCOPE, TIN};
+use crate::integration::form_suggestions_for_profile_year;
 use crate::mock_account::{MockAccount, MockOptions, TinState};
-use crate::profile::{EoptTier, IncomeTaxElection};
+use crate::profile::{
+    ComplianceSourceMode, EoptTier, IncomeTaxElection, RegisteredTaxType, TaxProfileVersion,
+    TaxProfileVersionSource, TaxProfileVersionStatus,
+};
 use crate::tax_profile::{YearFacts, YearFactsPatch};
 
 const HEAD: &str = "12345678800000";
@@ -197,6 +201,7 @@ async fn what_both_devices_changed_stays_on_each_and_the_rest_comes_together() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn after_the_yes_was_taken_back_a_device_keeps_its_own_and_sends_them_again() {
     let (_server, one, two) = two_devices().await;
+    one.set_forms(2026, &["2551Q"]);
     one.set_facts(HEAD, 2026, json!({"eopt_tier": "Small"}));
     one.meet().await;
     two.meet().await;
@@ -209,6 +214,12 @@ async fn after_the_yes_was_taken_back_a_device_keeps_its_own_and_sends_them_agai
     let there = one
         .account
         .years_online(&row.id, YearList::Facts)
+        .await
+        .unwrap();
+    assert!(there.stopped && there.years.is_empty() && there.version > 1);
+    let there = one
+        .account
+        .years_online(&row.id, YearList::Forms)
         .await
         .unwrap();
     assert!(there.stopped && there.years.is_empty() && there.version > 1);
@@ -226,7 +237,16 @@ async fn after_the_yes_was_taken_back_a_device_keeps_its_own_and_sends_them_agai
         .unwrap();
     assert!(!there.stopped);
     assert_eq!(there.years[&2026]["eopt_tier"], "small");
-    // One that was taken out by a device after that is out.
+    assert_eq!(two.forms(2026), ["2551Q"], "not taken out");
+    let there = one
+        .account
+        .years_online(&row.id, YearList::Forms)
+        .await
+        .unwrap();
+    assert!(!there.stopped);
+    assert_eq!(there.years[&2026]["2551Q"], true);
+    // One that was taken out after both met the new list is out.
+    one.meet().await;
     two.set_facts(HEAD, 2026, json!({"eopt_tier": null}));
     two.sync().await;
     one.meet().await;
@@ -253,6 +273,119 @@ async fn a_device_without_a_fact_writes_an_empty_list_after_a_new_yes() {
         .await
         .unwrap();
     assert!(!there.stopped && there.years.is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_row_the_account_does_not_keep_any_more_has_nothing_due() {
+    let (server, one, two) = two_devices().await;
+    one.set_forms(2026, &["2551Q"]);
+    one.set_facts(HEAD, 2026, json!({"eopt_tier": "Small"}));
+    one.meet().await;
+    two.meet().await;
+    server.take_tin_off(EMAIL, HEAD);
+    one.set_facts(HEAD, 2026, json!({"eopt_tier": "Micro"}));
+    one.set_forms(2026, &["1701Q"]);
+    assert!(one.due());
+    one.sync().await;
+    assert!(!one.due());
+    assert_eq!(one.facts(2026).eopt_tier, Some(EoptTier::Micro));
+    // The TIN is on the account again: its lists are read, and go.
+    let writes = server.year_list_writes();
+    server.add_tin(EMAIL, TIN, TinState::Approved);
+    one.meet().await;
+    assert!(server.year_list_writes() > writes);
+    assert!(!one.due());
+    // The other device did not see it go: it keeps its own too.
+    two.meet().await;
+    assert_eq!(two.forms(2026), ["1701Q", "2551Q"]);
+}
+
+/// The forms that the registration proposes are not in the list of a new device: a list holds what the person chose.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_form_taken_out_does_not_come_back_with_a_new_device_whose_registration_has_it() {
+    let (_server, one, two) = two_devices().await;
+    two.with(|db| {
+        let mut profile = db.get_profile(HEAD)?.unwrap();
+        let mut version = TaxProfileVersion::from_profile_backfill(&profile);
+        version.status = TaxProfileVersionStatus::Confirmed;
+        version.source = TaxProfileVersionSource::OcrCor;
+        version.needs_effective_date_review = false;
+        version.registered_tax_types = vec![RegisteredTaxType::PercentageTax];
+        profile.profile_versions = vec![version];
+        profile.compliance_source_mode = ComplianceSourceMode::CorVersioned;
+        // Confirmed on the device, without the plan that its pages ask for.
+        let data = serde_json::to_string(&profile)?;
+        db.conn
+            .execute("UPDATE profiles SET data_json = ?1", [data])?;
+        let profile = db.save_profile(db.get_profile(HEAD)?.unwrap())?;
+        let proposed = form_suggestions_for_profile_year(&profile, 2026);
+        assert!((proposed.iter()).any(|form| form.active && form.form_code == "2551Q"));
+        Ok(())
+    });
+    assert!(two.forms(2026).is_empty(), "proposed, and not chosen");
+
+    one.set_forms(2026, &["1701Q", "2551Q"]);
+    one.meet().await;
+    one.set_forms(2026, &["1701Q"]);
+    one.meet().await;
+    two.meet().await;
+    one.meet().await;
+    for device in [&one, &two] {
+        assert_eq!(device.forms(2026), ["1701Q"]);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_device_that_missed_the_stop_keeps_its_own_when_another_one_wrote_first() {
+    let (_server, one, two) = two_devices().await;
+    one.set_forms(2026, &["1701Q", "2551Q"]);
+    one.set_facts(
+        HEAD,
+        2026,
+        json!({"eopt_tier": "Small", "atc_codes": ["WI010"]}),
+    );
+    one.meet().await;
+    two.meet().await;
+    one.account.keep_returns_online(false).await.unwrap();
+    one.account.keep_years_online(true).await.unwrap();
+    one.set_forms(2026, &["1701Q"]);
+    one.set_facts(HEAD, 2026, json!({"atc_codes": null}));
+    one.meet().await;
+    one.meet().await;
+    two.meet().await;
+    one.meet().await;
+    for device in [&one, &two] {
+        assert_eq!(device.forms(2026), ["1701Q", "2551Q"]);
+        assert_eq!(device.facts(2026).eopt_tier, Some(EoptTier::Small));
+        assert_eq!(device.facts(2026).atc_codes, ["WI010"]);
+        assert!(!device.is_open() && !device.due());
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_choice_that_a_return_carries_is_said_again_after_a_new_yes() {
+    let (_server, one, two) = two_devices().await;
+    let choice = |election: &str| json!({"tax_classification": "SelfEmployed", "income_tax_election": election});
+    one.set_facts(HEAD, 2026, choice("EightPercent"));
+    one.meet().await;
+    two.meet().await;
+    one.write(1, 1.0);
+    let carries = ("annual_income_tax_election", json!("eight_percent"));
+    one.set(1, &[carries, ("status", json!("Queued"))]);
+    for _ in 0..2 {
+        // The new yes begins with the list of the device that has another choice.
+        two.set_facts(HEAD, 2026, choice("GraduatedOsd"));
+        two.meet().await;
+        one.meet().await;
+        two.meet().await;
+        for device in [&one, &two] {
+            let chosen = device.facts(2026).income_tax_election;
+            assert_eq!(chosen, Some(IncomeTaxElection::EightPercent));
+        }
+        one.account.keep_returns_online(false).await.unwrap();
+        one.meet().await;
+        one.account.keep_years_online(true).await.unwrap();
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

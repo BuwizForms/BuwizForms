@@ -942,6 +942,16 @@ impl MockAccount {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         upsert_claim(&mut state, email, tin, "SYNTHETIC TAXPAYER", state_of_tin)
     }
+    /// Take `tin` (root and branch, digits alone) off `email`'s account, as staff would.
+    pub fn take_tin_off(&self, email: &str, tin: &str) {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let account = user(&mut state, &email.to_ascii_lowercase()).id;
+        state.claims.retain(|claim| {
+            claim.account != account || format!("{}{}", claim.root, claim.branch) != tin
+        });
+        state.years.forget(&account, tin);
+    }
+
     /// Make the next `count` tax-profile list reads fail as a busy server.
     pub fn fail_tax_profile_reads(&self, count: usize) {
         self.state
