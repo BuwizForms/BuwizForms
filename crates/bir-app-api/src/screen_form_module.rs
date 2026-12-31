@@ -10873,9 +10873,12 @@ mod tests {
                             "{code}: {field} alone does not date it"
                         );
                     }
-                    // The day before the month, as SALE.
+                    // Day, month, year, as SALE.
+                    let mut in_order = free.clone();
+                    in_order
+                        .sort_by_key(|field| (!field.ends_with("day"), !field.ends_with("month")));
                     let mut draft = base.clone();
-                    for field in free.iter().rev() {
+                    for field in in_order {
                         draft = fill_one(&draft, field)["draft"].clone();
                     }
                     let saved = save(code, &draft);
