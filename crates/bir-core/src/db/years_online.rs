@@ -22,20 +22,39 @@ use crate::tax_profile::years_online::{
 use crate::tax_profile::{Fact, TaxProfileError, YearFacts, check_tax_year, normalize_branch_code};
 
 /// A tax profile of the account whose years it keeps.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct YearsRow {
     pub profile_id: String,
     /// The TIN with its branch, digits alone.
     pub tin: String,
 }
 
+impl std::fmt::Debug for YearsRow {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("YearsRow")
+            .field("profile_id", &self.profile_id)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A list that goes online, at the version it was made from.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct YearsToSend {
     pub row: YearsRow,
     pub list: YearList,
     pub version: i64,
     pub years: Years,
+}
+
+impl std::fmt::Debug for YearsToSend {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("YearsToSend")
+            .field("row", &self.row)
+            .field("list", &self.list)
+            .field("version", &self.version)
+            .field("years", &self.years.len())
+            .finish_non_exhaustive()
+    }
 }
 
 /// What a list of the account did here.
