@@ -1,32 +1,56 @@
-== dev build, kit 0.11.1
-  a: typed at 0 took 288 a
-  b: typed at 0 took 288 b
-  c: typed at 0 took 288 c
-  d: typed at 0 took 289 d
-  e: typed at 0 took 288 e
-  f: typed at 0 took 288 f
-  a: typed at 0 took 289 a
-  b: typed at 0 took 289 b
-  c: typed at 0 took 288 c
-  d: typed at 0 took 289 d
-  e: typed at 0 took 288 e
-  f: typed at 0 took 288 f
-  middle values, ms: 
-== dev build, kit 0.12.0
-  a: typed at 0 took 242 a
-  b: typed at 0 took 258 b
-  c: typed at 0 took 257 c
-  d: typed at 0 took 242 d
-  e: typed at 0 took 242 e
-  f: typed at 0 took 257 f
-  a: typed at 0 took 306 a
-  b: typed at 0 took 243 b
-  c: typed at 0 took 242 c
-  d: typed at 0 took 243 d
-  e: typed at 0 took 241 e
-  f: typed at 0 took 243 f
-  middle values, ms: 
-== release build, kit 0.11.1
-  middle values, ms: 
-== release build, kit 0.12.0
-  middle values, ms: 
+== optimized as a release build, kit 0.11.1
+  a: typed at 0 took 288 a; stall at 549 took 74; sync at 551 took 70; ops at 621 took 80 check 0; stall at 683 took 98; draw at 702 took 54 ops 1239; draw at 764 took 14 ops 421
+  b: typed at 0 took 466 b; stall at 727 took 78; sync at 733 took 70; ops at 804 took 79 check 0; stall at 865 took 100; draw at 884 took 55 ops 1239; draw at 947 took 14 ops 421
+  c: typed at 0 took 464 c; stall at 730 took 73; sync at 731 took 70; ops at 802 took 79 check 0; stall at 863 took 98; draw at 882 took 53 ops 1239; draw at 943 took 14 ops 421
+  d: typed at 0 took 464 d; stall at 726 took 77; sync at 732 took 69; ops at 802 took 79 check 1; stall at 863 took 98; draw at 883 took 52 ops 1239; draw at 943 took 14 ops 421
+  e: typed at 0 took 465 e; stall at 728 took 77; sync at 734 took 69; ops at 803 took 80 check 0; stall at 865 took 97; draw at 884 took 52 ops 1239; draw at 944 took 14 ops 421
+  f: typed at 0 took 464 f; stall at 725 took 78; sync at 732 took 69; ops at 801 took 81 check 1; stall at 863 took 99; draw at 884 took 53 ops 1239; draw at 945 took 14 ops 421
+  a: typed at 0 took 274 a; stall at 542 took 77; sync at 548 took 69; ops at 618 took 80 check 0; stall at 679 took 100; draw at 699 took 54 ops 1239; draw at 761 took 14 ops 421
+  b: typed at 0 took 464 b; stall at 727 took 75; sync at 732 took 68; ops at 801 took 80 check 0; stall at 862 took 100; draw at 882 took 55 ops 1239; draw at 945 took 13 ops 421
+  c: typed at 0 took 464 c; stall at 722 took 80; sync at 732 took 68; ops at 801 took 80 check 0; stall at 862 took 97; draw at 882 took 52 ops 1239; draw at 942 took 13 ops 421
+  d: typed at 0 took 464 d; stall at 729 took 73; sync at 731 took 69; ops at 801 took 79 check 1; stall at 862 took 97; draw at 882 took 51 ops 1239; draw at 941 took 14 ops 421
+  e: typed at 0 took 465 e; stall at 729 took 75; sync at 734 took 68; ops at 803 took 79 check 1; stall at 864 took 97; draw at 884 took 52 ops 1239; draw at 943 took 14 ops 421
+  f: typed at 0 took 464 f; stall at 723 took 78; sync at 731 took 68; ops at 800 took 81 check 1; stall at 861 took 98; draw at 883 took 52 ops 1239; draw at 942 took 14 ops 421
+  middle values, ms: sync 69.0 (n 12), ops 80.0 (n 12), draw 66.5 (n 12), shown 957.0 (n 12)
+== optimized as a release build, kit 0.12.0
+  a: typed at 0 took 258 a; stall at 551 took 1071; sync at 558 took 1062; ops at 1621 took 1078 check 0; stall at 2683 took 131; draw at 2700 took 80 ops 1239; draw at 2790 took 20 ops 421
+  b: typed at 0 took 438 b; stall at 737 took 1067; sync at 746 took 1055; ops at 1802 took 1081 check 1; stall at 2864 took 134; draw at 2885 took 79 ops 1239; draw at 2974 took 20 ops 421
+  c: typed at 0 took 436 c; stall at 737 took 1053; sync at 746 took 1041; ops at 1788 took 1085 check 1; stall at 2852 took 135; draw at 2875 took 78 ops 1239; draw at 2963 took 20 ops 421
+  d: typed at 0 took 437 d; stall at 737 took 1071; sync at 746 took 1059; ops at 1806 took 1070 check 0; stall at 2857 took 135; draw at 2877 took 78 ops 1239; draw at 2965 took 20 ops 421
+  e: typed at 0 took 449 e; stall at 751 took 1061; sync at 751 took 1059; ops at 1810 took 1128 check 1; stall at 2917 took 138; draw at 2940 took 79 ops 1239; draw at 3030 took 21 ops 421
+  f: typed at 0 took 451 f; stall at 742 took 1093; sync at 751 took 1071; ops at 1823 took 1107 check 0; stall at 2907 took 138; draw at 2931 took 79 ops 1239; draw at 3020 took 20 ops 421
+  a: typed at 0 took 257 a; stall at 549 took 1043; sync at 557 took 1032; ops at 1590 took 1058 check 0; stall at 2632 took 131; draw at 2649 took 80 ops 1239; draw at 2738 took 21 ops 421
+  b: typed at 0 took 450 b; stall at 744 took 1037; sync at 747 took 1031; ops at 1779 took 1062 check 1; stall at 2824 took 132; draw at 2843 took 79 ops 1239; draw at 2932 took 20 ops 421
+  c: typed at 0 took 451 c; stall at 739 took 1049; sync at 748 took 1028; ops at 1777 took 1073 check 0; stall at 2830 took 134; draw at 2851 took 79 ops 1239; draw at 2940 took 20 ops 421
+  d: typed at 0 took 434 d; stall at 737 took 1036; sync at 745 took 1025; ops at 1771 took 1061 check 0; stall at 2809 took 137; draw at 2833 took 79 ops 1239; draw at 2921 took 20 ops 421
+  e: typed at 0 took 449 e; stall at 740 took 1038; sync at 747 took 1029; ops at 1777 took 1064 check 0; stall at 2819 took 136; draw at 2842 took 79 ops 1239; draw at 2930 took 21 ops 421
+  f: typed at 0 took 436 f; stall at 736 took 1041; sync at 745 took 1030; ops at 1776 took 1065 check 0; stall at 2820 took 135; draw at 2842 took 79 ops 1239; draw at 2930 took 20 ops 421
+  middle values, ms: sync 1036.5 (n 12), ops 1071.5 (n 12), draw 99.0 (n 12), shown 2956.0 (n 12)
+== development build, kit 0.11.1
+  a: typed at 0 took 288 a; stall at 545 took 74; sync at 548 took 69; ops at 618 took 79 check 0; stall at 679 took 99; draw at 698 took 55 ops 1239; draw at 761 took 13 ops 421
+  b: typed at 0 took 465 b; stall at 723 took 80; sync at 732 took 69; ops at 801 took 80 check 0; stall at 863 took 98; draw at 882 took 54 ops 1239; draw at 944 took 13 ops 421
+  c: typed at 0 took 464 c; stall at 729 took 73; sync at 731 took 69; ops at 801 took 79 check 0; stall at 862 took 97; draw at 881 took 53 ops 1239; draw at 942 took 13 ops 421
+  d: typed at 0 took 466 d; stall at 730 took 81; sync at 732 took 70; ops at 802 took 87 check 0; stall at 871 took 96; draw at 890 took 52 ops 1239; draw at 950 took 13 ops 421
+  e: typed at 0 took 464 e; stall at 730 took 72; sync at 732 took 68; ops at 800 took 79 check 1; stall at 862 took 96; draw at 881 took 52 ops 1239; draw at 941 took 13 ops 421
+  f: typed at 0 took 466 f; stall at 727 took 76; sync at 731 took 70; ops at 802 took 79 check 1; stall at 864 took 96; draw at 882 took 53 ops 1239; draw at 943 took 13 ops 421
+  a: typed at 0 took 288 a; stall at 543 took 77; sync at 548 took 70; ops at 619 took 80 check 1; stall at 680 took 99; draw at 700 took 54 ops 1239; draw at 762 took 14 ops 421
+  b: typed at 0 took 465 b; stall at 727 took 74; sync at 731 took 68; ops at 800 took 80 check 1; stall at 862 took 98; draw at 882 took 53 ops 1239; draw at 943 took 14 ops 421
+  c: typed at 0 took 464 c; stall at 724 took 78; sync at 731 took 69; ops at 801 took 82 check 0; stall at 872 took 88; draw at 884 took 52 ops 1239; draw at 943 took 14 ops 421
+  d: typed at 0 took 464 d; stall at 724 took 79; sync at 733 took 68; ops at 802 took 79 check 0; stall at 863 took 96; draw at 882 took 52 ops 1239; draw at 942 took 13 ops 421
+  e: typed at 0 took 466 e; stall at 731 took 71; sync at 731 took 69; ops at 801 took 79 check 0; stall at 862 took 96; draw at 881 took 52 ops 1239; draw at 941 took 14 ops 421
+  f: typed at 0 took 464 f; stall at 728 took 77; sync at 734 took 69; ops at 804 took 79 check 0; stall at 865 took 97; draw at 884 took 52 ops 1239; draw at 945 took 13 ops 421
+  middle values, ms: sync 69.0 (n 12), ops 79.0 (n 12), draw 66.0 (n 12), shown 955.5 (n 12)
+== development build, kit 0.12.0
+  a: typed at 0 took 240 a; stall at 545 took 566; sync at 546 took 562; ops at 1109 took 589 check 0; stall at 1682 took 78; draw at 1699 took 41 ops 1239; draw at 1746 took 11 ops 421
+  b: typed at 0 took 416 b; stall at 715 took 569; sync at 721 took 560; ops at 1282 took 581 check 0; stall at 1845 took 79; draw at 1864 took 41 ops 1239; draw at 1911 took 10 ops 421
+  c: typed at 0 took 416 c; stall at 713 took 578; sync at 720 took 559; ops at 1280 took 597 check 0; stall at 1863 took 75; draw at 1878 took 40 ops 1239; draw at 1924 took 11 ops 421
+  d: typed at 0 took 420 d; stall at 726 took 566; sync at 728 took 562; ops at 1291 took 591 check 0; stall at 1864 took 80; draw at 1883 took 41 ops 1239; draw at 1930 took 10 ops 421
+  e: typed at 0 took 417 e; stall at 716 took 573; sync at 723 took 564; ops at 1288 took 593 check 1; stall at 1871 took 73; draw at 1883 took 40 ops 1239; draw at 1929 took 11 ops 421
+  f: typed at 0 took 419 f; stall at 719 took 563; sync at 721 took 559; ops at 1281 took 571 check 0; stall at 1838 took 76; draw at 1853 took 41 ops 1239; draw at 1900 took 10 ops 421
+  a: typed at 0 took 242 a; stall at 543 took 578; sync at 545 took 564; ops at 1109 took 585 check 0; stall at 1682 took 73; draw at 1695 took 40 ops 1239; draw at 1741 took 11 ops 421
+  b: typed at 0 took 433 b; stall at 722 took 573; sync at 727 took 566; ops at 1294 took 590 check 0; stall at 1872 took 74; draw at 1885 took 41 ops 1239; draw at 1932 took 10 ops 421
+  c: typed at 0 took 433 c; stall at 719 took 571; sync at 724 took 563; ops at 1288 took 571 check 0; stall at 1850 took 71; draw at 1860 took 41 ops 1239; draw at 1907 took 10 ops 421
+  d: typed at 0 took 416 d; stall at 717 took 573; sync at 724 took 564; ops at 1289 took 584 check 0; stall at 1857 took 78; draw at 1874 took 41 ops 1239; draw at 1921 took 10 ops 421
+  e: typed at 0 took 436 e; stall at 721 took 573; sync at 727 took 564; ops at 1292 took 576 check 0; stall at 1853 took 76; draw at 1869 took 40 ops 1239; draw at 1915 took 11 ops 421
+  f: typed at 0 took 418 f; stall at 718 took 573; sync at 725 took 563; ops at 1289 took 570 check 0; stall at 1841 took 79; draw at 1860 took 40 ops 1239; draw at 1907 took 10 ops 421
+  middle values, ms: sync 563.0 (n 12), ops 584.5 (n 12), draw 51.0 (n 12), shown 1923.5 (n 12)
