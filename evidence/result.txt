@@ -44,3 +44,8 @@ control, an app of another id: com.example.other 1.0.4: refused: update manifest
 
 1.0.4 on Linux replaced by the new package, by 1.0.4's own updater code:
 program: app-old/Buwiz Forms/BuwizForms
+can install: true
+installed: /home/runner/work/_temp/app-old/Buwiz Forms/BuwizForms
+every file is the new package's: 86 files
+control, 1.0.4 before against the new package: 11 lines differ
+version in the installed config: 1.0.5
