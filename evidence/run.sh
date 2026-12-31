@@ -42,8 +42,9 @@ say "the new updater reads the new file, said to be 1.0.4: $($NEW offer "$(conf 
 say "control, an app of another id: $($NEW offer "$(conf app-new)" file/latest.json file/latest.json.sig linux-x86_64 1.0.4 "$PUB" com.example.other)"
 say ""; say "1.0.4 on Linux replaced by the new package, by 1.0.4's own updater code:"
 C=$(conf app-old); EXE=$(find app-old -type f -perm -u+x -exec sh -c 'file -b "$1" | grep -q ELF && echo "$1"' _ {} \; | head -1); say "program: $EXE"
-TOP=$(find app-old -mindepth 1 -maxdepth 1); find "$TOP" -type f | sort | xargs sha256sum | sed "s#app-old/[^/]*/##" > before.txt
+TOP=$(find app-old -mindepth 1 -maxdepth 1); ( cd "$TOP"; find . -type f -print0 | sort -z | xargs -0 sha256sum ) > before.txt
 say "$($OLD install "$RUNNER_TEMP/$EXE" "$C" "$RUNNER_TEMP/$LX")"
-( cd "$TOP"; find . -type f | sort | xargs sha256sum ) > after.txt; NT=$(find app-new -mindepth 1 -maxdepth 1); ( cd "$NT"; find . -type f | sort | xargs sha256sum ) > want.txt
+( cd "$TOP"; find . -type f -print0 | sort -z | xargs -0 sha256sum ) > after.txt; NT=$(find app-new -mindepth 1 -maxdepth 1); ( cd "$NT"; find . -type f -print0 | sort -z | xargs -0 sha256sum ) > want.txt
 if diff after.txt want.txt > differ.txt; then say "every file is the new package's: $(wc -l < want.txt) files"; else say "files differ:"; tee -a "$R" < differ.txt; fi
+say "control, 1.0.4 before against the new package: $(diff before.txt want.txt | grep -c "^[<>]" || true) lines differ"
 say "version in the installed config: $(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['version'])" "$(conf app-old)")"
