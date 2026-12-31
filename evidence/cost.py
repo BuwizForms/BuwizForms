@@ -1,11 +1,11 @@
 import os, pathlib, re, statistics as st
 T = pathlib.Path(os.environ["RUNNER_TEMP"]) / "all"; L = []
 pathlib.Path("pictures").mkdir(exist_ok=True); pathlib.Path("pictures/none.txt").write_text("no pictures\n")
-for mode in ("dev", "release"):
+for mode in ("fast", "dev"):
     for side in ("old", "new"):
-        f = T / f"photos-{side}-{mode}" / "times.txt"; L.append(f"== {mode} build, kit {'0.11.1' if side == 'old' else '0.12.0'}")
+        f = T / f"photos-{side}-{mode}" / "times.txt"; L.append(f"== {'optimized as a release' if mode == 'fast' else 'development'} build, kit {'0.11.1' if side == 'old' else '0.12.0'}")
         if not f.exists(): L.append("no times"); continue
-        ev = sorted({(int(m[1]), m[0], int(m[2]), m[3].strip()) for m in re.findall(r"PERF (\w+) (\d{12,}) (\d+)(.*)", f.read_text())})
+        ev = sorted({(int(m[1]), m[0], int(m[2]), m[3].strip()) for m in re.findall(r"PERF (\w+) (\d{12,}) (\d+)([^\n]*)", f.read_text())})
         typed = [e for e in ev if e[1] == "typed"]; ends = {"sync": [], "ops": [], "draw": [], "shown": []}
         for i, t in enumerate(typed):
             stop = typed[i + 1][0] if i + 1 < len(typed) and typed[i + 1][0] - t[0] < 20000 else t[0] + 3500

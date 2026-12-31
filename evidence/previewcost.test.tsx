@@ -21,5 +21,10 @@ test("cost", async () => {
     await app.type(box, letter);
     console.log(`PERF typed ${t0} ${Date.now() - t0} ${letter}`);
     await app.wait(3000);
+    await app.press("id:px-perf-read");
+    await app.wait(400);
+    await app.waitFor("text:/^PERFTEXT/");
+    for (const line of app.texts().find((t) => t.startsWith("PERFTEXT "))!.slice(9).split("|")) console.log(line);
+    await app.wait(300);
   }
 }, 240_000);
