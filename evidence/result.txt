@@ -2,3 +2,45 @@ config in app-old: app-old/Buwiz Forms/nsh/assets/nsh-updater.json {"id":"dev.go
 config in app-new: app-new/Buwiz Forms/nsh/assets/nsh-updater.json {"id":"dev.goldcoders.bir","version":"1.0.5","name":"BuwizForms","github":"BuwizForms/BuwizForms","publicKey":"azPTfgyyZg7ggQ6w52Rx/Ma9BLfMVjnTvqOflxfMhsc=","build":35}
 config in win-old: win-old/eBIRForms/nsh/assets/nsh-updater.json {"id":"dev.goldcoders.bir","version":"1.0.4","name":"BuwizForms","github":"BuwizForms/BuwizForms","publicKey":"azPTfgyyZg7ggQ6w52Rx/Ma9BLfMVjnTvqOflxfMhsc=","build":35}
 config in win-new: win-new/eBIRForms/nsh/assets/nsh-updater.json {"id":"dev.goldcoders.bir","version":"1.0.5","name":"BuwizForms","github":"BuwizForms/BuwizForms","publicKey":"azPTfgyyZg7ggQ6w52Rx/Ma9BLfMVjnTvqOflxfMhsc=","build":35}
+
+the file the new kit writes:
+{
+  "id": "dev.goldcoders.bir",
+  "version": "1.0.5",
+  "platforms": {
+    "linux-aarch64": {
+      "url": "https://github.com/BuwizForms/BuwizForms/releases/download/v1.0.5/Buwiz-Forms-1.0.5-linux-aarch64.tar.gz",
+      "sha256": "def4f671e474226050c898421111fc29799be513b903bf212ec1ec0e7fd90b13",
+      "size": 46027437
+    },
+    "linux-x86_64": {
+      "url": "https://github.com/BuwizForms/BuwizForms/releases/download/v1.0.5/Buwiz-Forms-1.0.5-linux-x86_64.tar.gz",
+      "sha256": "60ef4109d9864b4afa3a4523a30e870e1954fe5aeb54d60d4e90652bce31b335",
+      "size": 47161535
+    },
+    "windows-x86_64": {
+      "url": "https://github.com/BuwizForms/BuwizForms/releases/download/v1.0.5/eBIRForms-1.0.5-windows-x86_64.zip",
+      "sha256": "9fb0950dcc3cf61d8f677fd87b31794197e9c870de53ec62ec9a805bd826882c",
+      "size": 49762610
+    }
+  }
+}
+its keys: new ['id', 'platforms', 'version'] ['sha256', 'size', 'url'] | 1.0.4 ['id', 'platforms', 'version'] ['sha256', 'size', 'url'] | id dev.goldcoders.bir dev.goldcoders.bir
+
+1.0.4's updater (kit 0.11.1), 1.0.4's own configs, the file above:
+dev.goldcoders.bir 1.0.4: offers 1.0.5 at https://github.com/BuwizForms/BuwizForms/releases/download/v1.0.5/Buwiz-Forms-1.0.5-linux-x86_64.tar.gz sha256 60ef4109d9864b4afa3a4523a30e870e1954fe5aeb54d60d4e90652bce31b335
+dev.goldcoders.bir 1.0.4: offers 1.0.5 at https://github.com/BuwizForms/BuwizForms/releases/download/v1.0.5/Buwiz-Forms-1.0.5-linux-aarch64.tar.gz sha256 def4f671e474226050c898421111fc29799be513b903bf212ec1ec0e7fd90b13
+dev.goldcoders.bir 1.0.4: offers 1.0.5 at https://github.com/BuwizForms/BuwizForms/releases/download/v1.0.5/eBIRForms-1.0.5-windows-x86_64.zip sha256 9fb0950dcc3cf61d8f677fd87b31794197e9c870de53ec62ec9a805bd826882c
+with 1.0.4's real key (must be refused, the file is signed with a throw-away one): dev.goldcoders.bir 1.0.4: refused: update manifest: the signature does not match the app's publicKey
+
+the new updater (kit 0.12.0), the new packages' configs, the public 1.0.4 file with its real key:
+linux-x86_64: dev.goldcoders.bir 1.0.5: nothing newer | said to be 1.0.3: dev.goldcoders.bir 1.0.3: offers 1.0.4 at https://github.com/BuwizForms/BuwizForms/releases/download/v1.0.4/Buwiz-Forms-1.0.4-linux-x86_64.tar.gz sha256 f0ba99d9a0ca7635f274eaea63124773c6bfcd8c6d3ca10ccfcdafd0bbef9df8
+linux-aarch64: dev.goldcoders.bir 1.0.5: nothing newer | said to be 1.0.3: dev.goldcoders.bir 1.0.3: offers 1.0.4 at https://github.com/BuwizForms/BuwizForms/releases/download/v1.0.4/Buwiz-Forms-1.0.4-linux-aarch64.tar.gz sha256 7cca0f3701fce02476e6938c6096c6f8b5b331a8176d93ba0a4cd7fe0fef1184
+windows-x86_64: dev.goldcoders.bir 1.0.5: nothing newer | said to be 1.0.3: dev.goldcoders.bir 1.0.3: offers 1.0.4 at https://github.com/BuwizForms/BuwizForms/releases/download/v1.0.4/eBIRForms-1.0.4-windows-x86_64.zip sha256 ee939767323d81db88625b9f11229bb9300a6c3cdde9640a9ddca0ad227e13e3
+macos-aarch64: dev.goldcoders.bir 1.0.5: nothing newer | said to be 1.0.3: dev.goldcoders.bir 1.0.3: offers 1.0.4 at https://github.com/BuwizForms/BuwizForms/releases/download/v1.0.4/eBIRForms-1.0.4-macos-aarch64.tar.gz sha256 3612d2d0b904b2723d83d7e429627b4d022655061146590f4ab76091e9736e42
+macos-x86_64: dev.goldcoders.bir 1.0.5: nothing newer | said to be 1.0.3: dev.goldcoders.bir 1.0.3: offers 1.0.4 at https://github.com/BuwizForms/BuwizForms/releases/download/v1.0.4/eBIRForms-1.0.4-macos-x86_64.tar.gz sha256 6073a05025b4c0f4500ab16fa1d99620204855ef552a65d7890fd2161d04d01c
+the new updater reads the new file, said to be 1.0.4: dev.goldcoders.bir 1.0.4: offers 1.0.5 at https://github.com/BuwizForms/BuwizForms/releases/download/v1.0.5/Buwiz-Forms-1.0.5-linux-x86_64.tar.gz sha256 60ef4109d9864b4afa3a4523a30e870e1954fe5aeb54d60d4e90652bce31b335
+control, an app of another id: com.example.other 1.0.4: refused: update manifest: the manifest is "dev.goldcoders.bir"'s, not "com.example.other"'s, and does not say it replaces it (nsh.json "updater": { "replaces" })
+
+1.0.4 on Linux replaced by the new package, by 1.0.4's own updater code:
+program: app-old/Buwiz Forms/BuwizForms
