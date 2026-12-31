@@ -1,0 +1,32 @@
+== dev build, kit 0.11.1
+  a: typed at 0 took 288 a
+  b: typed at 0 took 288 b
+  c: typed at 0 took 288 c
+  d: typed at 0 took 289 d
+  e: typed at 0 took 288 e
+  f: typed at 0 took 288 f
+  a: typed at 0 took 289 a
+  b: typed at 0 took 289 b
+  c: typed at 0 took 288 c
+  d: typed at 0 took 289 d
+  e: typed at 0 took 288 e
+  f: typed at 0 took 288 f
+  middle values, ms: 
+== dev build, kit 0.12.0
+  a: typed at 0 took 242 a
+  b: typed at 0 took 258 b
+  c: typed at 0 took 257 c
+  d: typed at 0 took 242 d
+  e: typed at 0 took 242 e
+  f: typed at 0 took 257 f
+  a: typed at 0 took 306 a
+  b: typed at 0 took 243 b
+  c: typed at 0 took 242 c
+  d: typed at 0 took 243 d
+  e: typed at 0 took 241 e
+  f: typed at 0 took 243 f
+  middle values, ms: 
+== release build, kit 0.11.1
+  middle values, ms: 
+== release build, kit 0.12.0
+  middle values, ms: 
