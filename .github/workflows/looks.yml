@@ -26,5 +26,5 @@ jobs:
           git config user.name hexuria
           git config user.email 295542929+hexuria@users.noreply.github.com
           git add pictures README.md
-          git commit -qm "Base screens on kit 0.11.1 and 0.12.0, side by side"
+          git diff --cached --quiet || git commit -qm "Base screens on kit 0.11.1 and 0.12.0, side by side"
           git push

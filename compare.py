@@ -37,6 +37,10 @@ for name in sorted(set(new) | set(old)):
         x = i * (a.width + 20)
         dr.text((x + 8, 8), t, fill="black", font=font); s.paste(p, (x, 50))
     s.save(out / name)
+    if box and "wide-light-top" in name:
+        for t, i in (("0.11.1", a), ("0.12.0", b)):
+            g = i.crop(box).convert("L"); print(t)
+            for y in range(g.height): print("".join(" .:*#"[min(4, (255 - g.getpixel((x, y))) // 45)] for x in range(g.width)))
     if box:
         p = 12
         q = (max(0, box[0]-p), max(0, box[1]-p), min(a.width, box[2]+p), min(a.height, box[3]+p))
