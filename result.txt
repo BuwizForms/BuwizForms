@@ -1,0 +1,32 @@
+== other crates at level 3, as kit 0.11.1 built them, build, kit 0.11.1
+no times
+== other crates at level 3, as kit 0.11.1 built them, build, kit 0.12.0
+  a: typed at 0 took 258 a; stall at 549 took 77; sync at 556 took 68; ops at 625 took 79 check 0; stall at 686 took 95; draw at 705 took 52 ops 1239; draw at 765 took 13 ops 421
+  b: typed at 0 took 434 b; stall at 719 took 81; sync at 729 took 69; ops at 798 took 81 check 0; stall at 860 took 96; draw at 880 took 51 ops 1239; draw at 939 took 13 ops 421
+  c: typed at 0 took 433 c; stall at 728 took 73; sync at 731 took 68; ops at 799 took 81 check 0; stall at 861 took 95; draw at 881 took 51 ops 1239; draw at 940 took 13 ops 421
+  d: typed at 0 took 432 d; stall at 725 took 73; sync at 729 took 67; ops at 797 took 79 check 0; stall at 858 took 94; draw at 877 took 51 ops 1239; draw at 936 took 13 ops 421
+  e: typed at 0 took 432 e; stall at 729 took 70; sync at 730 took 68; ops at 798 took 80 check 0; stall at 860 took 95; draw at 879 took 51 ops 1239; draw at 938 took 13 ops 421
+  f: typed at 0 took 434 f; stall at 727 took 71; sync at 729 took 67; ops at 797 took 78 check 1; stall at 858 took 94; draw at 876 took 52 ops 1239; draw at 936 took 13 ops 421
+  a: typed at 0 took 256 a; stall at 546 took 71; sync at 546 took 69; ops at 616 took 80 check 0; stall at 678 took 95; draw at 697 took 51 ops 1239; draw at 756 took 14 ops 421
+  b: typed at 0 took 433 b; stall at 726 took 73; sync at 729 took 68; ops at 798 took 80 check 1; stall at 859 took 95; draw at 879 took 51 ops 1239; draw at 937 took 13 ops 421
+  c: typed at 0 took 432 c; stall at 722 took 76; sync at 728 took 68; ops at 796 took 82 check 0; stall at 858 took 96; draw at 879 took 51 ops 1239; draw at 937 took 13 ops 421
+  d: typed at 0 took 432 d; stall at 722 took 77; sync at 729 took 68; ops at 798 took 79 check 1; stall at 860 took 94; draw at 878 took 51 ops 1239; draw at 937 took 13 ops 421
+  e: typed at 0 took 432 e; stall at 724 took 74; sync at 729 took 67; ops at 797 took 80 check 0; stall at 858 took 95; draw at 878 took 51 ops 1239; draw at 937 took 13 ops 421
+  f: typed at 0 took 434 f; stall at 724 took 74; sync at 729 took 67; ops at 797 took 79 check 0; stall at 858 took 95; draw at 877 took 51 ops 1239; draw at 936 took 13 ops 421
+  middle values, ms: sync 68.0 (n 12), ops 80.0 (n 12), draw 64.0 (n 12), shown 950.0 (n 12)
+== development build, kit 0.11.1
+no times
+== development build, kit 0.12.0
+  a: typed at 0 took 258 a; stall at 552 took 825; sync at 554 took 821; ops at 1376 took 861 check 0; stall at 2216 took 112; draw at 2238 took 63 ops 1239; draw at 2308 took 16 ops 421
+  b: typed at 0 took 434 b; stall at 728 took 826; sync at 733 took 818; ops at 1552 took 869 check 1; stall at 2410 took 102; draw at 2422 took 64 ops 1239; draw at 2493 took 16 ops 421
+  c: typed at 0 took 437 c; stall at 733 took 821; sync at 737 took 815; ops at 1552 took 855 check 1; stall at 2391 took 109; draw at 2409 took 62 ops 1239; draw at 2479 took 17 ops 421
+  d: typed at 0 took 433 d; stall at 735 took 843; sync at 735 took 832; ops at 1568 took 868 check 0; stall at 2423 took 103; draw at 2437 took 62 ops 1239; draw at 2506 took 16 ops 421
+  e: typed at 0 took 436 e; stall at 728 took 818; sync at 733 took 811; ops at 1545 took 829 check 1; stall at 2358 took 106; draw at 2376 took 61 ops 1239; draw at 2444 took 16 ops 421
+  f: typed at 0 took 433 f; stall at 726 took 813; sync at 732 took 805; ops at 1538 took 825 check 1; stall at 2350 took 102; draw at 2364 took 62 ops 1239; draw at 2433 took 16 ops 421
+  a: typed at 0 took 241 a; stall at 548 took 811; sync at 550 took 807; ops at 1358 took 828 check 0; stall at 2170 took 105; draw at 2187 took 61 ops 1239; draw at 2256 took 16 ops 421
+  b: typed at 0 took 433 b; stall at 730 took 824; sync at 732 took 810; ops at 1543 took 840 check 0; stall at 2368 took 108; draw at 2384 took 65 ops 1239; draw at 2457 took 15 ops 421
+  c: typed at 0 took 435 c; stall at 730 took 811; sync at 732 took 807; ops at 1540 took 823 check 0; stall at 2352 took 101; draw at 2364 took 62 ops 1239; draw at 2434 took 15 ops 421
+  d: typed at 0 took 433 d; stall at 726 took 815; sync at 732 took 806; ops at 1539 took 822 check 0; stall at 2346 took 104; draw at 2362 took 61 ops 1239; draw at 2431 took 15 ops 421
+  e: typed at 0 took 433 e; stall at 730 took 808; sync at 733 took 803; ops at 1537 took 833 check 1; stall at 2358 took 102; draw at 2372 took 61 ops 1239; draw at 2441 took 15 ops 421
+  f: typed at 0 took 434 f; stall at 727 took 821; sync at 733 took 813; ops at 1547 took 822 check 1; stall at 2352 took 106; draw at 2370 took 62 ops 1239; draw at 2439 took 16 ops 421
+  middle values, ms: sync 810.5 (n 12), ops 831.0 (n 12), draw 78.0 (n 12), shown 2455.5 (n 12)
