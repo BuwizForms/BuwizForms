@@ -1,0 +1,30 @@
+name: Kit looks
+on:
+  push:
+    branches: ["evidence/kit-0-12-looks"]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pictures of the runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 52853695908 -R "$GITHUB_REPOSITORY" -n nsh-linux-shots -D "$RUNNER_TEMP/new"
+          gh run download 52836942573 -R "$GITHUB_REPOSITORY" -n nsh-linux-shots -D "$RUNNER_TEMP/old"
+          gh run download 52817690097 -R "$GITHUB_REPOSITORY" -n nsh-linux-shots -D "$RUNNER_TEMP/old2"
+          python3 -m pip install -q --user --break-system-packages pillow==11.3.0
+      - name: Compare
+        run: python3 compare.py
+      - name: Keep the pictures on this branch
+        run: |
+          git config user.name hexuria
+          git config user.email 295542929+hexuria@users.noreply.github.com
+          git add pictures README.md
+          git commit -qm "Base screens on kit 0.11.1 and 0.12.0, side by side"
+          git push
