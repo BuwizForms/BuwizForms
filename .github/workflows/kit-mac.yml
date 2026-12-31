@@ -1,0 +1,61 @@
+name: Kit mac package
+# THROW-AWAY BRANCH: the Mac package, signed ad hoc. No secret, no notary, nothing kept or published. Never merged.
+on:
+  push:
+    branches: ["evidence/kit-0-12-mac"]
+    paths: [".github/workflows/kit-mac.yml", "evidence/**"]
+permissions:
+  contents: write
+env:
+  RUSTUP_TOOLCHAIN: "1.99.0"
+  CARGO_INCREMENTAL: "0"
+  APP_NAME: Buwiz Forms
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 180
+    defaults:
+      run: { shell: bash, working-directory: buwiz-forms }
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: buwiz-forms }
+      - name: The code is the pull request's
+        run: |
+          git fetch -q --depth 1 origin b690cb35ec98fd650b3532a8d0ba276941bb4393
+          git diff --exit-code --stat b690cb35ec98fd650b3532a8d0ba276941bb4393 HEAD -- . ':!evidence' ':!.github/workflows/kit-mac.yml'
+      - id: nsh-pin
+        uses: ./buwiz-forms/.github/actions/kit-pins
+        with: { file: buwiz-forms/nsh/kit-pins.toml }
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.nsh-pin.outputs.kit_repository }}
+          ref: ${{ steps.nsh-pin.outputs.kit_ref }}
+          path: nsh
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
+        with: { toolchain: 1.99.0, targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
+      - id: nsh-cli
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/BuwizNsh/tools
+          key: nsh-cli-${{ runner.os }}-${{ runner.arch }}-${{ steps.nsh-pin.outputs.kit_ref }}
+      - if: steps.nsh-cli.outputs.cache-hit != 'true'
+        working-directory: nsh
+        run: cargo install --locked --path crates/nsh-cli --root "$HOME/BuwizNsh/tools"
+      - run: echo "$HOME/BuwizNsh/tools/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - name: Package, signed ad hoc, not notarized
+        run: |
+          export VERSION="$(python3 -c 'import json; print(json.load(open("nsh/nsh.json"))["version"])')"
+          bash scripts/package_macos_release.sh 2>&1 | tee "$RUNNER_TEMP/package.txt"
+      - name: Open what was made
+        env: { BUWIZ_NO_KEYCHAIN: "1", EBIR_TEST_ENV: "1", BIR_AUTH_BYPASS: "1", BIR_SFTP_DRY_RUN: "1" }
+        run: bash evidence/mac.sh
+      - name: Keep the reading
+        if: always()
+        run: |
+          mkdir -p evidence; tail -14 "$RUNNER_TEMP/package.txt" > evidence/package.txt || true
+          git config user.name hexuria
+          git config user.email 295542929+hexuria@users.noreply.github.com
+          git add evidence && git commit -qm "The Mac package, read" && git push
