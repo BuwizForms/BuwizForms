@@ -1,6 +1,6 @@
 //! Made-up people only. Each step says whether the released version took it.
 use super::{BRANCH, FIRM, HEAD, KEY, R, SERVER};
-use bir_core::db::{AlertAction, AlertSeverity, Database, Job, LegacyFiledReturn, Submission};
+use bir_core::db::{AccountConfirmationFeedState, AlertAction, AlertSeverity, Database, Job, LegacyFiledReturn, Submission};
 use bir_core::forms::form_2551q::Item13Election;
 use bir_core::forms::{FilingStatus, Form1601CDraft, Form2551QDraft, FormSetSource, PerYearFormsSet};
 use bir_core::profile::{TaxpayerProfile, TaxpayerType};
@@ -24,9 +24,9 @@ fn person(db: &Database, tin: &str) -> R<TaxpayerProfile> {
     Ok(p)
 }
 fn sales(db: &Database, tin: &str, year: u16, quarter: u8, amount: f64) -> R<Form2551QDraft> {
-    let mut d = Form2551QDraft::new_from_effective_profile(&person(db, tin)?, year, quarter);
+    let mut d = Form2551QDraft::new_from_effective_profile(&db.get_profile_for_year(tin, year)?.ok_or("no profile")?, year, quarter);
     d.schedule_1[0].taxable_amount = amount;
-    if quarter == 1 { d.item_13_election = Item13Election::Graduated; }
+    d.item_13_election = Item13Election::Graduated;
     d.recompute(None);
     db.save_2551q_draft(&d)?;
     Ok(db.get_2551q_draft(tin, year, quarter)?.ok_or("the draft is not there")?)
@@ -88,6 +88,14 @@ pub fn write(path: &str) -> R {
     ] {
         step(&mut no, &format!("{tin} {year}: its tax facts"), || { db.set_year_facts(tin, year, &YearFactsPatch::from_json(&facts)?)?; Ok(()) });
     }
+    step(&mut no, "2551Q 2023 Q1: filed, confirmed, then opened again for an amendment", || {
+        db.set_year_facts(HEAD, 2023, &YearFactsPatch::from_json(&json!({ "tax_classification": "SelfEmployed", "eopt_tier": "Small" }))?)?;
+        let mut d = send(&db, 2023, 1, 90_000.0)?;
+        d.transition_to_confirmed(later(), None, None); db.save_confirmed_2551q_draft(&d)?;
+        let r = db.revert_2551q_for_amendment(HEAD, 2023, 1)?;
+        if r.snapshot_id.is_none() { return Err("no copy of the filed return kept".into()); }
+        Ok(())
+    });
     step(&mut no, "2551Q 2025 Q1: filed, confirmed, paid", || {
         let mut d = send(&db, 2025, 1, 100_000.0)?;
         d.transition_to_confirmed(later(), None, None); db.save_confirmed_2551q_draft(&d)?;
@@ -109,6 +117,7 @@ pub fn write(path: &str) -> R {
     step(&mut no, "2551Q 2026 Q1: queued", || { queue(&db, sales(&db, HEAD, 2026, 1, 111_111.11)?)?; Ok(()) });
     step(&mut no, "2551Q 2026 Q2: draft", || { sales(&db, HEAD, 2026, 2, 98_765.43)?; Ok(()) });
     step(&mut no, "2551Q 2026 Q3 of the branch: draft", || { sales(&db, BRANCH, 2026, 3, 5_000.5)?; Ok(()) });
+    step(&mut no, "1601C June 2025: draft", || { db.save_1601c_draft(&Form1601CDraft::new_unanswered_from_profile(&person(&db, HEAD)?, 2025, 6))?; Ok(()) });
     step(&mut no, "1601C May 2025: queued", || {
         let mut d = Form1601CDraft::new_from_profile(&person(&db, HEAD)?, 2025, 5);
         db.save_1601c_draft(&d)?;
@@ -118,7 +127,7 @@ pub fn write(path: &str) -> R {
         db.save_queued_1601c_draft(&d)?; Ok(())
     });
     drafts!(no, db, HEAD, 2025,
-        "1601C" form_1601c Form1601CDraft (6) Some(6); "1701Q" form_1701q Form1701QDraft (2) Some(2); "1701" form_1701 Form1701Draft (12) None;
+        "1701Q" form_1701q Form1701QDraft (2) Some(2); "1701" form_1701 Form1701Draft (12) None;
         "1601EQ" form_1601eq Form1601EqDraft (1) Some(1); "0619E" form_0619e Form0619EDraft (7) Some(7); "2307" form_2307 Form2307Draft (1) Some(1); "0605" form_0605 Form0605Draft (1) Some(1););
     drafts!(no, db, HEAD, 2026, "1701A" form_1701a Form1701ADraft () None; "1706" form_1706 Form1706Draft (1) Some(1););
     drafts!(no, db, FIRM, 2025, "2550Q" form_2550q Form2550QDraft (4) Some(4); "1702Q" form_1702q Form1702qDraft (3) Some(3); "1604C" form_1604c Form1604cDraft () None;);
@@ -129,6 +138,12 @@ pub fn write(path: &str) -> R {
         }
         Ok(())
     });
+    step(&mut no, "where the reading of the letters stands", || {
+        let mut s = AccountConfirmationFeedState::new(SERVER, KEY);
+        s.newest_stored_at = Some(1_760_000_120); s.walk_in_progress = true; s.walk_cursor = Some("made-up-cursor".into()); s.walk_seen_cursors = vec!["one".into()];
+        db.save_account_confirmation_feed_state(&s)?; Ok(())
+    });
+    step(&mut no, "the mails the receipts came in", || { db.save_receipt_mail_message(1, 123, 7, "maria@example.com")?; db.record_receipt_mail_skip(123, 8, "maria@example.com", "made up", Some(99))?; Ok(()) });
     step(&mut no, "a letter of the account's Mail", || {
         db.insert_account_confirmation(SERVER, KEY, &bir_submit_letter())?;
         db.change_account_mail(SERVER, KEY, |m| { m.on = true; m.walked = vec!["row-1".into()]; m.checked_at = Some(1_790_000_000); m.asked_at = Some(1_790_000_001); })?; Ok(())
