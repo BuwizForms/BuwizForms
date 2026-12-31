@@ -10432,12 +10432,13 @@ mod tests {
             // is the filer's.
             let mut filled = untouched.clone();
             let mut accepted = Vec::new();
-            for (path, value) in fields.iter().zip(typed) {
+            // Day, month, year, as SALE.
+            for (path, value) in [1, 0, 2].map(|at| (fields[at], typed[at])) {
                 let key = key_bound_to(code, path);
                 let next = fill(code, &filled["draft"], json!({ key.clone(): value }));
                 match next["rejected"].get(&key) {
                     None => {
-                        accepted.push(*path);
+                        accepted.push(path);
                         filled = next;
                     }
                     Some(reason) => assert!(
