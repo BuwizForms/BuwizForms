@@ -67,7 +67,7 @@ impl std::fmt::Debug for YearsHere {
 }
 
 /// Both lists after they met.
-#[derive(Clone, PartialEq)]
+#[derive(Clone, Default, PartialEq)]
 pub struct Met {
     pub here: Years,
     pub online: Years,
@@ -86,11 +86,11 @@ impl std::fmt::Debug for Met {
     }
 }
 
-fn value<'a>(years: &'a Years, (year, name): &YearKey) -> Option<&'a Value> {
+pub(crate) fn value<'a>(years: &'a Years, (year, name): &YearKey) -> Option<&'a Value> {
     years.get(year)?.get(name)
 }
 
-fn put(years: &mut Years, (year, name): &YearKey, value: Option<&Value>) {
+pub(crate) fn put(years: &mut Years, (year, name): &YearKey, value: Option<&Value>) {
     match value {
         Some(value) => {
             let has = years.entry(*year).or_default();

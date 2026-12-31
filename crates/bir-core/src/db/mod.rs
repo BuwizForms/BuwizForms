@@ -57,7 +57,7 @@ pub use queueable::{
 };
 pub use receipts::{ReceiptConfirmationOutcome, ReceiptMailBodyReadState};
 pub use setups::SetupApplied;
-pub use years_online::{YearsMet, YearsRow, YearsToSend};
+pub use years_online::{YearDiffers, YearsMet, YearsRow, YearsToSend};
 mod submissions;
 pub(crate) mod taxpayers;
 #[cfg(test)]

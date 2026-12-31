@@ -530,6 +530,9 @@ export const set_yearly_forms = (...args: Parameters<typeof Host.set_yearly_form
 export const settle_return = (...args: Parameters<typeof Host.settle_return>): ReturnType<typeof Host.settle_return> =>
   Door.call("settle_return", args) as ReturnType<typeof Host.settle_return>;
 
+export const settle_year = (...args: Parameters<typeof Host.settle_year>): ReturnType<typeof Host.settle_year> =>
+  Door.call("settle_year", args) as ReturnType<typeof Host.settle_year>;
+
 export const setup_helpdesk = (...args: Parameters<typeof Host.setup_helpdesk>): ReturnType<typeof Host.setup_helpdesk> =>
   Door.call("setup_helpdesk", args) as ReturnType<typeof Host.setup_helpdesk>;
 
@@ -622,6 +625,9 @@ export const year_facts = (...args: Parameters<typeof Host.year_facts>): ReturnT
 
 export const yearly_forms = (...args: Parameters<typeof Host.yearly_forms>): ReturnType<typeof Host.yearly_forms> =>
   Door.call("yearly_forms", args) as ReturnType<typeof Host.yearly_forms>;
+
+export const years_that_differ = (...args: Parameters<typeof Host.years_that_differ>): ReturnType<typeof Host.years_that_differ> =>
+  Door.call("years_that_differ", args) as ReturnType<typeof Host.years_that_differ>;
 
 export type {
   HotkeyPreset,
@@ -734,6 +740,7 @@ export type {
   ReturnsOnline,
   ReturnWaits,
   ReturnDiffers,
+  YearDiffers,
   OwnerLockState,
   BiometricKind,
   OwnerProof,
@@ -920,6 +927,7 @@ export const bir = {
   set_year_facts,
   set_yearly_forms,
   settle_return,
+  settle_year,
   setup_helpdesk,
   setup_solo,
   shell_set_chrome,
@@ -951,6 +959,7 @@ export const bir = {
   welcome_first_time,
   year_facts,
   yearly_forms,
+  years_that_differ,
 } as const;
 
 /** The names of the wrapped functions, with their kind, for tests. */
@@ -1130,6 +1139,7 @@ export const WRAPPED: readonly { name: string; kind: "sync" | "async" }[] = [
   { name: "set_year_facts", kind: "sync" },
   { name: "set_yearly_forms", kind: "sync" },
   { name: "settle_return", kind: "sync" },
+  { name: "settle_year", kind: "sync" },
   { name: "setup_helpdesk", kind: "sync" },
   { name: "setup_solo", kind: "sync" },
   { name: "shell_set_chrome", kind: "sync" },
@@ -1161,6 +1171,7 @@ export const WRAPPED: readonly { name: string; kind: "sync" | "async" }[] = [
   { name: "welcome_first_time", kind: "sync" },
   { name: "year_facts", kind: "sync" },
   { name: "yearly_forms", kind: "sync" },
+  { name: "years_that_differ", kind: "sync" },
 ];
 
 /** Host functions the old app never calls: not wrapped. */

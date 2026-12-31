@@ -11,7 +11,7 @@ use crate::profile::{
     ComplianceSourceMode, EoptTier, IncomeTaxElection, RegisteredTaxType, TaxProfileVersion,
     TaxProfileVersionSource, TaxProfileVersionStatus,
 };
-use crate::tax_profile::{YearFacts, YearFactsPatch};
+use crate::tax_profile::{Fact, YearFacts, YearFactsPatch};
 
 const HEAD: &str = "12345678800000";
 const BRANCH: &str = "12345678800001";
@@ -441,6 +441,81 @@ async fn a_choice_changed_elsewhere_does_not_reach_a_device_whose_queued_return_
     two.set_facts(HEAD, 2026, choice("GraduatedOsd"));
     two.meet().await;
     one.meet().await;
+    two.meet().await;
+    for device in [&one, &two] {
+        let chosen = device.facts(2026).income_tax_election;
+        assert_eq!(chosen, Some(IncomeTaxElection::EightPercent));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_person_picks_the_facts_of_a_year_and_both_devices_have_them() {
+    for keep_here in [true, false] {
+        let (_server, one, two) = two_devices().await;
+        one.set_facts(
+            HEAD,
+            2026,
+            json!({"eopt_tier": "Small", "atc_codes": ["WI010"]}),
+        );
+        one.meet().await;
+        two.meet().await;
+        one.set_facts(HEAD, 2026, json!({"eopt_tier": "Micro"}));
+        two.set_facts(HEAD, 2026, json!({"eopt_tier": "Large"}));
+        one.meet().await;
+        two.meet().await;
+        let differ = two.with(|db| db.years_that_differ(SCOPE));
+        let [of] = differ.as_slice() else {
+            panic!("one year: {differ:?}")
+        };
+        assert_eq!((of.tin.as_str(), of.year), (HEAD, 2026));
+        assert_eq!(of.facts, [(Fact::EoptTier, false)]);
+        assert_eq!(of.here.eopt_tier, Some(EoptTier::Large));
+        assert_eq!(of.other.eopt_tier, Some(EoptTier::Micro));
+        assert!(one.with(|db| db.years_that_differ(SCOPE)).is_empty());
+
+        // An answer to what is no longer so changes nothing.
+        let old = of.version - 1;
+        assert!(!two.with(|db| db.settle_year(SCOPE, &of.tin, 2026, old, keep_here)));
+        assert!(two.with(|db| db.settle_year(SCOPE, &of.tin, 2026, of.version, keep_here)));
+        assert!(two.with(|db| db.years_that_differ(SCOPE)).is_empty());
+        assert_eq!(two.due(), keep_here, "only what stays here has to go");
+        two.sync().await;
+        one.meet().await;
+        two.meet().await;
+        let picked = if keep_here {
+            EoptTier::Large
+        } else {
+            EoptTier::Micro
+        };
+        for device in [&one, &two] {
+            assert_eq!(device.facts(2026).eopt_tier.as_ref(), Some(&picked));
+            assert_eq!(device.facts(2026).atc_codes, ["WI010"]);
+            assert!(!device.is_open() && !device.due());
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_other_answer_does_not_replace_the_choice_a_queued_return_carries() {
+    let (_server, one, two) = two_devices().await;
+    let choice = |election: &str| json!({"tax_classification": "SelfEmployed", "income_tax_election": election});
+    one.set_facts(HEAD, 2026, choice("EightPercent"));
+    one.meet().await;
+    two.meet().await;
+    one.write(1, 1.0);
+    let carries = ("annual_income_tax_election", json!("eight_percent"));
+    one.set(1, &[carries, ("status", json!("Queued"))]);
+    // The other device changes it twice: the first time it is put back.
+    for _ in 0..2 {
+        two.set_facts(HEAD, 2026, choice("GraduatedUnspecified"));
+        two.meet().await;
+        one.meet().await;
+        two.meet().await;
+    }
+    let differ = one.with(|db| db.years_that_differ(SCOPE)).remove(0);
+    assert_eq!(differ.facts, [(Fact::IncomeTaxElection, true)]);
+    assert!(one.with(|db| db.settle_year(SCOPE, HEAD, 2026, differ.version, false)));
+    one.sync().await;
     two.meet().await;
     for device in [&one, &two] {
         let chosen = device.facts(2026).income_tax_election;
