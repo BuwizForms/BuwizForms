@@ -1,0 +1,38 @@
+name: Kit update file
+# THROW-AWAY BRANCH: the update file on two kits. Never merged. Signed with a key made for this run only.
+on:
+  push:
+    branches: ["evidence/kit-0-12-update"]
+    paths: [".github/workflows/kit-update.yml", "evidence/**"]
+permissions:
+  contents: write
+  actions: read
+env:
+  RUSTUP_TOOLCHAIN: "1.99.0"
+  CARGO_INCREMENTAL: "0"
+  LINUX_RUN: "52949249677"
+  WINDOWS_RUN: "52949245697"
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: buwiz-forms }
+      - uses: actions/checkout@v4
+        with: { repository: hexuria/nsh, ref: 83abd2e308aa0b2ac89ce148286f04acbc8d54c1, path: nsh-old }
+      - uses: actions/checkout@v4
+        with: { repository: hexuria/nsh, ref: a49f4ef3146e6eb46ccda93ca05d0ed5941afba3, path: nsh-new }
+      - uses: dtolnay/rust-toolchain@master
+        with: { toolchain: 1.99.0 }
+      - run: sudo bash buwiz-forms/scripts/ci/apt_update.sh && sudo apt-get install -y pkg-config clang libclang-dev libssl-dev unzip
+      - run: cargo install --locked --path nsh-new/crates/nsh-cli --root "$HOME/tools" && echo "$HOME/tools/bin" >> "$GITHUB_PATH"
+      - run: bash buwiz-forms/evidence/run.sh
+      - name: Keep the result on this branch
+        if: always()
+        working-directory: buwiz-forms
+        run: |
+          git config user.name hexuria
+          git config user.email 295542929+hexuria@users.noreply.github.com
+          git add evidence/result.txt && git commit -qm "Result of the update file check" && git push
