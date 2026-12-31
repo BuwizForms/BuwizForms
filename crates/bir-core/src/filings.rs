@@ -47,7 +47,7 @@ pub(crate) fn tin_digits(key: &TinKey) -> String {
 }
 
 /// `1701Q` of `1701Qv2018`, `1702RT` of `1702RTv2018C`.
-fn without_version(form: &str) -> &str {
+pub(crate) fn without_version(form: &str) -> &str {
     match form.split_once('v') {
         Some((family, version))
             if version.len() >= 4 && version.bytes().take(4).all(|byte| byte.is_ascii_digit()) =>
@@ -59,7 +59,7 @@ fn without_version(form: &str) -> &str {
 }
 
 /// `2026Q1` of `2026Q1V2`.
-fn without_amendment(period: &str) -> &str {
+pub(crate) fn without_amendment(period: &str) -> &str {
     match period.rsplit_once('V') {
         Some((own, number))
             if !own.is_empty()

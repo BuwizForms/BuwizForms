@@ -51,6 +51,9 @@ mod kept_returns;
 mod official_open_boxes;
 pub mod penalty_items;
 mod rendered_print_parity;
+mod returns_between_devices;
+mod returns_from_another_account;
+mod returns_on_two_devices;
 mod returns_the_server_reads;
 mod saved_returns;
 // every other form keeps its penalty due dates and amounts.

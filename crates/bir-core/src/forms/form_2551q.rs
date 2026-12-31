@@ -706,8 +706,10 @@ impl Form2551QDraft {
     /// annual income-tax election) and an unanswered Item 13 follow the
     /// profile. The profile boxes and their baseline stay as stored (the
     /// page's edit-aware profile follow owns them), and so does an Item 13
-    /// answer the draft already holds. A draft whose filing period is
-    /// invalid is left as stored, so it still opens and can be corrected.
+    /// answer the draft already holds. A fact the profile does not have stays
+    /// as the return holds it: the return may come from a device that has it.
+    /// A draft whose filing period is invalid is left as stored, so it still
+    /// opens and can be corrected.
     pub fn refresh_profile_context(&mut self, profile: &TaxpayerProfile) {
         if !matches!(self.status, FilingStatus::Draft) || self.filing_period_bounds().is_none() {
             return;
@@ -722,7 +724,16 @@ impl Form2551QDraft {
         );
         let baseline = self.profile_baseline.clone();
         let answered = self.item_13_election;
-        self.sync_with_profile_snapshot(profile);
+        let election = self.annual_income_tax_election;
+        let mut known = profile.clone();
+        known.business_start_date = profile.business_start_date.or(self.business_start_date);
+        known.eopt_tier = (profile.eopt_tier.clone()).or_else(|| self.eopt_tier.clone());
+        self.sync_with_profile_snapshot(&known);
+        if self.annual_income_tax_election == Some(AnnualIncomeTaxElection::Unrecorded)
+            && election.is_some()
+        {
+            self.annual_income_tax_election = election;
+        }
         (
             self.rdo_code,
             self.taxpayer_name,

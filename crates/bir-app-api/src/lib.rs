@@ -30,6 +30,7 @@ pub mod native_print;
 pub mod open_room;
 pub mod owner_lock_module;
 pub mod print_control;
+pub mod returns_online_module;
 pub mod room_session;
 pub mod screen_form_module;
 pub mod send_state;

@@ -1800,6 +1800,12 @@ async fn drain_details_outbox(
             Err(_) => return,
         };
         match result {
+            // A read-back older than the write it answers says nothing about
+            // that write: the row stays queued and is tried again.
+            Ok(answer) if answer.version == 0 || answer.version < step.base_version => {
+                let _ = ad::outbox_attempt(room.connection(), &step.tin);
+                return;
+            }
             Ok(answer) => {
                 conflict_retries = 0;
                 bad_field_retries = 0;
@@ -4308,7 +4314,7 @@ fn check_inbox_now(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::bir_module::use_ephemeral_database;
     use serde_json::json;
@@ -7069,7 +7075,7 @@ mod tests {
         against_the_account_with(bir_core::mock_account::MockOptions::default(), body);
     }
 
-    fn against_the_account_with(
+    pub(crate) fn against_the_account_with(
         options: bir_core::mock_account::MockOptions,
         body: impl FnOnce(&bir_core::mock_account::MockAccount),
     ) {

@@ -101,24 +101,44 @@ export function PeriodField(props: PeriodFieldProps) {
   }
   // A locked year: the month alone is picked (typed 1-12 or the grid), the year shows as plain text.
   if (yearLocked() && !monthLocked()) {
+    // The box's text is its own, as in the whole field below: a text that is no month yet ("0" of "05", an emptied box) stays while
+    // the box has the keys, whatever the return writes meanwhile. A month picked or written elsewhere shows at once, and leaving
+    // the box shows the month the return holds.
+    const monthOf = (v: string) => Number(v.replace(/\D/g, "").slice(0, 2));
+    let shownMonth = untracked(monthNum);
+    const monthText = signal(String(shownMonth || ""));
+    effect(() => {
+      const m = monthNum();
+      if (m === shownMonth) return;
+      shownMonth = m;
+      if (!untracked(focused) || monthOf(untracked(monthText)) !== m) monthText.set(String(m || ""));
+    });
     return (
       <View class="flex-row flex-wrap items-end gap-x-2 gap-y-1">
         <View class="gap-1">
           <TextField
             accessibilityLabel={`${props.label} month`}
-            value={String(monthNum() || "")}
+            value={monthText()}
             placeholder="MM"
             width={props.narrow() ? undefined : 72}
             tabular
             error={props.invalid || undefined}
             locked={monthLocked()}
             onChange={(v) => {
-              const m = Number(v.replace(/\D/g, "").slice(0, 2));
+              monthText.set(v);
+              const m = monthOf(v);
               if (m >= 1 && m <= 12) s.pickPeriodMonth(period, m);
             }}
-            onFocus={() => s.focus(key)}
+            onFocus={() => {
+              focused.set(true);
+              s.focus(key);
+            }}
             onPicked={() => s.picked(key)}
-            onBlur={() => s.blur(key)}
+            onBlur={() => {
+              focused.set(false);
+              s.blur(key);
+              monthText.set(String(monthNum() || ""));
+            }}
             testID={`fp-${key}`}
           />
         </View>

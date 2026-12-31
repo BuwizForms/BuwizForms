@@ -5,7 +5,7 @@ use tracing::info;
 
 use crate::db::DbError;
 
-pub(crate) const CURRENT_MIGRATION_VERSION: i32 = 35;
+pub(crate) const CURRENT_MIGRATION_VERSION: i32 = 36;
 
 const NO_CONFIRMED_PROFILE_EVIDENCE_REASON: &str =
     "No confirmed effective profile evidence for this taxable year; review required";
@@ -456,6 +456,8 @@ pub(crate) fn migrate_database(conn: &Connection) -> Result<(), DbError> {
         // v35: each return's name on every device and the person's word on its
         // payment (Rust-side).
         "SELECT 1; -- v35 marker: saved returns",
+        // v36: where the returns kept online stand on this device (Rust-side).
+        "SELECT 1; -- v36 marker: return sync",
     ];
 
     while version < CURRENT_MIGRATION_VERSION {
@@ -558,6 +560,10 @@ pub(crate) fn migrate_database(conn: &Connection) -> Result<(), DbError> {
             if version == 35 {
                 migrate_v35_saved_returns(conn)?;
             }
+
+            if version == 36 {
+                migrate_v36_return_sync(conn)?;
+            }
         } else {
             break;
         }
@@ -591,9 +597,10 @@ pub(crate) fn migrate_database(conn: &Connection) -> Result<(), DbError> {
     // Heal a database whose v32 step was interrupted after the version bump. Idempotent.
     migrate_v32_account_mail(conn)?;
 
-    // The same for v34 and v35.
+    // The same for v34 to v36.
     migrate_v34_account_filings(conn)?;
     migrate_v35_saved_returns(conn)?;
+    migrate_v36_return_sync(conn)?;
 
     // Heal partially upgraded v19 databases. Idempotent.
     ensure_amendment_snapshots_table(conn)?;
@@ -792,6 +799,62 @@ fn migrate_v34_account_filings(conn: &Connection) -> Result<(), DbError> {
             PRIMARY KEY (server_url, account_key, id)
         );",
     )?;
+    Ok(())
+}
+
+/// v36: how the returns here and those kept online stand to each other
+/// (`db/return_sync.rs`). `filed_elsewhere` is the filing of a row that another
+/// device sent, `handed_over` the one that another account did. `return_links` is made last (`SHAPE_MARKS`).
+fn migrate_v36_return_sync(conn: &Connection) -> Result<(), DbError> {
+    if !table_exists(conn, "saved_returns")? {
+        return Ok(());
+    }
+    if !column_exists(conn, "saved_returns", "filed_elsewhere")? {
+        conn.execute_batch("ALTER TABLE saved_returns ADD COLUMN filed_elsewhere INTEGER;")?;
+    }
+    if !column_exists(conn, "saved_returns", "handed_over")? {
+        conn.execute_batch("ALTER TABLE saved_returns ADD COLUMN handed_over INTEGER;")?;
+    }
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS return_feed (
+            server_url TEXT NOT NULL,
+            account_key TEXT NOT NULL,
+            kept_online INTEGER,
+            next TEXT,
+            wait_until_unix INTEGER,
+            PRIMARY KEY (server_url, account_key)
+        );
+        CREATE TABLE IF NOT EXISTS return_copies (
+            server_url TEXT NOT NULL,
+            account_key TEXT NOT NULL,
+            return_id TEXT NOT NULL,
+            version INTEGER NOT NULL,
+            mark TEXT,
+            tin TEXT NOT NULL DEFAULT '',
+            form TEXT NOT NULL DEFAULT '',
+            state TEXT NOT NULL DEFAULT '',
+            handed_over INTEGER NOT NULL DEFAULT 0,
+            content_json TEXT,
+            waiting TEXT,
+            changed_at INTEGER NOT NULL,
+            PRIMARY KEY (server_url, account_key, return_id)
+        );
+        CREATE TABLE IF NOT EXISTS return_links (
+            server_url TEXT NOT NULL,
+            account_key TEXT NOT NULL,
+            return_id TEXT NOT NULL,
+            version INTEGER NOT NULL DEFAULT 0,
+            fingerprint TEXT,
+            changes_seen INTEGER,
+            waiting TEXT,
+            PRIMARY KEY (server_url, account_key, return_id)
+        );",
+    )?;
+    if !column_exists(conn, "return_feed", "cannot_start")? {
+        conn.execute_batch(
+            "ALTER TABLE return_feed ADD COLUMN cannot_start INTEGER NOT NULL DEFAULT 0;",
+        )?;
+    }
     Ok(())
 }
 
@@ -1138,6 +1201,7 @@ fn migrate_v25_receipt_mail_and_inbox_verification(conn: &Connection) -> Result<
 /// none, so a copy that lost its version there reads as the mark below and
 /// those steps run again, as they all did before.
 const SHAPE_MARKS: &[(i32, &str, Option<&str>)] = &[
+    (36, "return_links", None),
     (35, "saved_returns", None),
     (34, "account_filings", None),
     (32, "account_mail", None),
@@ -5410,7 +5474,7 @@ mod tests {
     /// older build would ignore, so the database itself must be newer than every pre-hold build.
     #[test]
     fn test_v27_marks_the_restore_hold_schema_boundary() {
-        assert_eq!(CURRENT_MIGRATION_VERSION, 35);
+        assert_eq!(CURRENT_MIGRATION_VERSION, 36);
         let conn = test_conn();
         migrate_database(&conn).unwrap();
         conn.execute_batch("PRAGMA user_version = 25;").unwrap();

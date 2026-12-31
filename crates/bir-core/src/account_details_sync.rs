@@ -10,8 +10,8 @@ use rusqlite::{OptionalExtension, params};
 use serde_json::Value;
 
 use crate::account_details::{
-    DetailsValues, get, memory_read, memory_write, merge_three_way, normalize_text, outbox_upsert,
-    values_from_json,
+    DETAILS_VALUE_FIELDS, DetailsMemory, DetailsValues, get, get_mut, memory_read, memory_write,
+    merge_three_way, normalize_text, outbox_upsert, values_from_json,
 };
 use crate::db::{Database, DbError};
 
@@ -399,25 +399,110 @@ fn type_birth_source<'a>(rows: &[&'a bir_submit::AccountTin]) -> Vec<&'a bir_sub
     ordered
 }
 
-fn server_type_birth(rows: &[&bir_submit::AccountTin]) -> (Option<String>, Option<String>) {
-    let ordered = type_birth_source(rows);
-    let find = |pick: fn(&DetailsValues) -> &Option<String>| {
-        ordered.iter().find_map(|row| {
-            row.details
-                .as_ref()
-                .map(|details| pick(&values_from_json(details)).clone())
-                .filter(|value| value.is_some())
-                .flatten()
-        })
+/// The account's type and birth date for a root. A row whose answer is not
+/// newer than what this device remembers, or was not read, speaks with the
+/// remembered values: the type and the birth date change only with a newer
+/// answer, as every other detail does.
+fn server_type_birth(
+    conn: &rusqlite::Connection,
+    rows: &[&bir_submit::AccountTin],
+) -> Result<(Option<String>, Option<String>), DbError> {
+    let mut taxpayer_type = None;
+    let mut birth_date = None;
+    for row in type_birth_source(rows) {
+        let answered = row.details.as_ref().map(values_from_json);
+        let memory = if row.owned_elsewhere || row.shared.is_some() {
+            None
+        } else {
+            memory_read(conn, &tin_of_row(row))?
+        };
+        let values = match (memory, answered) {
+            (None, None) => continue,
+            (None, Some(answered)) => answered,
+            (Some(memory), None) => memory.base,
+            (Some(memory), Some(answered)) => {
+                let version = row.details_version.unwrap_or(0);
+                if answer_age(Some(&memory), &row.id, version) == AnswerAge::Newer {
+                    answered
+                } else {
+                    DetailsValues {
+                        taxpayer_type: memory.base.taxpayer_type.or(answered.taxpayer_type),
+                        birth_date: memory.base.birth_date.or(answered.birth_date),
+                        ..Default::default()
+                    }
+                }
+            }
+        };
+        taxpayer_type = taxpayer_type.or(values.taxpayer_type);
+        birth_date = birth_date.or(values.birth_date);
+    }
+    Ok((taxpayer_type, birth_date))
+}
+
+/// The profile key of one account row.
+fn tin_of_row(row: &bir_submit::AccountTin) -> String {
+    let branch = crate::tax_profile::normalize_branch_code(row.key.branch())
+        .unwrap_or_else(|_| row.key.branch().to_owned());
+    format!("{}{}", row.key.root(), branch)
+}
+
+/// How an answer of the account stands to what this device remembers of the
+/// same profile. The server raises a row's version by one with every write,
+/// a clearing included, so only a higher version of the same row is news.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AnswerAge {
+    /// This device remembers nothing of the profile yet.
+    First,
+    /// The same row at a higher version: a change made on the account.
+    Newer,
+    /// The same row at the version this device last saw.
+    Same,
+    /// A lower version, or another row: an account restored from an older
+    /// copy, or a TIN added again, whose versions count from the start. It
+    /// says nothing about the values this device holds.
+    Restarted,
+}
+
+fn answer_age(memory: Option<&DetailsMemory>, row_id: &str, version: u64) -> AnswerAge {
+    let Some(memory) = memory else {
+        return AnswerAge::First;
     };
-    (
-        find(|values| &values.taxpayer_type),
-        find(|values| &values.birth_date),
-    )
+    let same_row = memory
+        .row_id
+        .as_deref()
+        .filter(|known| !known.is_empty())
+        .is_none_or(|known| known == row_id);
+    if !same_row {
+        return AnswerAge::Restarted;
+    }
+    match version.cmp(&memory.version) {
+        std::cmp::Ordering::Greater => AnswerAge::Newer,
+        std::cmp::Ordering::Equal => AnswerAge::Same,
+        std::cmp::Ordering::Less => AnswerAge::Restarted,
+    }
+}
+
+/// Whether one account row's details may change what this device holds: the
+/// first answer for the profile, or a higher version of the same row.
+pub(crate) fn answer_is_news(
+    conn: &rusqlite::Connection,
+    row: &bir_submit::AccountTin,
+) -> Result<bool, DbError> {
+    let memory = memory_read(conn, &tin_of_row(row))?;
+    let version = row.details_version.unwrap_or(0);
+    Ok(matches!(
+        answer_age(memory.as_ref(), &row.id, version),
+        AnswerAge::First | AnswerAge::Newer
+    ))
 }
 
 /// Merge one account row's details into the device, write the memory and
 /// queue the write when the converged object differs from the account's.
+/// Only a higher version of the same row changes a value this device holds.
+/// At the version already seen, the device keeps its values. At a lower
+/// version, or on another row, it keeps them too and queues them for the
+/// account; a field it has no value for takes the account's, so the write,
+/// which replaces the whole object, never clears one.
 /// Shared by the sync path (every row the account lists) and the drain's
 /// conflict handling. `server` already carries the canonical type and birth.
 pub fn merge_one_row(
@@ -480,10 +565,37 @@ fn merge_one_row_effect(
 ) -> Result<(bool, bool), DbError> {
     let memory_row = memory_read(conn, tin)?;
     let memory_existed = memory_row.is_some();
+    let age = answer_age(memory_row.as_ref(), row_id, version);
     let memory = memory_row.unwrap_or_default();
     let (base_name_before_merge, _) = memory_companions(conn, tin)?;
-    let mut base = memory.base;
-    if let Some((base_type, base_birth)) = type_birth_base {
+    let mut server = server.clone();
+    if age == AnswerAge::Same {
+        // Nothing was written since: the account still holds what this device
+        // last saw there.
+        for field in [
+            "registered_address",
+            "zip_code",
+            "rdo_code",
+            "phone",
+            "email",
+            "line_of_business",
+        ] {
+            if let Some(seen) = get(&memory.base, field) {
+                *get_mut(&mut server, field) = Some(seen.clone());
+            }
+        }
+    }
+    let server = &server;
+    // What was agreed on another row, or at a version the account no longer
+    // has, is no base for this answer.
+    let mut base = if age == AnswerAge::Restarted {
+        DetailsValues::default()
+    } else {
+        memory.base
+    };
+    if age != AnswerAge::Restarted
+        && let Some((base_type, base_birth)) = type_birth_base
+    {
         base.taxpayer_type = base_type;
         base.birth_date = base_birth;
     }
@@ -494,6 +606,20 @@ fn merge_one_row_effect(
         local.taxpayer_type = base.taxpayer_type.clone();
     }
     neutralize_inherited_values(conn, tin, &mut local, &base)?;
+    if age == AnswerAge::Restarted {
+        // Every value the device holds counts as its own change, so it stays
+        // and goes up. Only an individual has a birth date: a taxpayer of
+        // another type takes none from the account.
+        let no_birth_date = local
+            .taxpayer_type
+            .as_deref()
+            .is_some_and(|chosen| chosen != "individual");
+        for field in DETAILS_VALUE_FIELDS {
+            if get(&local, field).is_some() || (field == "birth_date" && no_birth_date) {
+                *get_mut(&mut base, field) = get(server, field).clone();
+            }
+        }
+    }
     let outcome = merge_three_way(&base, &local, server);
     let device_changed = apply_details_values(conn, tin, &outcome.values)?;
     // The base is the account's details as read — what the device and the
@@ -760,7 +886,7 @@ pub fn merge_rows_for_root(
     conn: &rusqlite::Connection,
     rows: &[&bir_submit::AccountTin],
 ) -> Result<usize, DbError> {
-    let (server_type, server_birth) = server_type_birth(rows);
+    let (server_type, server_birth) = server_type_birth(conn, rows)?;
     let mut device_changed = 0;
     // The base for the type and the birth date is the root's, read from the
     // first row of the root that remembers one: a branch new to this device
@@ -820,9 +946,12 @@ pub fn merge_rows_for_root(
             continue;
         };
         let mut server = values_from_json(details);
-        server.taxpayer_type = server_type.clone();
-        server.birth_date = server_birth.clone();
         let version = row.details_version.unwrap_or(0);
+        let memory = memory_read(conn, &tin)?;
+        if answer_age(memory.as_ref(), &row.id, version) != AnswerAge::Restarted {
+            server.taxpayer_type = server_type.clone();
+            server.birth_date = server_birth.clone();
+        }
         let state = format!("{:?}", row.status).to_lowercase();
         let (_, changed) = merge_one_row_effect(
             conn,
@@ -2558,5 +2687,335 @@ mod tests {
             )
             .unwrap()
         );
+    }
+
+    const HEAD_TIN: &str = "12345678900000";
+
+    fn head_row(details: serde_json::Value, version: u64) -> AccountTin {
+        row_with_details("123456789", "00000", "Juan Dela Cruz", details, version)
+    }
+
+    /// What the account answers for a row nothing was saved on.
+    fn never_saved(branch: &str, name: &str) -> AccountTin {
+        let details = json!({"registered_name": name});
+        let mut row = row_with_details("123456789", branch, name, details, 0);
+        row.details_updated_at = None;
+        row
+    }
+
+    fn sync(db: &crate::db::Database, rows: &[AccountTin]) {
+        crate::account_profile_sync::sync_account_profiles(db, rows).unwrap();
+    }
+
+    /// A device in step with version 7, with a line of business in two years.
+    fn in_step_at_version_7() -> crate::db::Database {
+        let db = open();
+        sync(&db, &[head_row(full_details(), 7)]);
+        for (year, line) in [(2024, "Trading"), (2026, "Services")] {
+            db.set_year_facts(
+                HEAD_TIN,
+                year,
+                &crate::tax_profile::YearFactsPatch::from_json(&json!({"line_of_business": line}))
+                    .unwrap(),
+            )
+            .unwrap();
+        }
+        sync(&db, &[head_row(full_details(), 7)]);
+        assert!(outbox_list(db.connection()).unwrap().is_empty());
+        db
+    }
+
+    fn line_of(db: &crate::db::Database, year: u16) -> Option<String> {
+        db.year_facts(HEAD_TIN, year)
+            .unwrap()
+            .and_then(|facts| facts.line_of_business)
+    }
+
+    fn assert_everything_kept(db: &crate::db::Database) {
+        let facts = profile_facts(db, HEAD_TIN);
+        for field in [
+            "registered_address",
+            "zip_code",
+            "rdo_code",
+            "phone",
+            "email",
+            "birth_date",
+        ] {
+            assert_eq!(facts[field], full_details()[field], "{field}");
+        }
+        assert_eq!(line_of(db, 2024).as_deref(), Some("Trading"));
+        assert_eq!(line_of(db, 2026).as_deref(), Some("Services"));
+        assert_eq!(
+            crate::db::taxpayers::type_birth_on(db.connection(), "123456789").unwrap(),
+            (
+                Some(crate::profile::TaxpayerType::Individual),
+                chrono::NaiveDate::from_ymd_opt(1990, 1, 2)
+            )
+        );
+    }
+
+    /// Version 0 is an account that never saved the details: the device keeps
+    /// every value and queues them all, and the answer to that write settles
+    /// it.
+    #[test]
+    fn version_zero_keeps_every_value_and_queues_them_for_the_account() {
+        let db = in_step_at_version_7();
+        for _ in 0..2 {
+            sync(&db, &[never_saved("00000", "Juan Dela Cruz")]);
+            assert_everything_kept(&db);
+            let queued = outbox_list(db.connection()).unwrap();
+            assert_eq!(queued.len(), 1);
+            assert!(queued[0].1 == values_from_json(&full_details()));
+            assert_eq!(queued[0].2, 0, "the write builds on the account's version");
+        }
+        sync(&db, &[head_row(full_details(), 1)]);
+        assert_everything_kept(&db);
+        assert!(outbox_list(db.connection()).unwrap().is_empty());
+        let memory = memory_read(db.connection(), HEAD_TIN).unwrap().unwrap();
+        assert_eq!(memory.version, 1);
+    }
+
+    /// An account restored from an older copy: the device's values stay and
+    /// go up over the older ones, without a merge notice.
+    #[test]
+    fn a_lower_version_keeps_the_device_values_and_sends_them() {
+        let db = in_step_at_version_7();
+        let mut older = full_details();
+        older["zip_code"] = json!("1600");
+        older["line_of_business"] = json!("Consulting");
+        older["birth_date"] = serde_json::Value::Null;
+        sync(&db, &[head_row(older, 5)]);
+        assert_everything_kept(&db);
+        let queued = outbox_list(db.connection()).unwrap();
+        assert_eq!(queued.len(), 1);
+        assert!(queued[0].1 == values_from_json(&full_details()));
+        assert_eq!(queued[0].2, 5);
+        let memory = memory_read(db.connection(), HEAD_TIN).unwrap().unwrap();
+        assert!(memory.notice.is_none());
+    }
+
+    /// A TIN added again is another row, whose versions count from the start:
+    /// even a higher number there is no change of the values held here. The
+    /// field this device has no value for comes from the account, so the
+    /// whole-object write does not clear it.
+    #[test]
+    fn another_row_keeps_the_device_values_and_its_write_clears_nothing() {
+        for version in [0, 1, 7, 9] {
+            let db = open();
+            let mut without_phone = full_details();
+            without_phone.as_object_mut().unwrap().remove("phone");
+            sync(&db, &[head_row(without_phone, 7)]);
+
+            let mut again = head_row(json!({"zip_code": "1600", "phone": "09171112222"}), version);
+            again.id = "row-added-again".into();
+            sync(&db, &[again]);
+
+            let mut kept = full_details();
+            kept["phone"] = json!("09171112222");
+            let facts = profile_facts(&db, HEAD_TIN);
+            assert_eq!(facts["zip_code"], kept["zip_code"], "version {version}");
+            assert_eq!(facts["phone"], kept["phone"], "version {version}");
+            let queued = outbox_list(db.connection()).unwrap();
+            assert_eq!(queued.len(), 1);
+            assert!(queued[0].1 == values_from_json(&kept));
+            assert_eq!(queued[0].2, version);
+            let memory = memory_read(db.connection(), HEAD_TIN).unwrap().unwrap();
+            assert_eq!(memory.row_id.as_deref(), Some("row-added-again"));
+        }
+    }
+
+    /// The version already seen brings no change: the values stay, nothing is
+    /// queued, and the next edit still sends the whole object.
+    #[test]
+    fn the_version_already_seen_changes_nothing() {
+        let db = in_step_at_version_7();
+        sync(&db, &[head_row(json!({}), 7)]);
+        assert_everything_kept(&db);
+        assert!(outbox_list(db.connection()).unwrap().is_empty());
+
+        crate::db::taxpayers::write_profile_keys_pub(
+            db.connection(),
+            HEAD_TIN,
+            &[("zip_code", serde_json::Value::from("1600"))],
+        )
+        .unwrap();
+        assert!(enqueue_details_write(db.connection(), HEAD_TIN).unwrap());
+        let mut edited = full_details();
+        edited["zip_code"] = json!("1600");
+        let queued = outbox_list(db.connection()).unwrap();
+        assert!(queued[0].1 == values_from_json(&edited));
+    }
+
+    /// A clearing made on the account raises the version, and it clears.
+    #[test]
+    fn a_higher_version_still_clears() {
+        let db = in_step_at_version_7();
+        sync(&db, &[head_row(json!({"taxpayer_type": "individual"}), 8)]);
+        let facts = profile_facts(&db, HEAD_TIN);
+        for field in [
+            "registered_address",
+            "zip_code",
+            "rdo_code",
+            "phone",
+            "email",
+        ] {
+            assert_eq!(facts[field].as_str(), Some(""), "{field}");
+        }
+        assert_eq!(line_of(&db, 2024), None);
+        assert_eq!(line_of(&db, 2026), None);
+        let (_, birth_date) =
+            crate::db::taxpayers::type_birth_on(db.connection(), "123456789").unwrap();
+        assert_eq!(birth_date, None);
+        assert!(outbox_list(db.connection()).unwrap().is_empty());
+    }
+
+    /// A branch keeps its own value and its inheritance, and its write names
+    /// only the branch's own facts.
+    #[test]
+    fn version_zero_keeps_a_branchs_own_values_and_its_inheritance() {
+        let db = open();
+        let branch = "12345678900001";
+        sync(
+            &db,
+            &head_and_branch_rows(
+                "Acme North Store",
+                json!({"email": "branch@example.com"}),
+                3,
+            ),
+        );
+        sync(
+            &db,
+            &[
+                never_saved("00000", "Acme"),
+                never_saved("00001", "Acme North Store"),
+            ],
+        );
+        let facts = profile_facts(&db, branch);
+        assert_eq!(facts["email"].as_str(), Some("branch@example.com"));
+        assert_eq!(facts["zip_code"].as_str(), Some("1100"));
+        assert_eq!(facts["birth_date"].as_str(), Some("1990-01-02"));
+        let inherited =
+            crate::db::taxpayers::inherited_profile_keys_on(db.connection(), branch).unwrap();
+        assert!(!inherited.contains("email"));
+        assert!(inherited.contains("zip_code"));
+        let queued = outbox_list(db.connection()).unwrap();
+        let write = queued
+            .iter()
+            .find(|(tin, _, _, _, _)| tin == branch)
+            .expect("the branch's own value goes up");
+        assert_eq!(write.1.email.as_deref(), Some("branch@example.com"));
+        assert_eq!(write.1.zip_code, None);
+    }
+
+    /// The type is a detail too: an older answer does not change it.
+    #[test]
+    fn an_older_answer_does_not_change_the_taxpayer_type() {
+        let db = open();
+        sync(&db, &[head_row(json!({"taxpayer_type": "corporation"}), 3)]);
+        sync(&db, &[head_row(json!({"taxpayer_type": "individual"}), 0)]);
+        let (taxpayer_type, _) =
+            crate::db::taxpayers::type_birth_on(db.connection(), "123456789").unwrap();
+        assert_eq!(
+            taxpayer_type,
+            Some(crate::profile::TaxpayerType::Corporation)
+        );
+        let queued = outbox_list(db.connection()).unwrap();
+        assert_eq!(queued[0].1.taxpayer_type.as_deref(), Some("corporation"));
+    }
+
+    /// The account leaves the details, their version and their time out of a
+    /// row it cannot read. That is unknown, not empty, also for the birth
+    /// date a readable branch row shares with that head office.
+    #[test]
+    fn details_left_out_of_the_answer_are_unknown_not_empty() {
+        let db = in_step_at_version_7();
+        let mut unread = head_row(json!({}), 7);
+        unread.details = None;
+        unread.details_version = None;
+        unread.details_updated_at = None;
+        sync(&db, std::slice::from_ref(&unread));
+        assert_everything_kept(&db);
+
+        let branch = row_with_details("123456789", "00001", "Juan Branch", json!({}), 1);
+        sync(&db, &[head_row(full_details(), 7), branch.clone()]);
+        let mut moved = branch;
+        moved.details = Some(json!({"zip_code": "1600"}));
+        moved.details_version = Some(2);
+        sync(&db, &[unread, moved]);
+        assert_everything_kept(&db);
+        let memory = memory_read(db.connection(), HEAD_TIN).unwrap().unwrap();
+        assert_eq!(memory.version, 7);
+        assert!(outbox_list(db.connection()).unwrap().is_empty());
+    }
+
+    /// A write refused because the account is at a lower version carries the
+    /// whole of what the device holds on its next try.
+    #[test]
+    fn a_write_refused_at_a_lower_version_goes_again_whole() {
+        let db = in_step_at_version_7();
+        crate::db::taxpayers::write_profile_keys_pub(
+            db.connection(),
+            HEAD_TIN,
+            &[("zip_code", serde_json::Value::from("1600"))],
+        )
+        .unwrap();
+        assert!(enqueue_details_write(db.connection(), HEAD_TIN).unwrap());
+        let queued = merge_one_row(
+            db.connection(),
+            HEAD_TIN,
+            "row-123456789-00000",
+            0,
+            &DetailsValues::default(),
+            Some("Juan Dela Cruz"),
+            Some("unverified"),
+        )
+        .unwrap();
+        assert!(queued);
+        let mut edited = full_details();
+        edited["zip_code"] = json!("1600");
+        let queued = outbox_list(db.connection()).unwrap();
+        assert!(queued[0].1 == values_from_json(&edited));
+        assert_eq!(queued[0].2, 0);
+    }
+
+    /// A device that holds blanks from version 0 saves one value. The account
+    /// is at version 7, refuses that write, and the merge brings its values
+    /// back here: the second try carries them beside the edit.
+    #[test]
+    fn a_device_left_blank_at_version_zero_clears_nothing_with_its_next_save() {
+        let db = open();
+        sync(&db, &[never_saved("00000", "Juan Dela Cruz")]);
+        crate::db::taxpayers::write_profile_keys_pub(
+            db.connection(),
+            HEAD_TIN,
+            &[("phone", serde_json::Value::from("09171112222"))],
+        )
+        .unwrap();
+        assert!(enqueue_details_write(db.connection(), HEAD_TIN).unwrap());
+        assert_eq!(
+            outbox_list(db.connection()).unwrap()[0].2,
+            0,
+            "the account at version 7 refuses a write on version 0"
+        );
+
+        let mut account = full_details();
+        account.as_object_mut().unwrap().remove("phone");
+        let queued = merge_one_row(
+            db.connection(),
+            HEAD_TIN,
+            "row-123456789-00000",
+            7,
+            &values_from_json(&account),
+            Some("Juan Dela Cruz"),
+            Some("unverified"),
+        )
+        .unwrap();
+        assert!(queued);
+        let mut merged = full_details();
+        merged["phone"] = json!("09171112222");
+        let queued = outbox_list(db.connection()).unwrap();
+        assert!(queued[0].1 == values_from_json(&merged));
+        assert_eq!(queued[0].2, 7);
+        assert_eq!(profile_facts(&db, HEAD_TIN)["zip_code"], merged["zip_code"]);
     }
 }

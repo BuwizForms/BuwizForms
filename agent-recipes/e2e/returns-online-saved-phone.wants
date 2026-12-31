@@ -1,0 +1,7 @@
+# The phone's way to the same line: Settings counts the return once it is saved online.
+click nb-avatar
+wait_until nb-menu-settings --timeout-ms 5000
+click nb-menu-settings
+wait_until settings-nav-account --timeout-ms 5000
+click settings-nav-account
+wait_until settings-returns-row-hint --name "On. 1 return on this device and on your account." --timeout-ms 120000 --screenshot

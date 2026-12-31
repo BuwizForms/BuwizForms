@@ -44,6 +44,9 @@ export const ask_to_file = (...args: Parameters<typeof Host.ask_to_file>): Retur
 export const auth_state = (...args: Parameters<typeof Host.auth_state>): ReturnType<typeof Host.auth_state> =>
   Door.call("auth_state", args) as ReturnType<typeof Host.auth_state>;
 
+export const boxes_of_filing = (...args: Parameters<typeof Host.boxes_of_filing>): ReturnType<typeof Host.boxes_of_filing> =>
+  Door.call("boxes_of_filing", args) as ReturnType<typeof Host.boxes_of_filing>;
+
 export const cancel_queued = (...args: Parameters<typeof Host.cancel_queued>): ReturnType<typeof Host.cancel_queued> =>
   Door.call("cancel_queued", args) as ReturnType<typeof Host.cancel_queued>;
 
@@ -149,6 +152,9 @@ export const delete_background_job = (...args: Parameters<typeof Host.delete_bac
 export const delete_form_template = (...args: Parameters<typeof Host.delete_form_template>): ReturnType<typeof Host.delete_form_template> =>
   Door.call("delete_form_template", args) as ReturnType<typeof Host.delete_form_template>;
 
+export const delete_return = (...args: Parameters<typeof Host.delete_return>): ReturnType<typeof Host.delete_return> =>
+  Door.call("delete_return", args) as ReturnType<typeof Host.delete_return>;
+
 export const delete_setup = (...args: Parameters<typeof Host.delete_setup>): ReturnType<typeof Host.delete_setup> =>
   Door.call("delete_setup", args) as ReturnType<typeof Host.delete_setup>;
 
@@ -205,6 +211,9 @@ export const install_update = (...args: Parameters<typeof Host.install_update>):
 
 export const job_log_tail = (...args: Parameters<typeof Host.job_log_tail>): ReturnType<typeof Host.job_log_tail> =>
   Door.call("job_log_tail", args) as ReturnType<typeof Host.job_log_tail>;
+
+export const keep_returns_online = (...args: Parameters<typeof Host.keep_returns_online>): ReturnType<typeof Host.keep_returns_online> =>
+  Door.callAsync("keep_returns_online", args) as unknown as ReturnType<typeof Host.keep_returns_online>;
 
 export const legacy_first_app_retry = (...args: Parameters<typeof Host.legacy_first_app_retry>): ReturnType<typeof Host.legacy_first_app_retry> =>
   Door.callAsync("legacy_first_app_retry", args) as unknown as ReturnType<typeof Host.legacy_first_app_retry>;
@@ -362,6 +371,18 @@ export const replace_verification_profile = (...args: Parameters<typeof Host.rep
 export const resolve_unknown_send = (...args: Parameters<typeof Host.resolve_unknown_send>): ReturnType<typeof Host.resolve_unknown_send> =>
   Door.call("resolve_unknown_send", args) as ReturnType<typeof Host.resolve_unknown_send>;
 
+export const return_on_screen = (...args: Parameters<typeof Host.return_on_screen>): ReturnType<typeof Host.return_on_screen> =>
+  Door.call("return_on_screen", args) as ReturnType<typeof Host.return_on_screen>;
+
+export const returns_online = (...args: Parameters<typeof Host.returns_online>): ReturnType<typeof Host.returns_online> =>
+  Door.call("returns_online", args) as ReturnType<typeof Host.returns_online>;
+
+export const returns_online_not_now = (...args: Parameters<typeof Host.returns_online_not_now>): ReturnType<typeof Host.returns_online_not_now> =>
+  Door.call("returns_online_not_now", args) as ReturnType<typeof Host.returns_online_not_now>;
+
+export const returns_that_differ = (...args: Parameters<typeof Host.returns_that_differ>): ReturnType<typeof Host.returns_that_differ> =>
+  Door.call("returns_that_differ", args) as ReturnType<typeof Host.returns_that_differ>;
+
 export const returns_waiting_count = (...args: Parameters<typeof Host.returns_waiting_count>): ReturnType<typeof Host.returns_waiting_count> =>
   Door.call("returns_waiting_count", args) as ReturnType<typeof Host.returns_waiting_count>;
 
@@ -482,6 +503,9 @@ export const set_owner_biometrics = (...args: Parameters<typeof Host.set_owner_b
 export const set_owner_pin = (...args: Parameters<typeof Host.set_owner_pin>): ReturnType<typeof Host.set_owner_pin> =>
   Door.callAsync("set_owner_pin", args) as unknown as ReturnType<typeof Host.set_owner_pin>;
 
+export const set_return_paid = (...args: Parameters<typeof Host.set_return_paid>): ReturnType<typeof Host.set_return_paid> =>
+  Door.call("set_return_paid", args) as ReturnType<typeof Host.set_return_paid>;
+
 export const set_setting = (...args: Parameters<typeof Host.set_setting>): ReturnType<typeof Host.set_setting> =>
   Door.call("set_setting", args) as ReturnType<typeof Host.set_setting>;
 
@@ -502,6 +526,9 @@ export const set_year_facts = (...args: Parameters<typeof Host.set_year_facts>):
 
 export const set_yearly_forms = (...args: Parameters<typeof Host.set_yearly_forms>): ReturnType<typeof Host.set_yearly_forms> =>
   Door.call("set_yearly_forms", args) as ReturnType<typeof Host.set_yearly_forms>;
+
+export const settle_return = (...args: Parameters<typeof Host.settle_return>): ReturnType<typeof Host.settle_return> =>
+  Door.call("settle_return", args) as ReturnType<typeof Host.settle_return>;
 
 export const setup_helpdesk = (...args: Parameters<typeof Host.setup_helpdesk>): ReturnType<typeof Host.setup_helpdesk> =>
   Door.call("setup_helpdesk", args) as ReturnType<typeof Host.setup_helpdesk>;
@@ -704,6 +731,9 @@ export type {
   LegacyImportReport,
   LegacyFiledReturn,
   AccountFiling,
+  ReturnsOnline,
+  ReturnWaits,
+  ReturnDiffers,
   OwnerLockState,
   BiometricKind,
   OwnerProof,
@@ -728,6 +758,7 @@ export const bir = {
   as_needed_forms,
   ask_to_file,
   auth_state,
+  boxes_of_filing,
   cancel_queued,
   change_owner,
   change_to_helpdesk,
@@ -763,6 +794,7 @@ export const bir = {
   deadlines_between,
   delete_background_job,
   delete_form_template,
+  delete_return,
   delete_setup,
   delete_taxpayer,
   delete_verification_paper,
@@ -782,6 +814,7 @@ export const bir = {
   income_tax_election_readiness,
   install_update,
   job_log_tail,
+  keep_returns_online,
   legacy_first_app_retry,
   legacy_import,
   legacy_scan_cancel,
@@ -834,6 +867,10 @@ export const bir = {
   record_screen_log,
   replace_verification_profile,
   resolve_unknown_send,
+  return_on_screen,
+  returns_online,
+  returns_online_not_now,
+  returns_that_differ,
   returns_waiting_count,
   revoke_send,
   safety_copy_status,
@@ -874,6 +911,7 @@ export const bir = {
   set_log_retention,
   set_owner_biometrics,
   set_owner_pin,
+  set_return_paid,
   set_setting,
   set_taxpayer_archived,
   set_taxpayer_pin,
@@ -881,6 +919,7 @@ export const bir = {
   set_template_stop,
   set_year_facts,
   set_yearly_forms,
+  settle_return,
   setup_helpdesk,
   setup_solo,
   shell_set_chrome,
@@ -929,6 +968,7 @@ export const WRAPPED: readonly { name: string; kind: "sync" | "async" }[] = [
   { name: "as_needed_forms", kind: "sync" },
   { name: "ask_to_file", kind: "async" },
   { name: "auth_state", kind: "sync" },
+  { name: "boxes_of_filing", kind: "sync" },
   { name: "cancel_queued", kind: "sync" },
   { name: "change_owner", kind: "sync" },
   { name: "change_to_helpdesk", kind: "sync" },
@@ -964,6 +1004,7 @@ export const WRAPPED: readonly { name: string; kind: "sync" | "async" }[] = [
   { name: "deadlines_between", kind: "sync" },
   { name: "delete_background_job", kind: "sync" },
   { name: "delete_form_template", kind: "sync" },
+  { name: "delete_return", kind: "sync" },
   { name: "delete_setup", kind: "sync" },
   { name: "delete_taxpayer", kind: "sync" },
   { name: "delete_verification_paper", kind: "async" },
@@ -983,6 +1024,7 @@ export const WRAPPED: readonly { name: string; kind: "sync" | "async" }[] = [
   { name: "income_tax_election_readiness", kind: "sync" },
   { name: "install_update", kind: "sync" },
   { name: "job_log_tail", kind: "sync" },
+  { name: "keep_returns_online", kind: "async" },
   { name: "legacy_first_app_retry", kind: "async" },
   { name: "legacy_import", kind: "sync" },
   { name: "legacy_scan_cancel", kind: "sync" },
@@ -1035,6 +1077,10 @@ export const WRAPPED: readonly { name: string; kind: "sync" | "async" }[] = [
   { name: "record_screen_log", kind: "sync" },
   { name: "replace_verification_profile", kind: "async" },
   { name: "resolve_unknown_send", kind: "sync" },
+  { name: "return_on_screen", kind: "sync" },
+  { name: "returns_online", kind: "sync" },
+  { name: "returns_online_not_now", kind: "sync" },
+  { name: "returns_that_differ", kind: "sync" },
   { name: "returns_waiting_count", kind: "sync" },
   { name: "revoke_send", kind: "sync" },
   { name: "safety_copy_status", kind: "sync" },
@@ -1075,6 +1121,7 @@ export const WRAPPED: readonly { name: string; kind: "sync" | "async" }[] = [
   { name: "set_log_retention", kind: "sync" },
   { name: "set_owner_biometrics", kind: "async" },
   { name: "set_owner_pin", kind: "async" },
+  { name: "set_return_paid", kind: "sync" },
   { name: "set_setting", kind: "sync" },
   { name: "set_taxpayer_archived", kind: "sync" },
   { name: "set_taxpayer_pin", kind: "sync" },
@@ -1082,6 +1129,7 @@ export const WRAPPED: readonly { name: string; kind: "sync" | "async" }[] = [
   { name: "set_template_stop", kind: "sync" },
   { name: "set_year_facts", kind: "sync" },
   { name: "set_yearly_forms", kind: "sync" },
+  { name: "settle_return", kind: "sync" },
   { name: "setup_helpdesk", kind: "sync" },
   { name: "setup_solo", kind: "sync" },
   { name: "shell_set_chrome", kind: "sync" },

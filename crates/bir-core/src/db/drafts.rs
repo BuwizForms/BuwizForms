@@ -3,6 +3,7 @@
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 
 use super::confirmations::json_bool;
+use super::return_sync::FILED_ELSEWHERE_SQL;
 use super::{Database, DbError, SettingsWriter, write_settings_in_transaction};
 use crate::forms::form_1601c::Form1601CDraft;
 use crate::forms::form_2551q::{
@@ -3767,7 +3768,8 @@ impl Database {
         let since = now - chrono::Duration::days(crate::email::BIR_EMAIL_WINDOW_DAYS);
         let mut stmt = self.conn.prepare(&format!(
             "SELECT data_json FROM form_drafts
-             WHERE tin = ?1 AND status IN ('Submitted', 'Filed') AND NOT {}",
+             WHERE tin = ?1 AND status IN ('Submitted', 'Filed') AND NOT {}
+               AND NOT {FILED_ELSEWHERE_SQL}",
             crate::forms::dry_run::STORED_DRY_RUN_SQL
         ))?;
         let rows = stmt.query_map(params![tin], |row| row.get::<_, String>(0))?;
@@ -3793,7 +3795,8 @@ impl Database {
     ) -> Result<Option<chrono::NaiveDate>, DbError> {
         let mut stmt = self.conn.prepare(&format!(
             "SELECT data_json FROM form_drafts
-             WHERE tin = ?1 AND status IN ('Submitted', 'Filed') AND NOT {}",
+             WHERE tin = ?1 AND status IN ('Submitted', 'Filed') AND NOT {}
+               AND NOT {FILED_ELSEWHERE_SQL}",
             crate::forms::dry_run::STORED_DRY_RUN_SQL
         ))?;
         let rows = stmt.query_map(params![tin], |row| row.get::<_, String>(0))?;
@@ -3825,6 +3828,7 @@ impl Database {
             "SELECT id, tin, form_code, taxable_year, quarter, period_key, status, updated_at, data_json
              FROM form_drafts
              WHERE tin = ?1 AND status IN ('Submitted', 'Filed') AND NOT {}
+               AND NOT {FILED_ELSEWHERE_SQL}
                AND NOT (CASE WHEN json_valid(data_json) THEN
                     COALESCE(NULLIF(json_type(data_json, '$.submitted_via_relay'), 'null'),
                              json_type(data_json, '$.lifecycle.submitted_via_relay'), 'false') = 'true'
@@ -3881,6 +3885,7 @@ impl Database {
             "SELECT id, tin, form_code, taxable_year, quarter, period_key, status, updated_at, data_json
              FROM form_drafts
              WHERE status IN ('Submitted', 'Filed') AND NOT {}
+               AND NOT {FILED_ELSEWHERE_SQL}
                AND NOT (CASE WHEN json_valid(data_json) THEN
                     COALESCE(NULLIF(json_type(data_json, '$.submitted_via_relay'), 'null'),
                              json_type(data_json, '$.lifecycle.submitted_via_relay'), 'false') = 'true'

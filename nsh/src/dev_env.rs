@@ -16,6 +16,8 @@ const ALLOWED: &[&str] = &[
     "GPUI_AGENT_ADDR",
     // A test run's explicit choice to leave the window capturable; without it Android protects even test data.
     "BIR_ANDROID_CAPTURES",
+    // A test run's wish for the frame's own looks (`door::shell_poll`): outside a test environment they always run.
+    "BIR_SHELL_POLL",
     // The Buwiz account server and its site, and the test key a development build's relay client trusts
     // (`bir_core::cloud_account::configured_server` / `configured_account`, `bir_core::relay`): an emulator has no
     // launch environment, so without them an Android development build could only sign in to production. A
@@ -209,8 +211,10 @@ mod tests {
         let before: Vec<_> = ALLOWED.iter().map(std::env::var_os).collect();
         let root = tempfile::tempdir().unwrap();
         let path = root.path().join("dev.env");
-        std::fs::write(&path, "EBIR_TEST_ENV=1\nBIR_AUTH_BYPASS=1\nBUWIZ_NO_KEYCHAIN=1\nBIR_SFTP_DRY_RUN=1\nBIR_RELAY_URL=http://127.0.0.1:8787\nBUWIZ_SERVER_URL=http://localhost:3008\nBUWIZ_ACCOUNT_URL=http://localhost:3008\nBUWIZ_TRUST_KEYS=dGVzdC1rZXktdGVzdC1rZXktdGVzdC1rZXktdGVzdC1rZXk").unwrap();
+        std::fs::write(&path, "EBIR_TEST_ENV=1\nBIR_AUTH_BYPASS=1\nBUWIZ_NO_KEYCHAIN=1\nBIR_SFTP_DRY_RUN=1\nBIR_RELAY_URL=http://127.0.0.1:8787\nBIR_SHELL_POLL=1\nBUWIZ_SERVER_URL=http://localhost:3008\nBUWIZ_ACCOUNT_URL=http://localhost:3008\nBUWIZ_TRUST_KEYS=dGVzdC1rZXktdGVzdC1rZXktdGVzdC1rZXktdGVzdC1rZXk").unwrap();
+        assert!(!crate::door::shell_poll());
         load(&path).unwrap();
+        assert!(crate::door::shell_poll(), "a suite's BIR_SHELL_POLL reaches the frame");
         let server = bir_core::cloud_account::configured_server().unwrap();
         assert_eq!(server.url, "http://localhost:3008");
         assert_eq!(server.source, bir_core::cloud_account::UrlSource::Environment);

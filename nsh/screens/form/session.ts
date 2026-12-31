@@ -51,6 +51,7 @@ import { dateRange } from "./dateRules";
 import { extraPagesText } from "./extraPages";
 import { formatMoney as exactMoney, sameAmount } from "../../ui/mask";
 import type { BoxState, ChoiceOption, FormSchema, SchemaField, SchemaItem } from "./contract";
+import { filedForYouLine } from "../returns/online";
 import { addSentence, choiceLabel, dateParts, dateRanges, emptyCell, isPageNotice, isTinItem, keysOf, listedFields, oneDates, onePeriods, optionOf, plainRefusal, receiptQuestionWords, RESOLVE_ASK, ACCOUNT_FIX_CODES, sendWords, sentWords, splitOptionKey, withoutHidden, type DateParts, type DateRange, type OneDate, type OnePeriod } from "./schema";
 import { shownPesos } from "./controls/model";
 import { parsePeriod, periodLong, periodText, PERIOD_ERROR, PERIOD_TWO_DIGIT, periodYear4 } from "./periodRules";
@@ -308,6 +309,8 @@ export interface HeaderInfo {
   submittedLine: string;
   /** A BIR confirmation that fits this Submitted return and another one: the question and its answers, or null. */
   receiptQuestion: ReturnType<typeof receiptQuestionWords> | null;
+  /** Who filed it, when it was another account; "" else. */
+  filedForYou: string;
   /** A Draft the worker put back (`send` refused): the reason, shown as a notice on opening, or "". */
   sendNotice: string;
   /** A Queue press dropped because the return changed during the account read: the persistent line, or "". */
@@ -430,6 +433,8 @@ interface St {
   accountConfirmation: ScreenFormOpened["account_confirmation"] | null;
   /** A BIR confirmation that fits this return and another one alike (the host's `receipt_question`), or null. */
   receiptQuestion: ReceiptQuestion | null;
+  /** Another account filed it for the owner; `not_in_file` in words. */
+  filedForYou: { not_in_file: string[] } | null;
   confirmedAt: string | null;
   amends: ScreenFormStatus | null;
   filedOriginal: { id: number; status: string; filed_on: string | null } | null;
@@ -541,7 +546,7 @@ function freshState(target: FormTarget): St {
     blank: new Set(), needs: {}, whys: {}, waits: {}, off: {}, penalties: [], penaltyOpen: new Set(), poolTexts: {}, extraPages: null, heldRows: {}, tips: {},
     typed: new Set(), typedEdits: {}, periodParts: new Map(), periodSet: false, periodValues: {}, periodHeld: null, periodIncomplete: false, periodAsked: null,
     periodAnswered: null, periodComplete: false, periodSeq: 0, periodToken: 0, periodInFlight: null, opens: null,
-    existing: null, saveAfterAnswer: null, submittedAt: null, submittedDryRun: false, submittedViaRelay: false, confirmationOwnerOnly: false, send: null, accountConfirmation: null, receiptQuestion: null, confirmedAt: null, amends: null, filedOriginal: null,
+    existing: null, saveAfterAnswer: null, submittedAt: null, submittedDryRun: false, submittedViaRelay: false, confirmationOwnerOnly: false, send: null, accountConfirmation: null, receiptQuestion: null, filedForYou: null, confirmedAt: null, amends: null, filedOriginal: null,
     filedOriginalView: null, profileUpdates: [], profileDiffers: [], profilePrerequisites: [], notes: [], saved: false, quiet: null, kept: {},
     autoStops: [], stopEdits: {}, stopKeys: new Set(), stoppable: new Set(), passed: new Set(), stepAt: null,
     stepFromTop: false, asks: [], askAt: new Map(), askPick: {}, askText: {}, askSavedAt: new Map(), factErrors: [],
@@ -1422,6 +1427,7 @@ export class FormSession {
     s.send = r.send ?? null;
     s.accountConfirmation = r.account_confirmation ?? null;
     s.receiptQuestion = r.receipt_question ?? null;
+    s.filedForYou = r.filed_for_you ?? null;
     s.confirmedAt = r.confirmed_at || null;
     s.amends = r.amends || null;
     s.filedOriginal = r.filed_original || null;
@@ -1454,6 +1460,7 @@ export class FormSession {
     s.profilePrerequisites = r.profile_prerequisites || [];
     s.notes = (r.notes || []).map((n) => ({ key: n.key, text: n.text, recorded: false }));
     s.saved = Boolean(r.draft && (r.draft as { id?: number }).id);
+    this.holdStored();
     s.quiet = r.quiet || null;
     s.kept = r.kept && typeof r.kept === "object" ? { ...r.kept } : {};
     s.autoStops = Array.isArray(r.auto_stops) ? r.auto_stops : [];
@@ -4709,6 +4716,7 @@ export class FormSession {
       if (r.status) s.status = r.status;
       s.dirty = false;
       s.saved = true;
+      this.holdStored();
       // B19: a refused edit was never in the draft; the return still has it unsaved. An unfixable
       // one (shut/locked) put the stored value back, so it does not count (R7).
       // A refusal whose text is no longer there (the row was cleared, the drawer discarded it, the
@@ -5886,6 +5894,7 @@ export class FormSession {
       filedOriginalView: s.filedOriginalView,
       originalConfirmed: Boolean(s.filedOriginalView) && s.accountConfirmation?.match_state === "matched",
       submittedLine: !s.editable && !s.filedOriginalView ? sendLine || sentLine : "",
+      filedForYou: s.filedForYou && !s.editable && !s.filedOriginalView ? filedForYouLine(s.filedForYou.not_in_file) : "",
       receiptQuestion: s.receiptQuestion && !s.editable && !s.filedOriginalView ? receiptQuestionWords(s.receiptQuestion, new Date()) : null,
       queueDropNote: s.queueDropNote ?? "",
       sendNotice: send?.stage === "refused" && s.editable ? send.line : "",
@@ -6025,6 +6034,58 @@ export class FormSession {
     return this.flushNowSync();
   }
 
+  /** The stored return this page holds: a newer version from another device waits until every page that shows the return has gone. */
+  private held: number | null = null;
+  /** The row of the stored return this page shows, whether or not the host took the hold. */
+  private shownId: number | null = null;
+  private hold(id: number | null): void {
+    this.shownId = id;
+    if (id === this.held) return;
+    const before = this.held;
+    this.held = null;
+    try {
+      if (before !== null && ![...live].some((other) => other !== this && other.held === before)) bir.return_on_screen(before, false);
+      if (id !== null) bir.return_on_screen(id, true);
+      this.held = id;
+    } catch {
+      // A locked room: nothing of the account is written while it is, and the page's next save asks again.
+    }
+  }
+  private holdStored(): void {
+    const s = this.st;
+    this.hold(!s.sample && s.target.mode === "return" ? ((s.draft as { id?: number | null } | null)?.id ?? null) : null);
+  }
+
+  /** The stored return the page shows, by its row; null for a sample, a new return and a filed original. */
+  storedId(): number | null {
+    const h = this.header();
+    return h.loading || h.sample || h.filedOriginalView ? null : this.shownId;
+  }
+  /** Whether the page shows a stored return that nothing is about to send. */
+  canDelete(): boolean {
+    const h = this.header();
+    return this.shownId !== null && !h.loading && !h.error && !h.sample && h.status !== "Queued";
+  }
+  /** Delete the stored return. What is typed goes with it: the page saves nothing more. */
+  deleteReturn(): boolean {
+    const s = this.st;
+    const id = this.shownId;
+    if (id === null || this.disposed) return false;
+    this.cancelAutosave();
+    try {
+      bir.delete_return(id);
+    } catch (e) {
+      this.toast(errorText(e), "triangle-alert");
+      return false;
+    }
+    s.pending = {};
+    s.dirty = false;
+    s.editable = false;
+    this.hold(null);
+    this.wrote("delete_return");
+    return true;
+  }
+
   /** The page goes: what is typed is flushed and, where autosave may, saved (a refusal is toasted); Undo and timers stop. */
   dispose() {
     if (this.disposed) return;
@@ -6039,6 +6100,7 @@ export class FormSession {
     if (failed && failed !== this.leaveSaid) this.toast(failed, "triangle-alert");
     live.delete(this);
     this.disposed = true;
+    this.hold(null);
     for (const id of this.timers) clearTimeout(id);
     this.timers.clear();
     this.token++;

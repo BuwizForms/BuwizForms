@@ -116,5 +116,16 @@ list_account_filings
 queue_although_on_record
 filing_not_arrived
 
+# The returns the account keeps online: the question, Settings and Delete this return.
+returns_online
+returns_online_not_now
+keep_returns_online
+delete_return
+return_on_screen
+returns_that_differ
+boxes_of_filing
+settle_return
+set_return_paid
+
 # The deadlines as a calendar file (nsh/screens/calendar/AddToCalendar.tsx).
 export_calendar

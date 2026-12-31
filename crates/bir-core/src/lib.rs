@@ -92,6 +92,8 @@ pub mod reference;
 pub mod relay;
 pub mod restore_guard;
 pub mod returns;
+pub mod returns_proof;
+pub mod returns_sync;
 pub mod rooms;
 pub mod safe_fs;
 pub mod schema;

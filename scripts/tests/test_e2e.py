@@ -604,6 +604,14 @@ def without_profile_picker_steps(data):
     return data
 
 
+def with_the_linux_scroll_to_item_15(data):
+    # On a phone the Part II header stays at the top of the page while its items scroll under it. Android's shorter
+    # scroll (i15t) leaves Item 15 in the open, below that header; Linux keeps the longer one.
+    data = without_profile_picker_steps(data)
+    data["steps"] = [{**step, "dy": 600} if step.get("id") == "i15t" else step for step in data["steps"]]
+    return data
+
+
 def assert_minus_keyboard_hide_equals(testcase, phone_file, copy_file, also_strip=None):
     folder = ROOT / "agent-recipes" / "e2e"
     phone = json.loads((folder / phone_file).read_text(encoding="utf-8"))
@@ -732,6 +740,19 @@ class RealSuitesTests(unittest.TestCase):
             bad = dict(suite, mock_approve_added_tins=False)
             problems = "\n".join(E2E.check_suite(bad))
             self.assertIn('suite "mock_approve_added_tins" is true when present', problems)
+
+    def test_mock_returns_online_validates_as_true_only(self):
+        with tempfile.TemporaryDirectory() as folder:
+            write(folder, "here.wants", "wait_until frame\n")
+            path = write(folder, "s.json", json.dumps({
+                "v": 1,
+                "mock_returns_online": True,
+                "recipes": [{"name": "a", "file": "here.wants", "accounts": "mock"}],
+            }))
+            suite = E2E.load_suite(str(path))
+            self.assertEqual(E2E.check_suite(suite), [])
+            problems = "\n".join(E2E.check_suite(dict(suite, mock_returns_online=False)))
+            self.assertIn('suite "mock_returns_online" is true when present', problems)
 
 
 class VersionTests(unittest.TestCase):
@@ -1161,6 +1182,8 @@ class SafetyTests(unittest.TestCase):
             for launch, wanted in (
                 ({"BIR_PRINT_PREVIEW_SIZE": "1440x900"}, []),
                 ({"BIR_PRINT_SAVE_PATH": "$out/BIR Form 2551Q.pdf"}, []),
+                ({"BIR_SHELL_POLL": "1"}, []),
+                ({"BIR_SHELL_POLL": "yes"}, ["must match"]),
                 ({"BIR_PRINT_SAVE_PATH": "$out/../proof.pdf"}, ["must match"]),
                 ({"BIR_PRINT_SAVE_PATH": "/tmp/proof.pdf"}, ["must match"]),
                 ({"PATH": "/bin"}, ["may not name PATH"]),
@@ -1289,13 +1312,13 @@ class AccountsMockTests(unittest.TestCase):
 
     def test_the_android_mock_device_folder_is_device_side_inside_test_data(self):
         db, folder = E2E.default_database("android", "20261202-010203", accounts="mock", unique="u")
-        expected = PurePosixPath("/data/data/com.longbridge.nsh.host/files/nsh/dev.goldcoders.bir/test-data/e2e-android-20261202-010203-u")
+        expected = PurePosixPath("/data/data/dev.goldcoders.bir/files/nsh/dev.goldcoders.bir/test-data/e2e-android-20261202-010203-u")
         self.assertEqual(folder, expected)
         self.assertEqual(db, expected / "test-data" / "bir_data.db")
         self.assertIsInstance(folder, PurePosixPath)
         self.assertNotIsInstance(folder, Path)
         self.assertTrue(E2E.is_android_device_path(folder))
-        windows_spelling = PureWindowsPath("/data/data/com.longbridge.nsh.host/files/nsh/dev.goldcoders.bir/test-data/x")
+        windows_spelling = PureWindowsPath("/data/data/dev.goldcoders.bir/files/nsh/dev.goldcoders.bir/test-data/x")
         self.assertTrue(E2E.is_android_device_path(windows_spelling))
         self.assertIsInstance(E2E.mock_layout_path(folder), PurePosixPath)
         self.assertNotIsInstance(E2E.mock_layout_path(folder), Path)
@@ -1531,7 +1554,7 @@ class AccountsMockTests(unittest.TestCase):
             E2E.start_mock_account("just", {"PATH": "/bin"}, Path(folder), log, timeout_s=5,
                                    popen=popen, answers=answers, sleep=lambda seconds: None,
                                    seed_tins=[["account-a@example.com", "000-222-333-00000", "AlphaServices"]],
-                                   approve_added_tins=True)
+                                   approve_added_tins=True, returns_online=False)
         self.assertEqual(calls[0][0][-5:], ["--approve-added-tins", "--seed-tin", "account-a@example.com",
                                             "000-222-333-00000", "AlphaServices"])
 
@@ -1883,6 +1906,25 @@ class AccountsMockTests(unittest.TestCase):
         self.assertIn("BIR_DEVICE_DIR=/device/e2e-run", lines)
         protected = E2E.android_mock_dev_env("127.0.0.1:17421", "/device/e2e-run", captures=False)
         self.assertNotIn("BIR_ANDROID_CAPTURES=1", protected.splitlines())
+        self.assertNotIn("BIR_SHELL_POLL=1", lines)
+        polling = E2E.android_mock_dev_env("127.0.0.1:17421", "/device/e2e-run", shell_poll=True)
+        self.assertIn("BIR_SHELL_POLL=1", polling.splitlines())
+
+    def test_a_suites_shell_poll_reaches_the_phones(self):
+        """An Android app and a Simulator app do not see the launcher's environment: the name is handed over by the
+        runner's dev.env, the baked list and the Simulator's own variables, and the app takes it from the list."""
+        runner = (ROOT / "scripts" / "e2e" / "runner.py").read_text(encoding="utf-8")
+        self.assertIn('shell_poll=env.get("BIR_SHELL_POLL") == "1"', runner)
+        body = (ROOT / "justfile").read_text(encoding="utf-8")
+        unix = body[body.index("[unix]\nnsh-run-agent"):body.index("[windows]\nnsh-run-agent")]
+        windows = body[body.index("[windows]\nnsh-run-agent"):]
+        self.assertIn('android_dev_env="$android_dev_env;BIR_SHELL_POLL=1"', unix)
+        self.assertIn("export SIMCTL_CHILD_BIR_SHELL_POLL=1", unix)
+        self.assertLess(unix.index("source scripts/dotenv-skip-guard.sh"), unix.index("export SIMCTL_CHILD_BIR_SHELL_POLL=1"))
+        self.assertIn("$androidDevEnv += ';BIR_SHELL_POLL=1'", windows)
+        allowed = (ROOT / "nsh" / "src" / "dev_env.rs").read_text(encoding="utf-8").split("];", 1)[0]
+        self.assertIn('"BIR_SHELL_POLL",', allowed)
+        self.assertIn("|BIR_SHELL_POLL|", (ROOT / "scripts" / "setup-linux-nsh.sh").read_text(encoding="utf-8"))
 
     def test_android_mock_mode_overwrites_dev_env_with_the_pinned_set(self):
         calls = []
@@ -2004,7 +2046,7 @@ class AccountsMockTests(unittest.TestCase):
         message = str(raised.exception)
         self.assertIn("dev.env", message)
         self.assertIn("mock", message)
-        self.assertIn("remove it: adb -s emulator-5554 shell run-as com.longbridge.nsh.host rm -f "
+        self.assertIn("remove it: adb -s emulator-5554 shell run-as dev.goldcoders.bir rm -f "
                       "files/nsh/dev.goldcoders.bir/dev.env", message)
         self.assertNotIn("or run --accounts mock", message)
         self.assertNotIn("3008", message, "the refusal names the settings, not the file's contents")
@@ -3354,7 +3396,7 @@ class AccountsMockTests(unittest.TestCase):
         self.assertEqual(E2E.platform_default_data_dir("windows", {"LOCALAPPDATA": "C:\\Local"}, home), Path("C:\\Local/dev.goldcoders.bir"))
         self.assertEqual(E2E.platform_default_data_dir("windows", {}, home), home / "AppData" / "Local" / "dev.goldcoders.bir")
         android = E2E.platform_default_data_dir("android", {}, home)
-        self.assertEqual(android, PurePosixPath("/data/data/com.longbridge.nsh.host/files/nsh/dev.goldcoders.bir"))
+        self.assertEqual(android, PurePosixPath("/data/data/dev.goldcoders.bir/files/nsh/dev.goldcoders.bir"))
         self.assertIsInstance(android, PurePosixPath)
         self.assertNotIsInstance(android, Path)
 
@@ -3438,7 +3480,7 @@ class AccountsMockTests(unittest.TestCase):
             calls.append((command, input))
             return subprocess.CompletedProcess(command, 0, "", "")
 
-        folder = "/data/data/com.longbridge.nsh.host/files/nsh/dev.goldcoders.bir/test-data/e2e-android-x"
+        folder = "/data/data/dev.goldcoders.bir/files/nsh/dev.goldcoders.bir/test-data/e2e-android-x"
         log = E2E.RunLog(None, echo=False)
         with mock.patch.object(E2E, "just_has_recipe", return_value=True), \
                 mock.patch.object(E2E, "android_adb", return_value="adb"), \
@@ -3532,10 +3574,10 @@ class AccountsMockTests(unittest.TestCase):
         with mock.patch.object(E2E, "os", types.SimpleNamespace(name="nt")):
             self.assertEqual(E2E.command_for_user(["adb"] + command[1:]),
                              "adb -s emulator-5554 shell run-as "
-                             "com.longbridge.nsh.host rm -f files/nsh/dev.goldcoders.bir/dev.env")
+                             "dev.goldcoders.bir rm -f files/nsh/dev.goldcoders.bir/dev.env")
             self.assertEqual(E2E.command_for_user(command),
                              "& 'C:\\Android SDK\\platform-tools\\adb.exe' -s emulator-5554 shell run-as "
-                             "com.longbridge.nsh.host rm -f files/nsh/dev.goldcoders.bir/dev.env")
+                             "dev.goldcoders.bir rm -f files/nsh/dev.goldcoders.bir/dev.env")
         with mock.patch.object(E2E, "os", types.SimpleNamespace(name="posix")):
             self.assertEqual(E2E.command_for_user(command), E2E.shlex.join(command))
 
@@ -3878,7 +3920,7 @@ class ProcessControlTests(unittest.TestCase):
         self.assertIn("`queue` and `queue-send` recipes need a fresh database", text)
         self.assertNotIn("taskkill /F /IM mock_account.exe", text)
         self.assertIn("taskkill /PID <pid> /T /F", text)
-        self.assertIn("adb -s <serial> shell run-as com.longbridge.nsh.host rm -f "
+        self.assertIn("adb -s <serial> shell run-as dev.goldcoders.bir rm -f "
                       "files/nsh/dev.goldcoders.bir/dev.env", text)
         self.assertIn("adb -s <serial> reverse --remove tcp:3008", text)
 
@@ -4623,6 +4665,25 @@ class SuiteTests(unittest.TestCase):
         self.assertEqual((money[1].get("op"), money[1].get("target")),
                          ("click", "fp-frm2551Qv2018:amendedRtn_1"))
 
+    def test_android_queue_picks_the_rdo_in_view_before_it_scrolls_on(self):
+        # Choosing Part I brings its card to the top of the page, with the RDO box in view. The RDO and the ZIP code are
+        # picked there, once the sheet's rows and any message are gone, and only then does the page scroll on. The
+        # sheet's own node stays in the tree when it is closed. The suite entry allows no scroll on Android.
+        steps = E2E.recipe_steps(ROOT / "agent-recipes" / "e2e" / "queue-android.json")
+        ids = [step.get("id") for step in steps]
+        self.assertEqual(ids[ids.index("s16") + 1:ids.index("rdo1") + 1], ["rdo0a", "rdo0b", "rdo1"])
+        for step_id, target in (("rdo0a", "fp-section-1"), ("rdo0b", "toast")):
+            step = steps[ids.index(step_id)]
+            self.assertEqual((step.get("op"), step.get("target"), step.get("exists")), ("wait_until", target, False))
+        self.assertLess(ids.index("zip3"), ids.index("s17"))
+        self.assertLess(ids.index("s17"), ids.index("s19"))
+        # The scroll before Item 15 is short, so the box stops below the Part II header that stays at the top.
+        self.assertEqual(steps[ids.index("i15t")].get("dy"), 300)
+        # The picture right before the press on Item 15 shows where the box is and what is over it.
+        self.assertTrue(steps[ids.index("i15c") - 1].get("screenshot"))
+        entry = next(entry for entry in E2E.load_suite("smoke")["recipes"] if entry["name"] == "queue")
+        self.assertEqual(set(entry["may_scroll"]), {"linux"})
+
     def test_every_queue_variant_fills_item_15_before_check(self):
         # Each queue rehearsal opens its own fresh 2551Q return, where Item 15 (creditable percentage tax withheld)
         # starts empty and is required: Check would leave "1 item needs attention" and the recipe would stop at its
@@ -4746,7 +4807,8 @@ class SuiteTests(unittest.TestCase):
                                          ("queue-send-android.json", "queue-send-linux.json"),
                                          ("queue-after-send-android.json", "queue-after-send-linux.json")):
             with self.subTest(linux=linux_file):
-                assert_minus_keyboard_hide_equals(self, android_file, linux_file, also_strip=without_profile_picker_steps)
+                strip = with_the_linux_scroll_to_item_15 if android_file == "queue-android.json" else without_profile_picker_steps
+                assert_minus_keyboard_hide_equals(self, android_file, linux_file, also_strip=strip)
 
     def test_ios_keyboard_hide_is_a_needs_or_removed_per_recipe(self):
         suite = E2E.load_suite("smoke")
@@ -6513,7 +6575,7 @@ class ExternalSystemTests(unittest.TestCase):
             output = ""
             if "dumpsys" in command:
                 output = ("topResumedActivity=ActivityRecord{u0 "
-                          "com.longbridge.nsh.host/com.longbridge.nsh.DevActivity t1}")
+                          "dev.goldcoders.bir/com.longbridge.nsh.DevActivity t1}")
             return subprocess.CompletedProcess(command, 0, output, "")
 
         with mock.patch.object(E2E, "android_adb", return_value="adb"), \
@@ -6522,7 +6584,7 @@ class ExternalSystemTests(unittest.TestCase):
                 mock.patch.object(E2E.time, "sleep", return_value=None):
             self.assertIsNone(E2E.android_system_foreground(FakeLog()))
         start = next(command for command in calls if "am" in command)
-        self.assertIn("com.longbridge.nsh.host/com.longbridge.nsh.DevActivity", start)
+        self.assertIn("dev.goldcoders.bir/com.longbridge.nsh.DevActivity", start)
         self.assertNotIn("-S", start)
 
     def test_windows_foreground_minimizes_before_restore_and_waits_for_focus_return(self):

@@ -11,6 +11,7 @@ import { refreshTins, refreshTinsAfterAccountOpen, takeAccountSiteOpened } from 
 import { refreshAccessRequests } from "../screens/home/requests";
 import { errorText } from "../lib/errors";
 import { LockedScreen } from "../screens/auth/Locked";
+import { ReturnsQuestion } from "../screens/returns/ReturnsQuestion";
 import { systemProofPending } from "../lib/systemProof";
 import { keepSystemPrintUiThroughThisLock, nativePrintPreviewReturn, releaseKeptSystemPrintUi, systemPrintUi } from "../lib/nativePrintPreview";
 import { BrandLogo } from "../screens/auth/brand";
@@ -296,6 +297,9 @@ function LockedFrame() {
 /** The dev pages (the theme page and the UI kit's gallery) take the whole window. */
 const isDevPage = () => app.view() === "kit" || app.view() === "theme";
 
+/** Only at Home, so the question never takes a page the person works on. */
+const asksAboutReturns = () => app.view() === "home" && app.overlay() === null && store.returnsOnline().ask;
+
 /** The app root. */
 const toastSpot = () => toastPlace(app.view(), app.layout.narrow(), TOUCH);
 
@@ -411,7 +415,11 @@ export function Shell(props: ShellProps) {
       <If when={app.booted()}>
         <If when={app.view() === "lockdebug"} else={
           <If when={app.chromeVisible()} else={<LockedFrame />}>
-            <If when={isDevPage()} else={<Frame />}>
+            <If when={isDevPage()} else={
+              <If when={asksAboutReturns()} else={<Frame />}>
+                <ReturnsQuestion />
+              </If>
+            }>
               <DevPages />
             </If>
           </If>

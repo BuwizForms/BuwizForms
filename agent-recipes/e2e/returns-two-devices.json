@@ -1,0 +1,96 @@
+{
+ "v": 1,
+ "description": "A return kept online is on the next device. The person says yes to the question at Home, fills an amount in a 2551Q, and Settings counts the return as saved. Then every local record is wiped and the same account signs in again, as a second device comes to it: it is not asked again, and the return is in Filings with its amount, never typed there. Mock accounts only; nothing is queued or sent.",
+ "mock_seed_tins": [
+  [
+   "account-a@example.com",
+   "000-222-333-00000",
+   "AlphaServices"
+  ]
+ ],
+ "mock_returns_online": true,
+ "linux_window": "wide",
+ "launch_env": {
+  "BIR_SHELL_POLL": "1"
+ },
+ "params": {
+  "year": "2026",
+  "name": "AlphaServices",
+  "return": "1"
+ },
+ "recipes": [
+  {
+   "name": "sign-in-mock",
+   "file": "a1-sign-in-mock.wants",
+   "required": true,
+   "accounts": "mock",
+   "sign_in": true
+  },
+  {
+   "name": "yes",
+   "file": "returns-online-yes.wants",
+   "required": true,
+   "accounts": "mock"
+  },
+  {
+   "name": "tax-year",
+   "file": "tax-year.wants",
+   "required": true,
+   "accounts": "mock",
+   "phone": "tax-year-narrow.wants",
+   "linux": "tax-year.wants"
+  },
+  {
+   "name": "profile-facts",
+   "file": "a5-profile-facts.wants",
+   "required": true,
+   "accounts": "mock",
+   "plane": "data"
+  },
+  {
+   "name": "fill",
+   "file": "returns-online-fill.json",
+   "phone": "returns-online-fill-phone.json",
+   "android": "returns-online-fill-android.json",
+   "required": true,
+   "accounts": "mock"
+  },
+  {
+   "name": "saved",
+   "required": true,
+   "accounts": "mock",
+   "desktop": "returns-online-saved.wants",
+   "phone": "returns-online-saved-phone.wants",
+   "linux": "returns-online-saved.wants"
+  },
+  {
+   "name": "fresh-device",
+   "file": "a8-fresh-device.wants",
+   "required": true,
+   "accounts": "mock",
+   "plane": "data"
+  },
+  {
+   "name": "sign-out",
+   "required": true,
+   "accounts": "mock",
+   "desktop": "sign-out-mock-desktop.wants",
+   "phone": "sign-out-mock-phone.wants",
+   "linux": "sign-out-mock-desktop.wants"
+  },
+  {
+   "name": "return-sign-in",
+   "file": "a8-return-sign-in.wants",
+   "required": true,
+   "accounts": "mock",
+   "sign_in": true
+  },
+  {
+   "name": "there",
+   "file": "returns-online-there.json",
+   "phone": "returns-online-there-phone.json",
+   "required": true,
+   "accounts": "mock"
+  }
+ ]
+}

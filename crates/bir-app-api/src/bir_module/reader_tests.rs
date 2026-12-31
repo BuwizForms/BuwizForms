@@ -201,6 +201,8 @@ fn polled_reads() -> Vec<(&'static str, Vec<Value>)> {
         ("list_taxpayers", vec![]),
         ("list_legacy_filed_returns", vec![json!(HEAD)]),
         ("list_account_filings", vec![json!(HEAD)]),
+        ("returns_online", vec![]),
+        ("returns_that_differ", vec![]),
     ]
 }
 
@@ -230,7 +232,7 @@ fn import_legacy_return() {
 /// A signed-in account with one return on the server's record, for the same taxpayer. Marked as a
 /// test for the scan in `session.rs` that lets only the machine write the stored sign-in.
 #[cfg(test)]
-fn sign_in_with_a_filing() {
+fn sign_in_with_a_filing(draft_id: i64) {
     const SERVER: &str = "https://example.test";
     bir_core::account_session::save_stored(&bir_core::cloud_account::StoredAccount {
         server_url: SERVER.into(),
@@ -266,6 +268,14 @@ fn sign_in_with_a_filing() {
     };
     with_database(|db| {
         db.store_filings(SERVER, "user-a", &feed, &[filing])
+            .map_err(db_error)?;
+        // The return of `draft_id` waits for the person's answer.
+        let scope = bir_core::db::AccountScope {
+            server_url: SERVER,
+            account_key: "user-a",
+        };
+        let mine = db.return_to_save(scope, draft_id).map_err(db_error)?;
+        db.return_waits(scope, &mine.unwrap(), bir_core::db::Waiting::NotStored)
             .map_err(db_error)
     })
     .unwrap();
@@ -286,9 +296,9 @@ fn polled_reads_answer_while_the_worker_holds_the_writer() {
                 "set_yearly_forms",
                 &[json!(HEAD), json!(YEAR), json!(["2551Q", "1600WP"])],
             );
-            save_2551q();
+            let id = save_2551q();
             import_legacy_return();
-            sign_in_with_a_filing();
+            sign_in_with_a_filing(id);
             ok(
                 &bir,
                 "create_template_from_latest",

@@ -397,7 +397,7 @@ dependencies = [
 
 [[package]]
 name = "bir-app-api"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "anyhow",
  "bir-core",
@@ -428,7 +428,7 @@ dependencies = [
 
 [[package]]
 name = "bir-cli"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "bir-app-api",
  "bir-core",
@@ -438,7 +438,7 @@ dependencies = [
 
 [[package]]
 name = "bir-core"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "aes 0.8.4",
  "ammonia",
@@ -497,11 +497,11 @@ dependencies = [
 
 [[package]]
 name = "bir-host-shim"
-version = "1.0.4"
+version = "1.0.5"
 
 [[package]]
 name = "bir-mcp"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "bir-core",
  "gpui-agent",
@@ -513,7 +513,7 @@ dependencies = [
 
 [[package]]
 name = "bir-print"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "bir-sheet",
  "lopdf 0.34.0",
@@ -525,7 +525,7 @@ dependencies = [
 
 [[package]]
 name = "bir-sheet"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "base64 0.22.1",
  "bir-core",
@@ -550,7 +550,7 @@ dependencies = [
 
 [[package]]
 name = "bir-sheet-test-fixtures"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "bir-core",
  "bir-sheet",
@@ -562,7 +562,7 @@ dependencies = [
 
 [[package]]
 name = "bir-submit"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "base64 0.22.1",
  "chrono",

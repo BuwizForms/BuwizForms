@@ -70,6 +70,9 @@ import {
 } from "../../ui";
 import { app, store } from "../../shell";
 import { DRY_RUN_WORD } from "../../lib/statusWord";
+import { pageLine } from "../returns/differs";
+import { canMarkPaid, PaidButton } from "../returns/PaidButton";
+import { DeleteReturn } from "./DeleteReturn";
 import { ItemRow, ProfileFold } from "./rows";
 import { ACCOUNT_FIX, existingOfferFor, filedOriginalStrip, FILED_KEPT, NEW_RETURN_NOTE, PERIOD_PART_LABELS, profileChangedNote, partName, profileDiffersNote, profileUpdatesNote, SAMPLE_NOTE, sectionNames } from "./schema";
 import { formUi } from "./formUi";
@@ -565,6 +568,7 @@ export function FormPage(props: FormPageProps) {
                 ))}
               </View>
             </If>
+            <DeleteReturn s={s} onDeleted={() => app.returnDeleted(s.target())} />
             <If when={s.header().loading && schema}>
               <View class="items-center py-10">
                 <Text tone="fg3">{`Opening ${props.formCode}…`}</Text>
@@ -618,6 +622,11 @@ function Header(props: { s: FormSession; narrow: Accessor<boolean> }) {
       </View>
     );
   }
+  const paid = () => (
+    <If when={s.storedId() !== null && canMarkPaid(h().status)}>
+      <PaidButton testID="fp-paid" id={s.storedId() as number} status={h().status} onMarked={() => void s.reload(true)} />
+    </If>
+  );
   const statusLabel = () => (h().editable || h().statusWord === DRY_RUN_WORD ? h().statusWord : `${h().statusWord} · read-only`);
   return (
     <View testID="fp-header" class="mb-5 flex-row flex-wrap items-start gap-3.5">
@@ -651,6 +660,7 @@ function Header(props: { s: FormSession; narrow: Accessor<boolean> }) {
       <View class="items-end gap-1.5" classList={{ "w-full items-start": props.narrow() }}>
         <View class="flex-row flex-wrap items-center gap-2">
           <AppButton testID="fp-print" size="sm" icon="printer" label="Print preview" disabled={h().loading} onPress={() => s.print()} />
+          <If when={!props.narrow()}>{paid()}</If>
           <If when={h().filedOriginal}>
             <AppButton testID="fp-filed-original" size="sm" icon="history" label="View the filed original" onPress={() => s.openFiledOriginal()} />
           </If>
@@ -686,6 +696,7 @@ function Header(props: { s: FormSession; narrow: Accessor<boolean> }) {
             <AppButton testID="fp-save" variant="primary" size="sm" label="Save amendment" onPress={() => s.saveNow()} />
           </If>
         </View>
+        <If when={props.narrow()}>{paid()}</If>
         <SaveLine s={s} />
       </View>
     </View>
@@ -696,6 +707,10 @@ function Header(props: { s: FormSession; narrow: Accessor<boolean> }) {
 function Notes(props: { s: FormSession }) {
   const s = props.s;
   const h = () => s.header();
+  const differs = () => {
+    const id = s.storedId();
+    return id === null ? "" : pageLine(store.returnsThatDiffer().find((d) => d.draft_id === id));
+  };
   /** Opened by New return as a form that asks for its own period. */
   const asksItself = () => {
     const start = s.target().start;
@@ -712,6 +727,12 @@ function Notes(props: { s: FormSession }) {
       </If>
       <If when={h().profileUpdates.length}>
         <Text variant="meta" tone="fg2">{profileUpdatesNote(h().profileUpdates)}</Text>
+      </If>
+      <If when={differs()}>
+        <Text testID="fp-differs" variant="meta" tone="fg2">{differs()}</Text>
+      </If>
+      <If when={h().filedForYou}>
+        <Text testID="fp-filed-for-you" variant="meta" tone="fg2">{h().filedForYou}</Text>
       </If>
       <Each of={h().notes}>{(note) => <Text variant="meta" tone="fg2">{note()}</Text>}</Each>
       <Each of={h().profilePrerequisites} key={(item) => item.field}>

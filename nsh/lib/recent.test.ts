@@ -1,5 +1,5 @@
 import { describe, expect, test } from "nsh/test";
-import { addRecent, bumpRecent, loadRecent, moveRecent, recentEntry, recentKey, recentOpenOptions, sameReturn } from "./recent";
+import { addRecent, bumpRecent, isGone, loadRecent, markStored, moveRecent, recentEntry, recentKey, recentOpenOptions, sameReturn } from "./recent";
 import type { RecentEntry, RecentOpenOptions } from "./recent";
 
 // Translated from tools/test_recent_order.mjs: opening keeps the order, saving moves to the top, a doubled list reads
@@ -161,5 +161,24 @@ describe("moveRecent", () => {
   test("a return Recent does not list changes nothing", () => {
     const list = entries(A);
     expect(moveRecent(list, march, may)).toBe(list);
+  });
+});
+
+describe("a return that is deleted", () => {
+  test("one that was stored is gone when the stored ones no longer have it; one never saved is not", () => {
+    const list = markStored(entries(A, C), [withKey(A, 3)]);
+    expect(list.map((r) => r.stored)).toEqual([true, undefined]);
+    expect(list.map((r) => isGone(r, [withKey(A, 3)]))).toEqual([false, false]);
+    expect(list.map((r) => isGone(r, []))).toEqual([true, false]);
+    // Kept and read back, it still counts as stored.
+    expect(isGone(loadRecent(JSON.parse(JSON.stringify(list)))[0], [])).toBe(true);
+  });
+  test("a second return of the period is another one", () => {
+    const [entry] = markStored(entries(withKey(A, 3)), [withKey(A, 3)]);
+    expect(isGone(entry, [withKey(A, 8)])).toBe(true);
+  });
+  test("nothing new to mark keeps the very same list", () => {
+    const list = markStored(entries(A, C), [A]);
+    expect(markStored(list, [A])).toBe(list);
   });
 });
