@@ -1,0 +1,50 @@
+name: Data from 1.0.4
+# THROW-AWAY BRANCH: a database of the released version opened by this code. Never merged. No secret.
+on:
+  push:
+    branches: ["evidence/data-from-1-0-4"]
+permissions:
+  contents: write
+env:
+  EBIR_TEST_ENV: "1"
+  BIR_AUTH_BYPASS: "1"
+  BIR_SFTP_DRY_RUN: "1"
+  BUWIZ_NO_KEYCHAIN: "1"
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+jobs:
+  data:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 50 }
+      - uses: actions/checkout@v4
+        with: { ref: v1.0.4, path: old-1.0.4, persist-credentials: false }
+      - run: mv old-1.0.4 /tmp/old-1.0.4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.0
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            /tmp/w/target-old
+            /tmp/w/target-old-read
+            /tmp/w/target-new
+          key: data-proof-${{ github.sha }}
+          restore-keys: data-proof-
+      - run: sudo bash scripts/ci/apt_update.sh && sudo apt-get install -y pkg-config libdbus-1-dev libssl-dev
+      - name: Write, open, compare
+        shell: bash
+        env: { OLD: /tmp/old-1.0.4 }
+        run: bash evidence/data/run.sh
+      - name: Keep the result on this branch
+        if: always()
+        run: |
+          git config user.name hexuria
+          git config user.email 295542929+hexuria@users.noreply.github.com
+          git add evidence/data/result.txt
+          git diff --cached --quiet || git commit -qm "Result of the data proof"
+          git push

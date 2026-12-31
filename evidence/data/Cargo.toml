@@ -1,0 +1,17 @@
+# THROW-AWAY: writes a database with one version of bir-core, reads it with another. Never merged.
+[package]
+name = "data-proof"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[features]
+write = ["bir-core/test-support"]
+newer = []
+
+[dependencies]
+bir-core = { path = "BIR_CORE" }
+chrono = "0.4"
+serde_json = "1"
