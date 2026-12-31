@@ -20,9 +20,9 @@ written by: tag v1.0.4 (2771b4e); opened by: 4802962 (code of this branch)
   written: 98765432100000 2025: its tax facts
   written: 2551Q 2023 Q1: filed, confirmed, then opened again for an amendment
   written: 2551Q 2025 Q1: filed, confirmed, paid
-  NOT WRITTEN: 2551Q 2025 Q2: filed, confirmed: [("item_13_election", "Item 13 must be Not applicable unless this is an Individual taxpayer's initial-quarter return with PT010 activity")]
-  NOT WRITTEN: 2551Q 2025 Q3: filed, waits for the BIR's mail: [("item_13_election", "Item 13 must be Not applicable unless this is an Individual taxpayer's initial-quarter return with PT010 activity")]
-  NOT WRITTEN: 2551Q 2025 Q4: being sent when the app closed: [("item_13_election", "Item 13 must be Not applicable unless this is an Individual taxpayer's initial-quarter return with PT010 activity")]
+  written: 2551Q 2025 Q2: filed, confirmed
+  written: 2551Q 2025 Q3: filed, waits for the BIR's mail
+  written: 2551Q 2025 Q4: being sent when the app closed
   written: 2551Q 2026 Q1: queued
   written: 2551Q 2026 Q2: draft
   written: 2551Q 2026 Q3 of the branch: draft
@@ -51,18 +51,20 @@ written by: tag v1.0.4 (2771b4e); opened by: 4802962 (code of this branch)
   written: a job
   written: an alert
   written: holidays
-steps not written: 3
+steps not written: 0
+filled by SQL, not by the app: announcements, bir_notices, data_providers, details_outbox, details_sync, form_finalizations, form_rule_migrations, penalties_cache, tax_deadlines
+left empty: none
 kind of database: SQLite format 3
 the reader of 1.0.4 on its own file:
 FAULTS IN ROWS: 0; DIFFERENT ANSWERS: 0
 == 1.0.4 against the newer code
 schema 33 -> 37; integrity: ok -> ok; broken links: 0 -> 0
-tables with rows (20): account_confirmation_feed_state 1, account_confirmations 1, account_mail 1, amendment_snapshots 1, app_alerts 1, form_drafts 21, form_templates 1, job_queue 1, legacy_filed_returns 1, per_year_forms 26, profiles 3, receipt_mail_messages 1, receipt_mail_skips 1, schema_feature_gates 1, settings 4, setups 1, submission_receipts 2, submissions 1, taxpayers 2, year_facts 6
-tables without a row, so not proven (9): announcements, bir_notices, data_providers, details_outbox, details_sync, form_finalizations, form_rule_migrations, penalties_cache, tax_deadlines
-rows compared 77, cells compared 1060
+tables with rows (29): account_confirmation_feed_state 1, account_confirmations 1, account_mail 1, amendment_snapshots 1, announcements 1, app_alerts 1, bir_notices 2, data_providers 1, details_outbox 1, details_sync 1, form_drafts 21, form_finalizations 1, form_rule_migrations 1, form_templates 1, job_queue 1, legacy_filed_returns 1, penalties_cache 1, per_year_forms 26, profiles 3, receipt_mail_messages 1, receipt_mail_skips 1, schema_feature_gates 1, settings 4, setups 1, submission_receipts 2, submissions 1, tax_deadlines 1, taxpayers 2, year_facts 6
+tables without a row, so not proven (0): 
+rows compared 87, cells compared 1167
 new tables: account_filing_feed 0, account_filings 0, filing_stops 0, return_copies 0, return_feed 0, return_links 0, saved_returns 21, year_lists 0
 a second open changes no row
-answers of the app's own reads: 161, single values 4217, different 0
+answers of the app's own reads: 161, single values 4249, different 0
 reads the released version itself refused: none
 only in the newer version, one line for each return:
   {"by another account": false, "filed elsewhere": false, "form": "0605", "has a name": true, "id": 16, "paid mark": false, "status": "Draft"}
@@ -77,9 +79,9 @@ only in the newer version, one line for each return:
   {"by another account": false, "filed elsewhere": false, "form": "2307", "has a name": true, "id": 15, "paid mark": false, "status": "Draft"}
   {"by another account": false, "filed elsewhere": false, "form": "2551Q", "has a name": true, "id": 1, "paid mark": false, "status": "Draft"}
   {"by another account": false, "filed elsewhere": false, "form": "2551Q", "has a name": true, "id": 2, "paid mark": true, "status": "Paid"}
-  {"by another account": false, "filed elsewhere": false, "form": "2551Q", "has a name": true, "id": 3, "paid mark": false, "status": "Draft"}
-  {"by another account": false, "filed elsewhere": false, "form": "2551Q", "has a name": true, "id": 4, "paid mark": false, "status": "Draft"}
-  {"by another account": false, "filed elsewhere": false, "form": "2551Q", "has a name": true, "id": 5, "paid mark": false, "status": "Draft"}
+  {"by another account": false, "filed elsewhere": false, "form": "2551Q", "has a name": true, "id": 3, "paid mark": false, "status": "Confirmed"}
+  {"by another account": false, "filed elsewhere": false, "form": "2551Q", "has a name": true, "id": 4, "paid mark": false, "status": "Submitted"}
+  {"by another account": false, "filed elsewhere": false, "form": "2551Q", "has a name": true, "id": 5, "paid mark": false, "status": "Queued"}
   {"by another account": false, "filed elsewhere": false, "form": "2551Q", "has a name": true, "id": 6, "paid mark": false, "status": "Queued"}
   {"by another account": false, "filed elsewhere": false, "form": "2551Q", "has a name": true, "id": 7, "paid mark": false, "status": "Draft"}
   {"by another account": false, "filed elsewhere": false, "form": "2551Q", "has a name": true, "id": 8, "paid mark": false, "status": "Draft"}
