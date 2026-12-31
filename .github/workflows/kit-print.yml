@@ -1,0 +1,37 @@
+name: Kit prints
+# THROW-AWAY BRANCH: prints on two kits. Never merged.
+on:
+  push:
+    branches: ["evidence/kit-0-12-print"]
+permissions:
+  contents: write
+env:
+  EBIR_TEST_ENV: "1"
+  BIR_AUTH_BYPASS: "1"
+  BIR_SFTP_DRY_RUN: "1"
+  BUWIZ_NO_KEYCHAIN: "1"
+  CARGO_INCREMENTAL: "0"
+jobs:
+  prints:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.0
+      - run: sudo bash scripts/ci/apt_update.sh && sudo apt-get install -y mupdf-tools pkg-config libdbus-1-dev libssl-dev
+      - run: bash evidence/run.sh
+      - name: Keep the result on this branch
+        run: |
+          git config user.name hexuria
+          git config user.email 295542929+hexuria@users.noreply.github.com
+          git add evidence/result.txt
+          git diff --cached --quiet || git commit -qm "Result of the print comparison"
+          git push
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kit-prints
+          path: /tmp/out
+          retention-days: 7

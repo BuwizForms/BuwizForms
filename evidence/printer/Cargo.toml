@@ -1,0 +1,13 @@
+[workspace]
+
+[package]
+name = "kit-print"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+bir-core = { path = "../../crates/bir-core", default-features = false, features = ["test-support"] }
+bir-sheet = { path = "../../crates/bir-sheet" }
+bir-sheet-test-fixtures = { path = "../../crates/bir-sheet-test-fixtures" }
+serde_json = { version = "1", features = ["preserve_order"] }
