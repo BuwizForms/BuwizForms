@@ -26,7 +26,7 @@ fn person(db: &Database, tin: &str) -> R<TaxpayerProfile> {
 fn sales(db: &Database, tin: &str, year: u16, quarter: u8, amount: f64) -> R<Form2551QDraft> {
     let mut d = Form2551QDraft::new_from_effective_profile(&db.get_profile_for_year(tin, year)?.ok_or("no profile")?, year, quarter);
     d.schedule_1[0].taxable_amount = amount;
-    d.item_13_election = Item13Election::Graduated;
+    if quarter == 1 { d.item_13_election = Item13Election::Graduated; }
     d.recompute(None);
     db.save_2551q_draft(&d)?;
     Ok(db.get_2551q_draft(tin, year, quarter)?.ok_or("the draft is not there")?)

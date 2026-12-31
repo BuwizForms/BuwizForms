@@ -15,6 +15,8 @@ make new "$HERE" newer
 export HOME=/tmp/home XDG_DATA_HOME=/tmp/home/data; mkdir -p "$XDG_DATA_HOME"; cd "$W"
 say "written by: tag v1.0.4 ($(git -C "$OLD" rev-parse --short HEAD)); opened by: $(git -C "$HERE" log -1 --format=%h -- crates nsh) (code of this branch)"
 mkdir -p db; ./old.bin write db/bir_data.db 2>&1 | tee -a "$R"
+python3 "$HERE/evidence/data/fill.py" db/bir_data.db 2>&1 | tee -a "$R"
+./old-read.bin read db/bir_data.db settled.json   # 1.0.4 starts once more on it
 say "kind of database: $(head -c 15 db/bir_data.db)"
 for n in before readold readnew again goon; do mkdir -p $n; cp db/bir_data.db $n/; done
 ./old-read.bin read readold/bir_data.db old.json 2>&1 | tee -a "$R"
