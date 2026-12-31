@@ -1,0 +1,242 @@
+kit 0.11.1
+  SHOT 1 x 1 asked 385 taken 574 preview 2551Q: revision 2
+  SHOT 1 x 2 asked 799 taken 986 preview 2551Q: revision 2
+  SHOT 1 x 3 asked 1195 taken 1381 preview 2551Q: revision 2
+  SHOT 1 x 4 asked 1588 taken 1774 preview 2551Q: revision 2
+  SHOT 1 x 5 asked 1982 taken 2168 preview 2551Q: revision 2
+  SHOT 1 x 6 asked 2375 taken 2562 preview 2551Q: revision 2
+  SHOT 1 x 7 asked 2770 taken 2956 preview 2551Q: revision 2
+  SHOT 1 x 8 asked 3163 taken 3350 preview 2551Q: revision 2
+  SHOT 1 x 9 asked 3558 taken 3744 preview 2551Q: revision 2
+  SHOT 1 x 10 asked 3951 taken 4138 preview 2551Q: revision 2
+  SHOT 1 x 11 asked 4346 taken 4533 preview 2551Q: revision 2
+  SHOT 1 x 12 asked 4740 taken 4927 preview 2551Q: revision 2
+  CHANGED 1 x after 799
+  SHOT 1 y 1 asked 384 taken 587 preview 2551Q: revision 3
+  SHOT 1 y 2 asked 814 taken 1002 preview 2551Q: revision 3
+  SHOT 1 y 3 asked 1209 taken 1396 preview 2551Q: revision 3
+  SHOT 1 y 4 asked 1603 taken 1790 preview 2551Q: revision 3
+  SHOT 1 y 5 asked 1997 taken 2184 preview 2551Q: revision 3
+  SHOT 1 y 6 asked 2391 taken 2579 preview 2551Q: revision 3
+  SHOT 1 y 7 asked 2786 taken 2973 preview 2551Q: revision 3
+  SHOT 1 y 8 asked 3180 taken 3382 preview 2551Q: revision 3
+  SHOT 1 y 9 asked 3590 taken 3776 preview 2551Q: revision 3
+  SHOT 1 y 10 asked 3984 taken 4170 preview 2551Q: revision 3
+  SHOT 1 y 11 asked 4378 taken 4566 preview 2551Q: revision 3
+  SHOT 1 y 12 asked 4774 taken 4960 preview 2551Q: revision 3
+  CHANGED 1 y after 814
+  SHOT 1 z 1 asked 384 taken 580 preview 2551Q: revision 4
+  SHOT 1 z 2 asked 806 taken 993 preview 2551Q: revision 4
+  SHOT 1 z 3 asked 1200 taken 1388 preview 2551Q: revision 4
+  SHOT 1 z 4 asked 1595 taken 1782 preview 2551Q: revision 4
+  SHOT 1 z 5 asked 1989 taken 2176 preview 2551Q: revision 4
+  SHOT 1 z 6 asked 2383 taken 2570 preview 2551Q: revision 4
+  SHOT 1 z 7 asked 2779 taken 2965 preview 2551Q: revision 4
+  SHOT 1 z 8 asked 3173 taken 3359 preview 2551Q: revision 4
+  SHOT 1 z 9 asked 3566 taken 3752 preview 2551Q: revision 4
+  SHOT 1 z 10 asked 3960 taken 4146 preview 2551Q: revision 4
+  SHOT 1 z 11 asked 4353 taken 4539 preview 2551Q: revision 4
+  SHOT 1 z 12 asked 4746 taken 4932 preview 2551Q: revision 4
+  CHANGED 1 z after 806
+  SHOT 2 x 1 asked 385 taken 590 preview 2551Q: revision 2
+  SHOT 2 x 2 asked 815 taken 1000 preview 2551Q: revision 2
+  SHOT 2 x 3 asked 1208 taken 1395 preview 2551Q: revision 2
+  SHOT 2 x 4 asked 1602 taken 1789 preview 2551Q: revision 2
+  SHOT 2 x 5 asked 1996 taken 2184 preview 2551Q: revision 2
+  SHOT 2 x 6 asked 2392 taken 2579 preview 2551Q: revision 2
+  SHOT 2 x 7 asked 2787 taken 2973 preview 2551Q: revision 2
+  SHOT 2 x 8 asked 3181 taken 3367 preview 2551Q: revision 2
+  SHOT 2 x 9 asked 3575 taken 3760 preview 2551Q: revision 2
+  SHOT 2 x 10 asked 3967 taken 4153 preview 2551Q: revision 2
+  SHOT 2 x 11 asked 4360 taken 4546 preview 2551Q: revision 2
+  SHOT 2 x 12 asked 4754 taken 4940 preview 2551Q: revision 2
+  CHANGED 2 x after 815
+  SHOT 2 y 1 asked 384 taken 577 preview 2551Q: revision 3
+  SHOT 2 y 2 asked 804 taken 993 preview 2551Q: revision 3
+  SHOT 2 y 3 asked 1200 taken 1386 preview 2551Q: revision 3
+  SHOT 2 y 4 asked 1593 taken 1779 preview 2551Q: revision 3
+  SHOT 2 y 5 asked 1986 taken 2172 preview 2551Q: revision 3
+  SHOT 2 y 6 asked 2380 taken 2567 preview 2551Q: revision 3
+  SHOT 2 y 7 asked 2774 taken 2961 preview 2551Q: revision 3
+  SHOT 2 y 8 asked 3170 taken 3356 preview 2551Q: revision 3
+  SHOT 2 y 9 asked 3564 taken 3749 preview 2551Q: revision 3
+  SHOT 2 y 10 asked 3957 taken 4143 preview 2551Q: revision 3
+  SHOT 2 y 11 asked 4350 taken 4536 preview 2551Q: revision 3
+  SHOT 2 y 12 asked 4743 taken 4930 preview 2551Q: revision 3
+  CHANGED 2 y after 804
+  SHOT 2 z 1 asked 384 taken 570 preview 2551Q: revision 4
+  SHOT 2 z 2 asked 795 taken 981 preview 2551Q: revision 4
+  SHOT 2 z 3 asked 1188 taken 1376 preview 2551Q: revision 4
+  SHOT 2 z 4 asked 1584 taken 1770 preview 2551Q: revision 4
+  SHOT 2 z 5 asked 1977 taken 2164 preview 2551Q: revision 4
+  SHOT 2 z 6 asked 2373 taken 2560 preview 2551Q: revision 4
+  SHOT 2 z 7 asked 2767 taken 2954 preview 2551Q: revision 4
+  SHOT 2 z 8 asked 3162 taken 3349 preview 2551Q: revision 4
+  SHOT 2 z 9 asked 3557 taken 3743 preview 2551Q: revision 4
+  SHOT 2 z 10 asked 3951 taken 4137 preview 2551Q: revision 4
+  SHOT 2 z 11 asked 4346 taken 4532 preview 2551Q: revision 4
+  SHOT 2 z 12 asked 4739 taken 4927 preview 2551Q: revision 4
+  CHANGED 2 z after 795
+  SHOT 3 x 1 asked 386 taken 592 preview 2551Q: revision 2
+  SHOT 3 x 2 asked 832 taken 1019 preview 2551Q: revision 2
+  SHOT 3 x 3 asked 1229 taken 1415 preview 2551Q: revision 2
+  SHOT 3 x 4 asked 1622 taken 1817 preview 2551Q: revision 2
+  SHOT 3 x 5 asked 2024 taken 2213 preview 2551Q: revision 2
+  SHOT 3 x 6 asked 2420 taken 2629 preview 2551Q: revision 2
+  SHOT 3 x 7 asked 2837 taken 3032 preview 2551Q: revision 2
+  SHOT 3 x 8 asked 3239 taken 3425 preview 2551Q: revision 2
+  SHOT 3 x 9 asked 3633 taken 3828 preview 2551Q: revision 2
+  SHOT 3 x 10 asked 4036 taken 4225 preview 2551Q: revision 2
+  SHOT 3 x 11 asked 4433 taken 4636 preview 2551Q: revision 2
+  SHOT 3 x 12 asked 4843 taken 5035 preview 2551Q: revision 2
+  CHANGED 3 x after 832
+  SHOT 3 y 1 asked 384 taken 593 preview 2551Q: revision 3
+  SHOT 3 y 2 asked 836 taken 1023 preview 2551Q: revision 3
+  SHOT 3 y 3 asked 1231 taken 1418 preview 2551Q: revision 3
+  SHOT 3 y 4 asked 1625 taken 1812 preview 2551Q: revision 3
+  SHOT 3 y 5 asked 2020 taken 2226 preview 2551Q: revision 3
+  SHOT 3 y 6 asked 2433 taken 2644 preview 2551Q: revision 3
+  SHOT 3 y 7 asked 2852 taken 3046 preview 2551Q: revision 3
+  SHOT 3 y 8 asked 3253 taken 3441 preview 2551Q: revision 3
+  SHOT 3 y 9 asked 3648 taken 3835 preview 2551Q: revision 3
+  SHOT 3 y 10 asked 4042 taken 4231 preview 2551Q: revision 3
+  SHOT 3 y 11 asked 4440 taken 4627 preview 2551Q: revision 3
+  SHOT 3 y 12 asked 4834 taken 5027 preview 2551Q: revision 3
+  CHANGED 3 y after 836
+  SHOT 3 z 1 asked 384 taken 597 preview 2551Q: revision 4
+  SHOT 3 z 2 asked 824 taken 1017 preview 2551Q: revision 4
+  SHOT 3 z 3 asked 1225 taken 1427 preview 2551Q: revision 4
+  SHOT 3 z 4 asked 1634 taken 1821 preview 2551Q: revision 4
+  SHOT 3 z 5 asked 2028 taken 2235 preview 2551Q: revision 4
+  SHOT 3 z 6 asked 2444 taken 2633 preview 2551Q: revision 4
+  SHOT 3 z 7 asked 2840 taken 3033 preview 2551Q: revision 4
+  SHOT 3 z 8 asked 3242 taken 3429 preview 2551Q: revision 4
+  SHOT 3 z 9 asked 3637 taken 3824 preview 2551Q: revision 4
+  SHOT 3 z 10 asked 4031 taken 4223 preview 2551Q: revision 4
+  SHOT 3 z 11 asked 4430 taken 4617 preview 2551Q: revision 4
+  SHOT 3 z 12 asked 4824 taken 5011 preview 2551Q: revision 4
+  CHANGED 3 z after 824
+  round 1: the picture changes at 1x-02 (359, 661, 368, 669); 2y-02 (367, 661, 376, 669); 3z-02 (374, 661, 382, 669)
+  round 2: the picture changes at 1x-02 (359, 661, 368, 669); 2y-02 (367, 661, 376, 669); 3z-02 (374, 661, 382, 669)
+  round 3: the picture changes at 1x-02 (359, 661, 368, 669); 2y-02 (367, 661, 376, 669); 3z-02 (374, 661, 382, 669)
+kit 0.12.0
+  SHOT 1 x 1 asked 309 taken 524 preview 2551Q: revision 1
+  SHOT 1 x 2 asked 691 taken 1290 preview 2551Q: revision 2
+  SHOT 1 x 3 asked 1456 taken 1627 preview 2551Q: revision 2
+  SHOT 1 x 4 asked 1793 taken 1960 preview 2551Q: revision 2
+  SHOT 1 x 5 asked 2123 taken 2291 preview 2551Q: revision 2
+  SHOT 1 x 6 asked 2454 taken 2622 preview 2551Q: revision 2
+  SHOT 1 x 7 asked 2785 taken 2951 preview 2551Q: revision 2
+  SHOT 1 x 8 asked 3114 taken 3282 preview 2551Q: revision 2
+  SHOT 1 x 9 asked 3446 taken 3614 preview 2551Q: revision 2
+  SHOT 1 x 10 asked 3778 taken 3944 preview 2551Q: revision 2
+  SHOT 1 x 11 asked 4107 taken 4274 preview 2551Q: revision 2
+  SHOT 1 x 12 asked 4438 taken 4606 preview 2551Q: revision 2
+  CHANGED 1 x after 1456
+  SHOT 1 y 1 asked 307 taken 512 preview 2551Q: revision 2
+  SHOT 1 y 2 asked 677 taken 1280 preview 2551Q: revision 3
+  SHOT 1 y 3 asked 1446 taken 1631 preview 2551Q: revision 3
+  SHOT 1 y 4 asked 1796 taken 1962 preview 2551Q: revision 3
+  SHOT 1 y 5 asked 2126 taken 2292 preview 2551Q: revision 3
+  SHOT 1 y 6 asked 2455 taken 2622 preview 2551Q: revision 3
+  SHOT 1 y 7 asked 2785 taken 2952 preview 2551Q: revision 3
+  SHOT 1 y 8 asked 3117 taken 3284 preview 2551Q: revision 3
+  SHOT 1 y 9 asked 3446 taken 3613 preview 2551Q: revision 3
+  SHOT 1 y 10 asked 3778 taken 3944 preview 2551Q: revision 3
+  SHOT 1 y 11 asked 4109 taken 4275 preview 2551Q: revision 3
+  SHOT 1 y 12 asked 4439 taken 4605 preview 2551Q: revision 3
+  CHANGED 1 y after 1446
+  SHOT 1 z 1 asked 310 taken 510 preview 2551Q: revision 3
+  SHOT 1 z 2 asked 677 taken 1308 preview 2551Q: revision 4
+  SHOT 1 z 3 asked 1474 taken 1647 preview 2551Q: revision 4
+  SHOT 1 z 4 asked 1815 taken 1982 preview 2551Q: revision 4
+  SHOT 1 z 5 asked 2145 taken 2312 preview 2551Q: revision 4
+  SHOT 1 z 6 asked 2474 taken 2642 preview 2551Q: revision 4
+  SHOT 1 z 7 asked 2806 taken 2973 preview 2551Q: revision 4
+  SHOT 1 z 8 asked 3137 taken 3303 preview 2551Q: revision 4
+  SHOT 1 z 9 asked 3467 taken 3634 preview 2551Q: revision 4
+  SHOT 1 z 10 asked 3798 taken 3965 preview 2551Q: revision 4
+  SHOT 1 z 11 asked 4130 taken 4296 preview 2551Q: revision 4
+  SHOT 1 z 12 asked 4460 taken 4627 preview 2551Q: revision 4
+  CHANGED 1 z after 1474
+  SHOT 2 x 1 asked 306 taken 560 preview 2551Q: revision 1
+  SHOT 2 x 2 asked 729 taken 1371 preview 2551Q: revision 2
+  SHOT 2 x 3 asked 1544 taken 1755 preview 2551Q: revision 2
+  SHOT 2 x 4 asked 1926 taken 2101 preview 2551Q: revision 2
+  SHOT 2 x 5 asked 2264 taken 2434 preview 2551Q: revision 2
+  SHOT 2 x 6 asked 2598 taken 2765 preview 2551Q: revision 2
+  SHOT 2 x 7 asked 2929 taken 3100 preview 2551Q: revision 2
+  SHOT 2 x 8 asked 3264 taken 3447 preview 2551Q: revision 2
+  SHOT 2 x 9 asked 3610 taken 3777 preview 2551Q: revision 2
+  SHOT 2 x 10 asked 3941 taken 4108 preview 2551Q: revision 2
+  SHOT 2 x 11 asked 4271 taken 4439 preview 2551Q: revision 2
+  SHOT 2 x 12 asked 4603 taken 4769 preview 2551Q: revision 2
+  CHANGED 2 x after 1544
+  SHOT 2 y 1 asked 309 taken 534 preview 2551Q: revision 2
+  SHOT 2 y 2 asked 701 taken 1307 preview 2551Q: revision 3
+  SHOT 2 y 3 asked 1474 taken 1682 preview 2551Q: revision 3
+  SHOT 2 y 4 asked 1850 taken 2024 preview 2551Q: revision 3
+  SHOT 2 y 5 asked 2188 taken 2355 preview 2551Q: revision 3
+  SHOT 2 y 6 asked 2519 taken 2685 preview 2551Q: revision 3
+  SHOT 2 y 7 asked 2848 taken 3016 preview 2551Q: revision 3
+  SHOT 2 y 8 asked 3179 taken 3380 preview 2551Q: revision 3
+  SHOT 2 y 9 asked 3544 taken 3714 preview 2551Q: revision 3
+  SHOT 2 y 10 asked 3876 taken 4049 preview 2551Q: revision 3
+  SHOT 2 y 11 asked 4212 taken 4400 preview 2551Q: revision 3
+  SHOT 2 y 12 asked 4564 taken 4752 preview 2551Q: revision 3
+  CHANGED 2 y after 1474
+  SHOT 2 z 1 asked 309 taken 547 preview 2551Q: revision 3
+  SHOT 2 z 2 asked 714 taken 1321 preview 2551Q: revision 4
+  SHOT 2 z 3 asked 1488 taken 1677 preview 2551Q: revision 4
+  SHOT 2 z 4 asked 1869 taken 2042 preview 2551Q: revision 4
+  SHOT 2 z 5 asked 2205 taken 2377 preview 2551Q: revision 4
+  SHOT 2 z 6 asked 2539 taken 2712 preview 2551Q: revision 4
+  SHOT 2 z 7 asked 2875 taken 3044 preview 2551Q: revision 4
+  SHOT 2 z 8 asked 3207 taken 3377 preview 2551Q: revision 4
+  SHOT 2 z 9 asked 3539 taken 3708 preview 2551Q: revision 4
+  SHOT 2 z 10 asked 3872 taken 4041 preview 2551Q: revision 4
+  SHOT 2 z 11 asked 4203 taken 4377 preview 2551Q: revision 4
+  SHOT 2 z 12 asked 4540 taken 4709 preview 2551Q: revision 4
+  CHANGED 2 z after 1488
+  SHOT 3 x 1 asked 309 taken 509 preview 2551Q: revision 1
+  SHOT 3 x 2 asked 676 taken 1281 preview 2551Q: revision 2
+  SHOT 3 x 3 asked 1446 taken 1613 preview 2551Q: revision 2
+  SHOT 3 x 4 asked 1778 taken 1946 preview 2551Q: revision 2
+  SHOT 3 x 5 asked 2109 taken 2276 preview 2551Q: revision 2
+  SHOT 3 x 6 asked 2441 taken 2609 preview 2551Q: revision 2
+  SHOT 3 x 7 asked 2772 taken 2938 preview 2551Q: revision 2
+  SHOT 3 x 8 asked 3102 taken 3269 preview 2551Q: revision 2
+  SHOT 3 x 9 asked 3434 taken 3603 preview 2551Q: revision 2
+  SHOT 3 x 10 asked 3766 taken 3932 preview 2551Q: revision 2
+  SHOT 3 x 11 asked 4096 taken 4262 preview 2551Q: revision 2
+  SHOT 3 x 12 asked 4427 taken 4595 preview 2551Q: revision 2
+  CHANGED 3 x after 1446
+  SHOT 3 y 1 asked 306 taken 529 preview 2551Q: revision 2
+  SHOT 3 y 2 asked 694 taken 1293 preview 2551Q: revision 3
+  SHOT 3 y 3 asked 1458 taken 1647 preview 2551Q: revision 3
+  SHOT 3 y 4 asked 1811 taken 1978 preview 2551Q: revision 3
+  SHOT 3 y 5 asked 2142 taken 2309 preview 2551Q: revision 3
+  SHOT 3 y 6 asked 2472 taken 2640 preview 2551Q: revision 3
+  SHOT 3 y 7 asked 2804 taken 2972 preview 2551Q: revision 3
+  SHOT 3 y 8 asked 3135 taken 3301 preview 2551Q: revision 3
+  SHOT 3 y 9 asked 3464 taken 3630 preview 2551Q: revision 3
+  SHOT 3 y 10 asked 3793 taken 3960 preview 2551Q: revision 3
+  SHOT 3 y 11 asked 4124 taken 4291 preview 2551Q: revision 3
+  SHOT 3 y 12 asked 4455 taken 4622 preview 2551Q: revision 3
+  CHANGED 3 y after 1458
+  SHOT 3 z 1 asked 306 taken 512 preview 2551Q: revision 3
+  SHOT 3 z 2 asked 680 taken 1301 preview 2551Q: revision 4
+  SHOT 3 z 3 asked 1466 taken 1654 preview 2551Q: revision 4
+  SHOT 3 z 4 asked 1849 taken 2017 preview 2551Q: revision 4
+  SHOT 3 z 5 asked 2181 taken 2348 preview 2551Q: revision 4
+  SHOT 3 z 6 asked 2511 taken 2677 preview 2551Q: revision 4
+  SHOT 3 z 7 asked 2840 taken 3006 preview 2551Q: revision 4
+  SHOT 3 z 8 asked 3171 taken 3339 preview 2551Q: revision 4
+  SHOT 3 z 9 asked 3502 taken 3669 preview 2551Q: revision 4
+  SHOT 3 z 10 asked 3832 taken 3999 preview 2551Q: revision 4
+  SHOT 3 z 11 asked 4163 taken 4329 preview 2551Q: revision 4
+  SHOT 3 z 12 asked 4492 taken 4658 preview 2551Q: revision 4
+  CHANGED 3 z after 1466
+  round 1: the picture changes at 1x-04 (359, 661, 368, 669); 2y-04 (367, 661, 376, 669); 3z-04 (374, 661, 382, 669)
+  round 2: the picture changes at 1x-04 (359, 661, 368, 669); 2y-04 (367, 661, 376, 669); 3z-04 (374, 661, 382, 669)
+  round 3: the picture changes at 1x-04 (359, 661, 368, 669); 2y-04 (367, 661, 376, 669); 3z-04 (374, 661, 382, 669)
