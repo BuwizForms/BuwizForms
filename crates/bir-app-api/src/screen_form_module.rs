@@ -9605,9 +9605,11 @@ mod tests {
         chrono::NaiveDate::from_ymd_opt(y, m, day)
     }
 
+    /// A sale date typed part by part, the day before the month: a new
+    /// return holds today's date, and day 18 is a real day of every month.
     const SALE: [(&str, &str); 3] = [
-        ("/transaction_month", "09"),
         ("/transaction_day", "18"),
+        ("/transaction_month", "09"),
         ("/transaction_year", "2026"),
     ];
 
@@ -10774,15 +10776,7 @@ mod tests {
             "Enter the sale date to put this return on the calendar."
         );
         assert_eq!(raw_row(id).1, FIXTURE, "the stored bytes are unchanged");
-        let mut draft = opened["draft"].clone();
-        for (path, value) in [
-            ("/transaction_month", "09"),
-            ("/transaction_day", "18"),
-            ("/transaction_year", "2026"),
-        ] {
-            draft =
-                fill("1606", &draft, json!({ key_bound_to("1606", path): value }))["draft"].clone();
-        }
+        let draft = type_parts("1606", &opened["draft"], &SALE);
         let filled = fill("1606", &draft, json!({}));
         assert!(
             filled["draft"].get("trigger_date_entered") == Some(&json!(true)),
@@ -10879,8 +10873,9 @@ mod tests {
                             "{code}: {field} alone does not date it"
                         );
                     }
+                    // The day before the month, as SALE.
                     let mut draft = base.clone();
-                    for field in &free {
+                    for field in free.iter().rev() {
                         draft = fill_one(&draft, field)["draft"].clone();
                     }
                     let saved = save(code, &draft);
