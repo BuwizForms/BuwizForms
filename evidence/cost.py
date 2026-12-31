@@ -3,7 +3,7 @@ T = pathlib.Path(os.environ["RUNNER_TEMP"]) / "all"; L = []
 pathlib.Path("pictures").mkdir(exist_ok=True); pathlib.Path("pictures/none.txt").write_text("no pictures\n")
 for mode in ("fast", "dev"):
     for side in ("old", "new"):
-        f = T / f"photos-{side}-{mode}" / "times.txt"; L.append(f"== {'optimized as a release' if mode == 'fast' else 'development'} build, kit {'0.11.1' if side == 'old' else '0.12.0'}")
+        f = T / f"photos-{side}-{mode}" / "times.txt"; L.append(f"== {'other crates at level 3, as kit 0.11.1 built them,' if mode == 'fast' else 'development'} build, kit {'0.11.1' if side == 'old' else '0.12.0'}")
         if not f.exists(): L.append("no times"); continue
         ev = sorted({(int(m[1]), m[0], int(m[2]), m[3].strip()) for m in re.findall(r"PERF (\w+) (\d{12,}) (\d+)([^\n]*)", f.read_text())})
         typed = [e for e in ev if e[1] == "typed"]; ends = {"sync": [], "ops": [], "draw": [], "shown": []}

@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 4
-      matrix: { set: [dev, fast], side: [new, old] }
+      matrix: { set: [dev, fast], side: [new] }
     runs-on: ubuntu-24.04
     timeout-minutes: 200
     steps:
@@ -55,7 +55,7 @@ jobs:
         working-directory: buwiz-forms/nsh
         run: |
           cp ../../tools/evidence/previewcost.test.tsx shots/; python3 ../../tools/evidence/patch.py
-          if [ "${{ matrix.set }}" = fast ]; then export CARGO_PROFILE_DEV_OPT_LEVEL=3; fi
+          if [ "${{ matrix.set }}" = fast ]; then printf '\n[profile.dev.package."*"]\nopt-level = 3\n' >> "$CARGO_HOME/config.toml"; cat "$CARGO_HOME/config.toml"; fi
           shot() { echo "::group::$*"; dbus-run-session -- xvfb-run -a -s '-screen 0 1920x1080x24' nsh test "$@" --target linux || echo "::warning::$* did not pass"; echo "::endgroup::"; }
           for n in 1 2; do shot shots/previewcost.test.tsx ; done 2>&1 | tee -a "$RUNNER_TEMP/times.txt"
           mkdir -p "$RUNNER_TEMP/pics"; cp "$RUNNER_TEMP/times.txt" "$RUNNER_TEMP/pics/"; for f in *.png; do [ -f "$f" ] && mv "$f" "$RUNNER_TEMP/pics/${{ matrix.set }}-$f"; done; ls "$RUNNER_TEMP/pics" | wc -l
