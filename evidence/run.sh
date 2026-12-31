@@ -16,6 +16,18 @@ tar xzf "$LO" -C app-old; tar xzf "$LX" -C app-new; unzip -q "$WO" -d win-old; u
 conf() { find "$1" -name nsh-updater.json | head -1; }
 for d in app-old app-new win-old win-new; do say "config in $d: $(conf $d) $(tr -d '\n ' < "$(conf $d)")"; done
 nsh keygen "$RUNNER_TEMP/try" > /dev/null; ls "$RUNNER_TEMP" | grep try; PUB=$(tr -d '\n' < "$RUNNER_TEMP/try.pub")
+# This checkout only: the tool holds the signing key against nsh.json, so the throw-away key goes there.
+python3 - "$GITHUB_WORKSPACE/buwiz-forms/nsh/nsh.json" "$PUB" <<'PY'
+import json, sys
+p, key = sys.argv[1:]; s = open(p).read(); d = json.loads(s)
+def find(o):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k == "publicKey": yield v
+            else: yield from find(v)
+k = list(find(d)); assert len(k) == 1, k
+open(p, "w").write(s.replace(k[0], key))
+PY
 mkdir -p file; ( cd "$GITHUB_WORKSPACE/buwiz-forms"; nsh update-manifest $(for f in "$LX" "$LA" "$WX"; do echo "$RUNNER_TEMP/$f"; done) --entry nsh --key "$RUNNER_TEMP/try.secret" --base-url "https://github.com/$GITHUB_REPOSITORY/releases/download/v1.0.5" --out "$RUNNER_TEMP/file" )
 say ""; say "the file the new kit writes:"; tee -a "$R" < file/latest.json; say ""
 say "its keys: $(python3 -c "import json; a, b = (json.load(open(p)) for p in ('file/latest.json', 'real/latest.json')); print('new', sorted(a), sorted(next(iter(a['platforms'].values()))), '| 1.0.4', sorted(b), sorted(next(iter(b['platforms'].values()))), '| id', a['id'], b['id'])")"
