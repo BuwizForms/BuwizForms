@@ -1,0 +1,14 @@
+/dev/disk5          	GUID_partition_scheme          	
+/dev/disk5s1        	Apple_HFS                      	/private/var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/ebirforms-dmg-mount.YxEDe7
+/var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T//ebirforms-dmg-mount.YxEDe7/Buwiz Forms.app: valid on disk
+/var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T//ebirforms-dmg-mount.YxEDe7/Buwiz Forms.app: satisfies its Designated Requirement
+One way to print: no form pages and no runtime for them.
+
+=== macOS release packaged ===
+  app:       target/release-artifacts/Buwiz Forms.app (dev.goldcoders.bir 1.0.5)
+  dmg:       target/release-artifacts/eBIRForms-macOS-universal-1.0.5.dmg (83M)
+  update:    target/release-artifacts/eBIRForms-1.0.5-macos-aarch64.tar.gz
+  update:    target/release-artifacts/eBIRForms-1.0.5-macos-x86_64.tar.gz
+  archs:     x86_64 arm64
+  signed:    ad-hoc (local smoke only)
+  notarized: no

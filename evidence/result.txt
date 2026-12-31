@@ -1,0 +1,21 @@
+ 
+96 Buwiz
+80224800 eBIRForms-1.0.5-macos-aarch64.tar.gz
+103 eBIRForms-1.0.5-macos-aarch64.tar.gz.sha256
+80224800 eBIRForms-1.0.5-macos-x86_64.tar.gz
+102 eBIRForms-1.0.5-macos-x86_64.tar.gz.sha256
+87274394 eBIRForms-macOS-universal-1.0.5.dmg
+102 eBIRForms-macOS-universal-1.0.5.dmg.sha256
+eBIRForms-1.0.5-macos-aarch64.tar.gz: OK
+eBIRForms-1.0.5-macos-x86_64.tar.gz: OK
+eBIRForms-macOS-universal-1.0.5.dmg: OK
+dmg: version 1.0.5 build 35, id dev.goldcoders.bir, from macOS 14.0, x86_64 arm64
+  signature whole (Signature=adhoc)
+  opened as arm64: Buwiz Forms window 1024x684, still running after 10 seconds
+update-aarch64: version 1.0.5 build 35, id dev.goldcoders.bir, from macOS 14.0, x86_64 arm64
+  signature whole (Signature=adhoc)
+  opened as arm64: Buwiz Forms window 1024x681, still running after 10 seconds
+update-x86_64: version 1.0.5 build 35, id dev.goldcoders.bir, from macOS 14.0, x86_64 arm64
+  signature whole (Signature=adhoc)
+  opened as x86_64: Buwiz Forms window 1024x684, still running after 10 seconds
+faults: 0
