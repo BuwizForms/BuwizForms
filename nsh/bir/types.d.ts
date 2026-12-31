@@ -1465,15 +1465,21 @@ export interface ReturnsOnline {
     to_save: number;
     /** What waits, by reason. "choose", "same_period" and "not_stored" wait for the person. */
     waiting: { why: ReturnWaits; count: number }[];
+    /** The account can also keep the forms and tax facts of each year. While false nothing says so. */
+    facts_offered: boolean;
+    facts: boolean;
+    /** The returns are kept, and the person was not asked on this device yet whether the tax facts are too. */
+    ask_facts: boolean;
 }
 export type ReturnWaits =
     | "choose" | "same_period" | "on_screen" | "queued" | "no_taxpayer" | "handed_over" | "unreadable" | "not_stored"
     | "tin_not_verified" | "too_many" | "full" | "too_large" | "refused";
 export function returns_online(): ReturnsOnline;
-/** "Not now": the question is not shown on this device again. */
+/** "Not now", to the returns or, while those are kept, to the tax facts: the question is not shown on this device again. */
 export function returns_online_not_now(): void;
-/** Turn it on, or stop it; `delete_kept` also deletes what the account keeps. The returns on the devices stay. */
-export function keep_returns_online(on: boolean, delete_kept: boolean): Promise<void>;
+/** Turn it on, or stop it; `delete_kept` also deletes what the account keeps. The returns on the devices stay.
+ * `facts`, only beside `on`: whether the account keeps the forms and tax facts of each year too; left out, that stays as it is. */
+export function keep_returns_online(on: boolean, delete_kept: boolean, facts?: boolean): Promise<void>;
 /** Delete a saved or filed return here, and where the account keeps it also there and on every other device. */
 export function delete_return(draft_id: number): void;
 /** A return that is not the same here and on the account. */

@@ -22,6 +22,23 @@ for (const look of LOOKS) {
     await shoot(app, `returns-${look.name}-question`);
   }, 60_000);
 
+  for (const [name, returns] of [["question-facts", "ask"], ["question-facts-alone", "on"]] as const) {
+    test(`${name}, ${look.name}`, async () => {
+      const app = await show({ returns, facts: "no" });
+      await app.waitFor("id:returns-question", { timeout: 30_000 });
+      await app.wait(800);
+      await shoot(app, `returns-${look.name}-${name}`);
+    }, 60_000);
+  }
+
+  test(`the Settings card with the tax facts, ${look.name}`, async () => {
+    const app = await show({ returns: "on", facts: "yes", start: "section=account" });
+    await app.waitFor("id:settings-years-switch", { timeout: 30_000 });
+    if (look.width < 600) await app.scroll("id:settings-scroll", 200).catch(() => {});
+    await app.wait(800);
+    await shoot(app, `returns-${look.name}-settings-facts`);
+  }, 60_000);
+
   test(`the Settings card, ${look.name}`, async () => {
     const app = await show({ returns: "waits", start: "section=account" });
     await app.waitFor("id:settings-returns", { timeout: 30_000 });

@@ -54,13 +54,13 @@ export const MAIL_KEYS = /^mail:/;
 export const MAIL_OFF: MailState = { on: false, ready: false, new_count: 0, revision: 0, boxes: [], checked_at: null, stale: false };
 
 /** What the worker changes behind the app's back: the returns lists, their deadlines and yearly form rows, the jobs, the drafts count, the as-needed forms, the mail. */
-export const WORKER_KEYS = /^(returns:|deadlines|forms:|jobs$|saved_returns$|as_needed:|account_confirmations$|mail:|filed_elsewhere:|returns_online$|returns_differ$)/;
+export const WORKER_KEYS = /^(returns:|deadlines|forms:|years:|year_facts:|tax_types:|jobs$|saved_returns$|as_needed:|account_confirmations$|mail:|filed_elsewhere:|returns_online$|returns_differ$)/;
 /**
  * What the plain 30 s events poll drops: WORKER_KEYS less the drafts count and the as-needed forms. The drafts count (SAVED_RETURNS_KEY) is
  * kept past this poll on purpose, so a visit to Home finds it held and draws at once (Home reads it again in the background after it is
  * up). The Queued watch and the queue actions use the wider WORKER_KEYS: a return that leaves the queue changes both.
  */
-export const POLL_KEYS = /^(returns:|deadlines|forms:|jobs$|account_confirmations$|mail:|filed_elsewhere:|returns_online$|returns_differ$)/;
+export const POLL_KEYS = /^(returns:|deadlines|forms:|years:|year_facts:|tax_types:|jobs$|account_confirmations$|mail:|filed_elsewhere:|returns_online$|returns_differ$)/;
 
 type Bir = typeof bir;
 type BirName = keyof Bir;

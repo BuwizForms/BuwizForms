@@ -3410,6 +3410,7 @@ mod tests {
                 details_updated_at: None,
                 confirmation_email: Some("123456788@buwiz.com".into()),
                 copy: None,
+                year_facts: false,
             }
         }
 

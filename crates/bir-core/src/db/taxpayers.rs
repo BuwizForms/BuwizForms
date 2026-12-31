@@ -988,7 +988,7 @@ fn write_template(
 /// Make `codes` the active yearly forms of `(tin, year)` inside `conn`'s
 /// transaction. Chosen forms become manual includes; every other entry becomes
 /// a manual exclusion, so COR reconciliation cannot silently re-add it.
-fn replace_yearly_forms(
+pub(super) fn replace_yearly_forms(
     conn: &Connection,
     tin: &str,
     year: u16,
@@ -1126,7 +1126,7 @@ pub(crate) fn clear_branch_settings_name_edit_on(conn: &Connection, tin: &str) -
 }
 
 /// Remember `year` as one of the branch's tax years (idempotent).
-fn record_tax_year(conn: &Connection, tin: &str, year: u16) -> Result<()> {
+pub(super) fn record_tax_year(conn: &Connection, tin: &str, year: u16) -> Result<()> {
     let mut settings = load_branch_settings(conn, tin)?;
     if settings.tax_years.insert(year) {
         conn.execute(
@@ -1151,7 +1151,7 @@ pub(crate) fn query_tax_years(conn: &Connection, tin: &str) -> Result<BTreeSet<u
     Ok(years)
 }
 
-fn active_codes(conn: &Connection, tin: &str, year: u16) -> Result<Vec<String>> {
+pub(super) fn active_codes(conn: &Connection, tin: &str, year: u16) -> Result<Vec<String>> {
     Ok(super::forms_set::query_per_year_forms(conn, tin, year)?.active_form_codes())
 }
 
@@ -1449,7 +1449,7 @@ pub(crate) fn election_change_refusal_on(
 }
 
 /// An income type that chooses between 8% and graduated rates.
-fn chooses_a_rate(classification: Option<&crate::profile::TaxClassification>) -> bool {
+pub(super) fn chooses_a_rate(classification: Option<&crate::profile::TaxClassification>) -> bool {
     matches!(
         classification,
         Some(
@@ -1926,7 +1926,7 @@ fn seed_year_facts(
 
 /// `tin`'s stored record for `year`, written from its seed first when the
 /// year has none.
-fn ensure_year_facts(
+pub(super) fn ensure_year_facts(
     conn: &Connection,
     tin: &str,
     year: u16,
@@ -2038,7 +2038,10 @@ pub(crate) fn election_locked_on(
 }
 
 /// Whether two elections are the same 8% or graduated choice.
-fn same_choice(left: Option<&IncomeTaxElection>, right: Option<&IncomeTaxElection>) -> bool {
+pub(super) fn same_choice(
+    left: Option<&IncomeTaxElection>,
+    right: Option<&IncomeTaxElection>,
+) -> bool {
     let eight = |election: &IncomeTaxElection| *election == IncomeTaxElection::EightPercent;
     match (left, right) {
         (None, None) => true,
@@ -2862,9 +2865,7 @@ impl Database {
         }
         let forms = active_codes(&tx, tin, year)?;
         tx.commit()?;
-        if !forms.is_empty() {
-            crate::background_cron::wake();
-        }
+        crate::background_cron::wake();
         Ok(AddedTaxYear {
             year,
             copied_from,
@@ -2996,6 +2997,7 @@ impl Database {
         }
         let effective = effective_year_facts_on(&tx, tin, year)?;
         tx.commit()?;
+        crate::background_cron::wake();
         Ok(effective)
     }
 

@@ -19,6 +19,7 @@ use uuid::Uuid;
 
 mod returns;
 pub use returns::ReturnLimits;
+mod years;
 
 const TTL: Duration = Duration::from_secs(900);
 const DEFAULT_EMAIL: &str = "dev@buwiz.local";
@@ -159,6 +160,8 @@ pub struct MockOptions {
     /// Returns are kept online for whoever turns it on (`RETURNS_ONLINE`); else every call but a stop answers
     /// `returns_off`.
     pub returns_online: bool,
+    /// An account that says yes to it keeps the forms and tax facts of each year too (`YEAR_FACTS`).
+    pub year_facts: bool,
     pub returns_limits: ReturnLimits,
     /// A change of the returns online answers 503 `busy`.
     pub returns_busy: bool,
@@ -205,6 +208,7 @@ impl Default for MockOptions {
             seed_shares: Vec::new(),
             seed_filings: Vec::new(),
             returns_online: false,
+            year_facts: false,
             returns_limits: ReturnLimits::default(),
             returns_busy: false,
             strip_empty_branch_facts: false,
@@ -505,6 +509,7 @@ struct State {
     /// The filing record by account, as `GET /api/filings` writes each entry; `None`: a server from before it (404).
     filings: Option<Vec<(String, Value)>>,
     returns: returns::Returns,
+    years: years::YearLists,
 }
 
 /// The slice of the state a restart keeps, as `state.json` in
@@ -1070,6 +1075,12 @@ impl MockAccount {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state.returns.forget();
     }
+    /// How often a list of forms or tax facts was written.
+    pub fn year_list_writes(&self) -> usize {
+        let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        state.years.writes
+    }
+
     /// How many ticket requests came in, including the practice account's refused one.
     pub fn ticket_posts(&self) -> usize {
         self.state
@@ -1417,6 +1428,9 @@ fn dispatch(r: &Request, state: &mut State) -> Response {
         }
     }
     if let Some(answer) = returns::answer(r, state, path, &query) {
+        return answer;
+    }
+    if let Some(answer) = years::answer(r, state, path) {
         return answer;
     }
     if r.method == "POST"
@@ -3724,6 +3738,9 @@ fn tax_profiles(r: &Request, state: &mut State, query: &HashMap<String, String>)
                     if own_approved && !shared_in {
                         row["copy"] = copy_json.clone();
                     }
+                }
+                if full && !shared_in && years::kept(state, claim, &reader_email) {
+                    row["year_facts"] = json!(true);
                 }
                 row
             })
