@@ -1,0 +1,11 @@
+kit 0.11.1: 707 prints, 44 of them blank forms, 1119 pages
+kit 0.12.0: 707 prints, 44 of them blank forms, 1119 pages
+packages the prints are built from: 562; different between the two kits:
+707 prints on both sides, 7971814 lines of drawing commands; only before: [] only after: []
+the same byte for byte: 707
+the same in every command: 707
+control: one print of the new side replaced by another form's
+707 prints on both sides, 7971814 lines of drawing commands; only before: [] only after: []
+the same byte for byte: 706
+the same in every command: 706
+DIFFERS blank/0619e-2018.pdf 13743 lines, gone 7329
