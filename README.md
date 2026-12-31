@@ -1,177 +1,357 @@
-<p align="center">
-  <img src="assets/brand/buwiz-forms.svg" alt="Buwiz Forms logo" width="240">
-</p>
+# Screens on kit 0.11.1 and 0.12.0
 
-# Buwiz Forms
+Linux, real windows. 592 pictures on both kits; 8 the same in every pixel; 233 differ only in the title bar's top 40 rows; 351 differ below it. The control column counts the changed pixels below the title bar between two runs on kit 0.11.1.
 
-[![CI](https://github.com/BuwizForms/BuwizForms/actions/workflows/ci.yml/badge.svg)](https://github.com/BuwizForms/BuwizForms/actions/workflows/ci.yml)
-[![Release](https://github.com/BuwizForms/BuwizForms/actions/workflows/release.yml/badge.svg)](https://github.com/BuwizForms/BuwizForms/actions/workflows/release.yml)
-[![Release (macOS)](https://github.com/BuwizForms/BuwizForms/actions/workflows/release-macos.yml/badge.svg)](https://github.com/BuwizForms/BuwizForms/actions/workflows/release-macos.yml)
-
-![App version](assets/badges/version.svg)
-![eBIRForms package version](assets/badges/ebirforms.svg)
-[![Number of forms](assets/badges/forms.svg)](docs/FORMS.md)
-![iOS](assets/badges/ios.svg)
-![Android](assets/badges/android.svg)
-![Linux](assets/badges/linux.svg)
-![macOS](assets/badges/macos.svg)
-![Windows](assets/badges/windows.svg)
-
-<p align="center">
-  <img src="assets/readme/showcase.png" alt="Buwiz Forms on iPhone (sign-in), Mac (home) and iPad (BIR Form 2551Q)" width="100%">
-</p>
-
-Buwiz Forms is an offline-first desktop app to prepare, validate, print and
-submit Philippine BIR returns. It is a native app: a Rust back end and screens
-built on NSH (Native Shell). It covers 44 BIR forms: the 43 of
-eBIRForms 7.9.6.2.1 and the certificate 2307. 39 of them can be filed from the app.
-Queue files through Buwiz; a practice account is refused before the return is
-sealed or uploaded (see "Sending goes through Buwiz" below). Profiles, TINs and
-drafts stay in a SQLite database on your own machine. The app does not encrypt
-that file; see [PRIVACY_POLICY.md](PRIVACY_POLICY.md).
-
-A new install asks you to sign in to a Buwiz account before it can be
-used (the account server is [buwiz-com](https://github.com/buwiz-com/buwiz-com),
-which serves `account.buwiz.com` and `api.buwiz.com`). Sign-in is
-passwordless and happens inside the app: you type your email address, then
-the six-digit code mailed to it. Release builds call `https://api.buwiz.com`.
-Debug builds use `http://localhost:3008`. A build can bake in
-`BUWIZ_SERVER_URL` and `BUWIZ_ACCOUNT_URL`. A running process can still
-override those with the same variable names. The app does not ask for
-the address. Once signed in, it still prepares and files returns when
-that server is unreachable. Details: [docs/cloud-account.md](docs/cloud-account.md).
-
-## Platforms
-
-| Platform | Status | Setup script | Database | Details |
-| --- | --- | --- | --- | --- |
-| macOS | Fully tested | `scripts/setup-macos.sh` | `~/Library/Application Support/dev.goldcoders.bir/bir_data.db` | [macos.md](docs/platforms/macos.md) |
-| Linux | Fully tested | `scripts/setup-linux.sh` | `~/.local/share/dev.goldcoders.bir/bir_data.db` | [linux.md](docs/platforms/linux.md) |
-| Windows | Built and tested in CI (nightly and on request) | `scripts\setup-windows.ps1` | `%LOCALAPPDATA%\dev.goldcoders.bir\bir_data.db` | [windows.md](docs/platforms/windows.md) |
-
-Not every feature works the same on every platform. The full table is in
-[docs/FEATURES.md](docs/FEATURES.md). Each platform page lists the packages,
-runtime requirements, key storage, close and quit behaviour, and known limits.
-
-## Install
-
-Download from the [Releases](https://github.com/BuwizForms/BuwizForms/releases)
-page:
-
-- **macOS:** open the `.dmg` and drag `Buwiz Forms.app` to Applications.
-- **Linux:** `sudo apt install ./eBIRForms-Linux-x64-<version>.deb`. Other
-  package formats are in [linux.md](docs/platforms/linux.md).
-- **Windows:** run `eBIRForms-Windows-x64-<version>-Setup.exe`, or use the
-  `.msi`.
-
-## Build from source
-
-Run the setup script for your platform from the table above (add `--check` on
-macOS and Linux to verify an existing install), then:
-
-```bash
-just run                  # run the app in a development window (use a scratch database)
-```
-
-Packaging is described on the platform pages: `just _package-mac` (and
-`just app` for the Mac App Store package) on macOS,
-`packaging/linux/build-packages.sh` on Linux, and on Windows
-`scripts/package_nsh_windows.ps1` (the release workflows build these on every tag).
-
-## Headless command line (`buwiz-forms-host`)
-
-The headless agent binary is `buwiz-forms-host`, built from `crates/bir-cli` in the root
-workspace. From a checkout:
-
-```bash
-cargo install --path crates/bir-cli --locked
-```
-
-The headless release workflow (`buwiz-forms-host-v*` tags) archives the same executable.
-
-`cargo install` makes a release build, and a release build starts automation
-only with `GPUI_AGENT_ALLOW_RELEASE=1`:
-
-```bash
-GPUI_AGENT=1 GPUI_AGENT_ALLOW_RELEASE=1 GPUI_AGENT_TOKEN=<token> buwiz-forms-host serve --detach
-buwiz-forms-host status
-buwiz-forms-host shutdown
-```
-
-Environment and the full command list are in
-[docs/agent.md](docs/agent.md).
-
-This `buwiz-forms-host` is a command line tool, not the desktop app. The desktop app comes
-from the dmg, deb or exe on the Releases page. Publish flow and tags are in
-[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#publishing-the-buwiz-forms-host-cli).
-
-## Using the app
-
-**Set up a profile.** Create a taxpayer profile with the TIN and
-registered details. You can keep many profiles in one workspace. A saved
-return keeps a snapshot of the profile as it was at save time.
-
-**Browse the tax form library.** The sidebar picks **Home**, **Form
-library**, **Calendar**, **Filings**, **Taxpayers** and **Settings**.
-The Calendar shows your deadlines. The library has a card for each
-form. Pick a form and a period to open its editor.
-
-**Fill a return.** Type into the form. Validation errors show on the form, and
-totals are computed for you.
-
-**Validate, print, queue.** The editor header has
-`[Print preview] [Check] [Queue]`. Check validates the return. Queue starts
-filing it through Buwiz. After an amendment the header shows the amendment
-state instead.
-
-**Statuses.** A return moves through Draft, Queued, Submitted, Confirmed and
-Paid. When BIR receipt emails arrive in the inbox you configured, the status
-moves to Confirmed. A submitted return is read-only.
-
-**Sending goes through Buwiz.** When you queue a return, the app sends it to
-the BIR through Buwiz's server: the return is sealed for that server on your
-computer, the BIR's own servers are reached from your computer, and the app
-keeps Buwiz's signed receipt. It needs your Buwiz sign-in and a TIN that is
-approved on your Buwiz account; a return for any other TIN comes back to Draft
-with the reason. A return queued by an earlier version is not sent
-automatically. An unclaimed one goes back to Draft once, to be checked and
-queued again; a claimed one stays Queued because its outcome is unknown. To
-simulate a submission, start the app with `BIR_SFTP_DRY_RUN=1`; nothing is
-sent. Debug builds are dry by default, and never send through Buwiz's
-production server. The app holds no code that files with the BIR itself.
-
-**Revert to Draft as an amendment.** Queued, Submitted and Confirmed returns
-can be reverted to Draft. Paid returns cannot. Reverting a Submitted or
-Confirmed return starts an amendment and keeps a read-only copy of what BIR
-received.
-
-**Print preview.** Print preview fills the frozen printed sheet of the
-exact BIR revision with your data. It never changes the return's
-status. On macOS, Windows and Linux it opens in its own window and draws
-the sheet natively from the committed sheet data in `sheets/`
-(`nsh/screens/print/SheetCanvas.tsx`). Export what you want to keep.
-
-**Notifications drawer.** The bell in the top bar opens a drawer with alerts
-and receipts. It closes when you change page.
-
-**Theme.** Switch between light and dark with the theme button in the top bar,
-or Cmd/Ctrl+T.
-
-**Keyboard shortcuts** (Cmd on macOS, Ctrl elsewhere): K opens the
-command palette, B toggles the sidebar, Shift+B the tax profile panel,
-Shift+N the notifications panel, T switches theme, N starts a new
-return, comma opens Settings, L locks the app, [ and ] go back and
-forward.
-
-## More documentation
-
-- [docs/FORMS.md](docs/FORMS.md): the 43 forms, queue support, parity proof
-  and printed sheets.
-- [docs/FEATURES.md](docs/FEATURES.md): the feature matrix for all three platforms.
-- [docs/legacy-ebirforms-migration.md](docs/legacy-ebirforms-migration.md): bring taxpayers and filed
-  returns over from the BIR eBIRForms program.
-- Platform pages: [macOS](docs/platforms/macos.md),
-  [Windows](docs/platforms/windows.md), [Linux](docs/platforms/linux.md).
-- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): commands, gpui-agent, versioning,
-  CI/CD, architecture, reference tooling and development notes.
-- [Download the official forms](https://www.bir.gov.ph/bir-forms) from BIR.
+| Picture | Changed below the title bar | By more than 24 of 255 | Where | Largest change | Control |
+|---|---|---|---|---|---|
+| [wide-form-wide-dark-step.png](pictures/wide-form-wide-dark-step.png) | 286056 | 215916 | (427, 13, 1436, 856) | 233 | 1380 |
+| [wide-form-wide-dark-sections.png](pictures/wide-form-wide-dark-sections.png) | 259419 | 201653 | (427, 13, 1247, 821) | 233 | 0 |
+| [phone-form-narrow-dark-step.png](pictures/phone-form-narrow-dark-step.png) | 183504 | 81394 | (13, 13, 418, 719) | 233 | 0 |
+| [wide-form-wide-light-step.png](pictures/wide-form-wide-light-step.png) | 286820 | 75931 | (427, 13, 1436, 856) | 245 | 286441 |
+| [wide-form-wide-light-sections.png](pictures/wide-form-wide-light-sections.png) | 259564 | 61575 | (427, 13, 1247, 821) | 245 | 259377 |
+| [phone-form-narrow-light-step.png](pictures/phone-form-narrow-light-step.png) | 184827 | 40814 | (6, 13, 418, 726) | 242 | 184451 |
+| [phone-form-narrow-light-sections.png](pictures/phone-form-narrow-light-sections.png) | 102509 | 15520 | (17, 13, 403, 336) | 168 | 102509 |
+| [phone-form-narrow-dark-sections.png](pictures/phone-form-narrow-dark-sections.png) | 102459 | 13713 | (17, 13, 403, 336) | 234 | 0 |
+| [wide-settings-wide-light-account-2.png](pictures/wide-settings-wide-light-account-2.png) | 2019 | 2011 | (1424, 174, 1427, 847) | 220 | 0 |
+| [phone-settings-narrow-light-account-2.png](pictures/phone-settings-narrow-light-account-2.png) | 1761 | 1757 | (415, 155, 418, 742) | 220 | 0 |
+| [phone-settings-narrow-dark-account-2.png](pictures/phone-settings-narrow-dark-account-2.png) | 1761 | 1757 | (415, 155, 418, 742) | 229 | 1761 |
+| [phone-settings-narrow-light-account-totp.png](pictures/phone-settings-narrow-light-account-totp.png) | 2123 | 1618 | (76, 545, 335, 555) | 220 | 2127 |
+| [wide-home-wide-light-middle.png](pictures/wide-home-wide-light-middle.png) | 1596 | 1592 | (1424, 315, 1427, 847) | 220 | 1596 |
+| [wide-home-wide-dark-middle.png](pictures/wide-home-wide-dark-middle.png) | 1596 | 1589 | (1424, 315, 1427, 847) | 229 | 0 |
+| [phone-settings-narrow-dark-account-totp.png](pictures/phone-settings-narrow-dark-account-totp.png) | 2100 | 1498 | (76, 545, 335, 555) | 229 | 2095 |
+| [wide-settings-wide-light-account-totp.png](pictures/wide-settings-wide-light-account-totp.png) | 1853 | 1441 | (1013, 650, 1259, 659) | 220 | 1876 |
+| [wide-settings-wide-dark-account-totp.png](pictures/wide-settings-wide-dark-account-totp.png) | 1874 | 1302 | (1013, 650, 1267, 660) | 229 | 13459 |
+| [wide-photo-wide-1604F-2.png](pictures/wide-photo-wide-1604F-2.png) | 1122 | 1118 | (1433, 482, 1436, 856) | 231 | 0 |
+| [phone-photo-phone-1604C-1.png](pictures/phone-photo-phone-1604C-1.png) | 1020 | 1016 | (415, 228, 418, 568) | 231 | 0 |
+| [wide-settings-wide-dark-setup-owner.png](pictures/wide-settings-wide-dark-setup-owner.png) | 1342 | 984 | (746, 189, 863, 349) | 229 | 1143 |
+| [wide-settings-wide-dark-computer.png](pictures/wide-settings-wide-dark-computer.png) | 1342 | 984 | (746, 189, 863, 349) | 229 | 1143 |
+| [wide-settings-wide-dark-computer-2.png](pictures/wide-settings-wide-dark-computer-2.png) | 1342 | 984 | (746, 189, 863, 349) | 229 | 1143 |
+| [wide-photo-wide-0605-2.png](pictures/wide-photo-wide-0605-2.png) | 981 | 977 | (1433, 420, 1436, 747) | 231 | 0 |
+| [wide-photo-wide-0605-1.png](pictures/wide-photo-wide-0605-1.png) | 981 | 977 | (1433, 191, 1436, 518) | 231 | 0 |
+| [wide-photo-wide-1600WP-2.png](pictures/wide-photo-wide-1600WP-2.png) | 930 | 926 | (1433, 396, 1436, 706) | 231 | 0 |
+| [wide-photo-wide-0619F-1.png](pictures/wide-photo-wide-0619F-1.png) | 903 | 899 | (1433, 173, 1436, 474) | 231 | 0 |
+| [wide-photo-wide-0619E-2.png](pictures/wide-photo-wide-0619E-2.png) | 903 | 899 | (1433, 384, 1436, 685) | 231 | 0 |
+| [wide-photo-wide-0619E-1.png](pictures/wide-photo-wide-0619E-1.png) | 903 | 899 | (1433, 173, 1436, 474) | 231 | 0 |
+| [phone-photo-phone-1604E-2.png](pictures/phone-photo-phone-1604E-2.png) | 873 | 869 | (415, 417, 418, 708) | 231 | 0 |
+| [phone-photo-phone-1604E-1.png](pictures/phone-photo-phone-1604E-1.png) | 873 | 869 | (415, 189, 418, 480) | 231 | 0 |
+| [wide-photo-wide-1601EQ-2.png](pictures/wide-photo-wide-1601EQ-2.png) | 837 | 831 | (1433, 352, 1436, 631) | 231 | 0 |
+| [wide-photo-wide-1601EQ-3.png](pictures/wide-photo-wide-1601EQ-3.png) | 834 | 830 | (1433, 548, 1436, 826) | 231 | 0 |
+| [wide-settings-wide-light-setup-owner.png](pictures/wide-settings-wide-light-setup-owner.png) | 1129 | 826 | (746, 189, 865, 349) | 220 | 604 |
+| [wide-settings-wide-light-computer.png](pictures/wide-settings-wide-light-computer.png) | 1129 | 826 | (746, 189, 865, 349) | 220 | 604 |
+| [wide-settings-wide-light-computer-2.png](pictures/wide-settings-wide-light-computer-2.png) | 1129 | 826 | (746, 189, 865, 349) | 220 | 604 |
+| [wide-photo-wide-2553-2.png](pictures/wide-photo-wide-2553-2.png) | 822 | 818 | (1433, 347, 1436, 621) | 231 | 0 |
+| [wide-photo-wide-1603Q-1.png](pictures/wide-photo-wide-1603Q-1.png) | 810 | 806 | (1433, 152, 1436, 422) | 231 | 0 |
+| [wide-photo-wide-2553-1.png](pictures/wide-photo-wide-2553-1.png) | 789 | 785 | (1433, 146, 1436, 409) | 231 | 0 |
+| [wide-photo-wide-1600VT-3.png](pictures/wide-photo-wide-1600VT-3.png) | 768 | 764 | (1433, 502, 1436, 758) | 231 | 0 |
+| [wide-photo-wide-1600PT-3.png](pictures/wide-photo-wide-1600PT-3.png) | 768 | 764 | (1433, 502, 1436, 758) | 231 | 0 |
+| [wide-photo-wide-1601FQ-1.png](pictures/wide-photo-wide-1601FQ-1.png) | 729 | 725 | (1433, 132, 1436, 375) | 231 | 0 |
+| [wide-photo-wide-2000OT-3.png](pictures/wide-photo-wide-2000OT-3.png) | 711 | 707 | (1433, 461, 1436, 698) | 231 | 0 |
+| [wide-photo-wide-2000OT-2.png](pictures/wide-photo-wide-2000OT-2.png) | 708 | 704 | (1433, 293, 1436, 529) | 231 | 0 |
+| [wide-photo-wide-2000OT-1.png](pictures/wide-photo-wide-2000OT-1.png) | 702 | 698 | (1433, 126, 1436, 360) | 231 | 0 |
+| [phone-photo-phone-1604F-2.png](pictures/phone-photo-phone-1604F-2.png) | 699 | 695 | (415, 325, 418, 558) | 231 | 0 |
+| [phone-photo-phone-1604F-3.png](pictures/phone-photo-phone-1604F-3.png) | 696 | 692 | (415, 507, 418, 739) | 231 | 0 |
+| [phone-photo-phone-1604F-1.png](pictures/phone-photo-phone-1604F-1.png) | 690 | 686 | (415, 143, 418, 373) | 231 | 0 |
+| [wide-photo-wide-1601FQ-3.png](pictures/wide-photo-wide-1601FQ-3.png) | 681 | 677 | (1433, 441, 1436, 668) | 231 | 0 |
+| [phone-photo-phone-1600WP-3.png](pictures/phone-photo-phone-1600WP-3.png) | 678 | 674 | (415, 493, 418, 719) | 231 | 0 |
+| [phone-photo-phone-1600WP-1.png](pictures/phone-photo-phone-1600WP-1.png) | 675 | 671 | (415, 137, 418, 362) | 231 | 0 |
+| [phone-photo-phone-0619F-3.png](pictures/phone-photo-phone-0619F-3.png) | 666 | 662 | (415, 481, 418, 703) | 231 | 0 |
+| [phone-photo-phone-0619F-2.png](pictures/phone-photo-phone-0619F-2.png) | 666 | 662 | (415, 308, 418, 530) | 231 | 0 |
+| [phone-photo-phone-0619F-1.png](pictures/phone-photo-phone-0619F-1.png) | 654 | 650 | (415, 132, 418, 350) | 231 | 0 |
+| [phone-photo-phone-0619E-1.png](pictures/phone-photo-phone-0619E-1.png) | 645 | 641 | (415, 130, 418, 345) | 231 | 0 |
+| [wide-photo-wide-2551Q-2.png](pictures/wide-photo-wide-2551Q-2.png) | 624 | 620 | (1433, 255, 1436, 463) | 231 | 0 |
+| [wide-photo-wide-1707A-3.png](pictures/wide-photo-wide-1707A-3.png) | 618 | 614 | (1433, 396, 1436, 602) | 231 | 0 |
+| [wide-photo-wide-1707A-2.png](pictures/wide-photo-wide-1707A-2.png) | 618 | 614 | (1433, 251, 1436, 457) | 231 | 0 |
+| [phone-photo-phone-1603Q-1.png](pictures/phone-photo-phone-1603Q-1.png) | 603 | 599 | (415, 120, 418, 321) | 231 | 0 |
+| [wide-photo-wide-1707A-1.png](pictures/wide-photo-wide-1707A-1.png) | 597 | 593 | (1433, 102, 1436, 301) | 231 | 0 |
+| [phone-photo-phone-1601EQ-3.png](pictures/phone-photo-phone-1601EQ-3.png) | 597 | 593 | (415, 429, 418, 628) | 231 | 0 |
+| [phone-photo-phone-1601EQ-1.png](pictures/phone-photo-phone-1601EQ-1.png) | 597 | 593 | (415, 118, 418, 317) | 231 | 0 |
+| [wide-photo-wide-2200C-3.png](pictures/wide-photo-wide-2200C-3.png) | 594 | 590 | (1433, 379, 1436, 577) | 231 | 0 |
+| [phone-photo-phone-2553-3.png](pictures/phone-photo-phone-2553-3.png) | 585 | 581 | (415, 421, 418, 616) | 231 | 0 |
+| [phone-photo-phone-2553-1.png](pictures/phone-photo-phone-2553-1.png) | 585 | 581 | (415, 115, 418, 310) | 231 | 0 |
+| [phone-photo-phone-1600PT-3.png](pictures/phone-photo-phone-1600PT-3.png) | 582 | 578 | (415, 416, 418, 610) | 231 | 0 |
+| [wide-photo-wide-2200C-1.png](pictures/wide-photo-wide-2200C-1.png) | 579 | 575 | (1433, 98, 1436, 291) | 231 | 0 |
+| [phone-photo-phone-1600VT-4.png](pictures/phone-photo-phone-1600VT-4.png) | 579 | 575 | (415, 568, 418, 761) | 231 | 0 |
+| [phone-photo-phone-1600VT-1.png](pictures/phone-photo-phone-1600VT-1.png) | 579 | 575 | (415, 112, 418, 305) | 231 | 0 |
+| [phone-photo-phone-1600PT-2.png](pictures/phone-photo-phone-1600PT-2.png) | 579 | 575 | (415, 263, 418, 456) | 231 | 0 |
+| [phone-photo-phone-1600PT-1.png](pictures/phone-photo-phone-1600PT-1.png) | 579 | 575 | (415, 112, 418, 305) | 231 | 0 |
+| [phone-photo-phone-2553-2.png](pictures/phone-photo-phone-2553-2.png) | 573 | 569 | (415, 261, 418, 452) | 231 | 0 |
+| [wide-photo-wide-2200P-3.png](pictures/wide-photo-wide-2200P-3.png) | 552 | 548 | (1433, 348, 1436, 532) | 231 | 0 |
+| [wide-photo-wide-2000-3.png](pictures/wide-photo-wide-2000-3.png) | 552 | 548 | (1433, 349, 1436, 533) | 231 | 0 |
+| [wide-photo-wide-2000-2.png](pictures/wide-photo-wide-2000-2.png) | 552 | 548 | (1433, 220, 1436, 404) | 231 | 0 |
+| [wide-photo-wide-2000-1.png](pictures/wide-photo-wide-2000-1.png) | 537 | 531 | (1433, 87, 1436, 266) | 231 | 0 |
+| [wide-photo-wide-1601C-1.png](pictures/wide-photo-wide-1601C-1.png) | 534 | 530 | (1433, 87, 1436, 265) | 231 | 0 |
+| [phone-photo-phone-1601FQ-1.png](pictures/phone-photo-phone-1601FQ-1.png) | 528 | 524 | (415, 100, 418, 276) | 231 | 0 |
+| [phone-photo-phone-2000OT-2.png](pictures/phone-photo-phone-2000OT-2.png) | 519 | 515 | (415, 234, 418, 407) | 231 | 0 |
+| [phone-photo-phone-2000OT-1.png](pictures/phone-photo-phone-2000OT-1.png) | 519 | 515 | (415, 98, 418, 271) | 231 | 0 |
+| [phone-photo-phone-2551Q-1.png](pictures/phone-photo-phone-2551Q-1.png) | 516 | 512 | (415, 96, 418, 268) | 231 | 0 |
+| [phone-photo-phone-2000OT-4.png](pictures/phone-photo-phone-2000OT-4.png) | 504 | 500 | (415, 487, 418, 655) | 231 | 0 |
+| [phone-photo-phone-2551Q-2.png](pictures/phone-photo-phone-2551Q-2.png) | 498 | 494 | (415, 222, 418, 388) | 231 | 0 |
+| [wide-photo-wide-1702Q-2.png](pictures/wide-photo-wide-1702Q-2.png) | 495 | 491 | (1433, 194, 1436, 359) | 231 | 0 |
+| [phone-photo-phone-1601FQ-3.png](pictures/phone-photo-phone-1601FQ-3.png) | 495 | 491 | (415, 348, 418, 513) | 231 | 0 |
+| [wide-photo-wide-2552-2.png](pictures/wide-photo-wide-2552-2.png) | 477 | 473 | (1433, 185, 1436, 344) | 231 | 0 |
+| [wide-photo-wide-1602Q-1.png](pictures/wide-photo-wide-1602Q-1.png) | 468 | 464 | (1433, 72, 1436, 228) | 231 | 0 |
+| [wide-photo-wide-1602Q-2.png](pictures/wide-photo-wide-1602Q-2.png) | 465 | 461 | (1433, 181, 1436, 336) | 231 | 0 |
+| [wide-photo-wide-1706-3.png](pictures/wide-photo-wide-1706-3.png) | 462 | 458 | (1433, 287, 1436, 441) | 231 | 0 |
+| [wide-photo-wide-1706-1.png](pictures/wide-photo-wide-1706-1.png) | 459 | 455 | (1433, 69, 1436, 222) | 231 | 0 |
+| [wide-photo-wide-2200S-2.png](pictures/wide-photo-wide-2200S-2.png) | 456 | 450 | (1433, 174, 1436, 326) | 231 | 0 |
+| [wide-photo-wide-2200A-3.png](pictures/wide-photo-wide-2200A-3.png) | 453 | 449 | (1433, 280, 1436, 431) | 231 | 0 |
+| [wide-photo-wide-1706-2.png](pictures/wide-photo-wide-1706-2.png) | 453 | 449 | (1433, 174, 1436, 325) | 231 | 0 |
+| [phone-photo-phone-1707A-3.png](pictures/phone-photo-phone-1707A-3.png) | 447 | 443 | (415, 311, 418, 460) | 231 | 0 |
+| [phone-photo-phone-1707A-2.png](pictures/phone-photo-phone-1707A-2.png) | 447 | 443 | (415, 195, 418, 344) | 231 | 0 |
+| [phone-photo-phone-1707A-1.png](pictures/phone-photo-phone-1707A-1.png) | 441 | 437 | (415, 78, 418, 225) | 231 | 0 |
+| [wide-photo-wide-1700-2.png](pictures/wide-photo-wide-1700-2.png) | 441 | 435 | (1433, 167, 1436, 314) | 231 | 0 |
+| [wide-photo-wide-1606-2.png](pictures/wide-photo-wide-1606-2.png) | 441 | 435 | (1433, 167, 1436, 314) | 231 | 0 |
+| [phone-photo-phone-2551Q-3.png](pictures/phone-photo-phone-2551Q-3.png) | 438 | 434 | (415, 305, 418, 451) | 231 | 0 |
+| [wide-photo-wide-1701Q-3.png](pictures/wide-photo-wide-1701Q-3.png) | 435 | 431 | (1433, 268, 1436, 413) | 231 | 0 |
+| [phone-photo-phone-1707A-5.png](pictures/phone-photo-phone-1707A-5.png) | 435 | 431 | (415, 529, 418, 674) | 231 | 0 |
+| [wide-photo-wide-1800-3.png](pictures/wide-photo-wide-1800-3.png) | 429 | 425 | (1433, 264, 1436, 407) | 231 | 0 |
+| [phone-photo-phone-2200C-4.png](pictures/phone-photo-phone-2200C-4.png) | 429 | 425 | (415, 408, 418, 551) | 231 | 0 |
+| [phone-photo-phone-2200C-1.png](pictures/phone-photo-phone-2200C-1.png) | 429 | 425 | (415, 74, 418, 217) | 231 | 0 |
+| [wide-photo-wide-1700-3.png](pictures/wide-photo-wide-1700-3.png) | 426 | 424 | (1433, 261, 1436, 403) | 231 | 0 |
+| [phone-photo-phone-2200C-5.png](pictures/phone-photo-phone-2200C-5.png) | 429 | 423 | (415, 519, 418, 662) | 231 | 0 |
+| [wide-photo-wide-1800-1.png](pictures/wide-photo-wide-1800-1.png) | 420 | 416 | (1433, 60, 1436, 200) | 231 | 0 |
+| [wide-photo-wide-1707-2.png](pictures/wide-photo-wide-1707-2.png) | 411 | 407 | (1433, 153, 1436, 290) | 231 | 0 |
+| [phone-photo-phone-1601C-5.png](pictures/phone-photo-phone-1601C-5.png) | 411 | 407 | (415, 500, 418, 637) | 231 | 0 |
+| [phone-photo-phone-1601C-4.png](pictures/phone-photo-phone-1601C-4.png) | 411 | 407 | (415, 391, 418, 528) | 231 | 0 |
+| [phone-photo-phone-1601C-3.png](pictures/phone-photo-phone-1601C-3.png) | 411 | 407 | (415, 285, 418, 422) | 231 | 0 |
+| [phone-photo-phone-1601C-1.png](pictures/phone-photo-phone-1601C-1.png) | 405 | 401 | (415, 68, 418, 203) | 231 | 0 |
+| [phone-photo-phone-2200P-2.png](pictures/phone-photo-phone-2200P-2.png) | 402 | 398 | (415, 171, 418, 305) | 231 | 0 |
+| [phone-photo-phone-2200P-5.png](pictures/phone-photo-phone-2200P-5.png) | 396 | 392 | (415, 478, 418, 610) | 231 | 0 |
+| [phone-photo-phone-2200P-4.png](pictures/phone-photo-phone-2200P-4.png) | 396 | 392 | (415, 376, 418, 508) | 231 | 0 |
+| [phone-photo-phone-2200P-1.png](pictures/phone-photo-phone-2200P-1.png) | 396 | 392 | (415, 66, 418, 198) | 231 | 0 |
+| [phone-photo-phone-2000-4.png](pictures/phone-photo-phone-2000-4.png) | 393 | 389 | (415, 370, 418, 501) | 231 | 0 |
+| [phone-photo-phone-2000-1.png](pictures/phone-photo-phone-2000-1.png) | 390 | 386 | (415, 63, 418, 193) | 231 | 0 |
+| [phone-photo-phone-2551Q-4.png](pictures/phone-photo-phone-2551Q-4.png) | 384 | 380 | (415, 362, 418, 490) | 231 | 0 |
+| [phone-photo-phone-2552-1.png](pictures/phone-photo-phone-2552-1.png) | 378 | 372 | (415, 60, 418, 186) | 231 | 0 |
+| [phone-photo-phone-1702Q-1.png](pictures/phone-photo-phone-1702Q-1.png) | 372 | 368 | (415, 59, 418, 183) | 231 | 0 |
+| [phone-photo-phone-2200M-2.png](pictures/phone-photo-phone-2200M-2.png) | 363 | 359 | (415, 152, 418, 273) | 231 | 0 |
+| [phone-photo-phone-2200M-1.png](pictures/phone-photo-phone-2200M-1.png) | 363 | 359 | (415, 56, 418, 177) | 231 | 0 |
+| [phone-photo-phone-1702Q-2.png](pictures/phone-photo-phone-1702Q-2.png) | 363 | 359 | (415, 152, 418, 273) | 231 | 0 |
+| [phone-photo-phone-2200A-2.png](pictures/phone-photo-phone-2200A-2.png) | 363 | 357 | (415, 151, 418, 272) | 231 | 0 |
+| [phone-photo-phone-2552-3.png](pictures/phone-photo-phone-2552-3.png) | 360 | 356 | (415, 244, 418, 364) | 231 | 0 |
+| [phone-photo-phone-2200M-4.png](pictures/phone-photo-phone-2200M-4.png) | 360 | 356 | (415, 337, 418, 457) | 231 | 0 |
+| [phone-photo-phone-2200A-1.png](pictures/phone-photo-phone-2200A-1.png) | 357 | 353 | (415, 56, 418, 175) | 231 | 0 |
+| [phone-photo-phone-1706-1.png](pictures/phone-photo-phone-1706-1.png) | 357 | 353 | (415, 55, 418, 174) | 231 | 0 |
+| [phone-photo-phone-2200M-5.png](pictures/phone-photo-phone-2200M-5.png) | 354 | 350 | (415, 421, 418, 539) | 231 | 0 |
+| [phone-photo-phone-1602Q-2.png](pictures/phone-photo-phone-1602Q-2.png) | 351 | 347 | (415, 145, 418, 262) | 231 | 0 |
+| [phone-photo-phone-1602Q-1.png](pictures/phone-photo-phone-1602Q-1.png) | 351 | 347 | (415, 53, 418, 170) | 231 | 0 |
+| [phone-photo-phone-1702Q-4.png](pictures/phone-photo-phone-1702Q-4.png) | 348 | 342 | (415, 324, 418, 440) | 231 | 0 |
+| [phone-photo-phone-1702Q-3.png](pictures/phone-photo-phone-1702Q-3.png) | 345 | 341 | (415, 232, 418, 347) | 231 | 0 |
+| [phone-photo-phone-2200T-2.png](pictures/phone-photo-phone-2200T-2.png) | 342 | 338 | (415, 140, 418, 254) | 231 | 0 |
+| [phone-photo-phone-1706-2.png](pictures/phone-photo-phone-1706-2.png) | 342 | 338 | (415, 140, 418, 254) | 231 | 0 |
+| [wide-photo-wide-2200AN-3.png](pictures/wide-photo-wide-2200AN-3.png) | 342 | 336 | (1433, 200, 1436, 314) | 231 | 0 |
+| [phone-photo-phone-2200S-3.png](pictures/phone-photo-phone-2200S-3.png) | 342 | 336 | (415, 228, 418, 342) | 231 | 0 |
+| [phone-photo-phone-2200T-1.png](pictures/phone-photo-phone-2200T-1.png) | 339 | 335 | (415, 51, 418, 164) | 231 | 0 |
+| [phone-photo-phone-2200S-2.png](pictures/phone-photo-phone-2200S-2.png) | 339 | 335 | (415, 138, 418, 251) | 231 | 0 |
+| [phone-photo-phone-1606-2.png](pictures/phone-photo-phone-1606-2.png) | 339 | 333 | (415, 137, 418, 250) | 231 | 0 |
+| [phone-photo-phone-2200S-5.png](pictures/phone-photo-phone-2200S-5.png) | 336 | 332 | (415, 398, 418, 510) | 231 | 0 |
+| [phone-photo-phone-2200S-4.png](pictures/phone-photo-phone-2200S-4.png) | 336 | 332 | (415, 313, 418, 425) | 231 | 0 |
+| [phone-photo-phone-1606-1.png](pictures/phone-photo-phone-1606-1.png) | 336 | 332 | (415, 49, 418, 161) | 231 | 0 |
+| [phone-photo-phone-2200T-3.png](pictures/phone-photo-phone-2200T-3.png) | 333 | 329 | (415, 221, 418, 332) | 231 | 0 |
+| [phone-photo-phone-2200S-1.png](pictures/phone-photo-phone-2200S-1.png) | 333 | 329 | (415, 49, 418, 160) | 231 | 0 |
+| [phone-photo-phone-1706-5.png](pictures/phone-photo-phone-1706-5.png) | 333 | 329 | (415, 393, 418, 504) | 231 | 0 |
+| [phone-photo-phone-1602Q-3.png](pictures/phone-photo-phone-1602Q-3.png) | 333 | 329 | (415, 223, 418, 334) | 231 | 0 |
+| [phone-photo-phone-1706-3.png](pictures/phone-photo-phone-1706-3.png) | 330 | 326 | (415, 219, 418, 329) | 231 | 0 |
+| [wide-photo-wide-1801-1.png](pictures/wide-photo-wide-1801-1.png) | 327 | 323 | (1433, 39, 1436, 148) | 231 | 0 |
+| [wide-photo-wide-1701A-3.png](pictures/wide-photo-wide-1701A-3.png) | 327 | 323 | (1433, 191, 1436, 300) | 231 | 0 |
+| [phone-photo-phone-2200A-4.png](pictures/phone-photo-phone-2200A-4.png) | 327 | 323 | (415, 306, 418, 415) | 231 | 0 |
+| [phone-photo-phone-1701Q-1.png](pictures/phone-photo-phone-1701Q-1.png) | 327 | 323 | (415, 48, 418, 157) | 231 | 0 |
+| [wide-photo-wide-1801-2.png](pictures/wide-photo-wide-1801-2.png) | 324 | 320 | (1433, 114, 1436, 222) | 231 | 0 |
+| [phone-photo-phone-1602Q-4.png](pictures/phone-photo-phone-1602Q-4.png) | 321 | 317 | (415, 297, 418, 404) | 231 | 0 |
+| [phone-photo-phone-2200T-4.png](pictures/phone-photo-phone-2200T-4.png) | 315 | 311 | (415, 288, 418, 393) | 231 | 0 |
+| [phone-photo-phone-1701Q-2.png](pictures/phone-photo-phone-1701Q-2.png) | 315 | 311 | (415, 125, 418, 230) | 231 | 0 |
+| [phone-photo-phone-1606-4.png](pictures/phone-photo-phone-1606-4.png) | 315 | 311 | (415, 291, 418, 396) | 231 | 0 |
+| [phone-photo-phone-1707-4.png](pictures/phone-photo-phone-1707-4.png) | 309 | 305 | (415, 283, 418, 386) | 231 | 0 |
+| [phone-photo-phone-1602Q-5.png](pictures/phone-photo-phone-1602Q-5.png) | 309 | 305 | (415, 363, 418, 466) | 231 | 0 |
+| [phone-photo-phone-1707-2.png](pictures/phone-photo-phone-1707-2.png) | 309 | 303 | (415, 122, 418, 225) | 231 | 0 |
+| [phone-photo-phone-1707-5.png](pictures/phone-photo-phone-1707-5.png) | 306 | 302 | (415, 363, 418, 465) | 231 | 0 |
+| [phone-photo-phone-1707-1.png](pictures/phone-photo-phone-1707-1.png) | 306 | 302 | (415, 42, 418, 144) | 231 | 0 |
+| [phone-photo-phone-1800-3.png](pictures/phone-photo-phone-1800-3.png) | 300 | 296 | (415, 199, 418, 299) | 231 | 0 |
+| [phone-photo-phone-1800-1.png](pictures/phone-photo-phone-1800-1.png) | 300 | 296 | (415, 40, 418, 140) | 231 | 0 |
+| [phone-settings-narrow-light-setup-owner.png](pictures/phone-settings-narrow-light-setup-owner.png) | 535 | 295 | (161, 89, 272, 245) | 220 | 1023 |
+| [phone-settings-narrow-light-computer.png](pictures/phone-settings-narrow-light-computer.png) | 535 | 295 | (161, 89, 272, 245) | 220 | 1023 |
+| [phone-settings-narrow-light-computer-2.png](pictures/phone-settings-narrow-light-computer-2.png) | 535 | 295 | (161, 89, 272, 245) | 220 | 1023 |
+| [phone-photo-phone-1700-3.png](pictures/phone-photo-phone-1700-3.png) | 297 | 293 | (415, 193, 418, 292) | 231 | 0 |
+| [phone-photo-phone-1800-5.png](pictures/phone-photo-phone-1800-5.png) | 291 | 287 | (415, 343, 418, 440) | 231 | 0 |
+| [phone-photo-phone-1700-4.png](pictures/phone-photo-phone-1700-4.png) | 288 | 284 | (415, 262, 418, 358) | 231 | 0 |
+| [phone-photo-phone-1701Q-5.png](pictures/phone-photo-phone-1701Q-5.png) | 276 | 272 | (415, 321, 418, 413) | 231 | 0 |
+| [phone-photo-phone-1700-5.png](pictures/phone-photo-phone-1700-5.png) | 273 | 269 | (415, 320, 418, 411) | 231 | 0 |
+| [wide-photo-wide-1701MS-3.png](pictures/wide-photo-wide-1701MS-3.png) | 267 | 263 | (1433, 148, 1436, 237) | 231 | 0 |
+| [wide-photo-wide-1701MS-1.png](pictures/wide-photo-wide-1701MS-1.png) | 267 | 263 | (1433, 25, 1436, 114) | 231 | 0 |
+| [phone-photo-phone-1801-1.png](pictures/phone-photo-phone-1801-1.png) | 261 | 257 | (415, 29, 418, 116) | 231 | 0 |
+| [phone-photo-phone-2200AN-2.png](pictures/phone-photo-phone-2200AN-2.png) | 258 | 254 | (415, 96, 418, 182) | 231 | 0 |
+| [phone-photo-phone-2200AN-1.png](pictures/phone-photo-phone-2200AN-1.png) | 255 | 251 | (415, 29, 418, 114) | 231 | 0 |
+| [wide-photo-wide-2550M-3.png](pictures/wide-photo-wide-2550M-3.png) | 252 | 248 | (1433, 138, 1436, 222) | 231 | 0 |
+| [wide-photo-wide-2550M-2.png](pictures/wide-photo-wide-2550M-2.png) | 249 | 245 | (1433, 78, 1436, 161) | 231 | 0 |
+| [phone-photo-phone-2200AN-4.png](pictures/phone-photo-phone-2200AN-4.png) | 246 | 242 | (415, 220, 418, 302) | 231 | 0 |
+| [phone-photo-phone-1801-3.png](pictures/phone-photo-phone-1801-3.png) | 243 | 239 | (415, 152, 418, 233) | 231 | 0 |
+| [phone-photo-phone-1701A-2.png](pictures/phone-photo-phone-1701A-2.png) | 243 | 239 | (415, 89, 418, 170) | 231 | 0 |
+| [wide-photo-wide-1702EX-3.png](pictures/wide-photo-wide-1702EX-3.png) | 240 | 236 | (1433, 131, 1436, 211) | 231 | 0 |
+| [phone-photo-phone-2550Q-3.png](pictures/phone-photo-phone-2550Q-3.png) | 240 | 236 | (415, 150, 418, 230) | 231 | 0 |
+| [phone-photo-phone-2550Q-2.png](pictures/phone-photo-phone-2550Q-2.png) | 240 | 236 | (415, 88, 418, 168) | 231 | 0 |
+| [phone-photo-phone-2550Q-1.png](pictures/phone-photo-phone-2550Q-1.png) | 240 | 236 | (415, 24, 418, 104) | 231 | 0 |
+| [phone-photo-phone-2550Q-5.png](pictures/phone-photo-phone-2550Q-5.png) | 237 | 233 | (415, 268, 418, 347) | 231 | 0 |
+| [phone-photo-phone-1701A-3.png](pictures/phone-photo-phone-1701A-3.png) | 234 | 230 | (415, 145, 418, 223) | 231 | 0 |
+| [phone-photo-phone-1701A-4.png](pictures/phone-photo-phone-1701A-4.png) | 231 | 227 | (415, 201, 418, 278) | 231 | 0 |
+| [phone-photo-phone-1801-4.png](pictures/phone-photo-phone-1801-4.png) | 231 | 225 | (415, 203, 418, 280) | 231 | 0 |
+| [phone-photo-phone-1701A-5.png](pictures/phone-photo-phone-1701A-5.png) | 222 | 218 | (415, 253, 418, 327) | 231 | 0 |
+| [phone-photo-phone-1701MS-1.png](pictures/phone-photo-phone-1701MS-1.png) | 204 | 200 | (415, 16, 418, 84) | 231 | 0 |
+| [phone-photo-phone-1701MS-2.png](pictures/phone-photo-phone-1701MS-2.png) | 201 | 197 | (415, 67, 418, 134) | 231 | 0 |
+| [phone-photo-phone-1701MS-3.png](pictures/phone-photo-phone-1701MS-3.png) | 195 | 191 | (415, 115, 418, 180) | 231 | 0 |
+| [wide-photo-wide-1702RT-1.png](pictures/wide-photo-wide-1702RT-1.png) | 192 | 188 | (1433, 7, 1436, 71) | 231 | 0 |
+| [wide-photo-wide-1701-3.png](pictures/wide-photo-wide-1701-3.png) | 189 | 185 | (1433, 96, 1436, 159) | 231 | 0 |
+| [phone-photo-phone-2550M-2.png](pictures/phone-photo-phone-2550M-2.png) | 189 | 185 | (415, 60, 418, 123) | 231 | 0 |
+| [phone-photo-phone-2550M-1.png](pictures/phone-photo-phone-2550M-1.png) | 189 | 185 | (415, 11, 418, 74) | 231 | 0 |
+| [wide-photo-wide-1701-2.png](pictures/wide-photo-wide-1701-2.png) | 192 | 184 | (1433, 50, 1436, 114) | 231 | 0 |
+| [phone-photo-phone-1702EX-1.png](pictures/phone-photo-phone-1702EX-1.png) | 183 | 177 | (415, 9, 418, 70) | 231 | 0 |
+| [phone-photo-phone-1702EX-5.png](pictures/phone-photo-phone-1702EX-5.png) | 180 | 174 | (415, 196, 418, 256) | 231 | 0 |
+| [phone-settings-narrow-dark-setup-owner.png](pictures/phone-settings-narrow-dark-setup-owner.png) | 326 | 166 | (161, 89, 183, 245) | 229 | 1145 |
+| [phone-settings-narrow-dark-computer.png](pictures/phone-settings-narrow-dark-computer.png) | 326 | 166 | (161, 89, 183, 245) | 229 | 1145 |
+| [phone-settings-narrow-dark-computer-2.png](pictures/phone-settings-narrow-dark-computer-2.png) | 326 | 166 | (161, 89, 183, 245) | 229 | 1145 |
+| [wide-photo-wide-1702MX-2.png](pictures/wide-photo-wide-1702MX-2.png) | 168 | 164 | (1433, 40, 1436, 96) | 231 | 0 |
+| [phone-photo-phone-1702RT-1.png](pictures/phone-photo-phone-1702RT-1.png) | 153 | 149 | (415, 1, 418, 52) | 231 | 0 |
+| [phone-photo-phone-1702RT-2.png](pictures/phone-photo-phone-1702RT-2.png) | 147 | 143 | (415, 39, 418, 88) | 231 | 0 |
+| [phone-photo-phone-1701-1.png](pictures/phone-photo-phone-1701-1.png) | 147 | 143 | (415, 0, 418, 49) | 231 | 0 |
+| [phone-photo-phone-1701-2.png](pictures/phone-photo-phone-1701-2.png) | 141 | 137 | (415, 37, 418, 84) | 231 | 0 |
+| [phone-photo-phone-1702RT-5.png](pictures/phone-photo-phone-1702RT-5.png) | 138 | 134 | (415, 142, 418, 188) | 231 | 0 |
+| [phone-photo-phone-1702RT-4.png](pictures/phone-photo-phone-1702RT-4.png) | 135 | 131 | (415, 106, 418, 151) | 231 | 0 |
+| [phone-photo-phone-1701-5.png](pictures/phone-photo-phone-1701-5.png) | 135 | 131 | (415, 140, 418, 185) | 231 | 0 |
+| [phone-photo-phone-1701-4.png](pictures/phone-photo-phone-1701-4.png) | 135 | 131 | (415, 105, 418, 150) | 231 | 0 |
+| [phone-photo-phone-1702MX-2.png](pictures/phone-photo-phone-1702MX-2.png) | 129 | 125 | (415, 29, 418, 72) | 231 | 0 |
+| [phone-photo-phone-1702MX-3.png](pictures/phone-photo-phone-1702MX-3.png) | 126 | 122 | (415, 62, 418, 104) | 231 | 0 |
+| [phone-photo-phone-1702MX-4.png](pictures/phone-photo-phone-1702MX-4.png) | 123 | 119 | (415, 93, 418, 134) | 231 | 0 |
+| [phone-photo-phone-1702MX-1.png](pictures/phone-photo-phone-1702MX-1.png) | 117 | 115 | (415, 0, 418, 39) | 231 | 0 |
+| [wide-print-wide-light-edited.png](pictures/wide-print-wide-light-edited.png) | 40 | 32 | (359, 621, 368, 629) | 242 | 0 |
+| [wide-print-wide-dark-edited.png](pictures/wide-print-wide-dark-edited.png) | 40 | 32 | (359, 621, 368, 629) | 242 | 0 |
+| [wide-settings-wide-light-search-pin.png](pictures/wide-settings-wide-light-search-pin.png) | 17 | 17 | (311, 91, 312, 108) | 220 | 0 |
+| [wide-settings-wide-light-search-none.png](pictures/wide-settings-wide-light-search-none.png) | 17 | 17 | (339, 91, 340, 108) | 220 | 0 |
+| [wide-settings-wide-dark-search-pin.png](pictures/wide-settings-wide-dark-search-pin.png) | 17 | 17 | (311, 91, 312, 108) | 230 | 0 |
+| [wide-settings-wide-dark-search-none.png](pictures/wide-settings-wide-dark-search-none.png) | 17 | 17 | (339, 91, 340, 108) | 230 | 0 |
+| [phone-settings-narrow-light-search-pin.png](pictures/phone-settings-narrow-light-search-pin.png) | 17 | 17 | (66, 24, 67, 41) | 220 | 0 |
+| [phone-settings-narrow-light-search-none.png](pictures/phone-settings-narrow-light-search-none.png) | 17 | 17 | (94, 24, 95, 41) | 220 | 0 |
+| [phone-settings-narrow-dark-search-pin.png](pictures/phone-settings-narrow-dark-search-pin.png) | 17 | 17 | (66, 24, 67, 41) | 230 | 0 |
+| [phone-settings-narrow-dark-search-none.png](pictures/phone-settings-narrow-dark-search-none.png) | 17 | 17 | (94, 24, 95, 41) | 230 | 0 |
+| [wide-settings-wide-dark-account-2.png](pictures/wide-settings-wide-dark-account-2.png) | 2019 | 0 | (1424, 174, 1427, 847) | 229 | 2016 |
+| [wide-photo-wide-1604C-1.png](pictures/wide-photo-wide-1604C-1.png) | 1485 | 0 | (1433, 309, 1436, 804) | 231 | 0 |
+| [wide-photo-wide-1604E-1.png](pictures/wide-photo-wide-1604E-1.png) | 1311 | 0 | (1433, 269, 1436, 706) | 231 | 0 |
+| [wide-photo-wide-1604F-1.png](pictures/wide-photo-wide-1604F-1.png) | 1122 | 0 | (1433, 224, 1436, 598) | 231 | 0 |
+| [wide-photo-wide-1600WP-1.png](pictures/wide-photo-wide-1600WP-1.png) | 930 | 0 | (1433, 179, 1436, 489) | 231 | 0 |
+| [wide-photo-wide-0619F-2.png](pictures/wide-photo-wide-0619F-2.png) | 903 | 0 | (1433, 384, 1436, 685) | 231 | 0 |
+| [wide-photo-wide-1601EQ-1.png](pictures/wide-photo-wide-1601EQ-1.png) | 831 | 0 | (1433, 156, 1436, 433) | 231 | 0 |
+| [wide-photo-wide-2553-3.png](pictures/wide-photo-wide-2553-3.png) | 825 | 0 | (1433, 539, 1436, 814) | 231 | 0 |
+| [wide-photo-wide-1603Q-3.png](pictures/wide-photo-wide-1603Q-3.png) | 819 | 0 | (1433, 538, 1436, 811) | 231 | 0 |
+| [wide-photo-wide-1603Q-2.png](pictures/wide-photo-wide-1603Q-2.png) | 819 | 0 | (1433, 346, 1436, 619) | 231 | 0 |
+| [wide-photo-wide-1600VT-2.png](pictures/wide-photo-wide-1600VT-2.png) | 768 | 0 | (1433, 322, 1436, 578) | 231 | 0 |
+| [wide-photo-wide-1600PT-2.png](pictures/wide-photo-wide-1600PT-2.png) | 768 | 0 | (1433, 322, 1436, 578) | 231 | 0 |
+| [wide-photo-wide-1600VT-1.png](pictures/wide-photo-wide-1600VT-1.png) | 762 | 0 | (1433, 141, 1436, 395) | 231 | 0 |
+| [wide-photo-wide-1600PT-1.png](pictures/wide-photo-wide-1600PT-1.png) | 762 | 0 | (1433, 141, 1436, 395) | 231 | 0 |
+| [phone-photo-phone-0605-3.png](pictures/phone-photo-phone-0605-3.png) | 732 | 0 | (415, 520, 418, 764) | 231 | 0 |
+| [phone-photo-phone-0605-2.png](pictures/phone-photo-phone-0605-2.png) | 732 | 0 | (415, 343, 418, 587) | 231 | 0 |
+| [phone-photo-phone-0605-1.png](pictures/phone-photo-phone-0605-1.png) | 714 | 0 | (415, 148, 418, 386) | 231 | 0 |
+| [wide-photo-wide-2551Q-1.png](pictures/wide-photo-wide-2551Q-1.png) | 702 | 0 | (1433, 126, 1436, 360) | 231 | 0 |
+| [wide-photo-wide-1601FQ-2.png](pictures/wide-photo-wide-1601FQ-2.png) | 681 | 0 | (1433, 279, 1436, 506) | 231 | 0 |
+| [phone-photo-phone-1600WP-2.png](pictures/phone-photo-phone-1600WP-2.png) | 678 | 0 | (415, 316, 418, 542) | 231 | 0 |
+| [phone-photo-phone-0619E-3.png](pictures/phone-photo-phone-0619E-3.png) | 657 | 0 | (415, 474, 418, 693) | 231 | 0 |
+| [phone-photo-phone-0619E-2.png](pictures/phone-photo-phone-0619E-2.png) | 654 | 0 | (415, 304, 418, 522) | 231 | 0 |
+| [phone-photo-phone-1603Q-4.png](pictures/phone-photo-phone-1603Q-4.png) | 597 | 0 | (415, 565, 418, 764) | 231 | 0 |
+| [phone-photo-phone-1603Q-3.png](pictures/phone-photo-phone-1603Q-3.png) | 597 | 0 | (415, 428, 418, 627) | 231 | 0 |
+| [phone-photo-phone-1603Q-2.png](pictures/phone-photo-phone-1603Q-2.png) | 594 | 0 | (415, 271, 418, 469) | 231 | 0 |
+| [phone-photo-phone-1601EQ-2.png](pictures/phone-photo-phone-1601EQ-2.png) | 594 | 0 | (415, 272, 418, 470) | 231 | 0 |
+| [wide-photo-wide-2200C-2.png](pictures/wide-photo-wide-2200C-2.png) | 591 | 0 | (1433, 240, 1436, 437) | 231 | 0 |
+| [phone-photo-phone-2553-4.png](pictures/phone-photo-phone-2553-4.png) | 588 | 0 | (415, 568, 418, 764) | 231 | 0 |
+| [phone-photo-phone-1600VT-3.png](pictures/phone-photo-phone-1600VT-3.png) | 582 | 0 | (415, 416, 418, 610) | 231 | 0 |
+| [phone-photo-phone-1600VT-2.png](pictures/phone-photo-phone-1600VT-2.png) | 579 | 0 | (415, 263, 418, 456) | 231 | 0 |
+| [phone-photo-phone-1600PT-4.png](pictures/phone-photo-phone-1600PT-4.png) | 579 | 0 | (415, 568, 418, 761) | 231 | 0 |
+| [wide-photo-wide-1601C-3.png](pictures/wide-photo-wide-1601C-3.png) | 561 | 0 | (1433, 355, 1436, 542) | 231 | 0 |
+| [wide-photo-wide-2551Q-3.png](pictures/wide-photo-wide-2551Q-3.png) | 555 | 0 | (1433, 352, 1436, 537) | 231 | 0 |
+| [wide-photo-wide-2200P-2.png](pictures/wide-photo-wide-2200P-2.png) | 549 | 0 | (1433, 219, 1436, 402) | 231 | 0 |
+| [wide-photo-wide-1601C-2.png](pictures/wide-photo-wide-1601C-2.png) | 543 | 0 | (1433, 216, 1436, 397) | 231 | 0 |
+| [wide-photo-wide-2200P-1.png](pictures/wide-photo-wide-2200P-1.png) | 537 | 0 | (1433, 88, 1436, 267) | 231 | 0 |
+| [wide-photo-wide-2552-1.png](pictures/wide-photo-wide-2552-1.png) | 510 | 0 | (1433, 81, 1436, 251) | 231 | 0 |
+| [wide-photo-wide-1702Q-3.png](pictures/wide-photo-wide-1702Q-3.png) | 507 | 0 | (1433, 319, 1436, 488) | 231 | 0 |
+| [phone-photo-phone-2000OT-3.png](pictures/phone-photo-phone-2000OT-3.png) | 504 | 0 | (415, 356, 418, 524) | 231 | 0 |
+| [wide-photo-wide-1702Q-1.png](pictures/wide-photo-wide-1702Q-1.png) | 498 | 0 | (1433, 78, 1436, 244) | 231 | 0 |
+| [phone-photo-phone-1601FQ-5.png](pictures/phone-photo-phone-1601FQ-5.png) | 498 | 0 | (415, 598, 418, 764) | 231 | 0 |
+| [phone-photo-phone-1601FQ-2.png](pictures/phone-photo-phone-1601FQ-2.png) | 498 | 0 | (415, 222, 418, 388) | 231 | 0 |
+| [phone-photo-phone-1601FQ-4.png](pictures/phone-photo-phone-1601FQ-4.png) | 495 | 0 | (415, 480, 418, 645) | 231 | 0 |
+| [wide-photo-wide-2200M-3.png](pictures/wide-photo-wide-2200M-3.png) | 492 | 0 | (1433, 307, 1436, 471) | 231 | 0 |
+| [wide-photo-wide-2200M-2.png](pictures/wide-photo-wide-2200M-2.png) | 489 | 0 | (1433, 192, 1436, 355) | 231 | 0 |
+| [wide-photo-wide-2552-3.png](pictures/wide-photo-wide-2552-3.png) | 480 | 0 | (1433, 297, 1436, 457) | 231 | 0 |
+| [wide-photo-wide-2200M-1.png](pictures/wide-photo-wide-2200M-1.png) | 480 | 0 | (1433, 75, 1436, 235) | 231 | 0 |
+| [wide-photo-wide-2200A-2.png](pictures/wide-photo-wide-2200A-2.png) | 480 | 0 | (1433, 186, 1436, 346) | 231 | 0 |
+| [wide-photo-wide-2200A-1.png](pictures/wide-photo-wide-2200A-1.png) | 477 | 0 | (1433, 74, 1436, 233) | 231 | 0 |
+| [wide-photo-wide-1602Q-3.png](pictures/wide-photo-wide-1602Q-3.png) | 465 | 0 | (1433, 287, 1436, 442) | 231 | 0 |
+| [wide-photo-wide-2200S-3.png](pictures/wide-photo-wide-2200S-3.png) | 459 | 0 | (1433, 285, 1436, 438) | 231 | 0 |
+| [wide-photo-wide-2200T-2.png](pictures/wide-photo-wide-2200T-2.png) | 453 | 0 | (1433, 173, 1436, 324) | 231 | 0 |
+| [wide-photo-wide-2200T-1.png](pictures/wide-photo-wide-2200T-1.png) | 450 | 0 | (1433, 67, 1436, 217) | 231 | 0 |
+| [wide-photo-wide-2200S-1.png](pictures/wide-photo-wide-2200S-1.png) | 444 | 0 | (1433, 66, 1436, 214) | 231 | 0 |
+| [wide-photo-wide-1701Q-1.png](pictures/wide-photo-wide-1701Q-1.png) | 441 | 0 | (1433, 65, 1436, 212) | 231 | 0 |
+| [wide-photo-wide-1606-1.png](pictures/wide-photo-wide-1606-1.png) | 441 | 0 | (1433, 66, 1436, 213) | 231 | 0 |
+| [wide-photo-wide-1701Q-2.png](pictures/wide-photo-wide-1701Q-2.png) | 438 | 0 | (1433, 167, 1436, 313) | 231 | 0 |
+| [wide-photo-wide-1700-1.png](pictures/wide-photo-wide-1700-1.png) | 438 | 0 | (1433, 65, 1436, 211) | 231 | 0 |
+| [wide-photo-wide-1606-3.png](pictures/wide-photo-wide-1606-3.png) | 438 | 0 | (1433, 270, 1436, 416) | 231 | 0 |
+| [phone-photo-phone-2200C-2.png](pictures/phone-photo-phone-2200C-2.png) | 435 | 0 | (415, 190, 418, 335) | 231 | 0 |
+| [phone-photo-phone-1707A-4.png](pictures/phone-photo-phone-1707A-4.png) | 435 | 0 | (415, 414, 418, 559) | 231 | 0 |
+| [phone-photo-phone-2200C-3.png](pictures/phone-photo-phone-2200C-3.png) | 432 | 0 | (415, 300, 418, 444) | 231 | 0 |
+| [wide-photo-wide-2200T-3.png](pictures/wide-photo-wide-2200T-3.png) | 429 | 0 | (1433, 262, 1436, 405) | 231 | 0 |
+| [wide-photo-wide-1800-2.png](pictures/wide-photo-wide-1800-2.png) | 423 | 0 | (1433, 161, 1436, 302) | 231 | 0 |
+| [wide-photo-wide-1707-3.png](pictures/wide-photo-wide-1707-3.png) | 414 | 0 | (1433, 254, 1436, 392) | 231 | 0 |
+| [wide-photo-wide-1707-1.png](pictures/wide-photo-wide-1707-1.png) | 405 | 0 | (1433, 56, 1436, 191) | 231 | 0 |
+| [phone-photo-phone-1601C-2.png](pictures/phone-photo-phone-1601C-2.png) | 405 | 0 | (415, 174, 418, 309) | 231 | 0 |
+| [phone-photo-phone-2200P-3.png](pictures/phone-photo-phone-2200P-3.png) | 399 | 0 | (415, 276, 418, 409) | 231 | 0 |
+| [phone-photo-phone-2000-5.png](pictures/phone-photo-phone-2000-5.png) | 393 | 0 | (415, 475, 418, 606) | 231 | 0 |
+| [phone-photo-phone-2000-3.png](pictures/phone-photo-phone-2000-3.png) | 390 | 0 | (415, 268, 418, 398) | 231 | 0 |
+| [phone-photo-phone-2000-2.png](pictures/phone-photo-phone-2000-2.png) | 387 | 0 | (415, 164, 418, 293) | 231 | 0 |
+| [phone-photo-phone-2551Q-5.png](pictures/phone-photo-phone-2551Q-5.png) | 381 | 0 | (415, 458, 418, 585) | 231 | 0 |
+| [phone-photo-phone-2552-2.png](pictures/phone-photo-phone-2552-2.png) | 372 | 0 | (415, 154, 418, 278) | 231 | 0 |
+| [phone-photo-phone-2200M-3.png](pictures/phone-photo-phone-2200M-3.png) | 366 | 0 | (415, 246, 418, 368) | 231 | 0 |
+| [phone-photo-phone-2200A-3.png](pictures/phone-photo-phone-2200A-3.png) | 351 | 0 | (415, 236, 418, 353) | 231 | 0 |
+| [phone-photo-phone-1702Q-5.png](pictures/phone-photo-phone-1702Q-5.png) | 345 | 0 | (415, 413, 418, 528) | 231 | 0 |
+| [wide-photo-wide-2200AN-2.png](pictures/wide-photo-wide-2200AN-2.png) | 342 | 0 | (1433, 122, 1436, 236) | 231 | 0 |
+| [phone-photo-phone-2552-4.png](pictures/phone-photo-phone-2552-4.png) | 342 | 0 | (415, 319, 418, 433) | 231 | 0 |
+| [wide-photo-wide-2200AN-1.png](pictures/wide-photo-wide-2200AN-1.png) | 336 | 0 | (1433, 41, 1436, 153) | 231 | 0 |
+| [phone-photo-phone-2552-5.png](pictures/phone-photo-phone-2552-5.png) | 336 | 0 | (415, 401, 418, 513) | 231 | 0 |
+| [phone-photo-phone-1706-4.png](pictures/phone-photo-phone-1706-4.png) | 333 | 0 | (415, 311, 418, 422) | 231 | 0 |
+| [wide-photo-wide-1701A-1.png](pictures/wide-photo-wide-1701A-1.png) | 330 | 0 | (1433, 39, 1436, 149) | 231 | 0 |
+| [wide-photo-wide-1701A-2.png](pictures/wide-photo-wide-1701A-2.png) | 327 | 0 | (1433, 115, 1436, 224) | 231 | 0 |
+| [phone-photo-phone-1700-1.png](pictures/phone-photo-phone-1700-1.png) | 327 | 0 | (415, 47, 418, 156) | 231 | 0 |
+| [phone-photo-phone-1606-3.png](pictures/phone-photo-phone-1606-3.png) | 324 | 0 | (415, 215, 418, 323) | 231 | 0 |
+| [wide-photo-wide-2550Q-3.png](pictures/wide-photo-wide-2550Q-3.png) | 321 | 0 | (1433, 187, 1436, 294) | 231 | 0 |
+| [wide-photo-wide-2550Q-2.png](pictures/wide-photo-wide-2550Q-2.png) | 318 | 0 | (1433, 110, 1436, 216) | 231 | 0 |
+| [wide-photo-wide-1801-3.png](pictures/wide-photo-wide-1801-3.png) | 315 | 0 | (1433, 183, 1436, 288) | 231 | 0 |
+| [phone-photo-phone-2200A-5.png](pictures/phone-photo-phone-2200A-5.png) | 312 | 0 | (415, 367, 418, 471) | 231 | 0 |
+| [wide-photo-wide-2550Q-1.png](pictures/wide-photo-wide-2550Q-1.png) | 309 | 0 | (1433, 35, 1436, 138) | 231 | 0 |
+| [phone-photo-phone-1700-2.png](pictures/phone-photo-phone-1700-2.png) | 309 | 0 | (415, 122, 418, 225) | 231 | 0 |
+| [phone-photo-phone-1606-5.png](pictures/phone-photo-phone-1606-5.png) | 306 | 0 | (415, 363, 418, 465) | 231 | 0 |
+| [phone-photo-phone-1800-2.png](pictures/phone-photo-phone-1800-2.png) | 303 | 0 | (415, 119, 418, 220) | 231 | 0 |
+| [phone-photo-phone-1707-3.png](pictures/phone-photo-phone-1707-3.png) | 303 | 0 | (415, 200, 418, 301) | 231 | 0 |
+| [phone-photo-phone-1800-4.png](pictures/phone-photo-phone-1800-4.png) | 300 | 0 | (415, 277, 418, 377) | 231 | 0 |
+| [phone-photo-phone-1701Q-3.png](pictures/phone-photo-phone-1701Q-3.png) | 300 | 0 | (415, 196, 418, 296) | 231 | 0 |
+| [phone-photo-phone-2200T-5.png](pictures/phone-photo-phone-2200T-5.png) | 297 | 0 | (415, 348, 418, 447) | 231 | 0 |
+| [phone-photo-phone-1701Q-4.png](pictures/phone-photo-phone-1701Q-4.png) | 288 | 0 | (415, 261, 418, 357) | 231 | 0 |
+| [wide-photo-wide-1701MS-2.png](pictures/wide-photo-wide-1701MS-2.png) | 267 | 0 | (1433, 87, 1436, 176) | 231 | 0 |
+| [phone-photo-phone-2200AN-3.png](pictures/phone-photo-phone-2200AN-3.png) | 258 | 0 | (415, 163, 418, 249) | 231 | 0 |
+| [phone-photo-phone-1801-2.png](pictures/phone-photo-phone-1801-2.png) | 258 | 0 | (415, 96, 418, 182) | 231 | 0 |
+| [phone-photo-phone-1701A-1.png](pictures/phone-photo-phone-1701A-1.png) | 252 | 0 | (415, 28, 418, 112) | 231 | 0 |
+| [wide-photo-wide-2550M-1.png](pictures/wide-photo-wide-2550M-1.png) | 246 | 0 | (1433, 19, 1436, 101) | 231 | 0 |
+| [phone-photo-phone-2550Q-4.png](pictures/phone-photo-phone-2550Q-4.png) | 240 | 0 | (415, 211, 418, 291) | 231 | 0 |
+| [phone-photo-phone-2200AN-5.png](pictures/phone-photo-phone-2200AN-5.png) | 240 | 0 | (415, 272, 418, 352) | 231 | 0 |
+| [wide-photo-wide-1702EX-2.png](pictures/wide-photo-wide-1702EX-2.png) | 237 | 0 | (1433, 74, 1436, 153) | 231 | 0 |
+| [wide-photo-wide-1702EX-1.png](pictures/wide-photo-wide-1702EX-1.png) | 234 | 0 | (1433, 17, 1436, 95) | 231 | 0 |
+| [phone-photo-phone-1801-5.png](pictures/phone-photo-phone-1801-5.png) | 225 | 0 | (415, 252, 418, 327) | 231 | 0 |
+| [wide-photo-wide-1701-1.png](pictures/wide-photo-wide-1701-1.png) | 192 | 0 | (1433, 6, 1436, 70) | 231 | 0 |
+| [phone-photo-phone-2550M-5.png](pictures/phone-photo-phone-2550M-5.png) | 192 | 0 | (415, 211, 418, 275) | 231 | 0 |
+| [phone-photo-phone-1701MS-4.png](pictures/phone-photo-phone-1701MS-4.png) | 192 | 0 | (415, 160, 418, 224) | 231 | 0 |
+| [wide-photo-wide-1702RT-2.png](pictures/wide-photo-wide-1702RT-2.png) | 189 | 0 | (1433, 50, 1436, 113) | 231 | 0 |
+| [phone-photo-phone-2550M-4.png](pictures/phone-photo-phone-2550M-4.png) | 189 | 0 | (415, 161, 418, 224) | 231 | 0 |
+| [phone-photo-phone-2550M-3.png](pictures/phone-photo-phone-2550M-3.png) | 189 | 0 | (415, 109, 418, 172) | 231 | 0 |
+| [wide-photo-wide-1702RT-3.png](pictures/wide-photo-wide-1702RT-3.png) | 186 | 0 | (1433, 93, 1436, 155) | 231 | 0 |
+| [phone-photo-phone-1701MS-5.png](pictures/phone-photo-phone-1701MS-5.png) | 186 | 0 | (415, 204, 418, 266) | 231 | 0 |
+| [phone-photo-phone-1702EX-4.png](pictures/phone-photo-phone-1702EX-4.png) | 180 | 0 | (415, 149, 418, 209) | 231 | 0 |
+| [phone-photo-phone-1702EX-3.png](pictures/phone-photo-phone-1702EX-3.png) | 180 | 0 | (415, 102, 418, 162) | 231 | 0 |
+| [phone-photo-phone-1702EX-2.png](pictures/phone-photo-phone-1702EX-2.png) | 180 | 0 | (415, 55, 418, 115) | 231 | 0 |
+| [wide-photo-wide-1702MX-3.png](pictures/wide-photo-wide-1702MX-3.png) | 168 | 0 | (1433, 78, 1436, 134) | 231 | 0 |
+| [wide-photo-wide-1702MX-1.png](pictures/wide-photo-wide-1702MX-1.png) | 168 | 0 | (1433, 1, 1436, 57) | 231 | 0 |
+| [phone-photo-phone-1702RT-3.png](pictures/phone-photo-phone-1702RT-3.png) | 144 | 0 | (415, 73, 418, 121) | 231 | 0 |
+| [phone-photo-phone-1701-3.png](pictures/phone-photo-phone-1701-3.png) | 138 | 0 | (415, 72, 418, 118) | 231 | 0 |
+| [phone-photo-phone-1702MX-5.png](pictures/phone-photo-phone-1702MX-5.png) | 123 | 0 | (415, 122, 418, 163) | 231 | 0 |
