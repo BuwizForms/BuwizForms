@@ -229,6 +229,11 @@ test("datefield: a kind-date box on 1701, blurred then focused", async () => {
     // Then the box is emptied and typed again — same held date, focused.
     await app.keyboard.press("Tab");
     await app.wait(500);
+    // Leaving the box asks whether the tax profile keeps this birth date; the page is reached again once it is answered.
+    if (app.shows("id:profile-ask-only")) {
+      await app.press("id:profile-ask-only");
+      await app.waitFor("id:profile-ask-only", { state: "gone", timeout: 10_000 });
+    }
     await shoot(app, `datefield-blurred-${look.name}`);
     await app.clear(box);
     await app.type(box, "09301988");
