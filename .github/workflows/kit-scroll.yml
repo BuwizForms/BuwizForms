@@ -1,0 +1,79 @@
+name: Kit scroll
+# THROW-AWAY BRANCH: screens on two kits. Never merged.
+on:
+  push:
+    branches: ["evidence/kit-0-12-scroll"]
+    paths: [".github/workflows/kit-scroll.yml", "evidence/**"]
+permissions:
+  contents: write
+env:
+  RUSTUP_TOOLCHAIN: "1.99.0"
+  CARGO_INCREMENTAL: "0"
+  BUWIZ_NO_KEYCHAIN: "1"
+  EBIR_TEST_ENV: "1"
+  BIR_AUTH_BYPASS: "1"
+  BIR_SFTP_DRY_RUN: "1"
+jobs:
+  shots:
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix: { set: [wide], side: [new, old] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: tools }
+      - uses: actions/checkout@v4
+        with: { path: buwiz-forms, ref: "${{ matrix.side == 'new' && 'b690cb35ec98fd650b3532a8d0ba276941bb4393' || '49fba50871e6a6617e5a0e18f9fea6110a3db9e4' }}" }
+      - id: kit-pins
+        uses: ./buwiz-forms/.github/actions/kit-pins
+        with: { file: buwiz-forms/nsh/kit-pins.toml }
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.kit-pins.outputs.kit_repository }}
+          ref: ${{ steps.kit-pins.outputs.kit_ref }}
+          path: nsh
+      - name: Packages
+        run: |
+          sudo bash buwiz-forms/scripts/ci/apt_update.sh
+          sudo -E apt-get install -y --no-install-recommends build-essential pkg-config perl python3 clang libclang-dev libgtk-4-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good libdbus-1-dev libssl-dev xvfb xauth at-spi2-core libxtst6 poppler-utils
+      - uses: dtolnay/rust-toolchain@master
+        with: { toolchain: 1.99.0 }
+      - uses: ./buwiz-forms/.github/actions/cargo
+        with: { cache: buwiz-nsh-app, lockfiles: buwiz-forms/nsh/Cargo.lock, save: "false" }
+      - id: nsh-cli
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/BuwizNsh/tools
+          key: nsh-cli-${{ runner.os }}-${{ runner.arch }}-${{ steps.kit-pins.outputs.kit_ref }}
+      - if: steps.nsh-cli.outputs.cache-hit != 'true'
+        working-directory: nsh
+        run: cargo install --locked --path crates/nsh-cli --root "$HOME/BuwizNsh/tools"
+      - run: echo "$HOME/BuwizNsh/tools/bin" >> "$GITHUB_PATH"
+      - name: Pictures
+        working-directory: buwiz-forms/nsh
+        run: |
+          cp ../../tools/evidence/photos.ts ../../tools/evidence/scrollbar.test.tsx shots/
+          shot() { echo "::group::$*"; dbus-run-session -- xvfb-run -a -s '-screen 0 1920x1080x24' nsh test "$@" --target linux || echo "::warning::$* did not pass"; echo "::endgroup::"; }
+          shot shots/scrollbar.test.tsx
+          for n in 1 2 3 4 5; do shot shots/form.test.tsx --filter wide; for f in form-*step.png form-*sections.png; do [ -f "$f" ] && mv "$f" "run$n-$f"; done; done
+          mkdir -p "$RUNNER_TEMP/pics"; for f in *.png; do [ -f "$f" ] && mv "$f" "$RUNNER_TEMP/pics/${{ matrix.set }}-$f"; done; ls "$RUNNER_TEMP/pics" | wc -l
+      - uses: actions/upload-artifact@v4
+        with: { name: "photos-${{ matrix.side }}-${{ matrix.set }}", path: "${{ runner.temp }}/pics", retention-days: 7 }
+  compare:
+    needs: shots
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: "${{ runner.temp }}/all" }
+      - run: |
+          python3 -m pip install -q --user --break-system-packages pillow==11.3.0
+          python3 evidence/scroll.py
+          git config user.name hexuria
+          git config user.email 295542929+hexuria@users.noreply.github.com
+          git add pictures result.txt
+          git commit -qm "Scroll bar and form position on two kits" && git push
