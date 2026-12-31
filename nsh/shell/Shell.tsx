@@ -18,7 +18,7 @@ import { BrandLogo } from "../screens/auth/brand";
 import { SIZE } from "../theme/tokens";
 import { AppButton, Text, Toaster, TOUCH } from "../ui";
 import { app, boot, startAccountValidationWatch, startPolling, startServerEndedNoticeWatch, startQueuedWatch, validateCloudAccountOnFocus, warmLibrary } from "./app";
-import { lifecycleEdgeLocks, lifecycleKeepsSystemPrintUi, wakeLocks } from "./lockEvents";
+import { createInactiveSpell, lifecycleEdgeLocks, lifecycleKeepsSystemPrintUi, wakeLocks } from "./lockEvents";
 import { ownScreenRule } from "./ownScreens";
 import { DevPages } from "./DevPages";
 import { startDevCommandMailbox } from "./devCommand";
@@ -340,6 +340,7 @@ export function Shell(props: ShellProps) {
   // not lock, so desktop close/hide/quit lock in their action path and a wake locks before data can be shown again.
   let wakeWas = untracked(wakeCount);
   let lifecycleWas = untracked(lifecycle);
+  const inactiveSpell = createInactiveSpell();
   effect(() => {
     const wakeNow = wakeCount();
     const lockOnWake = wakeLocks(wakeWas, wakeNow);
@@ -351,7 +352,9 @@ export function Shell(props: ShellProps) {
     const keepsPrintUi = untracked(() => lifecycleKeepsSystemPrintUi(lifecycleWas, lifecycleNow, platform.os, systemPrintUi));
     // A camera or picker the app opened itself is not the person leaving: its request answers each change first (Android).
     const ownScreen = lifecycleNow !== lifecycleWas && untracked(() => ownScreenRule.atLifecycle(lifecycleNow));
-    const lifecycleLock = untracked(() => lifecycleEdgeLocks(lifecycleWas, lifecycleNow, platform.os, proofPending, nativePrintPreviewReturn)) && !ownScreen;
+    // The focus passing between two of the app's own windows (a sheet closing) is not the person leaving either.
+    const brief = inactiveSpell.brief(lifecycleWas, lifecycleNow);
+    const lifecycleLock = untracked(() => lifecycleEdgeLocks(lifecycleWas, lifecycleNow, platform.os, proofPending, nativePrintPreviewReturn, brief)) && !ownScreen;
     lifecycleWas = lifecycleNow;
     if (lockOnWake || lifecycleLock)
       untracked(() => {
