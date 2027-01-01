@@ -5,6 +5,7 @@ on:
     branches: ["evidence/date-sweep"]
 permissions:
   contents: read
+  actions: read
 env:
   EBIR_TEST_ENV: "1"
   BIR_AUTH_BYPASS: "1"
@@ -13,61 +14,27 @@ env:
   RUSTUP_TOOLCHAIN: "1.99.0"
   CARGO_INCREMENTAL: "0"
 jobs:
-  kit:
+  rust:
     strategy:
       fail-fast: false
-      max-parallel: 10
       matrix:
-        day: ["2027-01-01"]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 300
+        days: [once]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-        with: { path: buwiz-forms }
-      - id: kit-pins
-        uses: ./buwiz-forms/.github/actions/kit-pins
-        with: { file: buwiz-forms/nsh/kit-pins.toml }
-      - uses: actions/checkout@v4
-        with:
-          repository: ${{ steps.kit-pins.outputs.kit_repository }}
-          ref: ${{ steps.kit-pins.outputs.kit_ref }}
-          path: nsh
-      - run: |
-          sudo bash buwiz-forms/scripts/ci/apt_update.sh
-          sudo -E apt-get install -y --no-install-recommends build-essential pkg-config perl python3 clang libclang-dev libgtk-4-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good libdbus-1-dev libssl-dev xvfb xauth at-spi2-core libxtst6
       - uses: dtolnay/rust-toolchain@master
         with: { toolchain: 1.99.0 }
-      - uses: ./buwiz-forms/.github/actions/cargo
-        with: { cache: buwiz-nsh-app, lockfiles: buwiz-forms/nsh/Cargo.lock, save: "false" }
-      - id: nsh-cli
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/BuwizNsh/tools
-          key: nsh-cli-${{ runner.os }}-${{ runner.arch }}-${{ steps.kit-pins.outputs.kit_ref }}
-      - if: steps.nsh-cli.outputs.cache-hit != 'true'
-        working-directory: nsh
-        run: cargo install --locked --path crates/nsh-cli --root "$HOME/BuwizNsh/tools"
-      - run: echo "$HOME/BuwizNsh/tools/bin" >> "$GITHUB_PATH"
-      - if: matrix.day != 'app'
-        working-directory: buwiz-forms
-        env: { D: "${{ matrix.day }}" }
-        run: bash evidence/sweep/pages.sh
-      - if: matrix.day == 'app'
-        working-directory: buwiz-forms
-        env: { DAYS: "2026-12-15 2027-01-01 2027-01-10 2027-01-25 2027-01-31 2027-04-15 2027-06-30 2027-12-31 2028-01-01 2028-02-29" }
-        run: bash evidence/sweep/rust.sh app --manifest-path nsh/Cargo.toml
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: "kit-${{ matrix.day }}", path: /tmp/out, retention-days: 30 }
-  all:
-    needs: [kit]
-    if: always()
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { path: /tmp/all }
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: workspace-Linux, save-if: "false" }
       - run: |
-          find /tmp/all -name 'sum-*.txt' | sort | xargs cat > /tmp/sum
-          grep '^DONE' /tmp/sum | sort
-          echo ---
-          grep '^RED' /tmp/sum | awk -F'|' '{k=$3"|"$4; d[k]=d[k]" "$2} END {for (k in d) print "LIST|" k "|" d[k]}' | sort
+          sudo bash scripts/ci/apt_update.sh
+          sudo apt-get install -y poppler-utils pkg-config libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libwayland-client0 libasound2-dev libudev-dev libvulkan-dev libfontconfig1-dev libfreetype-dev libssl-dev libpolkit-gobject-1-dev libgtk-3-dev libayatana-appindicator3-1 libxdo-dev xvfb mesa-vulkan-drivers
+          Xvfb :99 -screen 0 1280x1024x24 &
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with: { name: rust-0, path: /tmp/old, run-id: "53090066116", github-token: "${{ github.token }}" }
+      - run: |
+          f=/tmp/old/workspace-2027-01-31.txt
+          grep -nE 'bir_module.rs:[0-9]+:[0-9]+:' -A4 "$f" | grep -v injected | cut -c1-600 | tail -60
+      - run: bash evidence/sweep/again.sh
