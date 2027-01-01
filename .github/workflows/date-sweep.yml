@@ -5,7 +5,6 @@ on:
     branches: ["evidence/date-sweep"]
 permissions:
   contents: read
-  actions: read
 env:
   EBIR_TEST_ENV: "1"
   BIR_AUTH_BYPASS: "1"
@@ -14,14 +13,37 @@ env:
   RUSTUP_TOOLCHAIN: "1.99.0"
   CARGO_INCREMENTAL: "0"
 jobs:
+  rust:
+    strategy:
+      fail-fast: false
+      matrix:
+        days: ["2027-01-31 2028-02-29"]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with: { toolchain: 1.99.0 }
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: workspace-Linux, save-if: "false" }
+      - run: |
+          sudo bash scripts/ci/apt_update.sh
+          sudo apt-get install -y poppler-utils pkg-config libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libwayland-client0 libasound2-dev libudev-dev libvulkan-dev libfontconfig1-dev libfreetype-dev libssl-dev libpolkit-gobject-1-dev libgtk-3-dev libayatana-appindicator3-1 libxdo-dev xvfb mesa-vulkan-drivers
+          Xvfb :99 -screen 0 1280x1024x24 &
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+      - env: { DAYS: "${{ matrix.days }}" }
+        run: bash evidence/sweep/rust.sh workspace --workspace
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "rust-${{ strategy.job-index }}", path: /tmp/out, retention-days: 30 }
   kit:
     strategy:
       fail-fast: false
-      max-parallel: 10
+      max-parallel: 6
       matrix:
-        day: [try]
+        day: ["2026-12-15", "2027-01-01", "2027-01-10", "2027-01-25", "2027-04-15", "2028-01-01", "2027-06-30", "2027-12-31", "2027-01-31", "2028-02-29", app]
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
         with: { path: buwiz-forms }
@@ -35,7 +57,7 @@ jobs:
           path: nsh
       - run: |
           sudo bash buwiz-forms/scripts/ci/apt_update.sh
-          sudo -E apt-get install -y --no-install-recommends faketime build-essential pkg-config perl python3 clang libclang-dev libgtk-4-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good libdbus-1-dev libssl-dev xvfb xauth at-spi2-core libxtst6
+          sudo -E apt-get install -y --no-install-recommends build-essential pkg-config perl python3 clang libclang-dev libgtk-4-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good libdbus-1-dev libssl-dev xvfb xauth at-spi2-core libxtst6
       - uses: dtolnay/rust-toolchain@master
         with: { toolchain: 1.99.0 }
       - uses: ./buwiz-forms/.github/actions/cargo
@@ -49,11 +71,26 @@ jobs:
         working-directory: nsh
         run: cargo install --locked --path crates/nsh-cli --root "$HOME/BuwizNsh/tools"
       - run: echo "$HOME/BuwizNsh/tools/bin" >> "$GITHUB_PATH"
+      - if: matrix.day != 'app'
+        working-directory: buwiz-forms
+        env: { D: "${{ matrix.day }}" }
+        run: bash evidence/sweep/pages.sh
+      - if: matrix.day == 'app'
+        working-directory: buwiz-forms
+        env: { DAYS: "2026-12-15 2027-01-01 2027-01-10 2027-01-25 2027-01-31 2027-04-15 2027-06-30 2027-12-31 2028-01-01 2028-02-29" }
+        run: bash evidence/sweep/rust.sh app --manifest-path nsh/Cargo.toml
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "kit-${{ matrix.day }}", path: /tmp/out, retention-days: 30 }
+  all:
+    needs: [rust, kit]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
       - uses: actions/download-artifact@v4
-        with: { name: rust-0, path: /tmp/old, run-id: "53068811228", github-token: "${{ github.token }}" }
+        with: { path: /tmp/all }
       - run: |
-          f=/tmp/old/workspace-2026-12-15.txt
-          grep -nE '^test result: FAILED|^error|FAILED$|panicked at .*(src|tests)/' "$f" | grep -vE 'injected|ok$' | cut -c1-260 | tail -40
-          grep -cE 'Running |Doc-tests' "$f"; grep -cE '^test result' "$f"
-      - working-directory: buwiz-forms
-        run: bash evidence/sweep/try.sh
+          find /tmp/all -name 'sum-*.txt' | sort | xargs cat > /tmp/sum
+          grep '^DONE' /tmp/sum | sort
+          echo ---
+          grep '^RED' /tmp/sum | awk -F'|' '{k=$3"|"$4; d[k]=d[k]" "$2} END {for (k in d) print "LIST|" k "|" d[k]}' | sort

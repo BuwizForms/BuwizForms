@@ -7,11 +7,12 @@ one() (
   source "$root/scripts/test-env-prologue.sh" || exit 1
   trap 'rm -rf "$HOME"' EXIT
   export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
-  env $2 timeout 1200 nsh test "$1" </dev/null
+  [ -z "$2" ] || export CARGO_NET_OFFLINE=true
+  env $2 timeout -k 5 420 nsh test "$1" </dev/null
 )
 file() { local o="/tmp/out/f/$(echo "$1" | tr '/' '_').txt"; one "$1" "$FT" > "$o" 2>&1; local c=$?; echo "$c $1" >> /tmp/out/codes-$2.txt; echo "$c $1"; }
 export -f one file; export root
-echo "::group::build"; FT= ; one lib/dates.test.ts ""; echo "::endgroup::"
+echo "::group::build"; FT= ; one lib/dates.test.ts ""; one screens/calendar/Calendar.test.tsx "" | tail -3; echo "::endgroup::"
 . "$here/env.sh"
 file ./zz_clock.test.tsx clock; grep -h 'CLOCK' /tmp/out/f/*zz_clock* | head -3; rm zz_clock.test.tsx
 find . -mindepth 1 \( -path ./verify -o -name node_modules -o -name target -o -name '.*' \) -prune -o \( -name '*.test.ts' -o -name '*.test.tsx' \) -print | LC_ALL=C sort > /tmp/files
