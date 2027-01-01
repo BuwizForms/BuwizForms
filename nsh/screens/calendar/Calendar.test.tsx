@@ -11,6 +11,9 @@ import { dueThisMonth, SECOND_ROOT, seed, YEAR } from "./seed";
 const ENTRY = "../../CalendarDemo.tsx";
 const DESKTOP = { width: 1440, height: 900, platform: "macos" } as const;
 const asking = (params: Record<string, unknown> = {}) => ({ ...DESKTOP, host: { params } });
+/** Early November of the generated year: its October returns are due within days, whatever the real date is. */
+const NOV_5 = new Date(YEAR, 10, 5, 12);
+const askingInNovember = (params: Record<string, unknown>) => ({ ...asking({ ...params, now: isoDate(NOV_5) }), clock: { time: NOV_5.getTime() } });
 
 seed({ branch: true, second: true });
 const all = bir.deadlines_between(`${YEAR}-01-01`, `${YEAR + 1}-12-31`);
@@ -55,21 +58,21 @@ test("with a company among the taxpayers, the page says which tax year the dates
 
 test("a dry-run send's row says Dry run and stays due (a late or soon chip); a real send's says Filed and is done", async () => {
   // A row of the List (this tax year) due this month: the fixture answers those as sent.
-  const row = yearRows.find((d) => dueThisMonth(d))!;
+  const row = yearRows.find((d) => dueThisMonth(d, NOV_5))!;
   expect(row).toBeTruthy();
   const id = `id:calendar-row-${rowKey(row)}`;
-  const dry = await open(ENTRY, asking({ branch: true, second: true, sent: "dry" }));
+  const dry = await open(ENTRY, askingInNovember({ branch: true, second: true, sent: "dry" }));
   await dry.waitFor(id);
   expect(dry.shows(`${id} >> text:Test send: not filed`)).toBe(true);
   expect(dry.shows(`${id} >> text:Filed`)).toBe(false);
   // This month's deadline is past or within 14 days: a dry run sent nothing, so it says how late or soon it is.
   expect(dry.shows(`${id} >> text:/^(\\d+ days? overdue|Due today|In \\d+ days?)$/`)).toBe(true);
-  const real = await open(ENTRY, asking({ branch: true, second: true, sent: "real" }));
+  const real = await open(ENTRY, askingInNovember({ branch: true, second: true, sent: "real" }));
   await real.waitFor(id);
   expect(real.shows(`${id} >> text:Filed`)).toBe(true);
   expect(real.shows(`${id} >> text:Test send: not filed`)).toBe(false);
   // Done: no chip of lateness (a later day's plain "In N days" is its date, not a chip, so only a past one is checked).
-  if (row.due_date < isoDate(new Date())) expect(real.shows(`${id} >> text:/overdue$/`)).toBe(false);
+  if (row.due_date < isoDate(NOV_5)) expect(real.shows(`${id} >> text:/overdue$/`)).toBe(false);
 }, 90_000);
 
 test("a row opens its return, and back returns to the Calendar as it was", async () => {
@@ -208,7 +211,7 @@ test("empty states: no taxpayer yet; a taxpayer with no tax year; filters that m
 }, 90_000);
 
 test("the Month view: a six-week grid, today's ring, a day's deadlines beside it, and stepping months", async () => {
-  const now = new Date();
+  const now = NOV_5;
   const y = now.getFullYear();
   const m = now.getMonth();
   const [from, to] = gridRange(y, m);
@@ -218,7 +221,7 @@ test("the Month view: a six-week grid, today's ring, a day's deadlines beside it
   expect(busy.length).toBeGreaterThan(0);
   const day = busy.find((c) => c.inMonth) ?? busy[0];
 
-  const app = await open(ENTRY, asking({ branch: true, second: true }));
+  const app = await open(ENTRY, askingInNovember({ branch: true, second: true }));
   await app.waitFor("id:calendar-list");
   await app.press("label:Month");
   await app.waitFor("id:calendar-grid");

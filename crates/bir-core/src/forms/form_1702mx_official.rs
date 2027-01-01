@@ -2524,6 +2524,19 @@ mod tests {
         assert_eq!(Form1702MXDraft::parse_period_code("122025"), None);
     }
 
+    /// A calendar-year return is filed once its year has ended, from January 1 on.
+    #[test]
+    fn last_years_return_is_accepted_and_this_years_is_not() {
+        let refused = |year: i32| {
+            let mut d = sample();
+            d.taxable_year = u16::try_from(year).unwrap();
+            (messages(&d).iter()).any(|m| m.starts_with("Year (Page 1 Item 2) cannot"))
+        };
+        let this_year = chrono::Datelike::year(&chrono::Local::now().date_naive());
+        assert!(refused(this_year));
+        assert!(!refused(this_year - 1));
+    }
+
     #[test]
     fn official_negative_cases_are_rejected_with_their_alerts() {
         let check = |mutate: &dyn Fn(&mut Form1702MXDraft), expected: &str| {
@@ -2580,7 +2593,10 @@ mod tests {
             "Please provide value on Page 3 Schedule 4 Item 1A",
         );
         check(
-            &|d| d.taxable_year = 2026,
+            &|d| {
+                let today = chrono::Local::now().date_naive();
+                d.taxable_year = u16::try_from(chrono::Datelike::year(&today)).unwrap();
+            },
             "Year (Page 1 Item 2) cannot be greater than or equal to current year when filing for Calendar Year.",
         );
         check(
