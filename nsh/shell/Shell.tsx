@@ -298,7 +298,7 @@ function LockedFrame() {
 const isDevPage = () => app.view() === "kit" || app.view() === "theme";
 
 /** Only at Home, so the question never takes a page the person works on. */
-const asksAboutReturns = () => app.view() === "home" && app.overlay() === null && store.returnsOnline().ask;
+const asksAboutReturns = () => app.view() === "home" && app.overlay() === null && (store.returnsOnline().ask || store.returnsOnline().ask_facts);
 
 /** The app root. */
 const toastSpot = () => toastPlace(app.view(), app.layout.narrow(), TOUCH);

@@ -16,10 +16,10 @@ const RETURNS_PATH: &str = "/api/returns";
 
 /// A return is up to 512 KB, and the server lets the changes of an account
 /// wait for each other.
-const TIME: Duration = Duration::from_secs(60);
+pub(crate) const TIME: Duration = Duration::from_secs(60);
 
 /// A refused save brings the whole stored return along.
-const ERROR_LIMIT: usize = 1024 * 1024;
+pub(crate) const ERROR_LIMIT: usize = 1024 * 1024;
 
 /// How a kept return stands, for the lists of other devices. Nothing is ever
 /// sent because of it.
@@ -99,6 +99,9 @@ pub struct ReturnPage {
     pub on: bool,
     /// Whether the account may turn it on now.
     pub can_start: bool,
+    /// Whether the person said yes to the tax facts of each year too; `None`
+    /// where the account is not offered that.
+    pub facts: Option<bool>,
     pub returns: Vec<OnlineReturn>,
     /// Where the next read begins.
     pub next: Option<String>,
@@ -282,6 +285,7 @@ impl ReturnPage {
         Some(Self {
             on: body["on"].as_bool().unwrap_or(false),
             can_start: body["can_start"].as_bool().unwrap_or(true),
+            facts: body["facts"].as_bool(),
             returns,
             next: body["next"].as_str().map(str::to_owned),
             more: body["more"].as_bool().unwrap_or(false),
@@ -314,6 +318,17 @@ impl Submitter {
             true => answer.map(|_| ()),
             false => nothing_there(answer),
         }
+    }
+
+    /// Returns are kept online, and the person says whether the forms and tax
+    /// facts of each year are too.
+    pub async fn keep_years_online(&self, facts: bool) -> Result<(), ReturnsError> {
+        let choice = json!({ "on": true, "facts": facts });
+        self.returns_call(Method::PUT, RETURNS_PATH, Some(&choice))
+            .await?;
+        // The list says of each row whether they are kept.
+        self.invalidate_account_tins();
+        Ok(())
     }
 
     /// What changed after `since`, without the content. A server from before

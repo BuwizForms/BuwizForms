@@ -13,6 +13,7 @@ use crate::db::{AccountScope, Database, DbError, ReturnCopy, ReturnFeed, ToSave,
 use crate::filings::tin_digits;
 
 mod hand_over;
+mod years;
 
 /// One check reads at most this many pages of two hundred. The rest waits.
 const PAGES: usize = 50;
@@ -70,7 +71,8 @@ impl ReturnsCheck<'_> {
         let before = self.account_keeps();
         let kept = self.both_ways(&mut changed).await;
         let given = self.hand_over().await;
-        for end in [kept, given] {
+        let years = self.years(&mut changed).await;
+        for end in [kept, given, years] {
             if let Err(End::Db(error)) = end {
                 return Err(error);
             }
@@ -79,9 +81,9 @@ impl ReturnsCheck<'_> {
         Ok(changed || (after.is_some() && after != before))
     }
 
-    fn account_keeps(&self) -> Option<(Option<bool>, bool)> {
+    fn account_keeps(&self) -> Option<(Option<bool>, bool, Option<bool>)> {
         let feed = self.with(|db| db.return_feed(self.scope)).ok()?;
-        Some((feed.on, feed.cannot_start))
+        Some((feed.on, feed.cannot_start, feed.facts))
     }
 
     async fn both_ways(&self, changed: &mut bool) -> Result<(), End> {
@@ -137,6 +139,7 @@ impl ReturnsCheck<'_> {
             }
             let stuck = page.more && page.next == feed.next;
             (feed.on, feed.cannot_start) = (Some(page.on), !page.can_start);
+            feed.facts = page.facts;
             feed.next = page.next.or(feed.next.take());
             self.with(|db| db.store_returns_read(self.scope, feed, &copies))?;
             if !page.more || stuck {
@@ -371,7 +374,7 @@ impl ReturnsCheck<'_> {
         let now = chrono::Utc::now().timestamp();
         match error {
             None => {}
-            Some(ReturnsError::Off) => feed.on = None,
+            Some(ReturnsError::Off) => (feed.on, feed.facts) = (None, None),
             Some(ReturnsError::NotOn) => feed.on = Some(false),
             Some(ReturnsError::Wait(until)) => {
                 let until = until.map_or(now + PAUSE, |until| until.timestamp());

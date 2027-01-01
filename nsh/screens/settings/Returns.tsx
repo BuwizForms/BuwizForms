@@ -4,7 +4,7 @@ import { signal, View } from "nsh";
 import { errorText } from "../../lib/errors";
 import { store } from "../../shell/store";
 import { AppButton, Card, deviceCopy, Dialog, SettingRow, Switch, Text } from "../../ui";
-import { keptLine, waitingLines } from "../returns/online";
+import { factsLine, keptLine, waitingLines } from "../returns/online";
 import { Labeled } from "./parts";
 
 export function ReturnsBlock() {
@@ -23,14 +23,15 @@ function ReturnsCard() {
   const deleting = signal(false);
   const busy = signal(false);
   const failed = signal("");
-  const keep = async (on: boolean, deleteKept: boolean) => {
+  const keep = async (on: boolean, deleteKept: boolean, facts?: boolean) => {
     stopping.set(false);
     deleting.set(false);
     if (busy()) return;
     busy.set(true);
     failed.set("");
     try {
-      await store.writeAsync("keep_returns_online", on, deleteKept);
+      if (facts === undefined) await store.writeAsync("keep_returns_online", on, deleteKept);
+      else await store.writeAsync("keep_returns_online", on, deleteKept, facts);
     } catch (error) {
       failed.set(errorText(error));
     }
@@ -49,6 +50,19 @@ function ReturnsCard() {
           <></>
         </Switch>
       </SettingRow>
+      <If when={state().on && state().facts_offered}>
+        <SettingRow testID="settings-years-row" title="Have each year's tax facts on all my devices" hint={factsLine(state())}>
+          <Switch
+            testID="settings-years-switch"
+            label="Have each year's tax facts on all my devices"
+            checked={state().facts}
+            disabled={busy()}
+            onChange={(facts) => void keep(true, false, facts)}
+          >
+            <></>
+          </Switch>
+        </SettingRow>
+      </If>
       <If when={!state().on && state().kept > 0}>
         <SettingRow testID="settings-returns-left" title="Returns still on your account" hint="The returns on your devices stay.">
           <AppButton testID="settings-returns-left-delete" size="sm" variant="danger" label="Delete them" disabled={busy()} onPress={() => deleting.set(true)} />
@@ -69,6 +83,9 @@ function ReturnsCard() {
           <View class="gap-1">
             <Text variant="title">Stop keeping your returns on your account?</Text>
             <Text variant="meta" tone="fg2">The returns on your devices stay. New changes stay on the device you make them on.</Text>
+            <If when={state().facts}>
+              <Text testID="settings-returns-stop-facts" variant="meta" tone="fg2">Each year's tax facts are deleted from your account, and stay on your devices.</Text>
+            </If>
           </View>
           <AppButton testID="settings-returns-stop-delete" variant="danger" block label="Stop and delete them from my account" onPress={() => void keep(false, true)} />
           <AppButton testID="settings-returns-stop-leave" block label="Stop and leave what is there" onPress={() => void keep(false, false)} />

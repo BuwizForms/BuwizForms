@@ -58,7 +58,7 @@ pub(super) async fn server(limits: ReturnLimits) -> MockAccount {
 }
 
 pub(super) struct Device {
-    db: Arc<Mutex<Database>>,
+    pub(super) db: Arc<Mutex<Database>>,
     pub(super) account: Submitter,
 }
 
