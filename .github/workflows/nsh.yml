@@ -542,14 +542,19 @@ jobs:
       - name: Real windows (shots/base)
         if: env.LEAD_SHARD == 'true' && env.SUITE_BUILD == 'true'
         working-directory: buwiz-forms/nsh
-        run: dbus-run-session -- xvfb-run -a -s '-screen 0 1920x1080x24' nsh test shots/base.test.tsx --target linux
+        run: |
+          code=0
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1920x1080x24' nsh test shots/facts-wide.test.tsx --target linux || code=1
+          python3 -c "import json; d = json.load(open('nsh.json')); w = d['app']['window'] if 'app' in d and 'window' in d['app'] else d['window']; w['defaultSize'] = {'width': 420, 'height': 900}; w['restoreBounds'] = False; json.dump(d, open('nsh.json', 'w'), indent=2)"
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1920x1080x24' nsh test shots/facts-phone.test.tsx --target linux || code=1
+          exit $code
 
       - name: Keep the real-window screenshots
         if: always() && env.LEAD_SHARD == 'true' && env.SUITE_BUILD == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: nsh-linux-shots
-          path: buwiz-forms/nsh/base-*.png
+          path: buwiz-forms/nsh/facts-*.png
           if-no-files-found: ignore
 
       # The first sign-in through the test driver, end to end: the smoke suite's first recipe
