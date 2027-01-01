@@ -161,6 +161,30 @@ test("Home keeps the as-needed forms of last year until this year is added", asy
   }
 }, 90_000);
 
+test("on a phone the row has its words whole and both buttons on the screen, also with the largest text", async () => {
+  const row = "id:missing-year-000123453";
+  const now = new Date(2027, 0, 1, 12);
+  for (const textScale of [1, 3.12]) {
+    const app = await open(ENTRY, {
+      ...SIZES.phone, modules: { nsh: { fontScale: textScale } }, clock: { time: now.getTime() },
+      host: { params: { forms: FORMS, taxYears: [2026], start: "view=home", now: isoDate(now), textScale } },
+    });
+    await app.waitFor(`${row}-add`);
+    const [title, later, add] = ["-title", "-later", "-add"].map((part) => app.layout(`${row}${part}`)!);
+    // One line at the usual size, and the buttons under it.
+    if (textScale === 1) expect(title!.height).toBeLessThan(30);
+    expect(title!.clipped).toBe(false);
+    for (const box of [title!, later!, add!]) {
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+    }
+    expect(Math.min(later!.y, add!.y)).toBeGreaterThanOrEqual(title!.y + title!.height);
+    // The largest text makes the row taller than what is left of the screen: the page scrolls to its buttons.
+    if (textScale > 1) await app.scroll("id:main-scroll", 300);
+    for (const part of ["-later", "-add"]) expect(app.layout(`${row}${part}`)!.clipped).toBe(false);
+  }
+}, 90_000);
+
 test("a client's session is not offered a year", async () => {
   const app = await january("computer", 1, { taxYears: [2026], client: true });
   await app.waitFor(`text:${DUE[0]}`);

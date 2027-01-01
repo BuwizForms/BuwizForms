@@ -13,6 +13,7 @@
 //   view    "month": the Month view first (the List is the start)
 //   taxYears, forms   her tax years and the forms of each, instead of this year and the four above
 //   client  true: the session is a taxpayer client once the frame is up
+//   textScale  the text that many times bigger, as a device's larger text setting (ui/textScale.fixture.ts)
 //   start   the dev route (default "view=calendar")
 import { effect, host, mount, signal, untracked, View } from "nsh";
 import "./theme/fonts";
@@ -21,6 +22,7 @@ import { calendarState } from "./screens/calendar/filters";
 import { readSomeAsFiled, readAsSent, saveDraft, seed, type SeedOptions } from "./screens/calendar/seed";
 import { app } from "./shell/app";
 import { Shell } from "./shell/Shell";
+import { scaleText } from "./ui/textScale.fixture";
 
 interface Params extends SeedOptions {
   drafts?: boolean;
@@ -28,6 +30,7 @@ interface Params extends SeedOptions {
   sent?: "dry" | "real" | "all";
   view?: "month";
   client?: boolean;
+  textScale?: number;
   start?: string;
   /** ISO date the test clock shows; the sent/filed read fixes use the same day. */
   now?: string;
@@ -38,6 +41,7 @@ function Demo() {
   const ready = signal(p.drafts !== true || p.demo === false);
   const now = typeof p.now === "string" ? new Date(`${p.now}T12:00:00`) : new Date();
   seed(p);
+  if (p.textScale) scaleText(p.textScale);
   if (p.filed && p.demo !== false) readSomeAsFiled(now);
   if (p.sent && p.demo !== false) readAsSent(p.sent, now);
   if (p.drafts && p.demo !== false) {

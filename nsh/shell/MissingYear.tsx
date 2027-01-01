@@ -4,7 +4,7 @@
 import { View } from "nsh";
 import { errorText } from "../lib/errors";
 import { yearAddedText } from "../screens/taxpayer/logic";
-import { AppButton, Icon, ListGroup, ListRow, NameCell } from "../ui";
+import { AppButton, Icon, ListGroup, ListRow, phoneLayout, Text } from "../ui";
 import { app, toast } from "./app";
 import { today } from "./clock";
 import { type MissingYear as Missing, missingYears } from "./yearsMissing";
@@ -34,9 +34,15 @@ export function MissingYearRows(props: { roots?: ReadonlySet<string> | null; cla
         <ListGroup testID="missing-year">
           <Each of={rows()} key={(m) => m.taxpayer.tin_root}>
             {(m) => (
-              <ListRow testID={`missing-year-${m().taxpayer.tin_root}`}>
-                <Icon name="calendar" tone="fg2" />
-                <NameCell title={`Tax year ${m().year} is not added yet`} sub={`${m().taxpayer.name} · with the forms of ${m().from.join(" and ")}`} />
+              // On a phone the buttons stand under the words: beside them the words would be cut.
+              <ListRow testID={`missing-year-${m().taxpayer.tin_root}`} class={phoneLayout() ? "flex-wrap justify-end" : undefined}>
+                <View class={phoneLayout() ? "w-full flex-row items-start gap-3" : "min-w-0 flex-1 flex-row items-center gap-3"}>
+                  <Icon name="calendar" tone="fg2" />
+                  <View class="min-w-0 flex-1">
+                    <Text variant="control" testID={`missing-year-${m().taxpayer.tin_root}-title`}>{`Tax year ${m().year} is not added yet`}</Text>
+                    <Text variant="meta" tone="fg3">{`${m().taxpayer.name} · with the forms of ${m().from.join(" and ")}`}</Text>
+                  </View>
+                </View>
                 <AppButton testID={`missing-year-${m().taxpayer.tin_root}-later`} label="Not now" variant="ghost" size="sm" onPress={() => app.putYearAway(m().taxpayer.tin_root, m().year)} />
                 <AppButton testID={`missing-year-${m().taxpayer.tin_root}-add`} label={`Add ${m().year}`} variant="primary" size="sm" onPress={() => add(m())} />
               </ListRow>
