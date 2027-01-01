@@ -141,6 +141,13 @@ jobs:
           "$tools/bin/sdkmanager" "platforms;android-35" >/dev/null
           ls "$ANDROID_HOME/platforms"
 
+      # One rustc holds the whole app while it links a release library (fat LTO). The swap file is its reserve.
+      - name: Swap
+        run: |
+          sudo fallocate -l 24G /swap-store && sudo chmod 600 /swap-store
+          sudo mkswap /swap-store >/dev/null && sudo swapon /swap-store
+          free -h
+
       # The pinned nsh CLI (built in the Ubuntu 24.04 image), the Android SDK pieces nsh.json asks for (platform
       # android-<targetSdk>, NDK 27.2), the Rust Android targets, NSH's Android runtimes recorded at the pin, and the
       # nsh2404.sh wrapper `just play-bundle` runs nsh through. Exactly the owner's Linux setup.
@@ -165,8 +172,19 @@ jobs:
           # Store builds carry no Google client, no server address and no development settings: none is set here, and
           # the recipe unsets them anyway and refuses what it can see before the build.
           unset GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET BUWIZ_SERVER_URL BUWIZ_ACCOUNT_URL BUWIZ_ANDROID_DEV BUWIZ_ANDROID_DEV_ENV
+          (while sleep 30; do free -m | awk -v t="$(date -u +%T)" '/^Mem/{m=$3} /^Swap/{print t, "used MB", m, "swap MB", $3}'; done) > "$RUNNER_TEMP/memory.log" 2>&1 &
+          trap "kill $! 2>/dev/null || true" EXIT
           just play-bundle "$BUILD"
           df -h / | tail -1
+
+      # The kit's rustc wrapper reports a compiler the system killed as a plain exit 1: these lines say which it was.
+      - name: Memory during the build
+        if: always()
+        run: |
+          [ -f "$RUNNER_TEMP/memory.log" ] || exit 0
+          echo "most memory:"; sort -k4,4n "$RUNNER_TEMP/memory.log" | tail -1
+          echo "most swap:"; sort -k7,7n "$RUNNER_TEMP/memory.log" | tail -1
+          sudo dmesg -T | grep -i -E 'out of memory|oom-kill|killed process' || echo "the system killed no process"
 
       # A bundle the check refuses is kept too, to look at. Its name says so, and nothing signs it.
       - uses: actions/upload-artifact@v4
