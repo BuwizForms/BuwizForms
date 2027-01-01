@@ -26,12 +26,24 @@ export function yearDiffersText(d: YearDiffers): Omit<DiffersText, "other"> & { 
   };
 }
 
-/** The Settings card's line: the years of every taxpayer that wait, each named once; none while nothing waits. */
-export function yearsWaitLine(years: readonly number[]): string | null {
+/** "2024, 2025 and 2026": each year named once, in their order; "" of none. */
+function yearList(years: readonly number[]): string {
   const each = [...new Set(years)].sort((a, b) => a - b);
-  if (each.length === 0) return null;
-  const list = each.length === 1 ? each[0] : `${each.slice(0, -1).join(", ")} and ${each[each.length - 1]}`;
-  return `The tax facts of ${list} changed on two devices. Nothing was replaced. Choose which ones to keep in Filings.`;
+  return each.length < 2 ? each.join("") : `${each.slice(0, -1).join(", ")} and ${each[each.length - 1]}`;
+}
+
+/** Home's row: how many returns, and the tax facts of which years, wait for the person; none while nothing waits. */
+export function choicesTitle(returns: number, years: readonly number[]): string | null {
+  const some = returns === 1 ? "1 return" : `${returns} returns`;
+  const facts = `tax facts of ${yearList(years)}`;
+  if (years.length === 0) return returns === 0 ? null : `${some} ${returns === 1 ? "waits" : "wait"} for your choice`;
+  return returns === 0 ? `The ${facts} wait for your choice` : `${some} and the ${facts} wait for your choice`;
+}
+
+/** The Settings card's line: the years of every taxpayer that wait; none while nothing waits. */
+export function yearsWaitLine(years: readonly number[]): string | null {
+  if (years.length === 0) return null;
+  return `The tax facts of ${yearList(years)} changed on two devices. Nothing was replaced. Choose which ones to keep in Filings.`;
 }
 
 /** The line in the Tax profile's facts of a year that waits for a choice. */
