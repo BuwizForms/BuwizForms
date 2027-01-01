@@ -1,0 +1,1448 @@
+{
+ "app": {
+  "appearance": "system",
+  "id": "dev.goldcoders.bir",
+  "name": "eBIRForms",
+  "singleInstance": true,
+  "version": "1.0.0",
+  "window": {
+   "defaultSize": {
+    "height": 900,
+    "width": 1440
+   },
+   "minSize": {
+    "height": 480,
+    "width": 420
+   },
+   "restoreBounds": true,
+   "title": "eBIRForms",
+   "titleBar": {
+    "height": 40,
+    "style": "hidden"
+   }
+  }
+ },
+ "blocked": [
+  "cmd"
+ ],
+ "blocks_listed": 186,
+ "blocks_unlisted": [
+  "AppxBlockMap.xml",
+  "[Content_Types].xml"
+ ],
+ "blocks_wrong": [],
+ "bytes": 48042242,
+ "capabilities": [
+  [
+   "Capability",
+   "internetClient"
+  ],
+  [
+   "Capability",
+   "runFullTrust"
+  ]
+ ],
+ "description": [
+  "Prepare, check, print and file Philippine BIR tax returns. Totals are worked out as you type, returns are checked against the BIR's validation rules, and they print or save as PDF on the official form layout."
+ ],
+ "display": [
+  "eBIRForms"
+ ],
+ "entries": {
+  "AppxBlockMap.xml": [
+   211115,
+   "f6d328521e0dcdadb19486e65132a94ac9d97caaff96a0a012a7735dde53c840"
+  ],
+  "AppxManifest.xml": [
+   1867,
+   "91b2f23cad125c71a942d139e225604839ab5853f2e0902d8c2da7682a688956"
+  ],
+  "[Content_Types].xml": [
+   1015,
+   "03dcf555622d613daf98b24cb8fa88bd255f644a3384ab13f212bc2a5194e205"
+  ],
+  "assets/icon-app.scale-100.png": [
+   3187,
+   "905d269df6f0434f93c78e6cf9e3088c39b76514a577059e65cedf02f6d3e72e"
+  ],
+  "assets/icon-app.scale-125.png": [
+   4588,
+   "157d78255de62b9dce265ea0d51a041c2eeebf2b0f25d867e190eaf6472966e3"
+  ],
+  "assets/icon-app.scale-150.png": [
+   6173,
+   "89e3b85a576953be5e6fccef7b70a0435e92e0fb35f6b62c7624aadb7a37053e"
+  ],
+  "assets/icon-app.scale-200.png": [
+   9937,
+   "d65bc6ffb66a201a614940b4c7ad928a88c4d1dc9f5d1179ce1911c3af4b1528"
+  ],
+  "assets/icon-app.scale-400.png": [
+   27574,
+   "dd67b84771668ea1ef12b89a97d1c52d8a3ba94033b579ee071cea4f9e4e3194"
+  ],
+  "assets/icon-app.targetsize-16.png": [
+   629,
+   "2826ea2cc92967467784e57c5b0d896e7ad967e09bb515463c963ce9f28dcf17"
+  ],
+  "assets/icon-app.targetsize-16_altform-lightunplated.png": [
+   886,
+   "784107be6a842d86809f3d816b79614d1dc2d33c53bd3b2b708c26a9137ad51b"
+  ],
+  "assets/icon-app.targetsize-16_altform-unplated.png": [
+   886,
+   "784107be6a842d86809f3d816b79614d1dc2d33c53bd3b2b708c26a9137ad51b"
+  ],
+  "assets/icon-app.targetsize-20.png": [
+   883,
+   "880629d5416244fab500aef4614d69d665c1e11011bea08b8829282f85feaefa"
+  ],
+  "assets/icon-app.targetsize-20_altform-lightunplated.png": [
+   1270,
+   "a9eba585e956b6eb1e8c63e06f24cf3dc940301951a60c910f7bf8e05669b104"
+  ],
+  "assets/icon-app.targetsize-20_altform-unplated.png": [
+   1270,
+   "a9eba585e956b6eb1e8c63e06f24cf3dc940301951a60c910f7bf8e05669b104"
+  ],
+  "assets/icon-app.targetsize-24.png": [
+   1189,
+   "32d86cfa2cded1bb9dc08e713c97ad649c02626fc39d310ed07362b1d3dbab8e"
+  ],
+  "assets/icon-app.targetsize-24_altform-lightunplated.png": [
+   1778,
+   "0497c6191146c12469872f9f051fb4b17e175b45c0fed404d55483076895328d"
+  ],
+  "assets/icon-app.targetsize-24_altform-unplated.png": [
+   1778,
+   "0497c6191146c12469872f9f051fb4b17e175b45c0fed404d55483076895328d"
+  ],
+  "assets/icon-app.targetsize-256.png": [
+   45761,
+   "ce0f4e3ffeaffd8d56a0324bfd1b12db05da5959fd4b0041ab0da29da5858875"
+  ],
+  "assets/icon-app.targetsize-256_altform-lightunplated.png": [
+   60379,
+   "c8c727ad6e826539422ed7d077b327d9551dba6cfc8f2265cf3c01b6099d5d77"
+  ],
+  "assets/icon-app.targetsize-256_altform-unplated.png": [
+   60379,
+   "c8c727ad6e826539422ed7d077b327d9551dba6cfc8f2265cf3c01b6099d5d77"
+  ],
+  "assets/icon-app.targetsize-30.png": [
+   1666,
+   "663bdaf70ef128a34530b0955a1b3dc9ffda3d17d0e99a3b3912ebad79528a68"
+  ],
+  "assets/icon-app.targetsize-30_altform-lightunplated.png": [
+   2478,
+   "da61f7d3c1c9864418be47b92c123bdaeb1244491443e09e05ced9d44b0b872d"
+  ],
+  "assets/icon-app.targetsize-30_altform-unplated.png": [
+   2478,
+   "da61f7d3c1c9864418be47b92c123bdaeb1244491443e09e05ced9d44b0b872d"
+  ],
+  "assets/icon-app.targetsize-32.png": [
+   1882,
+   "0232b4cc0d5873e3955206d3067ba15d7c3301e17dd19008889c4cbd8a3732f0"
+  ],
+  "assets/icon-app.targetsize-32_altform-lightunplated.png": [
+   2791,
+   "cd012a4d27431d927a6506ac4bb47be1cb42dc3cf17fe98898090fc66d1b155e"
+  ],
+  "assets/icon-app.targetsize-32_altform-unplated.png": [
+   2791,
+   "cd012a4d27431d927a6506ac4bb47be1cb42dc3cf17fe98898090fc66d1b155e"
+  ],
+  "assets/icon-app.targetsize-36.png": [
+   2285,
+   "973265b0f68808e1b86c59aeffcbe1503a8b8b1d8df0ad84b4313a436771dfd8"
+  ],
+  "assets/icon-app.targetsize-36_altform-lightunplated.png": [
+   3258,
+   "62c05f0ed2ffa7b122a25cb2cff45fd6bc01b727eedb9051b366b3a050270da0"
+  ],
+  "assets/icon-app.targetsize-36_altform-unplated.png": [
+   3258,
+   "62c05f0ed2ffa7b122a25cb2cff45fd6bc01b727eedb9051b366b3a050270da0"
+  ],
+  "assets/icon-app.targetsize-40.png": [
+   2711,
+   "9f79a22f0b7c74a6dabc9973304f802cb4c31dfc70d91830e5c1fb45e167c469"
+  ],
+  "assets/icon-app.targetsize-40_altform-lightunplated.png": [
+   3944,
+   "ab60697b956ec834184165c63d4b68c924e6aec2c27e251fc938fd42b1537b35"
+  ],
+  "assets/icon-app.targetsize-40_altform-unplated.png": [
+   3944,
+   "ab60697b956ec834184165c63d4b68c924e6aec2c27e251fc938fd42b1537b35"
+  ],
+  "assets/icon-app.targetsize-48.png": [
+   3673,
+   "02d2cdbb3ccb57f79afc528909017d18a0b54dc1fde4dc5491e2ddb8b303c223"
+  ],
+  "assets/icon-app.targetsize-48_altform-lightunplated.png": [
+   5335,
+   "5b10422cd794a4bb6fef828854bbc60ba079ec7f72e4773cf1ef1f1fd6501886"
+  ],
+  "assets/icon-app.targetsize-48_altform-unplated.png": [
+   5335,
+   "5b10422cd794a4bb6fef828854bbc60ba079ec7f72e4773cf1ef1f1fd6501886"
+  ],
+  "assets/icon-app.targetsize-60.png": [
+   5340,
+   "b8a96a5e4bb12fd4b3c5223cc5fe0b9a3d05f41e4919c11019951fd044d01be1"
+  ],
+  "assets/icon-app.targetsize-60_altform-lightunplated.png": [
+   7587,
+   "c6cda549f7ba735d850b19bc874c4a1c3dd340ad7f02a50425533c8c1b6ee71e"
+  ],
+  "assets/icon-app.targetsize-60_altform-unplated.png": [
+   7587,
+   "c6cda549f7ba735d850b19bc874c4a1c3dd340ad7f02a50425533c8c1b6ee71e"
+  ],
+  "assets/icon-app.targetsize-64.png": [
+   5947,
+   "8f3dc039951e465e3bb0f2fd405b52a7c27fd83d1727c3f8311458d4d0a287f5"
+  ],
+  "assets/icon-app.targetsize-64_altform-lightunplated.png": [
+   8374,
+   "c1a4322c9c5dbe482c294d4af2887641917a7a9737e4b965fbf44529892bd0ed"
+  ],
+  "assets/icon-app.targetsize-64_altform-unplated.png": [
+   8374,
+   "c1a4322c9c5dbe482c294d4af2887641917a7a9737e4b965fbf44529892bd0ed"
+  ],
+  "assets/icon-app.targetsize-72.png": [
+   7172,
+   "5881526b29d9816e83544bbb09ab10c75d5cb3b842d7a8de1c92dd9eb72fb5aa"
+  ],
+  "assets/icon-app.targetsize-72_altform-lightunplated.png": [
+   10194,
+   "7e7fdf59b219f1da97bdcf6721b1e989aa8a4ac87729a817b21ebbd95178e01a"
+  ],
+  "assets/icon-app.targetsize-72_altform-unplated.png": [
+   10194,
+   "7e7fdf59b219f1da97bdcf6721b1e989aa8a4ac87729a817b21ebbd95178e01a"
+  ],
+  "assets/icon-app.targetsize-80.png": [
+   8569,
+   "54f0a40ef4060a776b37b51c05ff192682ee690c3ebdcef38fd4b6b1036366d1"
+  ],
+  "assets/icon-app.targetsize-80_altform-lightunplated.png": [
+   11924,
+   "df95071ecc8fcbea841acd4b82e3b275d1b9e606afcc5c917f72751b88b31cc1"
+  ],
+  "assets/icon-app.targetsize-80_altform-unplated.png": [
+   11924,
+   "df95071ecc8fcbea841acd4b82e3b275d1b9e606afcc5c917f72751b88b31cc1"
+  ],
+  "assets/icon-app.targetsize-96.png": [
+   11386,
+   "6aa31715c101d367f671e2637421cb4c059ab30eb8038d8965435702db1a6092"
+  ],
+  "assets/icon-app.targetsize-96_altform-lightunplated.png": [
+   15622,
+   "a0b2e9d5e93c95ff5a6e8b22d3a21a644744af6487e52f7a7da0ecc612d0d265"
+  ],
+  "assets/icon-app.targetsize-96_altform-unplated.png": [
+   15622,
+   "a0b2e9d5e93c95ff5a6e8b22d3a21a644744af6487e52f7a7da0ecc612d0d265"
+  ],
+  "assets/icon-store.scale-100.png": [
+   3843,
+   "e1ac8f4ec4ffe3a28f9d25ca0e7d909fa10616c032353a19cd59cc71e2c38ac5"
+  ],
+  "assets/icon-store.scale-125.png": [
+   5785,
+   "b031be9a2a370222a525f35bc9dd43c33e4d4f22e45170c151f9bb23d41e397b"
+  ],
+  "assets/icon-store.scale-150.png": [
+   7650,
+   "ce837528d601e601c35bbc52956a18ebf21ef8aff3ee1dafaebc107fafb6dd05"
+  ],
+  "assets/icon-store.scale-200.png": [
+   12055,
+   "f148dcca862c0669c8f7f4de71d9ed0e2c93ef03698c75643f163a6c62de18e4"
+  ],
+  "assets/icon-store.scale-400.png": [
+   33087,
+   "8ca3841a1801b3ab56b91280c73aade5bdf2907a54eb06e4bfab6d06f0af0872"
+  ],
+  "assets/icon-tile.scale-100.png": [
+   22114,
+   "cf02679e2e0577eb41b85d5e0cc56b9c16b1f9b92b51d35e23a409c5bf35a9c1"
+  ],
+  "assets/icon-tile.scale-125.png": [
+   30189,
+   "36b2f1893c896ec8f9d5fbb769e7d7961f98a1e389778d6042ab24f5879e4721"
+  ],
+  "assets/icon-tile.scale-150.png": [
+   38947,
+   "84e608ae8f67ca16a485026b45e4cf19a8625d15aa6a361558124a6f4795085d"
+  ],
+  "assets/icon-tile.scale-200.png": [
+   56822,
+   "17e0b965b6ff69ceb9d1b8cfd24199a77ee23a973fe0c09e0cb239cd12e60444"
+  ],
+  "assets/icon-tile.scale-400.png": [
+   136458,
+   "d3e8982ebe609b6c3f04f11259d65a83c3bfc5313748bcb3b6a1a857a8038c6e"
+  ],
+  "assets/icon-wide.scale-100.png": [
+   22866,
+   "90baae25da23d7094b5321a21382b3439c221aefd1126e4962c5a844701dd4d9"
+  ],
+  "assets/icon-wide.scale-125.png": [
+   31234,
+   "25da0421647cd3ae1acbb30e8273d25fe8870a242724167c9462c7cf217a1f47"
+  ],
+  "assets/icon-wide.scale-150.png": [
+   40347,
+   "4270a45547a0462510e9334811ff3727f75e894a5803543b9f73d1f72f344e6d"
+  ],
+  "assets/icon-wide.scale-200.png": [
+   59138,
+   "6e2419cb919834c3fd04867cc4ca6f518d5319b005735c22b4abf1a54e94f5da"
+  ],
+  "assets/icon-wide.scale-400.png": [
+   143074,
+   "0679d7b8f8d72715e978eca35916b6227636ba7a5c8d2076f5e390fcd94fb196"
+  ],
+  "assets/icon-window.png": [
+   143486,
+   "c1735eec73ce378017326f22499394bc63614216ee0d25d64375893ec671a1c7"
+  ],
+  "assets/icon.png": [
+   137111,
+   "40aa93f484b7fc99a6db1ffc15faa82476f491f00ae93dde531e81a95d7c1030"
+  ],
+  "eBIRForms.exe": [
+   162635776,
+   "5e5d4bcdd5382bcb43b0019769de7a3df35a22a144df68bc482966344c8d10a0"
+  ],
+  "ebirforms-no-self-update": [
+   0,
+   "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  ],
+  "ebirforms-store-package": [
+   0,
+   "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  ],
+  "nsh/app.json": [
+   281,
+   "afe789a549eba38e2dfabc0eb7f88c7b3627f003ef7e22e4149d7e63423e8c50"
+  ],
+  "nsh/assets/assets/brand/buwiz-forms-logo%402x.png": [
+   94717,
+   "1f64e97e6e1a48598bffe3482fcb6563a910f385a69df341b32142bf67eb88bb"
+  ],
+  "nsh/assets/assets/brand/buwiz-forms-logo%403x.png": [
+   155687,
+   "d67936c0bdca421c2a0350589ab1a16bc901cb521a99e95f7704442db1ae86cc"
+  ],
+  "nsh/assets/assets/brand/buwiz-forms-logo.png": [
+   38825,
+   "4c545579e25b2ec0ee921296e39a9bc6348d364e39e2a953408a4210bbeca0a5"
+  ],
+  "nsh/assets/assets/icons/archive.svg": [
+   311,
+   "db8e0a894a2cf464c90fff99698a2d132d962c90f17060ca62e23ab63c49656f"
+  ],
+  "nsh/assets/assets/icons/arrow-left.svg": [
+   237,
+   "ff5355433d1cd63ce49bb4a978bfb5bab83597930d379781bb539a4cc0fcc1db"
+  ],
+  "nsh/assets/assets/icons/arrow-right.svg": [
+   236,
+   "f00b914f7835859fd9e0a560f892987d1566842d18a4264366f037db8df4b792"
+  ],
+  "nsh/assets/assets/icons/bagong-pilipinas.svg": [
+   116221,
+   "151600bdde985b3dc7218f798a76d9e78a9536d277bcc22ed9552e3020061fcb"
+  ],
+  "nsh/assets/assets/icons/bell.svg": [
+   368,
+   "0871acc02cbc838f5db3381b1da84ca71913452c3daa1c49b03f890b6ee0f423"
+  ],
+  "nsh/assets/assets/icons/building.svg": [
+   426,
+   "0111dd4d8884338cd3435cf895d7aab7bb1cc961e098adba9e2df0523d2d9416"
+  ],
+  "nsh/assets/assets/icons/calendar.svg": [
+   297,
+   "a1c932e75880e869b10e0af5b9d1804de30f44b6d196862e2a2ca74e61e12204"
+  ],
+  "nsh/assets/assets/icons/check.svg": [
+   218,
+   "a660a8c9205163cfc58f548816acf5449c5dcc8042c1b3eb4928e7b18d30881c"
+  ],
+  "nsh/assets/assets/icons/chevron-down.svg": [
+   215,
+   "c67af1e1a64263bc8716d2535d74c668e3a3a21073a569a49ef7f911f2dd3b20"
+  ],
+  "nsh/assets/assets/icons/chevron-left.svg": [
+   217,
+   "3a79aad70b6b10f6503d0d6b75c1bb621d1d1f77e8f7c80ed2ee1efaa02efd18"
+  ],
+  "nsh/assets/assets/icons/chevron-right.svg": [
+   216,
+   "80d548f21b94b58f1c0fb1a0d0e2a9a2bc89366542af3a93ef796c3ec46cd41a"
+  ],
+  "nsh/assets/assets/icons/chevrons-down-up.svg": [
+   240,
+   "a02546bdfb68c717a52a9ef6ccf01e2184479afb7da2fc220fa743b24da0de95"
+  ],
+  "nsh/assets/assets/icons/chevrons-up-down.svg": [
+   240,
+   "d705b1d40f409c6d47726f2acac88ebd1e49e2e59278671a807ba968220bff36"
+  ],
+  "nsh/assets/assets/icons/circle-check.svg": [
+   248,
+   "907e304bd7b21536f08e845c5a2be4b962abc6818620d0edd2fbc7ceca22e751"
+  ],
+  "nsh/assets/assets/icons/copy.svg": [
+   314,
+   "4102f2e3ff3cbc38f40149c643b34e0c22f117149d4be4c0719b2caae24294ff"
+  ],
+  "nsh/assets/assets/icons/eye-off.svg": [
+   510,
+   "01ee02a8232976cc54ded071ad88f84a7a5d5f135b2d225120d6fcb5fa9b9802"
+  ],
+  "nsh/assets/assets/icons/eye.svg": [
+   364,
+   "7f67381737141e40ee08ed056ade4feeb4a58bf7e17287c26dcdac9070ca61ef"
+  ],
+  "nsh/assets/assets/icons/file-text.svg": [
+   355,
+   "759c9190a132e56f930fb75a8c6b7406aa420aa233285eb41fc4c7a379315106"
+  ],
+  "nsh/assets/assets/icons/git-branch.svg": [
+   318,
+   "d45761c19d856f8d83f1a4ebe60b9bf78f34bf3967c8be44e9e5c07e9ccb0b97"
+  ],
+  "nsh/assets/assets/icons/hard-drive.svg": [
+   575,
+   "3fb5489f26ce4b3235bc6fd9e33134b2c08f883d37a0cd1f4c4752df4578e47f"
+  ],
+  "nsh/assets/assets/icons/hash.svg": [
+   340,
+   "5e52ade5bc2ee5ad388bb2e3cb356d0e4216c13e2b3120dad16180c2ff421575"
+  ],
+  "nsh/assets/assets/icons/history.svg": [
+   295,
+   "e22632d597afb05b142d35f4925591aa95c3634c58a9513beda7deb2d572ed48"
+  ],
+  "nsh/assets/assets/icons/house.svg": [
+   366,
+   "0908caca6082566703a6691e0d151f40e7ac2954cd37f2bd1f5bc8bd9da7a88a"
+  ],
+  "nsh/assets/assets/icons/info.svg": [
+   265,
+   "9b9807cf1f611345a0a5568101a76b8a1c7eda2b270e05dc12a89c997cb197b9"
+  ],
+  "nsh/assets/assets/icons/key-round.svg": [
+   428,
+   "be5130899226091faf4d78faf1da5b01bfc51b83467a63a26a2bbf67d3891c00"
+  ],
+  "nsh/assets/assets/icons/keyboard.svg": [
+   408,
+   "e5e0aee30015133202146ddefb6feb9b551bac1809a2b6a45777278165aa4809"
+  ],
+  "nsh/assets/assets/icons/laptop.svg": [
+   311,
+   "022f263a9394e9b79209817dd849fe4eba42064d9a251fda2faafb1067fc2aa4"
+  ],
+  "nsh/assets/assets/icons/layout-template.svg": [
+   336,
+   "0963a30bca99b8c4e68d59d17b76c89e1a2f381e4b67a78de3c6e4b110f72fde"
+  ],
+  "nsh/assets/assets/icons/list.svg": [
+   312,
+   "2094de6188706cc1ff941f68da3d2b7aca5e9c6977ca98f0c2341d166545c078"
+  ],
+  "nsh/assets/assets/icons/loader.svg": [
+   230,
+   "5bb41b448ec97a49bd2908e85039b286e41dd2e4138c923d1d3c0b2a44f4fea8"
+  ],
+  "nsh/assets/assets/icons/lock.svg": [
+   284,
+   "d37535d0002065930565f601a1d8a725efbb055907825ddcff150174ddc95745"
+  ],
+  "nsh/assets/assets/icons/log-out.svg": [
+   288,
+   "6570b31646cae612196ee5587bab267fa1ea877c37352992e060475dc0c4d871"
+  ],
+  "nsh/assets/assets/icons/mail.svg": [
+   291,
+   "b2a8b05d364186ee235c76cbb9931a019f37171673c2d22bfef36cf74809c7f6"
+  ],
+  "nsh/assets/assets/icons/map-pin.svg": [
+   334,
+   "0456432c2a2cb806fd9ab0cc812f21fcf6e6028a04afac863e9f367dcee4e025"
+  ],
+  "nsh/assets/assets/icons/menu.svg": [
+   250,
+   "2d6d4010c48bb52f060d4a6b89935118434635568f4066aee309fbe61be6c105"
+  ],
+  "nsh/assets/assets/icons/minus.svg": [
+   211,
+   "82184bc56d1b1b51b90532dcbc8cb3d17418789b6549e0e90fe3a5af317e7a28"
+  ],
+  "nsh/assets/assets/icons/monitor.svg": [
+   279,
+   "7574c2025715307ba60c58811c1a1aea68ca860cd80b4a9ac1b1d6b733a15e24"
+  ],
+  "nsh/assets/assets/icons/moon.svg": [
+   237,
+   "90651b04112221e25d8019640a694f77b5ce814350a42609e0f1199860365b81"
+  ],
+  "nsh/assets/assets/icons/panel-left.svg": [
+   259,
+   "7850b4706bbd06e07181c83d6b141ff5724f36f6df03d30769abb32380801d23"
+  ],
+  "nsh/assets/assets/icons/panel-right.svg": [
+   259,
+   "81fdfe356dcf2cc947ac9eb4dd4575a2f23404adac696c2574bdb64ac3103bae"
+  ],
+  "nsh/assets/assets/icons/pencil.svg": [
+   352,
+   "9d1e09357787b6b0b2fe72108c3ec3c04e88e80280656ac72a0e370a3964a21e"
+  ],
+  "nsh/assets/assets/icons/plus.svg": [
+   231,
+   "8cd31ba8cc1a45768ade2c5f6303d5176d47882f828d8576dcb52311fda811b7"
+  ],
+  "nsh/assets/assets/icons/power.svg": [
+   276,
+   "7ddb96b890cfb118b2b88052f667e2f168cf1c0ef4836e31c0f2518b4436be61"
+  ],
+  "nsh/assets/assets/icons/printer.svg": [
+   377,
+   "f63e24dfa44b37b50ce494bb9c8529c1559f23a5f85984e07e10204516a85c67"
+  ],
+  "nsh/assets/assets/icons/save.svg": [
+   388,
+   "1de2cb3fd04a05df32ccc348f0d4005c963b346b5ba07ed2a321a07e7680973e"
+  ],
+  "nsh/assets/assets/icons/search.svg": [
+   248,
+   "595af024c25b5e679f2d198c7b76b15b99415bbbd3aabf49f5b142d9f3838bac"
+  ],
+  "nsh/assets/assets/icons/send.svg": [
+   368,
+   "223fee23f1c4de3748139f1f3f96f0540dbc10d85aa9ee77c08d790de96f8ea6"
+  ],
+  "nsh/assets/assets/icons/settings.svg": [
+   799,
+   "36d82b733217df7a796fae1d26996dee55cd78b80e9c3b3c2159cdd04b592685"
+  ],
+  "nsh/assets/assets/icons/square-terminal.svg": [
+   423,
+   "0ef01cd1690e9e99cdb3d35e8683e642dab889c38880a2294f347ea04d8c724d"
+  ],
+  "nsh/assets/assets/icons/square.svg": [
+   240,
+   "dfad82ab2c41b8625b3a54fce3fd61ffcb9bd86145d25ae5db6fade8e61af0fc"
+  ],
+  "nsh/assets/assets/icons/sun.svg": [
+   432,
+   "c744b80aeb2d8c8410132d715429a68b85376e78c063a794a6e9c2372ec0772e"
+  ],
+  "nsh/assets/assets/icons/trash.svg": [
+   305,
+   "c47d65e2d0f549f01284bcd436bc78f9327cb06a2def51b9b365c94839370c21"
+  ],
+  "nsh/assets/assets/icons/triangle-alert.svg": [
+   316,
+   "399f39b4af379ec3385a0b92de56d381431a6429f5fe4b1196620214e31fc8eb"
+  ],
+  "nsh/assets/assets/icons/upload.svg": [
+   316,
+   "da98ee1b524b64bdeedf60c7c968c5b3a98c1726002c487c8070461950acc57d"
+  ],
+  "nsh/assets/assets/icons/user.svg": [
+   274,
+   "2b9743f081af04f759f949b7ea619bb2c474e5c3447bb7a7845182820b7c9b5e"
+  ],
+  "nsh/assets/assets/icons/users.svg": [
+   348,
+   "a0915f91901be7813889e3a318099ac019e840c56555fea1455612429e13612e"
+  ],
+  "nsh/assets/assets/icons/x.svg": [
+   235,
+   "ecbc6c49e30de1d8602988b7930b6eef225da23067bd07714cedaef63f80a956"
+  ],
+  "nsh/assets/nsh-updater.json": [
+   165,
+   "df5b32c6f6ae8cebf2ea25d9fc7d1999d2ba23d9b3cec3150a8af18228870071"
+  ],
+  "nsh/assets/shell/app-mark.png": [
+   5649,
+   "462af4c58d7bd60c3b2f17bb689f33165befe55e38b5a4e34f3e14806c51932e"
+  ],
+  "nsh/assets/shell/desktop/tray.png": [
+   10598,
+   "49e4f112012e47ded3cb9c6d638beeb9b3efee0c0bf73308d6ae237465e8e6a7"
+  ],
+  "nsh/assets/theme/fonts/Inter-Bold.woff2": [
+   114840,
+   "fa888127b6da015b65569f0351f3b5c391ad928904951f1c20e9f8462a8d95ea"
+  ],
+  "nsh/assets/theme/fonts/Inter-Medium.woff2": [
+   114348,
+   "0ff3e94614e1493eb556314fd247ae6c4a85a7783b4cc86be539940cf83f2a48"
+  ],
+  "nsh/assets/theme/fonts/Inter-Regular.woff2": [
+   111268,
+   "e06f6b1bc553aaea4e4668023ed0ab0a147129c3107f511bc7d03d361b0ae085"
+  ],
+  "nsh/assets/theme/fonts/Inter-SemiBold.woff2": [
+   114812,
+   "5cb7103e4e605989afebc03d989c79201e54b21b5183db33981f70db9178a301"
+  ],
+  "nsh/bundle.nshc": [
+   978026,
+   "d2a5508b2c973a947c2051963da968606b1bced34f990f19622c5c6ba7d558af"
+  ],
+  "nsh/capabilities.json": [
+   319,
+   "03c19d08e7b5ea7c300b85a2fc513c030e4f75288857b7f3054435f7a241ede1"
+  ],
+  "nsh/icon.ico": [
+   130703,
+   "47b843f05e17b6dd288342a0fa9cd93fe6d25bdcaf7cebf922e12f7c4c66f9a5"
+  ],
+  "print-overrides/0605-1999.css": [
+   5057,
+   "4eee717084d22c20452f3754f9b3a06962e6ac5e0700495451a16db113a7137c"
+  ],
+  "print-overrides/0619e-2018.css": [
+   4150,
+   "64614ce7aa98857953247d6ad391074ebfa711e7ed2292e2127957e939af422b"
+  ],
+  "print-overrides/0619f-2018.css": [
+   4070,
+   "4bfffb7ccdf346cbcb2a2637a439967c007efd2ae09167c8d983e80d8626216a"
+  ],
+  "print-overrides/1600-pt-2018.css": [
+   8207,
+   "8f3e728ff8d50010ce5c9d0fa5cd2318753f4cf7c30fa9e899732eacbdb3d283"
+  ],
+  "print-overrides/1600-vt-2018.css": [
+   8136,
+   "716ce953b01b7a0a5e3445ef6ba1c50262e28c4205c048a5d2db7d8c8da0f15e"
+  ],
+  "print-overrides/1600wp-2010.css": [
+   6323,
+   "3529bdf6c5ad8e7252c9f870129ac49fc2e226538f92f9d9165c70f198ba991d"
+  ],
+  "print-overrides/1601-fq-2020.css": [
+   8368,
+   "92bde2ff3829ec180bc015b31051bdef81d1456b8a038636d1e26938a9c06e38"
+  ],
+  "print-overrides/1601c-2018.css": [
+   9169,
+   "f61264903fa40346a73ee34adda7887b930dd76366be7138eb1c23f558a34f72"
+  ],
+  "print-overrides/1601eq-2019.css": [
+   7728,
+   "b689cc6b93fbb41636cf8817a31e53a1ae08847339eee2e31dbf64d114cade35"
+  ],
+  "print-overrides/1602q-2019.css": [
+   12620,
+   "fcb08c2fb263b7acdb613dc9f5af8a7ced1b0f5c65212589f9388b663ded4f3a"
+  ],
+  "print-overrides/1603q-2018.css": [
+   8390,
+   "e48d7ecc3db821baaf6b41fe7828b57b76517ed815ac0d98506b0c12ecb964a8"
+  ],
+  "print-overrides/1604c-2018.css": [
+   5442,
+   "93d59451fdd14865e9c4c2b20a489fad74c8f63b8018f38b651e283bc23e5a28"
+  ],
+  "print-overrides/1604e-2018.css": [
+   8752,
+   "16d47df6759429c3c630e8f1a05b3e4fa68e7e28035e0b5c0f777b1f5796c70c"
+  ],
+  "print-overrides/1604f-2018.css": [
+   13140,
+   "d77e6f3aaca81ce98462202c8e82e00de0cdf538d02400fb160fdab3cdd489a2"
+  ],
+  "print-overrides/1606-2018.css": [
+   11974,
+   "c9aa7c990a0c3d0acfc84e117e63532962551f91c843914185e94723944ab126"
+  ],
+  "print-overrides/1700-2018.css": [
+   10961,
+   "59ddae5adeda22185c6131b88b0239fa14b86454b129a363ba94bf98572edf49"
+  ],
+  "print-overrides/1701-2018.css": [
+   24872,
+   "1a6d40f2d48dc4e8217f7750c82bc2804698d38f5f5616e40bd6dca49411f179"
+  ],
+  "print-overrides/1701a-2018.css": [
+   12476,
+   "12fe3bfbe481caf053553de0b69390f2fd4eebae68618dfa164e6135fe936e51"
+  ],
+  "print-overrides/1701ms-2024.css": [
+   12905,
+   "018101718ca50874eeeae0a80d2bc04a53b1fbf9049aee5fbec6df8de5930518"
+  ],
+  "print-overrides/1701q-2018.css": [
+   14019,
+   "ae125879a7ff3e91d03c6eeab07a30b3a0ef5c6a8defce27ab669998b50c116f"
+  ],
+  "print-overrides/1702ex-2018.css": [
+   13025,
+   "cdc0f696eb249909e1bf3c910911abd36e7b5c787e527daf7806ea54fd4230e3"
+  ],
+  "print-overrides/1702mx-2018c.css": [
+   21268,
+   "45727cbd66ec0dfd70016d277c281c3b63350af49a39c7206d2db077fe7aca16"
+  ],
+  "print-overrides/1702q-2018.css": [
+   8942,
+   "4f95fb111dd02435f90884e57727d20f9d257d4e46507c1579b0a74791008aa1"
+  ],
+  "print-overrides/1702rt-2018c.css": [
+   16207,
+   "845483a697e5049ec78a3fb3035cac3b3437b918f813ffbae0871225cfce5f22"
+  ],
+  "print-overrides/1706-2018.css": [
+   12585,
+   "98ec9b27dab24c4af4edc7b013db2379a7c3da833a50070cf1f420dabcecbcac"
+  ],
+  "print-overrides/1707-2021.css": [
+   11277,
+   "a2979182bf3c689e0f050dedacd7e2cc2d8ddf07b3f8a9d69e834f4fcd134af9"
+  ],
+  "print-overrides/1707a-2021.css": [
+   8759,
+   "fc45e3bece73e34cd9b12deabb4285015df394480b1231a3f80f65138b9383d6"
+  ],
+  "print-overrides/1800-2018.css": [
+   7903,
+   "64555cdbbbc5051c6df2e6e80a11d577ac040b908222f6867200d267342e5736"
+  ],
+  "print-overrides/1801-2018.css": [
+   13730,
+   "dbe794ea307aa15c86cadd451aba923bf63edcdb8a4fe38f57c6add4c6b8bf44"
+  ],
+  "print-overrides/2000-dst-2018.css": [
+   8802,
+   "070047fa2d307566317ac4f0254bdca7f53191150cb8943d1e9021abec822029"
+  ],
+  "print-overrides/2000-ot-2018.css": [
+   9983,
+   "187a42969acca51f9d914eb40f3a43c16278cb6b718c64b347c52e3e1eebc5c7"
+  ],
+  "print-overrides/2200a-2020.css": [
+   22953,
+   "4e54090498af9b22892ed731123d131f2eb3a93ddc5e198bde054d5affda4b01"
+  ],
+  "print-overrides/2200an-2018.css": [
+   11977,
+   "489283e74fac2605c9e787891ae92e00a1f7cefdb07102cdc37fea4c6d46bd81"
+  ],
+  "print-overrides/2200c-2018.css": [
+   7750,
+   "030b82ecbae638fe0d2ddeda90bdf90ead3155ff5c91893a7bdb74d8936c0661"
+  ],
+  "print-overrides/2200m-2018.css": [
+   12346,
+   "1131839491c1b9a6a04338bc5c2e3dbf2fedb86e87ebb2e52c47352dce0a87e3"
+  ],
+  "print-overrides/2200p-2020.css": [
+   14886,
+   "34b08f2a7f04b833b558c1aa13f7d72377bcbf6e86ede247c433965c412fd511"
+  ],
+  "print-overrides/2200s-2018.css": [
+   11942,
+   "88010268023da1f6c25b7fdc81d609e8917858379a42286a38523ac74cd88eca"
+  ],
+  "print-overrides/2550m-2007.css": [
+   301,
+   "36f78a0c01ed5de5203d853856d8b14192e06b7c836a2f355f57114707fe4c41"
+  ],
+  "print-overrides/2550q-2024.css": [
+   7762,
+   "cf95f65af78b9e4afb9745a260a8e8921161fa869c892160ce7d5ef3be16fa3d"
+  ],
+  "print-overrides/2551q-2018.css": [
+   7644,
+   "86937d3e96699610d2d19422193732a4782aa025ef9c822c99c0d9dc4bb8e2f4"
+  ],
+  "print-overrides/2552-2018.css": [
+   10809,
+   "ee87cd7ae1e0b4ff6cc920265d1f00eed5d9c7c74b4dfea4ca72f0e3219109e0"
+  ],
+  "print-overrides/2553-1999.css": [
+   1523,
+   "9df57762d0b10bcbd2018a3989315e2e3e19061eaac9e06b41d33c50ddc9afe4"
+  ],
+  "resources.pri": [
+   18168,
+   "434f62216ae30d7a7b71e60a5e4cd8adeaf30e97d04ff7f93c5d6fb1de725183"
+  ],
+  "resources.scale-125.pri": [
+   4872,
+   "4556c725a9f74cb55263ce2aaddc873fa479fc57e0b1a9ce6505828ba3747d5a"
+  ],
+  "resources.scale-150.pri": [
+   4872,
+   "f2c002f82b6975d08fbb7824062e7b0c9e61222be6a48c4fa951cb00e44e0674"
+  ],
+  "resources.scale-200.pri": [
+   4872,
+   "2655ebbbecbf9ddf7444051e3813045dbc16da3e98129675f755aba1eb83a9b1"
+  ],
+  "resources.scale-400.pri": [
+   4872,
+   "8bed1c1d86d8b132f8943c9dbf7d6f1c3557053653234d3c9541f89525f855a5"
+  ]
+ },
+ "extensions": [],
+ "file": "eBIRForms-Windows-x64-1.0.0.msix",
+ "hosts": [
+  "http://.H",
+  "http://.The",
+  "http://.css",
+  "http://.jpg",
+  "http://127.0.0.1",
+  "http://127.0.0.1:4190",
+  "http://127.0.0.1http",
+  "http://An",
+  "http://Descriptionrelatively",
+  "http://In",
+  "http://UA-Compatible",
+  "http://according",
+  "http://addEventListenerresponsible",
+  "http://applicationslink",
+  "http://ator",
+  "http://cript",
+  "http://dev.w3.org",
+  "http://dictionaryperceptionrevolutionfoundationpx",
+  "http://encoding",
+  "http://example.comC",
+  "http://familiar",
+  "http://h",
+  "http://host",
+  "http://html4",
+  "http://i",
+  "http://imEnglish",
+  "http://interested",
+  "http://interpreted",
+  "http://iparticipation",
+  "http://link",
+  "http://mathematicsmargin-top",
+  "http://mozilla.org",
+  "http://navigation",
+  "http://ns.adobe.com",
+  "http://option",
+  "http://px",
+  "http://s",
+  "http://site",
+  "http://staticsuggested",
+  "http://style",
+  "http://w",
+  "http://whether",
+  "http://www",
+  "http://www-",
+  "http://www.",
+  "http://www.C",
+  "http://www.a",
+  "http://www.css",
+  "http://www.hortcut",
+  "http://www.ibm.com",
+  "http://www.icon",
+  "http://www.interpretation",
+  "http://www.language",
+  "http://www.mozilla.org",
+  "http://www.style",
+  "http://www.text-decoration",
+  "http://www.w3.org",
+  "http://www.wencodeURIComponent",
+  "http://www.years",
+  "http://xt",
+  "https://.",
+  "https://H9",
+  "https://I9",
+  "https://I9E",
+  "https://aIn",
+  "https://account.buwiz.com",
+  "https://account.buwiz.comthe",
+  "https://accounts.google.com",
+  "https://api.buwiz.com",
+  "https://docs.rs",
+  "https://drafts.csswg.org",
+  "https://ebirforms.buwiz.com",
+  "https://github.com",
+  "https://help.yahoo.com",
+  "https://help.zoho.com",
+  "https://host",
+  "https://html.spec.whatwg.org",
+  "https://mail.google.com",
+  "https://oauth2.googleapis.com",
+  "https://support.apple.com",
+  "https://support.google.com",
+  "https://was",
+  "https://www.World",
+  "https://www.fastmail.help",
+  "https://www.googleapis.com",
+  "https://www.recent",
+  "https://www.w3.org"
+ ],
+ "identity": {
+  "Name": "GOLDCODERSCORP.ebirforms",
+  "ProcessorArchitecture": "x64",
+  "Publisher": "CN=04F86D81-D5D3-4477-A363-0CAE79356A84",
+  "Version": "1.0.0.0"
+ },
+ "languages": [
+  {
+   "Language": "en-us"
+  }
+ ],
+ "logo": [
+  "assets\\icon-store.png"
+ ],
+ "manifest": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<Package\n  xmlns=\"http://schemas.microsoft.com/appx/manifest/foundation/windows10\"\n  xmlns:uap=\"http://schemas.microsoft.com/appx/manifest/uap/windows10\"\n  xmlns:rescap=\"http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities\"\n  xmlns:desktop=\"http://schemas.microsoft.com/appx/manifest/desktop/windows10\"\n  IgnorableNamespaces=\"uap rescap desktop\">\n\n  <Identity\n    Name=\"GOLDCODERSCORP.ebirforms\"\n    Publisher=\"CN=04F86D81-D5D3-4477-A363-0CAE79356A84\"\n    Version=\"1.0.0.0\"\n    ProcessorArchitecture=\"x64\" />\n\n  <Properties>\n    <DisplayName>eBIRForms</DisplayName>\n    <PublisherDisplayName>GoldCoders Corp</PublisherDisplayName>\n    <Logo>assets\\icon-store.png</Logo>\n    <Description>Prepare, check, print and file Philippine BIR tax returns. Totals are worked out as you type, returns are checked against the BIR's validation rules, and they print or save as PDF on the official form layout.</Description>\n  </Properties>\n\n  <Dependencies>\n    <TargetDeviceFamily Name=\"Windows.Desktop\" MinVersion=\"10.0.17763.0\" MaxVersionTested=\"10.0.26100.0\" />\n  </Dependencies>\n\n  <Resources>\n    <Resource Language=\"en-us\" />\n  </Resources>\n\n  <Applications>\n    <Application\n      Id=\"eBIRForms\"\n      Executable=\"eBIRForms.exe\"\n      EntryPoint=\"Windows.FullTrustApplication\">\n      <uap:VisualElements\n        DisplayName=\"eBIRForms\"\n        Description=\"Philippine BIR tax return filing application\"\n        BackgroundColor=\"#FFFFFF\"\n        Square150x150Logo=\"assets\\icon-tile.png\"\n        Square44x44Logo=\"assets\\icon-app.png\">\n        <uap:DefaultTile Wide310x150Logo=\"assets\\icon-wide.png\" />\n      </uap:VisualElements>\n    </Application>\n  </Applications>\n\n  <Capabilities>\n    <Capability Name=\"internetClient\" />\n    <rescap:Capability Name=\"runFullTrust\" />\n  </Capabilities>\n\n</Package>\n",
+ "pictures": {
+  "assets/icon-app.scale-100.png": [
+   [
+    44,
+    44
+   ],
+   3187
+  ],
+  "assets/icon-app.scale-125.png": [
+   [
+    55,
+    55
+   ],
+   4588
+  ],
+  "assets/icon-app.scale-150.png": [
+   [
+    66,
+    66
+   ],
+   6173
+  ],
+  "assets/icon-app.scale-200.png": [
+   [
+    88,
+    88
+   ],
+   9937
+  ],
+  "assets/icon-app.scale-400.png": [
+   [
+    176,
+    176
+   ],
+   27574
+  ],
+  "assets/icon-app.targetsize-16.png": [
+   [
+    16,
+    16
+   ],
+   629
+  ],
+  "assets/icon-app.targetsize-16_altform-lightunplated.png": [
+   [
+    16,
+    16
+   ],
+   886
+  ],
+  "assets/icon-app.targetsize-16_altform-unplated.png": [
+   [
+    16,
+    16
+   ],
+   886
+  ],
+  "assets/icon-app.targetsize-20.png": [
+   [
+    20,
+    20
+   ],
+   883
+  ],
+  "assets/icon-app.targetsize-20_altform-lightunplated.png": [
+   [
+    20,
+    20
+   ],
+   1270
+  ],
+  "assets/icon-app.targetsize-20_altform-unplated.png": [
+   [
+    20,
+    20
+   ],
+   1270
+  ],
+  "assets/icon-app.targetsize-24.png": [
+   [
+    24,
+    24
+   ],
+   1189
+  ],
+  "assets/icon-app.targetsize-24_altform-lightunplated.png": [
+   [
+    24,
+    24
+   ],
+   1778
+  ],
+  "assets/icon-app.targetsize-24_altform-unplated.png": [
+   [
+    24,
+    24
+   ],
+   1778
+  ],
+  "assets/icon-app.targetsize-256.png": [
+   [
+    256,
+    256
+   ],
+   45761
+  ],
+  "assets/icon-app.targetsize-256_altform-lightunplated.png": [
+   [
+    256,
+    256
+   ],
+   60379
+  ],
+  "assets/icon-app.targetsize-256_altform-unplated.png": [
+   [
+    256,
+    256
+   ],
+   60379
+  ],
+  "assets/icon-app.targetsize-30.png": [
+   [
+    30,
+    30
+   ],
+   1666
+  ],
+  "assets/icon-app.targetsize-30_altform-lightunplated.png": [
+   [
+    30,
+    30
+   ],
+   2478
+  ],
+  "assets/icon-app.targetsize-30_altform-unplated.png": [
+   [
+    30,
+    30
+   ],
+   2478
+  ],
+  "assets/icon-app.targetsize-32.png": [
+   [
+    32,
+    32
+   ],
+   1882
+  ],
+  "assets/icon-app.targetsize-32_altform-lightunplated.png": [
+   [
+    32,
+    32
+   ],
+   2791
+  ],
+  "assets/icon-app.targetsize-32_altform-unplated.png": [
+   [
+    32,
+    32
+   ],
+   2791
+  ],
+  "assets/icon-app.targetsize-36.png": [
+   [
+    36,
+    36
+   ],
+   2285
+  ],
+  "assets/icon-app.targetsize-36_altform-lightunplated.png": [
+   [
+    36,
+    36
+   ],
+   3258
+  ],
+  "assets/icon-app.targetsize-36_altform-unplated.png": [
+   [
+    36,
+    36
+   ],
+   3258
+  ],
+  "assets/icon-app.targetsize-40.png": [
+   [
+    40,
+    40
+   ],
+   2711
+  ],
+  "assets/icon-app.targetsize-40_altform-lightunplated.png": [
+   [
+    40,
+    40
+   ],
+   3944
+  ],
+  "assets/icon-app.targetsize-40_altform-unplated.png": [
+   [
+    40,
+    40
+   ],
+   3944
+  ],
+  "assets/icon-app.targetsize-48.png": [
+   [
+    48,
+    48
+   ],
+   3673
+  ],
+  "assets/icon-app.targetsize-48_altform-lightunplated.png": [
+   [
+    48,
+    48
+   ],
+   5335
+  ],
+  "assets/icon-app.targetsize-48_altform-unplated.png": [
+   [
+    48,
+    48
+   ],
+   5335
+  ],
+  "assets/icon-app.targetsize-60.png": [
+   [
+    60,
+    60
+   ],
+   5340
+  ],
+  "assets/icon-app.targetsize-60_altform-lightunplated.png": [
+   [
+    60,
+    60
+   ],
+   7587
+  ],
+  "assets/icon-app.targetsize-60_altform-unplated.png": [
+   [
+    60,
+    60
+   ],
+   7587
+  ],
+  "assets/icon-app.targetsize-64.png": [
+   [
+    64,
+    64
+   ],
+   5947
+  ],
+  "assets/icon-app.targetsize-64_altform-lightunplated.png": [
+   [
+    64,
+    64
+   ],
+   8374
+  ],
+  "assets/icon-app.targetsize-64_altform-unplated.png": [
+   [
+    64,
+    64
+   ],
+   8374
+  ],
+  "assets/icon-app.targetsize-72.png": [
+   [
+    72,
+    72
+   ],
+   7172
+  ],
+  "assets/icon-app.targetsize-72_altform-lightunplated.png": [
+   [
+    72,
+    72
+   ],
+   10194
+  ],
+  "assets/icon-app.targetsize-72_altform-unplated.png": [
+   [
+    72,
+    72
+   ],
+   10194
+  ],
+  "assets/icon-app.targetsize-80.png": [
+   [
+    80,
+    80
+   ],
+   8569
+  ],
+  "assets/icon-app.targetsize-80_altform-lightunplated.png": [
+   [
+    80,
+    80
+   ],
+   11924
+  ],
+  "assets/icon-app.targetsize-80_altform-unplated.png": [
+   [
+    80,
+    80
+   ],
+   11924
+  ],
+  "assets/icon-app.targetsize-96.png": [
+   [
+    96,
+    96
+   ],
+   11386
+  ],
+  "assets/icon-app.targetsize-96_altform-lightunplated.png": [
+   [
+    96,
+    96
+   ],
+   15622
+  ],
+  "assets/icon-app.targetsize-96_altform-unplated.png": [
+   [
+    96,
+    96
+   ],
+   15622
+  ],
+  "assets/icon-store.scale-100.png": [
+   [
+    50,
+    50
+   ],
+   3843
+  ],
+  "assets/icon-store.scale-125.png": [
+   [
+    63,
+    63
+   ],
+   5785
+  ],
+  "assets/icon-store.scale-150.png": [
+   [
+    75,
+    75
+   ],
+   7650
+  ],
+  "assets/icon-store.scale-200.png": [
+   [
+    100,
+    100
+   ],
+   12055
+  ],
+  "assets/icon-store.scale-400.png": [
+   [
+    200,
+    200
+   ],
+   33087
+  ],
+  "assets/icon-tile.scale-100.png": [
+   [
+    150,
+    150
+   ],
+   22114
+  ],
+  "assets/icon-tile.scale-125.png": [
+   [
+    188,
+    188
+   ],
+   30189
+  ],
+  "assets/icon-tile.scale-150.png": [
+   [
+    225,
+    225
+   ],
+   38947
+  ],
+  "assets/icon-tile.scale-200.png": [
+   [
+    300,
+    300
+   ],
+   56822
+  ],
+  "assets/icon-tile.scale-400.png": [
+   [
+    600,
+    600
+   ],
+   136458
+  ],
+  "assets/icon-wide.scale-100.png": [
+   [
+    310,
+    150
+   ],
+   22866
+  ],
+  "assets/icon-wide.scale-125.png": [
+   [
+    388,
+    188
+   ],
+   31234
+  ],
+  "assets/icon-wide.scale-150.png": [
+   [
+    465,
+    225
+   ],
+   40347
+  ],
+  "assets/icon-wide.scale-200.png": [
+   [
+    620,
+    300
+   ],
+   59138
+  ],
+  "assets/icon-wide.scale-400.png": [
+   [
+    1240,
+    600
+   ],
+   143074
+  ],
+  "assets/icon-window.png": [
+   [
+    512,
+    512
+   ],
+   143486
+  ],
+  "assets/icon.png": [
+   [
+    512,
+    512
+   ],
+   137111
+  ]
+ },
+ "program": {
+  "asks_for": [],
+  "icons": 1,
+  "loads": [
+   "advapi32.dll",
+   "ADVAPI32.dll",
+   "api-ms-win-core-synch-l1-2-0.dll",
+   "api-ms-win-core-winrt-error-l1-1-0.dll",
+   "api-ms-win-core-winrt-l1-1-0.dll",
+   "api-ms-win-shcore-scaling-l1-1-1.dll",
+   "bcrypt.dll",
+   "bcryptprimitives.dll",
+   "combase.dll",
+   "comctl32.dll",
+   "comdlg32.dll",
+   "coremessaging.dll",
+   "credui.dll",
+   "crypt32.dll",
+   "d2d1.dll",
+   "d3d11.dll",
+   "dcomp.dll",
+   "dwmapi.dll",
+   "dwrite.dll",
+   "dxgi.dll",
+   "gdi32.dll",
+   "imm32.dll",
+   "kernel32.dll",
+   "KERNEL32.dll",
+   "ntdll.dll",
+   "ole32.dll",
+   "oleaut32.dll",
+   "secur32.dll",
+   "shell32.dll",
+   "shlwapi.dll",
+   "uiautomationcore.dll",
+   "user32.dll",
+   "userenv.dll",
+   "windowscodecs.dll",
+   "ws2_32.dll",
+   "wtsapi32.dll"
+  ],
+  "loads_late": [],
+  "machine": "0x8664",
+  "note": "",
+  "signature_bytes": 0,
+  "subsystem": 2,
+  "switches": [
+   "high entropy",
+   "random address",
+   "no execute"
+  ],
+  "version_text": {}
+ },
+ "publisher": [
+  "GoldCoders Corp"
+ ],
+ "sha256": "843a8d42e5a8e55c295aba210f7b8073c039979fcb5d0e794b69bfc5bac8ad1d",
+ "starts": [
+  {
+   "EntryPoint": "Windows.FullTrustApplication",
+   "Executable": "eBIRForms.exe",
+   "Id": "eBIRForms"
+  }
+ ],
+ "tile": [
+  {
+   "BackgroundColor": "#FFFFFF",
+   "Description": "Philippine BIR tax return filing application",
+   "DisplayName": "eBIRForms",
+   "Square150x150Logo": "assets\\icon-tile.png",
+   "Square44x44Logo": "assets\\icon-app.png"
+  }
+ ],
+ "unpacked": 166677235,
+ "whole": true,
+ "wide": [
+  {
+   "Wide310x150Logo": "assets\\icon-wide.png"
+  }
+ ],
+ "windows": [
+  {
+   "MaxVersionTested": "10.0.26100.0",
+   "MinVersion": "10.0.17763.0",
+   "Name": "Windows.Desktop"
+  }
+ ]
+}

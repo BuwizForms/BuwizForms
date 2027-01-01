@@ -1,0 +1,80 @@
+name: Microsoft Store package of 1.0.5
+
+# THROW-AWAY BRANCH: reads, installs and starts the Windows files that the tag's own run built. It builds nothing, publishes
+# nothing and sends nothing anywhere. Never merged.
+on:
+  push:
+    branches: [evidence/store-package-1.0.5]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  RUN: "53208058565"
+  COMMIT: 2da3729cc319b7ff5caf101ceb02d228e8682853
+
+jobs:
+  read:
+    name: "Read the Store package"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Take the package of the finished run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          here="repos/$GITHUB_REPOSITORY/actions"
+          test "$(gh api "$here/runs/$RUN" --jq .head_sha)" = "$COMMIT"
+          id="$(gh api "$here/runs/$RUN/artifacts?per_page=100" --jq '.artifacts[]|select(.name=="windows-store")|.id')"
+          gh api "$here/artifacts/$id" --jq '"RESULT artifact \(.id): \(.name), \(.size_in_bytes) bytes, \(.digest), kept until \(.expires_at)"'
+          gh api "$here/artifacts/$id/zip" > "$RUNNER_TEMP/a.zip"
+          test "sha256:$(sha256sum "$RUNNER_TEMP/a.zip" | cut -d' ' -f1)" = "$(gh api "$here/artifacts/$id" --jq .digest)"
+          mkdir "$RUNNER_TEMP/store" "$RUNNER_TEMP/unpacked"
+          python3 -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$RUNNER_TEMP/a.zip" "$RUNNER_TEMP/store"
+          ls -l "$RUNNER_TEMP/store"; sha256sum "$RUNNER_TEMP"/store/*.msix
+      - name: Read it
+        run: python3 -I evidence/store-package/store_package.py check "$RUNNER_TEMP/store" evidence/store-package/facts-1.0.0.json "$GITHUB_WORKSPACE"
+      - name: The repository's own checks of a package
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          msix="$(ls "$RUNNER_TEMP"/store/*.msix)"
+          python3 -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$msix" "$RUNNER_TEMP/unpacked"
+          if [ -f scripts/audit_google_client.py ]; then python3 scripts/audit_google_client.py --absent "$msix"; fi
+          python3 scripts/audit_msix_no_agent.py --package-root "$RUNNER_TEMP/unpacked"
+          python3 scripts/audit_no_legacy.py --package-root "$RUNNER_TEMP/unpacked"
+      - name: Test servers, secrets and names of computers (counts only)
+        if: success() || failure()
+        run: python3 -I evidence/store-package/inside.py "$(ls "$RUNNER_TEMP"/store/*.msix)" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/list.txt"
+
+  start:
+    name: "Install and start the Windows files"
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Take the files of the finished run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          here="repos/$GITHUB_REPOSITORY/actions"
+          test "$(gh api "$here/runs/$RUN" --jq .head_sha)" = "$COMMIT"
+          for one in "store windows-store" "direct windows-release"; do
+            set -- $one; mkdir -p files/$1
+            id="$(gh api "$here/runs/$RUN/artifacts?per_page=100" --jq ".artifacts[]|select(.name==\"$2\")|.id")"
+            gh api "$here/artifacts/$id/zip" > "$1.zip"
+            test "sha256:$(sha256sum "$1.zip" | cut -d' ' -f1)" = "$(gh api "$here/artifacts/$id" --jq .digest)"
+            python -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$1.zip" "files/$1"; echo "RESULT took $2 $id"
+          done
+      - name: Install and start them
+        shell: pwsh
+        run: evidence/store-package/start-test.ps1 -Root "$PWD/files"
