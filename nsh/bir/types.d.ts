@@ -1498,6 +1498,22 @@ export interface ReturnDiffers {
 export function returns_that_differ(): ReturnDiffers[];
 /** The person's answer: keep the return here, or the one of the account at `version`. The other one goes from every device. */
 export function settle_return(return_id: string, version: number, keep_here: boolean): void;
+/** A year's tax facts that two devices changed each in its own way. */
+export interface YearDiffers {
+    /** The TIN with its branch, 14 digits. */
+    tin: string;
+    year: number;
+    /** The account's version they are held against. The answer names it. */
+    version: number;
+    facts: (keyof YearFactsView["facts"])[];
+    /** Those of them that stay as they are here with either answer: a sent or queued return carries them. */
+    fixed: (keyof YearFactsView["facts"])[];
+    here: Partial<YearFactsView["facts"]>;
+    other: Partial<YearFactsView["facts"]>;
+}
+export function years_that_differ(): YearDiffers[];
+/** The person's answer: keep the tax facts here, or those of the account at `version`. */
+export function settle_year(tin: string, year: number, version: number, keep_here: boolean): void;
 /** What the BIR has of a filing with `file` (list_account_filings): the filled boxes of the file that was sent, in its order. */
 export function boxes_of_filing(filing_id: string): { label: string; value: string }[];
 /** The person's word that a return the BIR confirmed is paid, or is not. */

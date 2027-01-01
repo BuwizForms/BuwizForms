@@ -13,6 +13,7 @@
 //   send   true: bir.list_returns answers the send states the worker leaves (SENDS below) on four seeded returns: the 2551Q draft
 //          refused, the queued 1601C with an unknown outcome, the Cebu 2551Q held and the second taxpayer's 1601C waiting for its next
 //          try (those two as Queued). A worker that leaves them cannot run here (nothing is sent from a test), so a test stands in for it.
+//   years   true: beside differs, the tax facts of 2026 are not the same on another device (faked); "kept": a sent return carries the rate
 //   differs true: the account has another version of the 2551Q draft and another Cebu 2551Q (faked); the answer to either is taken
 //   opens  true: the confirmed 1701Q has real content, so its page opens
 //   dry    true: bir.list_returns answers the seeded Submitted 2550Q as the dry-run worker leaves it (send "test_sent": only simulated,
@@ -20,7 +21,7 @@
 // It sits at the nsh root because a real-window run serves assets (fonts, icons) from the entry's folder down.
 import { batch, effect, host, mount, signal, untracked, View } from "nsh";
 import "./theme/fonts";
-import { bir, type AccountConfirmationRow, type AccountFiling, type LegacyFiledReturn, type ReturnDiffers, type ReturnRow, type SendState } from "./bir";
+import { bir, type AccountConfirmationRow, type AccountFiling, type LegacyFiledReturn, type ReturnDiffers, type ReturnRow, type SendState, type YearDiffers } from "./bir";
 import { createDemoTaxpayer, DEMO } from "./bir/testing";
 import { CEBU, confirmedReturn, IDS, SECOND, seedFilings } from "./screens/filings/seed";
 import { go, store } from "./shell";
@@ -37,6 +38,7 @@ interface Params {
   send?: boolean;
   dry?: boolean;
   differs?: boolean;
+  years?: true | "kept";
   opens?: boolean;
   /** With `opens`: another account filed the confirmed return for the owner. */
   forYou?: boolean;
@@ -162,6 +164,20 @@ function answerDiffers(): void {
   };
 }
 
+function answerYears(kind: true | "kept"): void {
+  let differ: YearDiffers[] = [
+    {
+      tin: DEMO.tin.replace(/\D/g, ""), year: 2026, version: 4, facts: kind === "kept" ? ["income_tax_election"] : ["income_tax_election", "eopt_tier"], fixed: kind === "kept" ? ["income_tax_election"] : [],
+      here: { income_tax_election: "EightPercent", eopt_tier: "Micro" }, other: { income_tax_election: "GraduatedUnspecified", eopt_tier: "Small" },
+    },
+  ];
+  const table = bir as unknown as Record<string, unknown>;
+  table.years_that_differ = () => differ;
+  table.settle_year = () => {
+    differ = [];
+  };
+}
+
 /** A generated queued return (not in the database): what a window shows for the moment the worker has not taken one. */
 const QUEUED: ReturnRow = {
   id: 9001, tin: DEMO.tin, tin_root: "000123453", branch_code: "00000", branch_name: "Head office", taxpayer_name: "Juana Santos", branch_count: 2,
@@ -175,6 +191,7 @@ function Demo() {
   if (p.send) answerSends();
   if (p.dry) answerDryRun();
   if (p.differs) answerDiffers();
+  if (p.years) answerYears(p.years);
   if (p.forYou) answerForYou();
   if (p.confirmation) answerConfirmation();
   const ready = signal(!p.opens);

@@ -123,6 +123,8 @@ keep_returns_online
 delete_return
 return_on_screen
 returns_that_differ
+years_that_differ
+settle_year
 boxes_of_filing
 settle_return
 set_return_paid

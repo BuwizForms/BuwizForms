@@ -5,6 +5,7 @@ import { ELECTION_CHOICES, EOPT_TIERS, electionSourceText, FACT_LABELS, factValu
 import { app, store } from "../../shell";
 import { AppButton, Chip, Field, FormActions, Segmented, Text, TextField } from "../../ui";
 import { revealAndFocus } from "../../ui/focus";
+import { yearLine } from "../returns/yearDiffers";
 import { factsMeta, hiddenFactsText } from "./logic";
 import type { PageState } from "./page";
 
@@ -152,10 +153,20 @@ function FactRow(props: { s: PageState; fact: FactName }) {
 /** The rows, or why there are none. */
 export function FactsBody(props: { s: PageState }) {
   const s = props.s;
+  /** The rate, the income type and the tier are the head office's: a branch shows its line too. */
+  const differs = () => {
+    const view = s.yearFacts();
+    if (!view) return false;
+    const of = [view.tin, `${view.tin.slice(0, 9)}00000`];
+    return store.yearsThatDiffer().some((d) => d.year === view.year && of.includes(d.tin));
+  };
   const hidden = () => hiddenFactsText(ROW_FACTS.length - shownFacts(s).length);
   return (
     <If when={s.yearFacts()} else={<Text variant="meta" tone="fg3">Add a tax year to see the facts its forms use.</Text>}>
       <View class="w-full">
+        <If when={differs()}>
+          <Text variant="meta" tone="warning" testID="tp-facts-differ" class="mb-2">{yearLine(s.yearFacts()?.year ?? 0)}</Text>
+        </If>
         <Each of={shownFacts(s)} key={(f) => f}>
           {(f) => <FactRow s={s} fact={f()} />}
         </Each>

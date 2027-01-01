@@ -32,7 +32,7 @@
 //             "fail" (on; the account cannot be reached), "closed" (off with 12 left, and the account cannot turn it on). keep_returns_online and "Not now" change it. Without it the server does not offer it.
 //   saved     true: 2551Q of last year's first quarter is saved and its page opens
 //   update    true: update_status answers a real-looking status (auto download on)
-//   facts     beside returns, each year's tax facts, faked: "no" (offered, not said yes to), "yes"; left out they are not offered
+//   facts     beside returns, each year's tax facts, faked: "no" (offered, not said yes to), "yes", "differ" (yes, and those of 2026 wait for a choice); left out they are not offered
 //   noise     true: the fixture's fake host calls are listed (testID demo-calls) so a test sees what the page asked
 //   readout   true: the app state in one line (testID demo-state): theme, recent, compact, view, params, session, cloud, admin owner, mode;
 //             with "saved" also how many returns of that form and year the database has, read again and again
@@ -72,8 +72,8 @@ interface Params {
   ebir?: "found" | "standard" | "empty" | "wrong" | "cancelled" | "fail" | "importfail" | "slow" | "foundonce";
   status?: "refused" | "invalid";
   returns?: "ask" | "on" | "waits" | "fail" | "closed";
-  /** The account can keep each year's tax facts too: "no" (not asked yet), "yes". */
-  facts?: "no" | "yes";
+  /** The account can keep each year's tax facts too: "no" (not asked yet), "yes", "differ" (yes, and a year waits for a choice). */
+  facts?: "no" | "yes" | "differ";
   saved?: boolean;
   update?: boolean;
   noise?: boolean;
@@ -274,9 +274,10 @@ function fakeEbir(kind: NonNullable<Params["ebir"]>): void {
 
 function fakeReturns(kind: NonNullable<Params["returns"]>, facts: Params["facts"]): void {
   const closed = kind === "closed";
-  let state: ReturnsOnline = { offered: true, on: kind !== "ask" && !closed, can_start: !closed, ask: kind === "ask", kept: kind === "ask" ? 0 : 12, to_save: 0, waiting: [], facts_offered: facts !== undefined, facts: facts === "yes", ask_facts: facts === "no" && kind !== "ask" && !closed };
+  let state: ReturnsOnline = { offered: true, on: kind !== "ask" && !closed, can_start: !closed, ask: kind === "ask", kept: kind === "ask" ? 0 : 12, to_save: 0, waiting: [], facts_offered: facts !== undefined, facts: facts === "yes" || facts === "differ", ask_facts: facts === "no" && kind !== "ask" && !closed };
   if (kind === "waits") state = { ...state, to_save: 1, waiting: [{ why: "choose", count: 1 }, { why: "tin_not_verified", count: 2 }] };
   swap("returns_online", () => () => state);
+  if (facts === "differ") swap("years_that_differ", () => () => [{ tin: "00012345300000", year: 2026, version: 4, facts: ["eopt_tier"], fixed: [], here: { eopt_tier: "Micro" }, other: { eopt_tier: "Small" } }]);
   swap("returns_online_not_now", () => () => {
     note("returns_online_not_now");
     state = { ...state, ask: false, ask_facts: false };
