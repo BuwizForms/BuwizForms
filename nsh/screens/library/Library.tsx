@@ -3,7 +3,7 @@
 // and never a recent return (openReturn keeps it out of Recent). The filters are this screen's signals; they live at
 // module level, as the old app kept them on the app object, so they survive a trip to another page.
 import { signal, View } from "nsh";
-import { app, openReturn, store, toast } from "../../shell";
+import { app, openReturn, store, toast, today } from "../../shell";
 import { EmptyRow, PageHeader, Segmented, Text, TextField } from "../../ui";
 import { FormTile } from "./FormTile";
 import { asFrequency, FREQS, type FormScope, type FrequencyFilter, matchingForms } from "./rules";
@@ -66,7 +66,7 @@ function openSample(code: string): void {
     toast("Add a taxpayer first, then open a form for them.");
     return;
   }
-  openReturn({ tin: branch.tin, code, year: app.year() ?? new Date().getFullYear(), period: 0, mode: "sample" });
+  openReturn({ tin: branch.tin, code, year: app.year() ?? today().getFullYear(), period: 0, mode: "sample" });
 }
 
 export function Library() {

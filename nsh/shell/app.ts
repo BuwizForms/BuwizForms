@@ -37,6 +37,7 @@ import { eventToast, takeFresh } from "./events";
 import { agentLockActive, desktopActionLocks, lifecycleLocks, lockWithSessionReset, ownerGateForLockState, wakeLocks } from "./lockEvents";
 import { lockPagesDebugCompiled } from "./lockDebug";
 import { systemNotificationWithdrawals, withdrawSystemNotifications } from "./systemNotifications";
+import { today } from "./clock";
 import { isViewName, ROUTES, type Route, type ViewName, type ViewParams } from "./routes";
 import { allowedStart, parseStart, parseStartForm } from "./start";
 import { POLL_KEYS, store, WORKER_KEYS } from "./store";
@@ -734,7 +735,7 @@ const year = computed<number | null>(() => {
   const ys = years();
   const picked = selYear();
   if (picked !== null && ys.includes(picked)) return picked;
-  const now = new Date().getFullYear();
+  const now = today().getFullYear();
   return ys.includes(now) ? now : ys.length ? ys[ys.length - 1] : null;
 });
 const yearForms = computed(() => {

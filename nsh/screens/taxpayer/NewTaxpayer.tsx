@@ -78,7 +78,7 @@ export function NewTaxpayerPage() {
     return options;
   };
   const start = () => (startOptions().some((o) => o.value === n().start) ? n().start : "none");
-  const year = () => startYear(start(), n().from ? store.taxYears(n().from) : null);
+  const year = () => startYear(start(), n().from ? store.taxYears(n().from) : null, today());
   const chosen = () => (start().startsWith("setup:") ? setups().find((x) => `setup:${x.id}` === start()) ?? null : null);
   /** The year before, while a return of it is still due for the forms chosen: it comes along. */
   const before = () => {
@@ -201,7 +201,7 @@ export function NewTaxpayerPage() {
     }
     let startError: string | null = null;
     if (cur.start !== "none") {
-      const y = startYear(cur.start, cur.from ? store.taxYears(cur.from) : null);
+      const y = startYear(cur.start, cur.from ? store.taxYears(cur.from) : null, today());
       try {
         if (cur.start === "copy") {
           const source = app.taxpayers().find((t) => t.tin_root === String(cur.from).slice(0, 9));

@@ -64,6 +64,28 @@ test("desktop: a new tax profile also gets last year until the last return of it
   }
 }, 90_000);
 
+test("desktop: a copied tax profile also gets last year, whether or not the one it copies has it", async () => {
+  // The forms copied are 1701Q and 2551Q: the last return of 2026 is the fourth quarter's 2551Q, due January 25.
+  for (const peerYears of [[2026, 2027], [2027]])
+    for (const [month, day, comes] of [[0, 1, true], [0, 25, true], [0, 26, false]] as const) {
+      const now = new Date(2027, month, day, 12);
+      const app = await open(ENTRY, { ...WIDE, host: { params: { start: "view=new_taxpayer", years: false, peer: true, peerYears } }, clock: { time: now.getTime() } });
+      await app.waitFor("id:new-tp-card");
+      await app.type("id:new-tp-tin", "000111258");
+      await app.type("id:new-tp-name", "Sample Copy");
+      await app.press("id:new-tp-start-trigger");
+      await app.press("text:Same as a taxpayer I have…");
+      await app.press("id:new-tp-from-trigger");
+      await app.press("text:Sample Person");
+      await app.waitFor("text:Copies the forms, facts and templates of 2027. Never the name, TIN or address.");
+      expect(app.texts().includes("Also adds 2026: its last return is due Jan 25, 2027.")).toBe(comes);
+      await app.press("id:new-tp-save");
+      await app.waitFor("id:tp-form-1701Q");
+      if (comes) await app.waitFor("text:2026 added too: its last return is due Jan 25, 2027.");
+      expect(app.shows("text:2026")).toBe(comes);
+    }
+}, 90_000);
+
 test("desktop: New taxpayer copies a taxpayer of the same type, and a type change resets the choice", async () => {
   const app = await desk({ peer: true });
   await app.waitFor("id:new-tp-card");

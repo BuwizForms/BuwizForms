@@ -8,6 +8,7 @@ import { notSetForForm, notSetSentence } from "../lib/facts";
 import { parseTypedDate } from "../lib/dates";
 import { AppButton, Chip, Code, DateField, Dialog, Dropdown, Icon, NavRow, phoneLayout, Text } from "../ui";
 import { app } from "./app";
+import { today } from "./clock";
 import { store } from "./store";
 
 export function NewReturn() {
@@ -29,9 +30,9 @@ export function NewReturn() {
   };
   const options = () => {
     const b = br();
-    const y = app.year() ?? new Date().getFullYear();
+    const y = app.year() ?? today().getFullYear();
     const before = b !== null && app.years().includes(y - 1) && store.yearlyForms(b.tin, y - 1).includes(code());
-    return offeredPeriods(code(), freq(), y, before);
+    return offeredPeriods(code(), freq(), y, before, today());
   };
   /** An option's key: the period alone for the selected year, as it always was; a period of the year before names its year. */
   const keyOf = (o: { value: number; year: number }) => (o.year === app.year() ? String(o.value) : `${o.year}-${o.value}`);

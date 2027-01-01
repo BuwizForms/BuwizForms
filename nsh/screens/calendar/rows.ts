@@ -48,8 +48,8 @@ export function byWhoAndHowOften(f: Pick<Filters, "tps" | "freq">, rows: readonl
 
 /**
  * The List view's rows: a month chip keeps the returns due in that month of the year; otherwise the year is the tax year
- * the returns cover, and a quarter chip keeps one covered quarter. This year also holds the returns of earlier years that fall
- * due in it and are still to file (December's, the fourth quarter's, the annual ones).
+ * the returns cover, and a quarter chip keeps one covered quarter. This year also holds the returns of earlier years still to file:
+ * those that fall due in it (December's, the fourth quarter's, the annual ones) and the late ones, as far back as Home's Overdue looks.
  */
 export function calendarRows(f: Filters, rows: readonly DeadlineRow[], now: Date = new Date()): DeadlineRow[] {
   const r = byWhoAndHowOften(f, rows);
@@ -58,8 +58,18 @@ export function calendarRows(f: Filters, rows: readonly DeadlineRow[], now: Date
     return r.filter((d) => d.due_date.startsWith(prefix));
   }
   if (f.freq === "quarterly" && f.quarter) return r.filter((d) => d.taxable_year === f.year && d.period === f.quarter);
-  const thisYear = f.year === now.getFullYear();
-  return r.filter((d) => d.taxable_year === f.year || (thisYear && d.taxable_year < f.year && d.due_date.startsWith(`${f.year}-`) && isOpenStatus(d)));
+  if (f.year !== now.getFullYear()) return r.filter((d) => d.taxable_year === f.year);
+  const [from] = listRange(f.year, now);
+  return r.filter((d) => d.taxable_year === f.year || (d.taxable_year < f.year && d.due_date >= from && d.due_date <= `${f.year}-12-31` && isOpenStatus(d)));
+}
+
+/**
+ * Every due date the List can show for a year: January 1 of the year (a month chip) through the end of the next (the year's December,
+ * fourth-quarter and annual returns fall due then); for this year, back to the oldest late return Home counts.
+ */
+export function listRange(year: number, now: Date = new Date()): [string, string] {
+  const from = year === now.getFullYear() ? isoDate(addDays(new Date(year, now.getMonth(), now.getDate()), -LATE_DAYS)) : `${year}-01-01`;
+  return [from, `${year + 1}-12-31`];
 }
 
 /** True when any filter differs from its start (every taxpayer, all frequencies, no chip, this year). */

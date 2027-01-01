@@ -1,4 +1,4 @@
-// January: the returns of the year before fall due now, so the List of this year holds them, whether or not the taxpayer has this
+// January: the returns of the year before fall due now, so the List of this year holds them, the late ones too, whether or not the taxpayer has this
 // tax year already. Days of January 2027; the host's dates are of the tax years asked for, so the real date does not matter.
 import { expect, open, test } from "nsh/test";
 import { isoDate } from "../../lib/dates";
@@ -7,6 +7,9 @@ const ENTRY = "../../CalendarDemo.tsx";
 const SIZES = { computer: { width: 1440, height: 900, platform: "macos" }, tablet: { width: 1180, height: 820, platform: "ios" }, phone: { width: 390, height: 844, platform: "ios" } } as const;
 const FORMS = ["1601C", "2551Q", "2550Q", "1701"];
 const DUE = ["1601C · December 2026", "2551Q · Q4 2026", "2550Q · Q4 2026", "1701 · TY 2026"];
+
+/** The List's row of 1601C of November 2026, due December 10. */
+const NOVEMBER = "id:calendar-row-00012345300000-1601C-2026-11";
 
 const january = (size: keyof typeof SIZES, day: number, params: Record<string, unknown>, month = 0) => {
   const now = new Date(2027, month, day, 12);
@@ -18,8 +21,9 @@ test("computer: with only tax year 2026, the List of January 2027 holds what is 
     const app = await january("computer", day, { taxYears: [2026] });
     await app.waitFor(`text:${DUE[0]}`);
     for (const line of DUE) expect(app.texts()).toContain(line);
-    expect(app.texts()).toContain("4 deadlines · 1 taxpayer · returns of 2026 still to file");
-    expect(app.texts()).not.toContain("1601C · November 2026");
+    // The whole of 2026 is still to file: twelve months, twice four quarters and the annual return. November's is late.
+    expect(app.texts()).toContain("21 deadlines · 1 taxpayer · returns of 2026 still to file");
+    expect(app.shows(`${NOVEMBER} >> text:${day + 21} days overdue`)).toBe(true);
     expect(app.shows("id:calendar-clear")).toBe(false);
   }
 }, 90_000);
@@ -29,7 +33,7 @@ test("computer: with 2026 and 2027, both are there", async () => {
     const app = await january("computer", day, { taxYears: [2026, 2027] });
     await app.waitFor(`text:${DUE[0]}`);
     for (const line of [...DUE, "1601C · January 2027"]) expect(app.texts()).toContain(line);
-    expect(app.texts().some((t) => t.endsWith("· 2027 returns and 4 of 2026 still to file"))).toBe(true);
+    expect(app.texts().some((t) => t.endsWith("· 2027 returns and 21 of 2026 still to file"))).toBe(true);
   }
 }, 90_000);
 
@@ -48,16 +52,20 @@ test("a filed return of the year before is not in this year's List; its own year
   const app = await january("computer", 25, { taxYears: [2026], sent: "real" });
   await app.waitFor(`text:${DUE[3]}`);
   expect(app.texts()).not.toContain(DUE[0]);
-  expect(app.texts()).toContain("1 deadline · 1 taxpayer · returns of 2026 still to file");
+  expect(app.texts()).toContain("18 deadlines · 1 taxpayer · returns of 2026 still to file");
   await app.press("id:calendar-year-prev");
   await app.waitFor(`text:${DUE[0]}`);
   expect(app.texts().some((t) => t.endsWith("· 2026 returns"))).toBe(true);
 }, 90_000);
 
-test("nothing left of the year before: the List says how this year's deadlines come, and has nothing to clear", async () => {
-  const app = await january("computer", 25, { taxYears: [2026], forms: ["1601C"], sent: "real" });
-  await app.waitFor("text:No deadlines left in 2027.");
-  expect(app.shows("id:calendar-clear")).toBe(false);
+test("nothing left to file: the List says of which year, and has nothing to clear", async () => {
+  const only = await january("computer", 25, { taxYears: [2026], sent: "all" });
+  await only.waitFor("text:Nothing of 2026 is left to file.");
+  expect(only.shows("id:missing-year-000123453-add")).toBe(true);
+  expect(only.shows("id:calendar-clear")).toBe(false);
+  const both = await january("computer", 25, { taxYears: [2026, 2027], forms: ["1601C"], sent: "all" });
+  await both.waitFor("id:calendar-count");
+  expect(both.texts().some((t) => t.endsWith("· 2027 returns"))).toBe(true);
 }, 90_000);
 
 test("Home of January 2027 holds them too, with and without tax year 2027", async () => {
