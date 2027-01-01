@@ -27,6 +27,20 @@ for (const look of LOOKS) {
     await shoot(app, `paid-${look.name}-form-paid`);
   }, 90_000);
 
+  for (const [name, params] of [["years", { years: true }], ["years-kept", { years: "kept" }]] as const) {
+    test(`which tax facts to keep, ${name}, ${look.name}`, async () => {
+      const app = await show(params);
+      await app.waitFor("id:filings-differs", { timeout: 30_000 });
+      await app.wait(800);
+      await shoot(app, `paid-${look.name}-${name}`);
+      const id = "differs-00012345300000-2026-choose";
+      await app.press(`id:${id}`);
+      await app.waitFor("id:differs-ask-here", { timeout: 5_000 });
+      await app.wait(500);
+      await shoot(app, `paid-${look.name}-${name}-choose`);
+    }, 60_000);
+  }
+
   test(`which one to keep, ${look.name}`, async () => {
     const app = await show({ differs: true });
     await app.waitFor("id:filings-differs", { timeout: 30_000 });

@@ -2,7 +2,7 @@
 // page. The account is the fixture's (SettingsDemo.tsx, param "returns"); the return is deleted by the real host in a scratch database.
 import { type App, expect, open, test } from "nsh/test";
 import { calls, ENTRY, expectTexts, openSettings, SIZES, state } from "../settings/testing";
-import { QUESTION_LINES, QUESTION_TITLE } from "./online";
+import { FACTS_LINES, FACTS_TITLE, NOT_OFFERED, QUESTION_TITLE, questionLines } from "./online";
 
 const start = (size: object, params: Record<string, unknown>): Promise<App> => open(ENTRY, { ...size, host: { params: { readout: true, noise: true, solo: true, ...params } } });
 
@@ -16,7 +16,7 @@ for (const { name, size } of SIZES) {
   test(`${name}: Home asks once, and "Not now" shows Home`, async () => {
     const app = await start(size, { returns: "ask" });
     await app.waitFor("id:returns-question", { timeout: 30_000 });
-    expectTexts(app, [QUESTION_TITLE, ...QUESTION_LINES, "Yes, keep them", "Not now"]);
+    expectTexts(app, [QUESTION_TITLE, ...questionLines(NOT_OFFERED), "Yes, keep them", "Not now"]);
     expect(app.shows("id:frame")).toBe(false);
     await app.press("id:returns-question-not-now");
     await app.waitFor("id:frame", { timeout: 15_000 });
@@ -31,6 +31,43 @@ for (const { name, size } of SIZES) {
     await app.press("id:returns-question-yes");
     await app.waitFor("id:frame", { timeout: 15_000 });
     expect(calls(app)).toContain("keep_returns_online true false");
+  }, 60_000);
+
+  test(`${name}: where the account can keep each year's tax facts, the question names them and Yes is for both`, async () => {
+    const app = await start(size, { returns: "ask", facts: "no" });
+    await app.waitFor("id:returns-question", { timeout: 30_000 });
+    expectTexts(app, [QUESTION_TITLE, ...questionLines({ ...NOT_OFFERED, facts_offered: true })]);
+    await app.press("id:returns-question-yes");
+    await app.waitFor("id:frame", { timeout: 15_000 });
+    expect(calls(app)).toContain("keep_returns_online true false true");
+  }, 60_000);
+
+  test(`${name}: an account that keeps its returns is asked once for the tax facts alone`, async () => {
+    const app = await start(size, { returns: "on", facts: "no" });
+    await app.waitFor("id:returns-question", { timeout: 30_000 });
+    expectTexts(app, [FACTS_TITLE, ...FACTS_LINES, "Yes, keep them", "Not now"]);
+    await app.press("id:returns-question-not-now");
+    await app.waitFor("id:frame", { timeout: 15_000 });
+    expect(calls(app)).toContain("returns_online_not_now");
+    expect(calls(app).some((call) => call.startsWith("keep_returns_online"))).toBe(false);
+  }, 60_000);
+
+  test(`${name}: Settings turns each year's tax facts on and off by themselves`, async () => {
+    const app = await openSettings(size, { solo: true, returns: "on", facts: "yes" }, "account");
+    await app.waitFor("id:settings-years-switch", { timeout: 15_000 });
+    await app.press("id:settings-years-switch");
+    await app.waitUntil(() => calls(app).includes("keep_returns_online true false false"), { timeout: 5_000 });
+    await app.waitUntil(() => app.texts().some((line) => line.startsWith("Off. Each device asks")), { timeout: 5_000 });
+    await app.press("id:settings-years-switch");
+    await app.waitUntil(() => calls(app).includes("keep_returns_online true false true"), { timeout: 5_000 });
+    await app.press("id:settings-returns-switch");
+    await app.waitFor("id:settings-returns-stop-facts", { timeout: 5_000 });
+  }, 60_000);
+
+  test(`${name}: Settings says that a year's tax facts wait for a choice, and where`, async () => {
+    const app = await openSettings(size, { solo: true, returns: "on", facts: "differ" }, "account");
+    await app.waitFor("id:settings-returns-waiting", { timeout: 15_000 });
+    expect(app.texts()).toContain("The tax facts of 2026 changed on two devices. Nothing was replaced. Choose which ones to keep in Filings.");
   }, 60_000);
 
   test(`${name}: Settings says how many are kept and what waits, and stopping asks first`, async () => {

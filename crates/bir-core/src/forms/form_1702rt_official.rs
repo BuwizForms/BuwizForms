@@ -1378,6 +1378,19 @@ mod tests {
         draft
     }
 
+    /// A calendar-year return is filed once its year has ended, from January 1 on.
+    #[test]
+    fn last_years_return_is_accepted_and_this_years_is_not() {
+        let refused = |year: i32| {
+            let mut d = sample();
+            d.taxable_year = u16::try_from(year).unwrap();
+            (messages(&d).iter()).any(|m| m.starts_with("Year (Page 1 Item 2) cannot"))
+        };
+        let this_year = chrono::Datelike::year(&chrono::Local::now().date_naive());
+        assert!(refused(this_year));
+        assert!(!refused(this_year - 1));
+    }
+
     fn messages(draft: &Form1702RTDraft) -> Vec<String> {
         <Form1702RTDraft as QueueableForm>::validate(draft)
             .into_iter()

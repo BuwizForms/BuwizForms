@@ -16,6 +16,7 @@ pub mod setups;
 pub mod tax_types;
 pub mod templates;
 pub mod year_facts;
+pub mod years_online;
 
 use std::collections::{BTreeMap, BTreeSet};
 

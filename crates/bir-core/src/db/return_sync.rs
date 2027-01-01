@@ -43,6 +43,9 @@ pub struct ReturnFeed {
     pub on: Option<bool>,
     /// The server says that the account cannot turn it on now.
     pub cannot_start: bool,
+    /// Whether it keeps the forms and tax facts of the years too; `None` where
+    /// the server does not offer it.
+    pub facts: Option<bool>,
     pub next: Option<String>,
     /// The server wants no question before this, in Unix seconds.
     pub wait_until: Option<i64>,
@@ -207,6 +210,11 @@ pub struct ReturnsOnline {
     pub cannot_start: bool,
     /// The person answered the question, here or on another device.
     pub answered: bool,
+    /// Whether it keeps the forms and tax facts of the years; `None` where the
+    /// server does not offer it.
+    pub facts: Option<bool>,
+    /// The person answered the question for those alone.
+    pub facts_answered: bool,
     /// Returns that are online and here.
     pub kept: usize,
     /// Changed here, and not looked at yet.
@@ -256,10 +264,20 @@ fn answered_key(scope: AccountScope) -> String {
     )
 }
 
+fn facts_answered_key(scope: AccountScope) -> String {
+    format!(
+        "year_facts_online_answered:{}:{}",
+        scope.server_url, scope.account_key
+    )
+}
+
 impl Database {
     pub fn returns_online(&self, scope: AccountScope) -> Result<ReturnsOnline, DbError> {
         let ReturnFeed {
-            on, cannot_start, ..
+            on,
+            cannot_start,
+            facts,
+            ..
         } = self.return_feed(scope)?;
         let kept: i64 = self.conn.query_row(
             "SELECT count(*) FROM return_links l JOIN saved_returns s ON s.return_id = l.return_id
@@ -283,6 +301,8 @@ impl Database {
             on,
             cannot_start,
             answered: self.get_setting(&answered_key(scope))?.is_some(),
+            facts,
+            facts_answered: self.get_setting(&facts_answered_key(scope))?.is_some(),
             kept: usize::try_from(kept).unwrap_or_default(),
             to_save,
             waiting: waiting.into_iter().map(|(_, waiting)| waiting).collect(),
@@ -294,13 +314,39 @@ impl Database {
         self.set_setting(&answered_key(scope), "1")
     }
 
+    /// The person answered whether the years' tax facts are kept too.
+    pub fn years_question_answered(&self, scope: AccountScope) -> Result<(), DbError> {
+        self.set_setting(&facts_answered_key(scope), "1")
+    }
+
+    /// The server was told whether it keeps the forms and tax facts of the
+    /// years, beside the returns.
+    pub fn years_are_kept(&self, scope: AccountScope, facts: bool) -> Result<(), DbError> {
+        self.returns_are_kept(scope, true)?;
+        let feed = ReturnFeed {
+            facts: Some(facts),
+            ..self.return_feed(scope)?
+        };
+        self.store_returns_read(scope, &feed, &[])?;
+        self.years_question_answered(scope)?;
+        // Read again with the next check, however lately they were.
+        self.conn.execute(
+            "UPDATE year_lists SET read_at_unix = 0 WHERE server_url = ?1 AND account_key = ?2",
+            params![scope.server_url, scope.account_key],
+        )?;
+        Ok(())
+    }
+
     /// The server was told whether it keeps the returns.
     pub fn returns_are_kept(&self, scope: AccountScope, on: bool) -> Result<(), DbError> {
+        let before = self.return_feed(scope)?;
         let feed = ReturnFeed {
             on: Some(on),
+            // Stopping takes that yes back too.
+            facts: before.facts.map(|facts| facts && on),
             // A check is due at once: another device may have returns there.
             wait_until: Some(0),
-            ..self.return_feed(scope)?
+            ..before
         };
         self.store_returns_read(scope, &feed, &[])
     }
@@ -358,7 +404,7 @@ impl Database {
     pub fn return_feed(&self, scope: AccountScope) -> Result<ReturnFeed, DbError> {
         let feed = (self.conn)
             .query_row(
-                "SELECT kept_online, next, wait_until_unix, cannot_start FROM return_feed
+                "SELECT kept_online, next, wait_until_unix, cannot_start, facts FROM return_feed
                  WHERE server_url = ?1 AND account_key = ?2",
                 params![scope.server_url, scope.account_key],
                 |row| {
@@ -367,6 +413,7 @@ impl Database {
                         next: row.get(1)?,
                         wait_until: row.get(2)?,
                         cannot_start: row.get(3)?,
+                        facts: row.get(4)?,
                     })
                 },
             )
@@ -385,19 +432,23 @@ impl Database {
         let tx = Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?;
         tx.execute(
             "INSERT OR REPLACE INTO return_feed
-                (server_url, account_key, kept_online, next, wait_until_unix, cannot_start)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                (server_url, account_key, kept_online, next, wait_until_unix, cannot_start, facts)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             params![
                 scope.server_url,
                 scope.account_key,
                 feed.on,
                 feed.next,
                 feed.wait_until,
-                feed.cannot_start
+                feed.cannot_start,
+                feed.facts
             ],
         )?;
         if feed.on == Some(true) {
             self.returns_question_answered(scope)?;
+        }
+        if feed.facts == Some(true) {
+            self.years_question_answered(scope)?;
         }
         for copy in copies {
             keep_copy(&tx, scope, copy)?;
@@ -738,7 +789,7 @@ impl Database {
     /// Whether something changed here that belongs online, and the person
     /// paused for a moment. One that waits is tried with the next full check.
     pub fn returns_are_due(&self, now: i64) -> Result<bool, DbError> {
-        Ok(self.conn.query_row(
+        let returns = self.conn.query_row(
             "SELECT EXISTS (
                 SELECT 1 FROM return_feed
                 WHERE kept_online IS NOT NULL AND wait_until_unix <= ?1
@@ -759,7 +810,8 @@ impl Database {
                   AND coalesce(unixepoch(f.updated_at), 0) <= ?1 - 10)",
             [now],
             |row| row.get(0),
-        )?)
+        )?;
+        Ok(returns || self.years_are_due(now)?)
     }
 
     pub fn return_to_save(

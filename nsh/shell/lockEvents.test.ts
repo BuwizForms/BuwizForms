@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { agentLockActive, desktopActionLocks, lifecycleLocks, lifecycleEdgeLocks, lifecycleReturnLocks, lifecycleKeepsSystemPrintUi, lifecycleReturnLocksOnce, lockWithSessionReset, ownerGateForLockState, screenLockLocks, screenLockPoll, wakeLocks } from "./lockEvents";
+import { agentLockActive, BRIEF_INACTIVE_MS, createInactiveSpell, desktopActionLocks, lifecycleLocks, lifecycleEdgeLocks, lifecycleReturnLocks, lifecycleKeepsSystemPrintUi, lifecycleReturnLocksOnce, lockWithSessionReset, ownerGateForLockState, screenLockLocks, screenLockPoll, wakeLocks } from "./lockEvents";
 import { dropNativePrintPreviewReturn, nativePrintPreviewReported, nativePrintPreviewReturn, nativePrintPreviewReturnHeld, keepSystemPrintUiThroughThisLock, nativePrintPreviewShown, nativePrintPreviewUp, onSystemPrintUiLifecycle, systemPrintUi, systemPrintUiKeptByThisLock, takeNativePrintPreviewReturn } from "../lib/nativePrintPreview";
 import { createPreviewHost } from "../screens/print/controller";
 import type { PrintEvent } from "../screens/print/native";
@@ -24,6 +24,51 @@ test("Android returning from any non-active state locks because background can b
   expect(lifecycleReturnLocks("background", "inactive", "android")).toBe(false);
   expect(lifecycleReturnLocks("background", "active", "macos")).toBe(false);
   expect(lifecycleReturnLocks("inactive", "active", "macos")).toBe(false);
+});
+
+/** Shell.tsx's decision on each lifecycle change, with the clocks in hand: each step sets the time (ms), then the state. */
+function lockSteps(steps: ["active" | "inactive" | "background", number, number?][], platform: "android" | "ios" = "android"): boolean[] {
+  let wall = 1_000_000;
+  let steady = 0;
+  let before: "active" | "inactive" | "background" = "active";
+  const spell = createInactiveSpell(() => wall, () => steady);
+  return steps.map(([now, wallPassed, steadyPassed]) => {
+    wall += wallPassed;
+    steady += steadyPassed ?? Math.max(0, wallPassed);
+    const brief = spell.brief(before, now);
+    const locks = lifecycleEdgeLocks(before, now, platform, false, { take: () => false, drop: () => {} }, brief);
+    before = now;
+    return locks;
+  });
+}
+
+test("Android stays open when the app was only inactive for under two seconds", () => {
+  expect(lockSteps([["inactive", 0], ["active", 150]])).toEqual([false, false]);
+  expect(lockSteps([["inactive", 0], ["active", BRIEF_INACTIVE_MS - 1]])).toEqual([false, false]);
+  // Each spell is timed from its own start.
+  expect(lockSteps([["inactive", 0], ["active", 300], ["inactive", 60_000], ["active", 300]])).toEqual([false, false, false, false]);
+  // An effect that runs again without a change in between does not end or restart the spell.
+  expect(lockSteps([["inactive", 0], ["inactive", 1_500], ["active", 400]])).toEqual([false, false, false]);
+  expect(lockSteps([["inactive", 0], ["inactive", 1_500], ["active", 600]])).toEqual([false, false, true]);
+});
+
+test("Android locks when the inactive spell lasted two seconds or more, by either clock", () => {
+  expect(lockSteps([["inactive", 0], ["active", BRIEF_INACTIVE_MS]])).toEqual([false, true]);
+  // The device slept: only the wall clock ran.
+  expect(lockSteps([["inactive", 0], ["active", 60_000, 100]])).toEqual([false, true]);
+  // The wall clock was set back a little less than the time that passed: the steady one tells.
+  expect(lockSteps([["inactive", 0], ["active", 100, 60_000]])).toEqual([false, true]);
+});
+
+test("Android locks when the wall clock went backwards during the inactive spell", () => {
+  expect(lockSteps([["inactive", 0], ["active", -1, 100]])).toEqual([false, true]);
+});
+
+test("Android locks at the background and on the return from it, however short", () => {
+  expect(lockSteps([["inactive", 0], ["background", 10], ["active", 10]])).toEqual([false, true, true]);
+  expect(lockSteps([["inactive", 0], ["background", 10], ["inactive", 10], ["active", 10]])).toEqual([false, true, false, true]);
+  expect(lockSteps([["background", 0], ["active", 10]])).toEqual([true, true]);
+  expect(lockSteps([["inactive", 0], ["background", 10]], "ios")).toEqual([false, true]);
 });
 
 test("a transient Android return while the app's own system proof sheet is pending does not lock", () => {

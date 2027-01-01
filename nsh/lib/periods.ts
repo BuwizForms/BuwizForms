@@ -54,6 +54,26 @@ export function periodOptions(code: string, freq: Frequency, year: number, now: 
   return [{ value: 0, label: `TY ${year}` }];
 }
 
+/** A period and the tax year it is of. */
+export interface YearPeriod extends PeriodOption {
+  year: number;
+}
+
+/**
+ * What New return offers for the selected tax year, the one it starts on first. This year also offers the last return of the year
+ * before (December, the fourth quarter, the annual one), which falls due this year: first until a period of this year has ended.
+ * `before` says whether the taxpayer files the form in the year before.
+ */
+export function offeredPeriods(code: string, freq: Frequency, year: number, before: boolean, now: Date = new Date()): YearPeriod[] {
+  const own = periodOptions(code, freq, year, now).map((o) => ({ ...o, year }));
+  if (!before || freq === "As needed" || year !== now.getFullYear()) return own;
+  const last = periodOptions(code, freq, year - 1, now)[0];
+  if (!last || last.value !== (freq === "Monthly" ? 12 : freq === "Quarterly" ? 4 : 0)) return own;
+  const ended = freq === "Monthly" ? now.getMonth() > 0 : freq === "Quarterly" && now.getMonth() > 2;
+  const late = { ...last, year: year - 1 };
+  return ended ? [...own, late] : [late, ...own];
+}
+
 /** The human label for a period of a form with frequency freq. short gives Sep 2026. */
 export function periodLabel(freq: Frequency, year: number, period: number, short = false): string {
   if (freq === "Monthly" && period >= 1 && period <= 12) {
