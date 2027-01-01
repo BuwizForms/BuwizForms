@@ -2670,8 +2670,8 @@ mod tests {
 
     const EXTRA_YEAR: crate::official_holidays::HolidayYear =
         crate::official_holidays::HolidayYear {
-            year: 2027,
-            proclamation: Some("Test proclamation 2027"),
+            year: 2028,
+            proclamation: Some("Test proclamation 2028"),
             days: &[
                 crate::official_holidays::Holiday {
                     month: 1,
@@ -2681,7 +2681,7 @@ mod tests {
                 crate::official_holidays::Holiday {
                     month: 6,
                     day: 14,
-                    name: "Test Monday holiday",
+                    name: "Test holiday",
                 },
             ],
         };
@@ -2690,13 +2690,18 @@ mod tests {
         chrono::NaiveDate::from_ymd_opt(y, m, d).unwrap()
     }
 
+    /// The days of every shipped year.
+    fn shipped_holidays() -> usize {
+        crate::official_holidays::OFFICIAL_HOLIDAY_YEARS
+            .iter()
+            .map(|year| year.days.len())
+            .sum()
+    }
+
     #[test]
     fn first_run_seeds_every_shipped_holiday() {
         let db = Database::open_in_memory_for_tests().unwrap();
-        let shipped: usize = crate::official_holidays::OFFICIAL_HOLIDAY_YEARS
-            .iter()
-            .map(|year| year.days.len())
-            .sum();
+        let shipped = shipped_holidays();
         assert!(shipped > 0);
         assert_eq!(db.seed_official_holidays().unwrap(), shipped);
         let overrides = db.get_deadline_overrides();
@@ -2752,9 +2757,7 @@ mod tests {
         db.set_deadline_overrides(std::slice::from_ref(&saved))
             .unwrap();
         let stored = db.get_setting("deadline_overrides").unwrap().unwrap();
-        let shipped = crate::official_holidays::OFFICIAL_HOLIDAY_YEARS[0]
-            .days
-            .len();
+        let shipped = shipped_holidays();
         // Every date is seeded: Christmas too, for every form but 1601C.
         assert_eq!(db.seed_official_holidays().unwrap(), shipped);
         let overrides = db.get_deadline_overrides();
@@ -2839,9 +2842,7 @@ mod tests {
         ])
         .unwrap();
         db.set_setting("deadline_overrides", &stored).unwrap();
-        let shipped = crate::official_holidays::OFFICIAL_HOLIDAY_YEARS[0]
-            .days
-            .len();
+        let shipped = shipped_holidays();
         assert_eq!(db.seed_official_holidays().unwrap(), shipped);
         let after = db.get_setting("deadline_overrides").unwrap().unwrap();
         assert!(
@@ -3020,8 +3021,8 @@ mod tests {
         assert_eq!(
             added,
             [
-                (ymd(2027, 1, 1), "Test proclamation 2027"),
-                (ymd(2027, 6, 14), "Test proclamation 2027"),
+                (ymd(2028, 1, 1), "Test proclamation 2028"),
+                (ymd(2028, 6, 14), "Test proclamation 2028"),
             ]
         );
         assert_eq!(db.seed_holidays_from(&with_extra).unwrap(), 0);
