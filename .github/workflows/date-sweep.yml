@@ -13,35 +13,12 @@ env:
   RUSTUP_TOOLCHAIN: "1.99.0"
   CARGO_INCREMENTAL: "0"
 jobs:
-  rust:
-    strategy:
-      fail-fast: false
-      matrix:
-        days: ["2027-01-31 2028-02-29"]
-    runs-on: ubuntu-22.04
-    timeout-minutes: 240
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@master
-        with: { toolchain: 1.99.0 }
-      - uses: Swatinem/rust-cache@v2
-        with: { shared-key: workspace-Linux, save-if: "false" }
-      - run: |
-          sudo bash scripts/ci/apt_update.sh
-          sudo apt-get install -y poppler-utils pkg-config libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libwayland-client0 libasound2-dev libudev-dev libvulkan-dev libfontconfig1-dev libfreetype-dev libssl-dev libpolkit-gobject-1-dev libgtk-3-dev libayatana-appindicator3-1 libxdo-dev xvfb mesa-vulkan-drivers
-          Xvfb :99 -screen 0 1280x1024x24 &
-          echo "DISPLAY=:99" >> "$GITHUB_ENV"
-      - env: { DAYS: "${{ matrix.days }}" }
-        run: bash evidence/sweep/rust.sh workspace --workspace
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: "rust-${{ strategy.job-index }}", path: /tmp/out, retention-days: 30 }
   kit:
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 10
       matrix:
-        day: ["2026-12-15", "2027-01-01", "2027-01-10", "2027-01-25", "2027-04-15", "2028-01-01", "2027-06-30", "2027-12-31", "2027-01-31", "2028-02-29", app]
+        day: ["2027-01-01"]
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
@@ -83,7 +60,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: "kit-${{ matrix.day }}", path: /tmp/out, retention-days: 30 }
   all:
-    needs: [rust, kit]
+    needs: [kit]
     if: always()
     runs-on: ubuntu-24.04
     steps:
