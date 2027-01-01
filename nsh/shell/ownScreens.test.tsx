@@ -2,6 +2,7 @@
 // walked through, whichever they are, so a new one is held to the same rule. AuthDemo keeps each open until the test answers.
 import { type App, expect, open, test } from "nsh/test";
 import { OWN_SCREEN_LIMIT_MS } from "../lib/ownScreen";
+import { BRIEF_INACTIVE_MS } from "./lockEvents";
 
 const ENTRY = "../AuthDemo.tsx";
 const PHONE = { width: 390, height: 844, platform: "android" as const, clock: {} };
@@ -101,6 +102,21 @@ test("Android: every screen the app opened itself comes back to the page as it w
     await unlock(app);
   }
 }, 120_000);
+
+test("Android: the page stays as it was left when the app was only inactive for under two seconds; longer locks", async () => {
+  const app = await typing();
+  const before = locks(app);
+  await goes(app, "inactive");
+  await app.clock!.fastForward(BRIEF_INACTIVE_MS - 500);
+  await goes(app, "active");
+  expectAsLeft(app);
+  expect(locks(app)).toBe(before);
+  await goes(app, "inactive");
+  await app.clock!.fastForward(BRIEF_INACTIVE_MS);
+  await goes(app, "active");
+  expect(locks(app)).toBe(before + 1);
+  await expectLocked(app);
+}, 60_000);
 
 test("Android: a request lasts three minutes, under the other app and under the cover", async () => {
   const app = await typing();
