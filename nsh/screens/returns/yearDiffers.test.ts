@@ -1,6 +1,6 @@
 import { expect, test } from "nsh/test";
 import type { YearDiffers } from "../../bir";
-import { yearDiffersText, yearLine } from "./yearDiffers";
+import { yearDiffersText, yearLine, yearsWaitLine } from "./yearDiffers";
 
 const d: YearDiffers = {
   tin: "00012345300000", year: 2026, version: 4, facts: ["income_tax_election", "eopt_tier"], fixed: [],
@@ -21,6 +21,12 @@ test("what a sent or queued return carries is not offered from the other device"
   expect(text.body).toContain("Income-tax rate stays as it is on this computer");
   expect(text.other?.hint).toBe("EOPT tier: not set");
   expect(yearDiffersText({ ...d, facts: ["income_tax_election"], fixed: ["income_tax_election"] }).other).toBe(null);
+});
+
+test("the years that wait are named once each, in their order", () => {
+  expect(yearsWaitLine([])).toBe(null);
+  expect(yearsWaitLine([2026])).toContain("The tax facts of 2026 changed on two devices.");
+  expect(yearsWaitLine([2026, 2024, 2026, 2025])).toContain("The tax facts of 2024, 2025 and 2026 changed");
 });
 
 test("a start date and a yes or no read in words", () => {

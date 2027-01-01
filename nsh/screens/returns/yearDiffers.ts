@@ -26,5 +26,13 @@ export function yearDiffersText(d: YearDiffers): Omit<DiffersText, "other"> & { 
   };
 }
 
+/** The Settings card's line: the years of every taxpayer that wait, each named once; none while nothing waits. */
+export function yearsWaitLine(years: readonly number[]): string | null {
+  const each = [...new Set(years)].sort((a, b) => a - b);
+  if (each.length === 0) return null;
+  const list = each.length === 1 ? each[0] : `${each.slice(0, -1).join(", ")} and ${each[each.length - 1]}`;
+  return `The tax facts of ${list} changed on two devices. Nothing was replaced. Choose which ones to keep in Filings.`;
+}
+
 /** The line in the Tax profile's facts of a year that waits for a choice. */
 export const yearLine = (year: number): string => `The tax facts of ${year} are not the same on your other devices. Choose which ones to keep in Filings.`;
