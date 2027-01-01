@@ -1,4 +1,4 @@
-written by: tag v1.0.4 (2771b4e); opened by: 4802962 (code of this branch)
+written by: tag v1.0.4 (2771b4e); opened by: 2da3729 (code of this branch)
   written: a person, head office
   written: her branch, its own address, the rest from the head office
   written: a company
