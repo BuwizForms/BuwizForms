@@ -1,13 +1,13 @@
 # Claim audit for Microsoft Store text
 
-Audit base: `origin/main` `e3c3f065b` (`e3c3f065bffbf5f09183e226afbff774450d65a4`), with server behavior taken from the relay/account protocol and PRs A1-A8/#1155. `TRUE` means directly backed by this app repository. `PROTOCOL` means server behavior documented/implemented outside this repository. `OWNER` means a Partner Center or operations fact. No Partner Center page was opened.
+Audit base: `origin/main` `2da3729cc` (`2da3729cc319b7ff5caf101ceb02d228e8682853`), with server behavior taken from the relay/account protocol and PRs A1-A8/#1155. `TRUE` means directly backed by this app repository. `PROTOCOL` means server behavior documented/implemented outside this repository. `OWNER` means a Partner Center or operations fact. No Partner Center page was opened.
 
 ## Listing
 
 | Claim | Evidence | Verdict |
 |---|---|---|
 | App name “Buwiz Forms” | `nsh/nsh.json` names the app `Buwiz Forms`; the lock screen says `Unlock Buwiz Forms`. | TRUE |
-| Search keywords exactly “BIR, eBIRForms, Philippines, tax, returns, filing, 2551Q” | `docs/stores/microsoft/listing.md` has exactly that keyword line. | TRUE |
+| Search keywords exactly “BIR forms, eBIRForms, Philippines tax, tax returns filing, 2551Q, 1701Q, ITR” | `docs/stores/microsoft/listing.md` has exactly that keyword line. | TRUE |
 | Prepares, validates, prints and files Philippine BIR returns on Windows | Form, validation, print and send paths are in `crates/bir-core`, `crates/bir-print` and `crates/bir-submit`; Windows packaging is in `scripts/package_nsh_windows.ps1` and `justfile`. | TRUE for the repository; re-check the exact release artifact |
 | Covers 44 BIR forms in this release | `docs/FORMS.md` lists the 43 forms in the official eBIRForms package, and the app registry adds BIR Form 2307 as an additional print-only form for 44 total; merged `cf86c8c07` says every one of the 44 frozen BIR forms prints. 39 can be filed from the app (`docs/FORMS.md`, Counts; `queue_submission` in `crates/bir-core/src/forms/support_level.rs`): 2200A, 2200AN, 2200M and 2200P cannot, and 2307 is only printed. | TRUE |
 | Drafts/returns stay on the device and filing starts only at Queue | Local profile/draft rows are in `crates/bir-core`; the worker sends only after queueing and seals in `crates/bir-submit/src/client.rs`. | TRUE |
@@ -30,24 +30,26 @@ Audit base: `origin/main` `e3c3f065b` (`e3c3f065bffbf5f09183e226afbff774450d65a4
 
 | Claim | Evidence | Verdict |
 |---|---|---|
-| Printing, print preview and Save as PDF are produced natively, with no embedded web view | `nsh/nsh.json` leaves `webview` out; `crates/bir-sheet` draws the forms; `nsh/src/print.rs` hands the finished PDF to the system. | TRUE |
-| On Windows the preview follows edits live with a form guide and toolbar for all 44 forms, BIR Form 2307 included; Print opens the Windows print dialog, and Save as PDF writes the PDF | `nsh/screens/print/PreviewWindow.tsx`; `PrintDlgEx` in `nsh/src/print/windows.rs`; `sheets/` holds 44 forms. | TRUE for Windows |
-| Added rows print inside their table, a long text prints whole in its own box, and a full page goes on to a lettered page (2-A, 2-B) | `crates/bir-sheet/src/grow.rs` with `grow_tests.rs`; for long texts `tall_rows.rs`, `long_text_tests.rs` and `ops/whole_text_tests.rs`. | TRUE |
-| New return asks for the date, month or quarter on the forms that are named by one | `nsh/shell/NewReturn.tsx`; merged #1326. | TRUE |
-| The registered name and address are one box each, and peso boxes show amounts the way the form files them | `crates/bir-app-api/src/screen_form_module.rs`; merged #1328 and #1337. | TRUE |
+| “Add to my calendar” saves the open deadlines the page shows as one calendar file, with a reminder three days before each; no TIN and no amounts | `nsh/screens/calendar/AddToCalendar.tsx` and `ics.ts`. | TRUE |
+| Home offers each taxpayer the new tax year in one press, with the forms of the latest year | `nsh/shell/MissingYear.tsx`; merged #1475. | TRUE |
+| The Calendar list holds the returns of earlier years still to file; New return also offers last year's December, fourth-quarter or annual return | `nsh/screens/calendar/rows.ts`; `offeredPeriods` in `nsh/lib/periods.ts`. | TRUE |
+| “Mark as paid” on a return that the BIR confirmed, on its page and its card in Filings; “Mark as unpaid” takes it back | `nsh/screens/returns/PaidButton.tsx`. | TRUE |
+| Check takes the name, address and line of business at any length where the BIR's page files them whole, and counts the characters of a text that is too long | `docs/releases/v1.0.4.md`; `crates/bir-app-api/src/screen_form_module.rs`. | TRUE |
+| An old return fills the tax profile with every detail of the taxpayer it holds, and the whole address | `docs/releases/v1.0.4.md`. | TRUE |
+| The text leaves out the returns and tax facts kept on the account and the returns another account filed | The account service offers them to no account. | TRUE for omission |
 | The text names no account feature: no account sync, verification, sharing, Buwiz confirmation address or copy | The text itself; `test_store_texts.py` refuses “confirmation” and “copy” in it. | TRUE |
 
 ## Forbidden/brand wording
 
 - The listing uses “Buwiz Forms” as the app name and keeps `eBIRForms` only in the exact keyword line.
-- The keyword line has exactly seven terms: `BIR, eBIRForms, Philippines, tax, returns, filing, 2551Q`.
+- The keyword line has exactly seven terms: `BIR forms, eBIRForms, Philippines tax, tax returns filing, 2551Q, 1701Q, ITR`.
 - No reviewer note says “Unlock eBIRForms” or “Skip for now”.
 
 ## Reviewer notes
 
 | Quoted text or behavior | Evidence | Verdict |
 |---|---|---|
-| “Prepare, file and print your BIR returns.” / “Continue with email” / “Check your email” | `nsh/screens/auth/signInCards.tsx` | TRUE |
+| “Continue with email” / “Check your email” | `nsh/screens/auth/signInCards.tsx` | TRUE |
 | “Just me or my business” | `nsh/screens/auth/Setup.tsx` | TRUE |
 | “Set a PIN for this device” and “Done” | `nsh/screens/auth/SetPinPage.tsx` | TRUE |
 | “Unlock Buwiz Forms” | `nsh/screens/auth/LockPage.tsx` | TRUE |
@@ -62,10 +64,11 @@ Audit base: `origin/main` `e3c3f065b` (`e3c3f065bffbf5f09183e226afbff774450d65a4
 | Queue starts the real filing path but practice is refused before sealing/sending | `crates/bir-core/src/background_cron.rs` and `crates/bir-core/src/relay.rs` | TRUE for the app side; PROTOCOL for production enforcement |
 | Nothing from the practice account reaches the BIR | The refusal happens before seal/upload. | TRUE for the app side; PROTOCOL for production enforcement |
 | The TIN 000-123-453 passes the check digit | `official_tin_check_code` in `crates/bir-core/src/validation.rs`; `test_store_texts.py` works it out. | TRUE |
-| For a taxpayer that is not on the account Queue first asks for what is missing, then says “This TIN is not activated” | `queue` and `queueNow` in `nsh/screens/form/session.ts`; `nsh/screens/form/FormPage.tsx`. | TRUE |
+| For a taxpayer that is not on the account Queue ends at “This TIN is not activated”, after it asks for what is missing | `queue` and `queueNow` in `nsh/screens/form/session.ts`; `nsh/screens/form/FormPage.tsx`. | TRUE |
 | No sign-in email is sent for the review account, and its code can be used again | The account server. | PROTOCOL; try it on the final build before the notes are pasted |
 | The build contains a page named Mail, which shows the emails in which the BIR confirms a return | `nsh/screens/mail/`; `PRIVACY_POLICY.md` section 4 | TRUE for the app side; PROTOCOL for the account server |
 | Mail is turned off for every account, the review account included, and a reviewer does not see it | The account server says for each account whether Mail is on; without that the app shows no Mail. | PROTOCOL; look at the review account on the final build before the notes are pasted |
+| Keeping returns and yearly tax facts on the account, and getting returns another account filed, are in the build and turned off for every account | `nsh/screens/returns/online.ts` (`NOT_OFFERED`): the app shows nothing of them until the account service offers them. | TRUE for the app side; PROTOCOL for the account server |
 | Fixed review email/code | Partner Center/server provisioning. | OWNER |
 | Certification/review notes are plain text and under 2,000 characters | `docs/stores/microsoft/review-notes.md` is paste-ready plain text and is guarded by `scripts/tests/test_store_texts.py`. | TRUE |
 
@@ -77,4 +80,4 @@ Audit base: `origin/main` `e3c3f065b` (`e3c3f065bffbf5f09183e226afbff774450d65a4
 
 ## Remaining owner-only steps
 
-Enter the app name, listing, exact keywords, reviewer notes, data-safety answers and age-rating answers in Partner Center against the exact 1.0.3 package, then publish them. This audit enters nothing and submits nothing.
+Enter the app name, listing, exact keywords, reviewer notes, data-safety answers and age-rating answers in Partner Center against the exact 1.0.5 package, then publish them. This audit enters nothing and submits nothing.

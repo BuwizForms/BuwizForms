@@ -1,13 +1,15 @@
-# Microsoft Store What's New text for 1.0.3
+# Microsoft Store What's New text for 1.0.5
 
-Paste-ready `What's new in this version` text, within the Microsoft Store's 1,500-character limit.
+Paste-ready `What's new in this version` text, within the Microsoft Store's 1,500-character limit. The Store goes from 1.0.3 to 1.0.5, so the text holds what 1.0.4 and 1.0.5 bring. It names only what a person sees while the account service keeps the returns on the account turned off.
 
 ```text
-Printing, print preview, and Save as PDF are now produced natively on Windows with no embedded web view.
+Calendar: "Add to my calendar" saves the open deadlines the page shows as one calendar file, which Outlook, Google Calendar and Apple Calendar open. Each deadline has a reminder three days before. The file holds no TIN and no amounts.
 
-Print preview follows your edits live with a form guide and toolbar for all 44 BIR forms, including BIR Form 2307. Print opens the native Windows print dialog directly, and Save as PDF writes the native PDF directly.
+The new tax year: Home offers each taxpayer the new year in one press, with the forms of the latest year. The Calendar list also holds the returns of earlier years that are still to file, and New return also offers last year's December, fourth-quarter or annual return.
 
-Rows you add to a table print inside that table, and a long text prints whole in its own box. When a page is full, the form goes on to a lettered page (2-A, 2-B).
+Mark as paid: a return that the BIR confirmed has a button for your own note that you paid it, on its page and on its card in Filings. "Mark as unpaid" takes it back.
 
-New return asks for the date, month or quarter on the forms that are named by one. The registered name and address are one box each, and peso boxes show amounts the way the form files them.
+Check: the name, address and line of business of the tax profile can have any length wherever the BIR's own page files them whole. When a text is too long, Check says how many characters it has and how many the box takes.
+
+Old returns: bringing in an old return fills the tax profile with every detail of the taxpayer that the return holds, and with the whole address.
 ```
