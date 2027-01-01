@@ -2,13 +2,30 @@
 import type { ReturnsOnline, ReturnWaits } from "../../bir";
 
 /** What the store answers while the account's server does not offer it, and in a taxpayer client's session. */
-export const NOT_OFFERED: ReturnsOnline = { offered: false, on: false, can_start: true, ask: false, kept: 0, to_save: 0, waiting: [] };
+export const NOT_OFFERED: ReturnsOnline = { offered: false, on: false, can_start: true, ask: false, kept: 0, to_save: 0, waiting: [], facts_offered: false, facts: false, ask_facts: false };
 
 export const QUESTION_TITLE = "Keep your returns on your account?";
-export const QUESTION_LINES = [
-  "Your drafts and filed returns are then on all your devices.",
-  "Buwiz stores them encrypted and keeps them until you delete them. You can stop at any time in Settings, under Account.",
+const STORED = "Buwiz stores them encrypted and keeps them until you delete them. You can stop at any time in Settings, under Account.";
+
+/** The question's lines. An account that can keep the years' tax facts too is told so before its yes. */
+export function questionLines(state: ReturnsOnline): string[] {
+  const facts = "So are the forms you file each year and that year's tax facts, such as your income type, 8% or graduated, and your EOPT tier.";
+  return ["Your drafts and filed returns are then on all your devices.", ...(state.facts_offered ? [facts] : []), STORED];
+}
+
+export const FACTS_TITLE = "Keep each year's tax facts on your account too?";
+/** Asked of an account that keeps its returns already. */
+export const FACTS_LINES = [
+  "The forms you file each year and that year's tax facts, such as your income type, 8% or graduated, and your EOPT tier, are then on all your devices. You answer them once.",
+  STORED,
 ] as const;
+
+/** The Settings line of the tax facts, under the one of the returns. */
+export function factsLine(state: ReturnsOnline): string {
+  return state.facts
+    ? "On. The forms you file each year and its tax facts are the same on all your devices."
+    : "Off. Each device asks for the forms and tax facts of a year by itself.";
+}
 
 const count = (n: number): string => (n === 1 ? "1 return" : `${n} returns`);
 

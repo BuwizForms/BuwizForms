@@ -123,9 +123,14 @@ keep_returns_online
 delete_return
 return_on_screen
 returns_that_differ
+years_that_differ
+settle_year
 boxes_of_filing
 settle_return
 set_return_paid
 
 # The deadlines as a calendar file (nsh/screens/calendar/AddToCalendar.tsx).
 export_calendar
+
+# A new tax profile made in January also gets last year while a return of it is due.
+last_due_date

@@ -1313,6 +1313,8 @@ export interface AsNeededForm {
     undated: AsNeededReturn[];
 }
 export function as_needed_forms(year: number): AsNeededForm[];
+/** The day the last period return of a tax year falls due for these forms (YYYY-MM-DD); null when none has a due date. */
+export function last_due_date(form_codes: string[], year: number): string | null;
 export interface ReturnRow {
     id: number;
     tin: string;
@@ -1465,15 +1467,21 @@ export interface ReturnsOnline {
     to_save: number;
     /** What waits, by reason. "choose", "same_period" and "not_stored" wait for the person. */
     waiting: { why: ReturnWaits; count: number }[];
+    /** The account can also keep the forms and tax facts of each year. While false nothing says so. */
+    facts_offered: boolean;
+    facts: boolean;
+    /** The returns are kept, and the person was not asked on this device yet whether the tax facts are too. */
+    ask_facts: boolean;
 }
 export type ReturnWaits =
     | "choose" | "same_period" | "on_screen" | "queued" | "no_taxpayer" | "handed_over" | "unreadable" | "not_stored"
     | "tin_not_verified" | "too_many" | "full" | "too_large" | "refused";
 export function returns_online(): ReturnsOnline;
-/** "Not now": the question is not shown on this device again. */
+/** "Not now", to the returns or, while those are kept, to the tax facts: the question is not shown on this device again. */
 export function returns_online_not_now(): void;
-/** Turn it on, or stop it; `delete_kept` also deletes what the account keeps. The returns on the devices stay. */
-export function keep_returns_online(on: boolean, delete_kept: boolean): Promise<void>;
+/** Turn it on, or stop it; `delete_kept` also deletes what the account keeps. The returns on the devices stay.
+ * `facts`, only beside `on`: whether the account keeps the forms and tax facts of each year too; left out, that stays as it is. */
+export function keep_returns_online(on: boolean, delete_kept: boolean, facts?: boolean): Promise<void>;
 /** Delete a saved or filed return here, and where the account keeps it also there and on every other device. */
 export function delete_return(draft_id: number): void;
 /** A return that is not the same here and on the account. */
@@ -1492,6 +1500,22 @@ export interface ReturnDiffers {
 export function returns_that_differ(): ReturnDiffers[];
 /** The person's answer: keep the return here, or the one of the account at `version`. The other one goes from every device. */
 export function settle_return(return_id: string, version: number, keep_here: boolean): void;
+/** A year's tax facts that two devices changed each in its own way. */
+export interface YearDiffers {
+    /** The TIN with its branch, 14 digits. */
+    tin: string;
+    year: number;
+    /** The account's version they are held against. The answer names it. */
+    version: number;
+    facts: (keyof YearFactsView["facts"])[];
+    /** Those of them that stay as they are here with either answer: a sent or queued return carries them. */
+    fixed: (keyof YearFactsView["facts"])[];
+    here: Partial<YearFactsView["facts"]>;
+    other: Partial<YearFactsView["facts"]>;
+}
+export function years_that_differ(): YearDiffers[];
+/** The person's answer: keep the tax facts here, or those of the account at `version`. */
+export function settle_year(tin: string, year: number, version: number, keep_here: boolean): void;
 /** What the BIR has of a filing with `file` (list_account_filings): the filled boxes of the file that was sent, in its order. */
 export function boxes_of_filing(filing_id: string): { label: string; value: string }[];
 /** The person's word that a return the BIR confirmed is paid, or is not. */

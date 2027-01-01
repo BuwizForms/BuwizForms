@@ -1144,6 +1144,7 @@ mod tests {
             details_updated_at: Some(100),
             confirmation_email: None,
             copy: None,
+            year_facts: false,
         }
     }
 

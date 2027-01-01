@@ -9,24 +9,45 @@ export function lifecycleLocks(state: LockLifecycle, platform: LockPlatform): bo
   return state === "background" && (platform === "ios" || platform === "android");
 }
 
-/** Android returning from any non-active state locks too: it can suspend before its stopped/background value reaches the shell, and a missed or dropped background callback never means the frame may be shown again unlocked. iOS uses inactive for its own sheets and pull-downs, so its return edge is not a lock proof. One exception: while the app's own OS proof sheet (owner/biometric) is still pending, a transient inactive-to-active edge is that sheet opening or answering, not a return from a hostile background — locking there wipes the proof's in-flight PIN so a correct PIN comes back "Wrong PIN". The same holds for the app's own system print preview while it is up for a live request (Android shows it as a translucent activity over the app, so the app is only inactive): its inactive-to-active edge is that preview ending, cancelled or printed. A return from real background locks either way. */
-export function lifecycleReturnLocks(before: LockLifecycle, now: LockLifecycle, platform: LockPlatform, proofPending = false, printPreviewUp = false): boolean {
-  if (before === "inactive" && now === "active" && (proofPending || printPreviewUp)) return false;
+/** Android returning from any non-active state locks too: it can suspend before its stopped/background value reaches the shell, and a missed or dropped background callback never means the frame may be shown again unlocked. iOS uses inactive for its own sheets and pull-downs, so its return edge is not a lock proof. One exception: while the app's own OS proof sheet (owner/biometric) is still pending, a transient inactive-to-active edge is that sheet opening or answering, not a return from a hostile background — locking there wipes the proof's in-flight PIN so a correct PIN comes back "Wrong PIN". The same holds for the app's own system print preview while it is up for a live request (Android shows it as a translucent activity over the app, so the app is only inactive): its inactive-to-active edge is that preview ending, cancelled or printed. Nor is the end of a brief spell (createInactiveSpell) a return: the focus passing between two of the app's own windows. A return from real background locks either way. */
+export function lifecycleReturnLocks(before: LockLifecycle, now: LockLifecycle, platform: LockPlatform, proofPending = false, printPreviewUp = false, brief = false): boolean {
+  if (before === "inactive" && now === "active" && (proofPending || printPreviewUp || brief)) return false;
   return before !== "active" && now === "active" && platform === "android";
+}
+
+/** An inactive spell this long or longer (ms) locks on Android when it ends. */
+export const BRIEF_INACTIVE_MS = 2_000;
+
+/** Times the inactive spells. On Android the app is also inactive while none of its windows has the focus, as when a sheet closes
+ * and the page under it has not taken the focus yet. `brief` hears every lifecycle change and answers true only for the return from
+ * a spell that began in front, never reached the background and lasted under BRIEF_INACTIVE_MS. The wall clock runs while the device
+ * sleeps, the steady one cannot be set back: whichever says more counts, and a wall clock that went backwards counts as long. */
+export function createInactiveSpell(wall: () => number = () => Date.now(), steady: () => number = () => performance.now()): { brief(before: LockLifecycle, now: LockLifecycle): boolean } {
+  let began: { wall: number; steady: number } | null = null;
+  return {
+    brief(before, now) {
+      if (before === now) return false;
+      const spell = began;
+      began = before === "active" && now === "inactive" ? { wall: wall(), steady: steady() } : null;
+      if (before !== "inactive" || now !== "active" || !spell) return false;
+      const passed = wall() - spell.wall;
+      return passed >= 0 && Math.max(passed, steady() - spell.steady) < BRIEF_INACTIVE_MS;
+    },
+  };
 }
 
 /** The return-lock decision on one lifecycle edge, with the app's own print preview given one return: Android's
  * inactive-to-active edge takes the preview's one-shot return token (takePreview clears it and says whether it was held), so a print
  * framework that never reports the request's end cannot keep later edges from locking. Other edges never take it. */
-export function lifecycleReturnLocksOnce(before: LockLifecycle, now: LockLifecycle, platform: LockPlatform, proofPending: boolean, takePreview: () => boolean): boolean {
+export function lifecycleReturnLocksOnce(before: LockLifecycle, now: LockLifecycle, platform: LockPlatform, proofPending: boolean, takePreview: () => boolean, brief = false): boolean {
   const previewReturn = before === "inactive" && now === "active" && platform === "android" && takePreview();
-  return lifecycleReturnLocks(before, now, platform, proofPending, previewReturn);
+  return lifecycleReturnLocks(before, now, platform, proofPending, previewReturn, brief);
 }
 
 /** Shell's lock decision for one lifecycle change, with the app's own print preview's one-shot return token: Android's
  * inactive-to-active edge takes it (lifecycleReturnLocksOnce); a background edge or any locking edge drops it unused. */
-export function lifecycleEdgeLocks(before: LockLifecycle, now: LockLifecycle, platform: LockPlatform, proofPending: boolean, previewReturn: { take(): boolean; drop(): void }): boolean {
-  const locks = lifecycleReturnLocksOnce(before, now, platform, proofPending, previewReturn.take) || lifecycleLocks(now, platform);
+export function lifecycleEdgeLocks(before: LockLifecycle, now: LockLifecycle, platform: LockPlatform, proofPending: boolean, previewReturn: { take(): boolean; drop(): void }, brief = false): boolean {
+  const locks = lifecycleReturnLocksOnce(before, now, platform, proofPending, previewReturn.take, brief) || lifecycleLocks(now, platform);
   if (locks || now === "background") previewReturn.drop();
   return locks;
 }
