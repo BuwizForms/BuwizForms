@@ -1568,6 +1568,10 @@ impl QueueableForm for Form2000Draft {
         &mut self.lifecycle
     }
 
+    fn amended_on_record(&self) -> Option<bool> {
+        Some(self.is_amended)
+    }
+
     /// Item "Amended Return?" = Yes, as the editor sets it.
     fn mark_amended(&mut self) -> bool {
         self.is_amended = true;
@@ -1622,11 +1626,7 @@ impl QueueableForm for Form2000Draft {
     /// The layout writer plus one page quirk: the four read-only
     /// `frm2000:modLabel` boxes share an id but hold different texts, and
     /// `capital()` uppercases them with every other text box.
-    fn official_payload(&self) -> Result<String, Vec<(String, String)>> {
-        let errors = <Self as QueueableForm>::validate(self);
-        if !errors.is_empty() {
-            return Err(errors);
-        }
+    fn official_file(&self) -> Result<String, Vec<(String, String)>> {
         let layout = self.official_layout()?;
         let mut text = crate::official_xml::write(&layout, &self.field_map())
             .map_err(|error| vec![("xml".to_string(), error.to_string())])?;

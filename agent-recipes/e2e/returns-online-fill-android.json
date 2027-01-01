@@ -1,0 +1,121 @@
+{
+ "v": 1,
+ "name": "e2e-returns-online-fill-android",
+ "app": "bir-shell",
+ "params": [],
+ "steps": [
+  {
+   "id": "new",
+   "op": "click",
+   "target": "nb-new"
+  },
+  {
+   "id": "form",
+   "op": "wait_until",
+   "target": "new-return-2551Q",
+   "timeout_ms": 5000
+  },
+  {
+   "id": "pick",
+   "op": "click",
+   "target": "new-return-2551Q"
+  },
+  {
+   "id": "periods",
+   "op": "click",
+   "target": "new-return-period-trigger"
+  },
+  {
+   "id": "q2",
+   "op": "wait_until",
+   "target": "new-return-period-opt-2",
+   "timeout_ms": 5000
+  },
+  {
+   "id": "pick-q2",
+   "op": "click",
+   "target": "new-return-period-opt-2"
+  },
+  {
+   "id": "open",
+   "op": "click",
+   "target": "new-return-open"
+  },
+  {
+   "id": "page",
+   "op": "wait_until",
+   "target": "form-page",
+   "timeout_ms": 20000
+  },
+  {
+   "id": "scroll",
+   "op": "scroll",
+   "target": "form-scroll",
+   "dy": 300
+  },
+  {
+   "id": "pill",
+   "op": "wait_until",
+   "target": "fp-pill-list",
+   "timeout_ms": 8000
+  },
+  {
+   "id": "sections",
+   "op": "click",
+   "target": "fp-pill-list"
+  },
+  {
+   "id": "part2-row",
+   "op": "wait_until",
+   "target": "fp-section-2",
+   "timeout_ms": 5000
+  },
+  {
+   "id": "part2",
+   "op": "click",
+   "target": "fp-section-2"
+  },
+  {
+   "id": "list-gone",
+   "op": "wait_until",
+   "target": "fp-section-2",
+   "timeout_ms": 8000,
+   "exists": false
+  },
+  {
+   "id": "box15",
+   "op": "wait_until",
+   "target": "fp-frm2551Qv2018:txt15",
+   "timeout_ms": 5000,
+   "screenshot": true
+  },
+  {
+   "id": "at15",
+   "op": "click",
+   "target": "fp-frm2551Qv2018:txt15"
+  },
+  {
+   "id": "type15",
+   "op": "type",
+   "target": "fp-frm2551Qv2018:txt15",
+   "text": "1234"
+  },
+  {
+   "id": "keys-away",
+   "op": "system",
+   "action": "keyboard_hide"
+  },
+  {
+   "id": "leave15",
+   "op": "click",
+   "target": "fp-frm2551Qv2018:txt17"
+  },
+  {
+   "id": "shown15",
+   "op": "assert",
+   "target": "fp-frm2551Qv2018:txt15",
+   "value": "1,234.00",
+   "screenshot": true
+  }
+ ]
+}

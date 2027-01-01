@@ -111,5 +111,26 @@ answer_access_request
 test_sharing
 screen_form_receipt_answer
 
+# The filing record: what another device filed, and the answer to its question.
+list_account_filings
+queue_although_on_record
+filing_not_arrived
+
+# The returns the account keeps online: the question, Settings and Delete this return.
+returns_online
+returns_online_not_now
+keep_returns_online
+delete_return
+return_on_screen
+returns_that_differ
+years_that_differ
+settle_year
+boxes_of_filing
+settle_return
+set_return_paid
+
 # The deadlines as a calendar file (nsh/screens/calendar/AddToCalendar.tsx).
 export_calendar
+
+# A new tax profile made in January also gets last year while a return of it is due.
+last_due_date

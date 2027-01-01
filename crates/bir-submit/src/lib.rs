@@ -23,12 +23,15 @@
 pub mod client;
 pub mod confirmations;
 pub mod device;
+pub mod filings;
+pub mod hand_over;
 pub mod ios_storage;
 #[cfg(any(target_os = "ios", test))]
 pub(crate) mod logging;
 pub mod mail;
 pub mod pipe;
 pub mod receipt;
+pub mod returns;
 pub mod seal;
 pub mod secrets;
 pub mod sharing;
@@ -40,13 +43,20 @@ pub mod tins;
 pub mod trust;
 pub mod verification;
 pub mod wire;
+pub mod years;
 
 pub use client::{
     CLIENT_HEADER, ClientError, DEFAULT_SERVER_URL, DEVICE_ID, DEVICE_KEY, Note, PendingSend,
-    Registered, SendError, Sent, Settled, SubmitConfig, Submitter, TokenSource,
+    Registered, ReturnMark, SendError, Sent, Settled, SubmitConfig, Submitter, TokenSource,
 };
 pub use confirmations::{BirConfirmation, BirConfirmationPage, RAW_CONFIRMATION_LIMIT};
+pub use filings::{FiledBy, Filing, FilingPage, FilingState};
+pub use hand_over::{HandOverPage, ToHandOver};
 pub use mail::{MAIL_READ_LIMIT, MailAccess, MailBox, MailBoxes, MailBranch};
+pub use returns::{
+    HereOnline, KeptState, OnlineCopy, OnlineReturn, ReturnPage, ReturnsError, SaveReturn,
+    SavedReturn,
+};
 pub use sharing::{
     AccountAccessRequest, AccountInvite, AccountInvites, ShareAnswer, ShareError, ShareRequest,
 };
@@ -59,3 +69,4 @@ pub use verification::{
     TaxProfileVerification,
 };
 pub use wire::{Blame, TinKey, TinRefusal};
+pub use years::{OnlineYears, YearList, Years, YearsWritten};

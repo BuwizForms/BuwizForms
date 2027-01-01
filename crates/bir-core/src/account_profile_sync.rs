@@ -538,11 +538,16 @@ pub fn sync_account_profiles(
             .iter()
             .filter_map(|tin| normalized_stored_code(tin))
             .collect();
-        let server_type = branches.values().find_map(|row| {
-            seeds
-                .get(&format!("{}{}", row.key.root(), row.key.branch()))
-                .and_then(|seed| seed.taxpayer_type.clone())
-        });
+        // The type follows the details' rule: only an answer newer than what
+        // this device last saw of the row may change it.
+        let mut server_type = None;
+        for (full_tin, row) in &branches {
+            if server_type.is_none() && crate::account_details_sync::answer_is_news(&tx, row)? {
+                server_type = seeds
+                    .get(full_tin)
+                    .and_then(|seed| seed.taxpayer_type.clone());
+            }
+        }
         let type_decision = decide_server_type(&tx, &root, server_type.as_ref())?;
         let root_type = current_root_type(&tx, &root)?;
 
@@ -708,6 +713,7 @@ mod tests {
             details_updated_at: None,
             confirmation_email: None,
             copy: None,
+            year_facts: false,
         }
     }
 
@@ -1447,6 +1453,7 @@ mod tests {
         let db = Database::open_in_memory_for_tests().unwrap();
         let mut corp = row("123456789", "00000", "Server Corp");
         corp.details = Some(serde_json::json!({"taxpayer_type": "corporation"}));
+        corp.details_version = Some(1);
         sync_account_profiles(&db, std::slice::from_ref(&corp)).unwrap();
 
         db.update_taxpayer(
@@ -1464,6 +1471,7 @@ mod tests {
 
         let mut changed = row("123456789", "00000", "Server Corp");
         changed.details = Some(serde_json::json!({"taxpayer_type": "estate"}));
+        changed.details_version = Some(2);
         sync_account_profiles(&db, &[changed]).unwrap();
         let updated = db.get_taxpayer("123456789").unwrap().unwrap().taxpayer;
         assert_eq!(updated.taxpayer_type, TaxpayerType::Estate);

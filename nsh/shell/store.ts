@@ -11,9 +11,10 @@
 //   store.write("set_setting", "k", "v");                 // a write: runs, then drops every cached read
 //   store.writeFor(/^setting:/, "set_setting", "k", "v"); // a write that drops only the keys it touches
 import { batch, signal, type Signal } from "nsh";
-import { bir, type MailLetter, type MailState, type MailWaiting } from "../bir";
+import { bir, type MailLetter, type MailState, type MailWaiting, type ReturnDiffers, type YearDiffers } from "../bir";
 import { errorText } from "../lib/errors";
 import { zipChoices } from "../lib/format";
+import { NOT_OFFERED } from "../screens/returns/online";
 
 /** A read that failed answers its fallback for this long, then is asked again. */
 export const FAILED_READ_RETRY_MS = 2000;
@@ -53,13 +54,13 @@ export const MAIL_KEYS = /^mail:/;
 export const MAIL_OFF: MailState = { on: false, ready: false, new_count: 0, revision: 0, boxes: [], checked_at: null, stale: false };
 
 /** What the worker changes behind the app's back: the returns lists, their deadlines and yearly form rows, the jobs, the drafts count, the as-needed forms, the mail. */
-export const WORKER_KEYS = /^(returns:|deadlines|forms:|jobs$|saved_returns$|as_needed:|account_confirmations$|mail:)/;
+export const WORKER_KEYS = /^(returns:|deadlines|forms:|years:|year_facts:|tax_types:|jobs$|saved_returns$|as_needed:|account_confirmations$|mail:|filed_elsewhere:|returns_online$|returns_differ$|years_differ$)/;
 /**
  * What the plain 30 s events poll drops: WORKER_KEYS less the drafts count and the as-needed forms. The drafts count (SAVED_RETURNS_KEY) is
  * kept past this poll on purpose, so a visit to Home finds it held and draws at once (Home reads it again in the background after it is
  * up). The Queued watch and the queue actions use the wider WORKER_KEYS: a return that leaves the queue changes both.
  */
-export const POLL_KEYS = /^(returns:|deadlines|forms:|jobs$|account_confirmations$|mail:)/;
+export const POLL_KEYS = /^(returns:|deadlines|forms:|years:|year_facts:|tax_types:|jobs$|account_confirmations$|mail:|filed_elsewhere:|returns_online$|returns_differ$|years_differ$)/;
 
 type Bir = typeof bir;
 type BirName = keyof Bir;
@@ -465,6 +466,11 @@ export const store = {
     const index = read(`deadlines_by_form:${from}:${to}`, () => toIndex(read(source, () => bir.deadlines_between(from, to), [])), new Map<string, ReturnType<Bir["deadlines_between"]>>());
     return (index.get(`${tin}|${code}|${year}`) ?? []).filter((d) => store.canSee(d.tin_root));
   },
+  /** The day the last period return of `year` falls due for these forms (YYYY-MM-DD), null when none has a due date. */
+  lastDueDate(codes: Iterable<string>, year: number): string | null {
+    const list = [...codes].sort();
+    return list.length ? read(`deadline_last:${year}:${list.join(",")}`, () => bir.last_due_date(list, year), null) : null;
+  },
   /** The as-needed forms each branch files in year, with their returns that hold no trigger date yet. */
   asNeeded(year: number) {
     return read(`as_needed:${year}`, () => bir.as_needed_forms(year), []).filter((f) => store.canSee(f.tin_root));
@@ -501,6 +507,22 @@ export const store = {
    */
   legacyFiled(tin: string | null | undefined) {
     return tin && store.canSee(tin.slice(0, 9)) ? read(`legacy_filed:${tin}`, () => bir.list_legacy_filed_returns(tin), []) : [];
+  },
+  /** What Buwiz has on record of one branch that this device did not send; empty while it keeps no record. The worker brings news of it. */
+  filedElsewhere(tin: string | null | undefined) {
+    return tin && store.canSee(tin.slice(0, 9)) ? read(`filed_elsewhere:${tin}`, () => bir.list_account_filings(tin), []) : [];
+  },
+  /** How the account keeps its returns; not offered in a taxpayer client's session. The worker brings news of it. */
+  returnsOnline() {
+    return scope() === null ? read("returns_online", () => bir.returns_online(), NOT_OFFERED) : NOT_OFFERED;
+  },
+  /** The returns that are not the same here and on the account; none in a taxpayer client's session. */
+  returnsThatDiffer(): ReturnDiffers[] {
+    return scope() === null ? read("returns_differ", () => bir.returns_that_differ(), []) : [];
+  },
+  /** The years whose tax facts two devices changed each in its own way; none in a taxpayer client's session. */
+  yearsThatDiffer(): YearDiffers[] {
+    return scope() === null ? read("years_differ", () => bir.years_that_differ(), []) : [];
   },
   authState() {
     return read("auth_state", () => bir.auth_state(), {

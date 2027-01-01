@@ -523,7 +523,8 @@ impl<F> PenaltyItems<F> {
 
     /// Resolve the inputs from the profile: the period's deadline as the
     /// Calendar resolves it (global and profile deadline overrides applied)
-    /// and the profile's EOPT class.
+    /// and the profile's EOPT class. A profile without a class keeps the
+    /// return's: it may come from a device that has it.
     pub fn apply_profile(
         &self,
         form: &mut F,
@@ -545,11 +546,9 @@ impl<F> PenaltyItems<F> {
                 );
                 resolve_due_date(self.form_code, &period, &overrides)
             });
-        self.set_context(
-            form,
-            due_date,
-            profile.eopt_tier.as_ref().map(taxpayer_class_of),
-        );
+        let class = (profile.eopt_tier.as_ref().map(taxpayer_class_of))
+            .or(self.state_of(form).penalty_taxpayer_class);
+        self.set_context(form, due_date, class);
     }
 
     /// An imported return carries the penalties it was prepared with: keep

@@ -778,6 +778,12 @@ pub trait QueueableForm: Clone + Serialize + DeserializeOwned + Send + Sync + 's
         None
     }
 
+    /// "Amended Return?" as Buwiz's filing record is told it; `None` on a form
+    /// that does not ask.
+    fn amended_on_record(&self) -> Option<bool> {
+        self.amended_return_answer()
+    }
+
     /// The sale a one-time return is for, on the forms whose upload BIR's
     /// program names by the sale's date and title number.
     fn sale(&self) -> Option<Sale> {
@@ -870,6 +876,11 @@ pub trait QueueableForm: Clone + Serialize + DeserializeOwned + Send + Sync + 's
         if !errors.is_empty() {
             return Err(errors);
         }
+        self.official_file()
+    }
+
+    /// The same without that check, part of which looks at the day.
+    fn official_file(&self) -> Result<String, Vec<(String, String)>> {
         let layout = self
             .official_layout()
             .map_err(|error| vec![("xml".to_string(), error)])?;

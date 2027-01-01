@@ -24,7 +24,11 @@ pub use drafts::{
     ABANDONED_CLAIM_RELEASE_REASON, AbandonedClaimRelease, Claim1601CSubmissionResult,
     Claim2551QSubmissionResult, abandoned_claim_audit,
 };
+mod filings;
+pub use filings::{AccountFiling, FilingFeed};
 mod forms_set;
+mod hand_over;
+pub use hand_over::{SentReturn, SentWhole};
 mod jobs;
 mod legacy_amendment;
 mod legacy_filed_returns;
@@ -39,13 +43,21 @@ mod providers;
 mod queueable;
 mod reader;
 pub(crate) mod receipts;
+mod return_sync;
+pub use return_sync::{
+    AccountScope, ReturnCopy, ReturnDeleted, ReturnDiffers, ReturnElsewhere, ReturnFeed,
+    ReturnsOnline, ToSave, Waiting,
+};
+mod returns;
 mod setups;
+mod years_online;
 pub use queueable::{
     AmendmentBase, ClaimQueueableResult, ReceiptQuestion, ReceiptQuestionReturn,
     RevertedForAmendment, SameSale,
 };
 pub use receipts::{ReceiptConfirmationOutcome, ReceiptMailBodyReadState};
 pub use setups::SetupApplied;
+pub use years_online::{YearDiffers, YearsMet, YearsRow, YearsToSend};
 mod submissions;
 pub(crate) mod taxpayers;
 #[cfg(test)]

@@ -1800,6 +1800,12 @@ async fn drain_details_outbox(
             Err(_) => return,
         };
         match result {
+            // A read-back older than the write it answers says nothing about
+            // that write: the row stays queued and is tried again.
+            Ok(answer) if answer.version == 0 || answer.version < step.base_version => {
+                let _ = ad::outbox_attempt(room.connection(), &step.tin);
+                return;
+            }
             Ok(answer) => {
                 conflict_retries = 0;
                 bad_field_retries = 0;
@@ -2878,7 +2884,7 @@ thread_local! {
 /// one per process ([`bir_core::relay::submitter`]); in tests, one a test
 /// installed on its thread ([`TEST_ACCOUNT_SUBMITTER`]), else none, so no
 /// test reaches a server it did not start.
-fn account_submitter() -> Result<std::sync::Arc<Submitter>, HostError> {
+pub(crate) fn account_submitter() -> Result<std::sync::Arc<Submitter>, HostError> {
     #[cfg(test)]
     {
         TEST_ACCOUNT_SUBMITTER
@@ -2924,7 +2930,7 @@ static BEFORE_SYNC_WRITE: std::sync::LazyLock<
 /// The account verb's one session snapshot and the room that snapshot opened. A test's
 /// thread-local ephemeral slot wins; otherwise this reads the snapshot's own Arc, never a room
 /// re-opened after the snapshot.
-fn account_room_snapshot() -> Result<
+pub(crate) fn account_room_snapshot() -> Result<
     (
         crate::session::Snap,
         std::sync::Arc<std::sync::Mutex<Database>>,
@@ -2964,7 +2970,7 @@ fn ignore_session_epoch_for_fixed_token_test() -> bool {
 /// account verbs do, and answer it to the page. `snap` is the verb start's one snapshot: its
 /// owner and epoch scope the real AccountTokens, and an answer landing after a session change is
 /// refused rather than applied.
-fn on_account_thread<T: Send + 'static>(
+pub(crate) fn on_account_thread<T: Send + 'static>(
     name: &str,
     snap: crate::session::Snap,
     work: impl std::future::Future<Output = T> + Send + 'static,
@@ -4308,7 +4314,7 @@ fn check_inbox_now(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::bir_module::use_ephemeral_database;
     use serde_json::json;
@@ -4679,6 +4685,7 @@ mod tests {
             details_updated_at: None,
             confirmation_email: None,
             copy: None,
+            year_facts: false,
         }
     }
 
@@ -7069,7 +7076,7 @@ mod tests {
         against_the_account_with(bir_core::mock_account::MockOptions::default(), body);
     }
 
-    fn against_the_account_with(
+    pub(crate) fn against_the_account_with(
         options: bir_core::mock_account::MockOptions,
         body: impl FnOnce(&bir_core::mock_account::MockAccount),
     ) {
@@ -7177,6 +7184,20 @@ mod tests {
                 .any(|row| { row["tin_root"] == "123456788" && row["state"] == "activated" }),
             "the account row did not list: {list}"
         );
+
+        // The word that a send never arrived goes out under the verb's own context too. Said twice, the
+        // second answer is the server's: it took the first.
+        mock.set_filings(
+            email,
+            vec![
+                json!({"id": "f-1", "tax_profile_id": "row-1", "form": "1601C", "period": "082026",
+                        "amended": false, "state": "maybe_filed", "by": "you", "changed_at": 100}),
+            ],
+        );
+        call_verb("filing_not_arrived", vec![json!("f-1")])
+            .unwrap_or_else(|error| panic!("the real AccountTokens filing call failed: {error}"));
+        let again = call_verb("filing_not_arrived", vec![json!("f-1")]);
+        assert!(again.unwrap_err().contains("other news"));
 
         // F5's positive control through the same real AccountTokens wiring: activate_tin posts
         // the snapshot room's profile and answers its row while the session is unchanged.

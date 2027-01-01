@@ -1321,11 +1321,7 @@ impl QueueableForm for Form1702RTDraft {
         self.to_official_field_map()
     }
     /// The upload with the "(Add more...)" rows in their DOM place.
-    fn official_payload(&self) -> Result<String, Vec<(String, String)>> {
-        let errors = <Self as QueueableForm>::validate(self);
-        if !errors.is_empty() {
-            return Err(errors);
-        }
+    fn official_file(&self) -> Result<String, Vec<(String, String)>> {
         let xml_error = |error: String| vec![("xml".to_string(), error)];
         let layout = self.official_layout().map_err(xml_error)?;
         crate::official_xml::write(&layout, &self.field_map())
@@ -1380,6 +1376,19 @@ mod tests {
         draft.schedule_5.item_1_net_income_or_loss_per_books = net;
         draft.recompute();
         draft
+    }
+
+    /// A calendar-year return is filed once its year has ended, from January 1 on.
+    #[test]
+    fn last_years_return_is_accepted_and_this_years_is_not() {
+        let refused = |year: i32| {
+            let mut d = sample();
+            d.taxable_year = u16::try_from(year).unwrap();
+            (messages(&d).iter()).any(|m| m.starts_with("Year (Page 1 Item 2) cannot"))
+        };
+        let this_year = chrono::Datelike::year(&chrono::Local::now().date_naive());
+        assert!(refused(this_year));
+        assert!(!refused(this_year - 1));
     }
 
     fn messages(draft: &Form1702RTDraft) -> Vec<String> {

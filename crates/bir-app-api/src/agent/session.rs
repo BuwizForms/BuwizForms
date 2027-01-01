@@ -3269,7 +3269,10 @@ fn queue_question(
         return Ok(None);
     }
     let same = agent::same_sale(kind, db, draft)?;
-    Ok(same.filter(|same| !same.certain).map(|same| same.message))
+    Ok(same
+        .filter(|same| !same.certain)
+        .map(|same| same.message)
+        .or_else(|| crate::filing_record_module::question(db, kind, draft)))
 }
 
 /// Queue `draft` after the page's Validate has already passed.
@@ -3389,6 +3392,19 @@ pub fn send_draft(db: &Database, kind: AgentFormKind, draft: &mut Value) -> Resu
             "field_errors": field_errors(&[(same.field.to_string(), same.message.clone())]),
             "question": same.message,
             "message": "This return needs an answer: press Queue in the app. Nothing was queued.",
+        }));
+    }
+    if let Some(question) = crate::filing_record_module::question(db, kind, draft) {
+        agent::save_draft(kind, db, draft)?;
+        return Ok(json!({
+            "ok": false,
+            "status": "invalid",
+            "queued": false,
+            "filed": false,
+            "form": code,
+            "field_errors": [],
+            "question": question,
+            "message": "Buwiz has this return on record. Only the person can answer: press Queue in the app. Nothing was queued.",
         }));
     }
     let id = queue_validated(kind, db, draft)?;
@@ -7521,6 +7537,47 @@ mod tests {
         assert_eq!(
             agent::field_map(AgentFormKind::Form2551Q, &queued).unwrap()[item16],
             "42.00"
+        );
+    }
+
+    /// That a return is on record is for the person to answer. The assistant
+    /// has no invoke for it, and none of the ways it can send answers it.
+    #[test]
+    fn the_assistant_cannot_answer_that_a_return_is_on_record() {
+        if crate::test_isolation::isolate() {
+            return;
+        }
+        let _folder = crate::mail_module::tests::sign_in();
+        let mut session = session_with_a_valid_2551q();
+        let kind = AgentFormKind::Form2551Q;
+        let draft = session.open.as_ref().unwrap().draft.clone();
+        let name = {
+            let db = session.lock_db().unwrap();
+            crate::filing_record_module::tests::put_on_record(&db, kind, &draft)
+        };
+
+        let answer = "queue_although_on_record";
+        for name in [answer, "form.queue_although_on_record"] {
+            let refused = session.invoke(name, &json!({})).err().unwrap();
+            assert_eq!(refused, format!("unknown invoke `{name}`"));
+        }
+        assert!(session.click(answer).is_err());
+        assert!(
+            INVOKES
+                .iter()
+                .all(|invoke| !invoke.name.contains("on_record"))
+        );
+
+        // Asked again, it hands the question over again.
+        for _ in 0..2 {
+            let sent = call(&mut session, "form.send", json!({})).unwrap();
+            assert_eq!(sent["queued"], false, "{sent}");
+            assert!(sent["question"].is_string(), "{sent}");
+        }
+        assert_eq!(
+            session.lock_db().unwrap().filing_stop(&name).unwrap(),
+            None,
+            "nothing says that the person knows"
         );
     }
 

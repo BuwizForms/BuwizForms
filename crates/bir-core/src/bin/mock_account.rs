@@ -21,10 +21,14 @@ const USAGE: &str = "mock_account: local development accounts (no passwords, no 
   --ban EMAIL          that address's account is banned (repeatable)
   --practice EMAIL     that address's account is the app-store review practice account (repeatable)
   --seed-tin EMAIL TIN NAME  start with this invented TIN approved on EMAIL's account (repeatable)
+  --returns-online     an account that turns it on keeps its returns online
+  --year-facts         and one that says yes to it the forms and tax facts of each year
   --tin-mail off|staff|on    who the TIN's Buwiz address shows for (default off)
   --copy off|on|waiting      the copy state eligible rows carry (default off)
   --staff EMAIL              that address's account holds a staff role (repeatable)
   --share EMAIL ROOT BRANCH ROLE EMAIL  a live TIN share (owner root branch file|view grantee)
+  --filings FILE       a filing record to start with: a JSON list of [email, TIN of --seed-tin, entry], the entry as
+                       GET /api/filings writes it, without tax_profile_id (without it the record answers 404)
   --html               the email sign-in answers a challenge page (HTML), as a rule in front of a server can
   --html-429           the email sign-in answers the outer rate limit's HTML 429
   --busy-verify        the code check answers 503 busy (the server's waiting places are full)
@@ -87,6 +91,15 @@ fn args() -> Result<Option<(SocketAddr, MockOptions)>, String> {
                 let name = args.next().ok_or("--seed-tin needs a registered name")?;
                 options.seed_tins.push((email, tin, name));
             }
+            "--filings" => {
+                let path = args.next().ok_or("--filings needs a file")?;
+                let text = std::fs::read_to_string(&path)
+                    .map_err(|error| format!("--filings {path}: {error}"))?;
+                options.seed_filings = serde_json::from_str(&text)
+                    .map_err(|error| format!("--filings {path}: {error}"))?;
+            }
+            "--returns-online" => options.returns_online = true,
+            "--year-facts" => options.year_facts = true,
             "--html" => options.html = true,
             "--html-429" => options.html_429 = true,
             "--busy-verify" => options.busy_verify = true,

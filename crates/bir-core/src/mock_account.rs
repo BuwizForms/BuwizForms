@@ -17,6 +17,10 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use uuid::Uuid;
 
+mod returns;
+pub use returns::ReturnLimits;
+mod years;
+
 const TTL: Duration = Duration::from_secs(900);
 const DEFAULT_EMAIL: &str = "dev@buwiz.local";
 /// The first email sign-in's code unless the options say otherwise; each later code (a new request or a Resend) counts
@@ -150,6 +154,17 @@ pub struct MockOptions {
     /// `(owner email, TIN root, branch, role, grantee email)` shares live when
     /// the server starts: a file grant and a view grant are the tests' fixtures.
     pub seed_shares: Vec<(String, String, String, String, String)>,
+    /// `(email, TIN, entry)` filings on record when the server starts, each of a TIN in `seed_tins`; the entry is as
+    /// `GET /api/filings` writes it, without `tax_profile_id`. None: the server keeps no record (404).
+    pub seed_filings: Vec<(String, String, Value)>,
+    /// Returns are kept online for whoever turns it on (`RETURNS_ONLINE`); else every call but a stop answers
+    /// `returns_off`.
+    pub returns_online: bool,
+    /// An account that says yes to it keeps the forms and tax facts of each year too (`YEAR_FACTS`).
+    pub year_facts: bool,
+    pub returns_limits: ReturnLimits,
+    /// A change of the returns online answers 503 `busy`.
+    pub returns_busy: bool,
     /// Drop empty strings for the five branch facts instead of keeping them,
     /// as the account server does before buwiz-com#127. A head-office row's
     /// empty string drops either way: only branch rows keep a deliberate blank.
@@ -191,6 +206,11 @@ impl Default for MockOptions {
             copy: ConfirmationCopy::Off,
             staff: Vec::new(),
             seed_shares: Vec::new(),
+            seed_filings: Vec::new(),
+            returns_online: false,
+            year_facts: false,
+            returns_limits: ReturnLimits::default(),
+            returns_busy: false,
             strip_empty_branch_facts: false,
         }
     }
@@ -486,6 +506,10 @@ struct State {
     confirmations: Vec<BirConfirmation>,
     /// Feed, item and raw reads per sign-in (grant session), for the protocol's shared limit.
     confirmation_reads: HashMap<String, Vec<Instant>>,
+    /// The filing record by account, as `GET /api/filings` writes each entry; `None`: a server from before it (404).
+    filings: Option<Vec<(String, Value)>>,
+    returns: returns::Returns,
+    years: years::YearLists,
 }
 
 /// The slice of the state a restart keeps, as `state.json` in
@@ -773,7 +797,14 @@ impl MockAccount {
         }
         let seeded = initial.options.seed_tins.clone();
         for (email, tin, name) in seeded {
-            upsert_claim(&mut initial, &email, &tin, &name, TinState::Approved);
+            let claim = upsert_claim(&mut initial, &email, &tin, &name, TinState::Approved);
+            let account = user(&mut initial, &email.to_ascii_lowercase()).id;
+            for (owner, of, mut entry) in initial.options.seed_filings.clone() {
+                if owner == email && of == tin {
+                    entry["tax_profile_id"] = json!(claim);
+                    (initial.filings.get_or_insert_default()).push((account.clone(), entry));
+                }
+            }
         }
         let shares = initial.options.seed_shares.clone();
         for (owner, root, branch, role, grantee) in shares {
@@ -911,6 +942,16 @@ impl MockAccount {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         upsert_claim(&mut state, email, tin, "SYNTHETIC TAXPAYER", state_of_tin)
     }
+    /// Take `tin` (root and branch, digits alone) off `email`'s account, as staff would.
+    pub fn take_tin_off(&self, email: &str, tin: &str) {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let account = user(&mut state, &email.to_ascii_lowercase()).id;
+        state.claims.retain(|claim| {
+            claim.account != account || format!("{}{}", claim.root, claim.branch) != tin
+        });
+        state.years.forget(&account, tin);
+    }
+
     /// Make the next `count` tax-profile list reads fail as a busy server.
     pub fn fail_tax_profile_reads(&self, count: usize) {
         self.state
@@ -1015,6 +1056,41 @@ impl MockAccount {
             .unwrap_or_else(|e| e.into_inner())
             .profile_posts
     }
+    /// Keep a filing record from now on, with these entries of the account signed in as `email`, the oldest change first.
+    pub fn set_filings(&self, email: &str, filings: Vec<Value>) {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let account = state.users.get(email).map(|user| user.id.clone());
+        let account = account.expect("the account signed in before");
+        let kept = state.filings.get_or_insert_default();
+        kept.retain(|(owner, _)| *owner != account);
+        kept.extend(filings.into_iter().map(|filing| (account.clone(), filing)));
+    }
+    /// Whether a change of the returns online answers `busy` from now on.
+    pub fn set_returns_busy(&self, busy: bool) {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        state.options.returns_busy = busy;
+    }
+    /// How often an account asked which of its filings wait to be handed over.
+    pub fn hand_over_reads(&self) -> usize {
+        let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        state.returns.hand_over_reads
+    }
+    /// Whether the account of `email` may keep returns online from now on; every account may at the start.
+    pub fn set_returns_covered(&self, email: &str, covered: bool) {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        state.returns.set_covered(email, covered);
+    }
+    /// The server loses every return: marks go after 90 days, and returns 30 days after their TIN left the account.
+    pub fn forget_returns(&self) {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        state.returns.forget();
+    }
+    /// How often a list of forms or tax facts was written.
+    pub fn year_list_writes(&self) -> usize {
+        let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        state.years.writes
+    }
+
     /// How many ticket requests came in, including the practice account's refused one.
     pub fn ticket_posts(&self) -> usize {
         self.state
@@ -1361,6 +1437,12 @@ fn dispatch(r: &Request, state: &mut State) -> Response {
             return bir_confirmation(r, state, rest);
         }
     }
+    if let Some(answer) = returns::answer(r, state, path, &query) {
+        return answer;
+    }
+    if let Some(answer) = years::answer(r, state, path) {
+        return answer;
+    }
     if r.method == "POST"
         && let Some(id) = path
             .strip_prefix("/api/access-requests/")
@@ -1625,6 +1707,10 @@ fn dispatch(r: &Request, state: &mut State) -> Response {
         ("POST", "/api/pin-reset/verify") => pin_reset_verify(r, state, &value),
         ("POST", "/api/devices") => register_device(r, state, &value),
         ("GET", "/api/bir-confirmations") => bir_confirmations(r, state, &query),
+        ("GET", "/api/filings") => filings(r, state, &query),
+        ("GET", "/api/filings/to-hand-over") => returns::to_hand_over(r, state),
+        ("PUT", _) if path.starts_with("/api/filings/") => returns::give(r, state, path),
+        ("POST", _) if path.starts_with("/api/filings/") => filing_not_arrived(r, state, path),
         ("POST", "/lab/bir-confirmations") => lab_insert_confirmation(r, state, &value),
         // Mock-only test support (loopback): flip `TIN_MAIL` and the copy seed
         // mid-run. Production reads its settings where they are used; the mock
@@ -2576,6 +2662,70 @@ fn confirmation_read_limit(
         return Err(refused);
     }
     Ok((session, account, email.to_owned()))
+}
+
+/// `GET /api/filings?since=`: the entries after the cursor, which is the number of those read, two a page.
+fn filings(r: &Request, state: &mut State, query: &HashMap<String, String>) -> Response {
+    let (_, account, _) = match confirmation_account(r, state) {
+        Ok(signed_in) => signed_in,
+        Err(refused) => return refused,
+    };
+    let Some(kept) = &state.filings else {
+        return api_error(404, "not_found", "Not found.");
+    };
+    let own: Vec<&Value> = (kept.iter())
+        .filter(|(owner, _)| *owner == account)
+        .map(|(_, filing)| filing)
+        .collect();
+    let Ok(from) = query
+        .get("since")
+        .map_or(Ok(0), |since| since.parse::<usize>())
+    else {
+        return api_error(
+            400,
+            "bad_request",
+            "This page marker is not one Buwiz gave.",
+        );
+    };
+    let page: Vec<&&Value> = own.iter().skip(from).take(2).collect();
+    let next = from + page.len();
+    json_response(
+        200,
+        json!({"filings": page, "next": next.to_string(), "more": next < own.len(),
+               "from_start": from == 0}),
+    )
+}
+
+/// `POST /api/filings/{id}/not-arrived`: only a send that broke off; the change goes to the end of the record.
+fn filing_not_arrived(r: &Request, state: &mut State, path: &str) -> Response {
+    let (_, account, _) = match confirmation_account(r, state) {
+        Ok(signed_in) => signed_in,
+        Err(refused) => return refused,
+    };
+    let id =
+        (path.strip_prefix("/api/filings/")).and_then(|rest| rest.strip_suffix("/not-arrived"));
+    let kept = state.filings.as_mut();
+    let found = kept.and_then(|kept| {
+        // The newest entry of a return is what counts.
+        let at = (kept.iter())
+            .rposition(|(owner, filing)| *owner == account && filing["id"].as_str() == id)?;
+        Some((kept, at))
+    });
+    let Some((kept, at)) = found else {
+        return api_error(404, "not_found", "Not found.");
+    };
+    if kept[at].1["state"] != "maybe_filed" {
+        return api_error(
+            409,
+            "not_maybe_filed",
+            "only a send that broke off can be marked as not arrived",
+        );
+    }
+    let mut filing = kept[at].1.clone();
+    filing["state"] = json!("not_filed");
+    filing["changed_at"] = json!(filing["changed_at"].as_i64().unwrap_or(0) + 1);
+    kept.push((account, filing.clone()));
+    json_response(200, json!({"filing": filing}))
 }
 
 /// `GET /api/bir-confirmations`: 50 a page, newest `(stored_at, id)` first. A cursor names the last
@@ -3557,7 +3707,7 @@ fn tax_profiles(r: &Request, state: &mut State, query: &HashMap<String, String>)
         listed.sort_by_key(group);
         let reader_email = email_of(state, &account).unwrap_or_default();
         let copy_json = copy_value(state);
-        let mut profiles: Vec<Value> = listed
+        let profiles: Vec<Value> = listed
             .into_iter()
             .map(|claim| {
                 let owned_elsewhere = !matches!(claim.state, TinState::Approved | TinState::Paused)
@@ -3598,6 +3748,9 @@ fn tax_profiles(r: &Request, state: &mut State, query: &HashMap<String, String>)
                     if own_approved && !shared_in {
                         row["copy"] = copy_json.clone();
                     }
+                }
+                if full && !shared_in && years::kept(state, claim, &reader_email) {
+                    row["year_facts"] = json!(true);
                 }
                 row
             })
@@ -6506,7 +6659,10 @@ mod tests {
     mod tax_profiles {
         use std::sync::Arc;
 
-        use bir_submit::{AddTinError, Next, SubmitConfig, Submitter, TinKey, TinKind, TinsError};
+        use bir_submit::{
+            AddTinError, KeptState, Next, OnlineCopy, ReturnsError, SaveReturn, SubmitConfig,
+            Submitter, TinKey, TinKind, TinsError,
+        };
 
         use super::*;
 
@@ -8052,6 +8208,296 @@ mod tests {
             assert_eq!(status, 429, "{answer}");
             assert_eq!(answer["error"]["code"], "rate_limited");
             assert!(retry_after.unwrap().parse::<u64>().unwrap() <= 600);
+        }
+
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn the_filing_record_is_read_page_by_page_and_a_broken_off_send_can_be_taken_off() {
+            let server = server(MockOptions::default()).await;
+            let app = client(&server.url(), &server.app_token(EMAIL));
+            assert_eq!(
+                app.filings(None).await.unwrap(),
+                None,
+                "no record is kept yet"
+            );
+            assert!(app.filing_not_arrived("f-1").await.is_err());
+
+            let entry = |id: &str, state: &str| {
+                json!({"id": id, "tax_profile_id": "row-1", "form": "1701Q", "period": "2026Q1",
+                       "amended": false, "state": state, "by": "you", "changed_at": 100})
+            };
+            server.set_filings(
+                EMAIL,
+                vec![
+                    entry("f-1", "maybe_filed"),
+                    entry("f-2", "filed"),
+                    entry("f-3", "filed"),
+                ],
+            );
+            let first = app.filings(None).await.unwrap().unwrap();
+            assert_eq!((first.filings.len(), first.more), (2, true));
+            let second = app.filings(first.next.as_deref()).await.unwrap().unwrap();
+            assert_eq!((second.filings.len(), second.more), (1, false));
+
+            app.filing_not_arrived("f-1").await.unwrap();
+            assert!(
+                app.filing_not_arrived("f-2").await.is_err(),
+                "that one was filed"
+            );
+            let news = app.filings(second.next.as_deref()).await.unwrap().unwrap();
+            assert_eq!(news.filings[0].state, bir_submit::FilingState::NotFiled);
+            assert!(app.filings(Some("not-a-marker")).await.is_err());
+        }
+
+        fn online<'a>(
+            id: &'a str,
+            row: &'a str,
+            version: i64,
+            content: &'a Value,
+        ) -> SaveReturn<'a> {
+            SaveReturn {
+                id,
+                profile_id: row,
+                form: "2551Qv2018",
+                period: "2026Q1",
+                state: KeptState::Draft,
+                version,
+                content,
+            }
+        }
+
+        const FIRST: &str = "0b6f7a52-6b0e-4b43-9d0e-000000000001";
+        const SECOND: &str = "0b6f7a52-6b0e-4b43-9d0e-000000000002";
+        const THIRD: &str = "0b6f7a52-6b0e-4b43-9d0e-000000000003";
+
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn two_devices_have_the_same_returns_once_the_person_wants_them_online() {
+            let options = MockOptions {
+                returns_online: true,
+                ..MockOptions::default()
+            };
+            let server = server(options).await;
+            let row = server.add_tin(EMAIL, "123456788", TinState::Approved);
+            let [one, two] = [(); 2].map(|()| client(&server.url(), &server.app_token(EMAIL)));
+            let content = json!({"record": {"created_at": "then"}, "form": {"taxable_year": 2026}});
+            let refused = one
+                .save_return_online(&online(FIRST, &row, 0, &content))
+                .await;
+            assert!(matches!(refused, Err(ReturnsError::NotOn)));
+            one.keep_returns_online(true).await.unwrap();
+            for id in [FIRST, SECOND, THIRD] {
+                let saved = one.save_return_online(&online(id, &row, 0, &content)).await;
+                assert_eq!(saved.unwrap().version, 1);
+            }
+
+            let first = two.returns_online(None).await.unwrap();
+            assert!(first.on && first.more);
+            let rest = two.returns_online(first.next.as_deref()).await.unwrap();
+            assert_eq!(
+                (first.returns.len(), rest.returns.len(), rest.more),
+                (2, 1, false)
+            );
+            let OnlineCopy::Here(there) = two.return_online(FIRST).await.unwrap().kept else {
+                panic!("the other device has it");
+            };
+            assert_eq!(there.content.as_ref(), Some(&content));
+
+            // Both changed it: the second one to save gets what the first one saved.
+            let later = json!({"record": {}, "form": {"taxable_year": 2027}});
+            let saved = one
+                .save_return_online(&online(FIRST, &row, 1, &later))
+                .await
+                .unwrap();
+            assert_eq!((saved.version, saved.same_return.len()), (2, 2));
+            let refused = two
+                .save_return_online(&online(FIRST, &row, 1, &content))
+                .await;
+            let Err(ReturnsError::Changed(Some(current))) = refused else {
+                panic!("it changed on the other device");
+            };
+            assert_eq!(current.version, 2);
+            assert!(matches!(current.kept, OnlineCopy::Here(here) if here.content == Some(later)));
+
+            // Deleted on one device, it is gone on the other; stopping leaves the devices theirs.
+            assert_eq!(two.delete_return_online(FIRST, 2).await.unwrap(), 3);
+            let news = one.returns_online(rest.next.as_deref()).await.unwrap();
+            let ids: Vec<&str> = news.returns.iter().map(|one| one.id.as_str()).collect();
+            assert_eq!(ids, [THIRD, FIRST], "what changed last is listed again");
+            assert!(news.returns[1].kept == OnlineCopy::Deleted);
+            two.delete_all_returns_online().await.unwrap();
+            let marks = one.returns_online(news.next.as_deref()).await.unwrap();
+            assert!(!marks.on && marks.more);
+            let last = one.returns_online(marks.next.as_deref()).await.unwrap();
+            assert!(marks.returns[1].kept == OnlineCopy::Stopped);
+            assert!(last.returns[0].kept == OnlineCopy::Stopped);
+            // It comes back on the mark's version.
+            one.keep_returns_online(true).await.unwrap();
+            let saved = one
+                .save_return_online(&online(SECOND, &row, 2, &content))
+                .await;
+            assert_eq!(saved.unwrap().version, 3);
+        }
+
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn a_return_stays_with_its_tin_when_that_comes_back_as_another_row() {
+            let options = MockOptions {
+                returns_online: true,
+                ..MockOptions::default()
+            };
+            let server = server(options).await;
+            let row = server.add_tin(EMAIL, "123456788", TinState::Approved);
+            let app = client(&server.url(), &server.app_token(EMAIL));
+            app.keep_returns_online(true).await.unwrap();
+            let content = json!({"record": {}, "form": {}});
+            let first = online(FIRST, &row, 0, &content);
+            app.save_return_online(&first).await.unwrap();
+            let read = app.returns_online(None).await.unwrap();
+
+            let again = server.add_tin(EMAIL, "123456788", TinState::Approved);
+            assert_ne!(row, again);
+            // The list begins again, and names the new row.
+            let listed = app.returns_online(read.next.as_deref()).await.unwrap();
+            assert!(
+                matches!(&listed.returns[0].kept, OnlineCopy::Here(here) if here.profile_id == again)
+            );
+            let saved = app
+                .save_return_online(&online(FIRST, &again, 1, &content))
+                .await;
+            assert_eq!(saved.unwrap().version, 2);
+            // An amendment is the same return.
+            let amended = SaveReturn {
+                period: "2026Q1V1",
+                ..online(SECOND, &again, 0, &content)
+            };
+            let saved = app.save_return_online(&amended).await.unwrap();
+            assert_eq!(saved.same_return, [FIRST]);
+
+            // A TIN shared with the account counts as verified while its owner's is.
+            server.add_tin("owner@example.com", "000123453", TinState::Approved);
+            server.add_share("owner@example.com", "000123453", "00000", "file", EMAIL);
+            let tins = app.account_tins(0).await.unwrap();
+            let shared = tins.rows.iter().find(|row| row.shared.is_some()).unwrap();
+            let saved = app
+                .save_return_online(&online(THIRD, &shared.id, 0, &content))
+                .await;
+            assert_eq!(saved.unwrap().version, 1);
+        }
+
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn a_return_that_cannot_be_kept_online_says_why() {
+            let off = server(MockOptions::default()).await;
+            let app = client(&off.url(), &off.app_token(EMAIL));
+            assert!(matches!(
+                app.returns_online(None).await,
+                Err(ReturnsError::Off)
+            ));
+            app.delete_all_returns_online()
+                .await
+                .expect("stopping always works");
+
+            let options = MockOptions {
+                returns_online: true,
+                returns_limits: ReturnLimits {
+                    count: 1,
+                    bytes: 300 * 1024,
+                    saves: 11,
+                },
+                ..MockOptions::default()
+            };
+            let server = server(options).await;
+            let row = server.add_tin(EMAIL, "123456788", TinState::Approved);
+            let other = server.add_tin(EMAIL, "000123453", TinState::Approved);
+            let waiting = server.add_tin(EMAIL, "000123460", TinState::Pending);
+            let app = client(&server.url(), &server.app_token(EMAIL));
+            app.keep_returns_online(true).await.unwrap();
+            let small = json!({"record": {}, "form": {}});
+            let sized = |bytes: usize| json!({"record": {}, "form": {"text": "x".repeat(bytes)}});
+            let save = async |id: &str, row: &str, version: i64, content: &Value| {
+                app.save_return_online(&online(id, row, version, content))
+                    .await
+            };
+            save(FIRST, &row, 0, &small).await.unwrap();
+            assert!(matches!(
+                save(SECOND, "no-row", 0, &small).await,
+                Err(ReturnsError::NotFound)
+            ));
+            assert!(matches!(
+                save(SECOND, &waiting, 0, &small).await,
+                Err(ReturnsError::TinNotVerified)
+            ));
+            assert!(matches!(
+                save(SECOND, &row, 0, &small).await,
+                Err(ReturnsError::TooMany)
+            ));
+            assert!(matches!(
+                save(SECOND, &other, 4, &small).await,
+                Err(ReturnsError::NotStored)
+            ));
+            assert!(matches!(
+                save(FIRST, &other, 1, &small).await,
+                Err(ReturnsError::AnotherReturn)
+            ));
+            let too_much = sized(400 * 1024);
+            assert!(matches!(
+                save(SECOND, &other, 0, &too_much).await,
+                Err(ReturnsError::Full)
+            ));
+            let too_large = sized(600 * 1024);
+            assert!(matches!(
+                save(SECOND, &other, 0, &too_large).await,
+                Err(ReturnsError::TooLarge)
+            ));
+            let of_a_device = json!({"record": {}, "form": {"rows": [{"relay_pending": null}]}});
+            for (content, code, field) in [
+                (of_a_device, "device_field", "form.relay_pending"),
+                (
+                    json!({"record": {}, "form": {}, "filed": {}}),
+                    "device_field",
+                    "filed",
+                ),
+                (json!({"form": {}}), "bad_request", ""),
+            ] {
+                let Err(ReturnsError::Refused {
+                    code: said,
+                    field: named,
+                }) = save(FIRST, &row, 1, &content).await
+                else {
+                    panic!("{code}");
+                };
+                assert_eq!((said.as_str(), named.as_str()), (code, field));
+            }
+            let Err(ReturnsError::Wait(Some(_))) = save(FIRST, &row, 1, &small).await else {
+                panic!("the account saved too often");
+            };
+            server.set_returns_busy(true);
+            let busy = app.delete_return_online(FIRST, 1).await;
+            assert!(matches!(busy, Err(ReturnsError::Wait(_))));
+        }
+
+        /// What a device makes of its own rows is what the server takes, filed and paid too.
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn a_filed_return_goes_online_as_the_app_splits_it() {
+            let options = MockOptions {
+                returns_online: true,
+                ..MockOptions::default()
+            };
+            let server = server(options).await;
+            let row = server.add_tin(EMAIL, "123456788", TinState::Approved);
+            let app = client(&server.url(), &server.app_token(EMAIL));
+            app.keep_returns_online(true).await.unwrap();
+            let paid = crate::returns::PaidMark {
+                paid: true,
+                changed_at: "2026-04-21T01:02:03+00:00".into(),
+            };
+            let kind = crate::forms::agent::AgentFormKind::Form2551Q;
+            let saved = json!({"id": 7, "status": "Confirmed", "taxable_year": 2026, "submitted_at": "then",
+                               "submitted_payload": "the file", "relay_ticket_jti": "a ticket",
+                               "profile_snapshot_stale": false});
+            let kept = crate::returns::kept_return(kind, &saved, Some(&paid)).unwrap();
+            let save = SaveReturn {
+                state: kept.state,
+                ..online(FIRST, &row, 0, &kept.content)
+            };
+            app.save_return_online(&save).await.unwrap();
         }
 
         /// Past 10 adds a sign-in is refused `429 rate_limited` with `Retry-After`, whatever came of the tries.

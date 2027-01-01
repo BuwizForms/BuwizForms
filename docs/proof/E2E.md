@@ -175,7 +175,7 @@ taskkill /PID <pid> /T /F
 If an older or interrupted Android mock attempt left its own artifacts behind, remove exactly those too:
 
 ```powershell
-adb -s <serial> shell run-as com.longbridge.nsh.host rm -f files/nsh/dev.goldcoders.bir/dev.env
+adb -s <serial> shell run-as dev.goldcoders.bir rm -f files/nsh/dev.goldcoders.bir/dev.env
 adb -s <serial> reverse --remove tcp:3008
 ```
 

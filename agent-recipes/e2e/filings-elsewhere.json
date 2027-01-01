@@ -1,0 +1,131 @@
+{
+ "v": 1,
+ "description": "What was filed from another device: one invented approved TIN is seeded on the loopback mock account together with four entries of its filing record. The app reads the record, asks before it queues the return that is on record already, and Filings lists the four. A send that broke off is taken off after the question. Mock accounts only; nothing is queued or sent.",
+ "mock_seed_tins": [
+  [
+   "account-a@example.com",
+   "000-222-333-00000",
+   "AlphaServices"
+  ]
+ ],
+ "mock_tin_mail": "on",
+ "mock_filings": [
+  [
+   "account-a@example.com",
+   "000-222-333-00000",
+   {
+    "id": "f-1",
+    "form": "2551Q",
+    "period": "122026Q2",
+    "amended": false,
+    "state": "filed",
+    "by": "you",
+    "filed_at": 1784700000,
+    "changed_at": 1784700000
+   }
+  ],
+  [
+   "account-a@example.com",
+   "000-222-333-00000",
+   {
+    "id": "f-2",
+    "form": "1601C",
+    "period": "082026",
+    "amended": false,
+    "state": "maybe_filed",
+    "by": "you",
+    "filed_at": null,
+    "changed_at": 1782000000
+   }
+  ],
+  [
+   "account-a@example.com",
+   "000-222-333-00000",
+   {
+    "id": "f-3",
+    "form": "0619E",
+    "period": "072026",
+    "amended": false,
+    "state": "confirmed",
+    "by": "owner",
+    "filed_at": 1786300000,
+    "changed_at": 1786300000
+   }
+  ],
+  [
+   "account-a@example.com",
+   "000-222-333-00000",
+   {
+    "id": "f-4",
+    "form": "1601C",
+    "period": "062026",
+    "amended": true,
+    "state": "a_state_from_later",
+    "by": "another_account",
+    "filed_at": null,
+    "changed_at": 1782000000
+   }
+  ]
+ ],
+ "params": {
+  "year": "2026",
+  "name": "AlphaServices"
+ },
+ "recipes": [
+  {
+   "name": "sign-in-mock",
+   "file": "a1-sign-in-mock.wants",
+   "sign_in": true,
+   "required": true,
+   "accounts": "mock"
+  },
+  {
+   "name": "profile",
+   "file": "a5-profile-address.wants",
+   "required": true,
+   "accounts": "mock"
+  },
+  {
+   "name": "tax-year",
+   "file": "tax-year.wants",
+   "phone": "tax-year-narrow.wants",
+   "linux": "tax-year-narrow.wants",
+   "required": true,
+   "accounts": "mock"
+  },
+  {
+   "name": "profile-facts",
+   "file": "a5-profile-facts.wants",
+   "plane": "data",
+   "required": true,
+   "accounts": "mock"
+  },
+  {
+   "name": "fill-the-return-on-record",
+   "file": "filings-elsewhere-fill.json",
+   "required": true,
+   "accounts": "mock"
+  },
+  {
+   "name": "asked-before-queue",
+   "file": "filings-elsewhere-ask.json",
+   "required": true,
+   "accounts": "mock",
+   "send": true,
+   "precondition": "It presses Queue only to read the question and then Cancel. Without --allow-send the runner reports this entry skipped; with it the runner requires EBIR_TEST_ENV=1, BIR_SFTP_DRY_RUN=1, no BIR_SFTP_LIVE and a test database."
+  },
+  {
+   "name": "to-filings",
+   "file": "filings-elsewhere-open.json",
+   "plane": "data",
+   "required": true,
+   "accounts": "mock"
+  },
+  {
+   "name": "listed",
+   "file": "filings-elsewhere-list.json",
+   "required": true,
+   "accounts": "mock"
+  }
+ ]
+}

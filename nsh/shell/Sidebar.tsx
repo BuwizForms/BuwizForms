@@ -38,7 +38,7 @@ function PageRow(props: { view: ViewName }) {
 }
 
 /** Only returns whose TIN and branch this session can see: another taxpayer's name never shows to a taxpayer. */
-export const visibleRecent = computed(() => app.recent().filter((r) => app.branchFor(r.tin)));
+export const visibleRecent = computed(() => app.listedRecent().filter((r) => app.branchFor(r.tin)));
 
 /** The return on screen (a stored return or an amendment): its Recent row is marked where it is; opening never moves it. */
 const openIdentity = computed(() => {

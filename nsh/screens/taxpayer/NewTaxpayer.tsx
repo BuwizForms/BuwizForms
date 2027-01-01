@@ -5,12 +5,12 @@ import type { JSX } from "nsh";
 import { batch, openUrl, signal, untracked, View } from "nsh";
 import type { Taxpayer } from "../../bir";
 import { errorText } from "../../lib/errors";
-import { app, back, go, replace, store, toast } from "../../shell";
+import { app, back, go, replace, store, toast, today } from "../../shell";
 import { bir } from "../../bir";
-import { AppButton, Dialog, DigitCells, Dropdown, Field, FieldCell, FieldGrid, FormActions, PageHeader, Text, TextField } from "../../ui";
+import { AppButton, CheckboxLabel, Dialog, DigitCells, Dropdown, Field, FieldCell, FieldGrid, FormActions, PageHeader, Text, TextField } from "../../ui";
 import { SearchPick } from "../form/controls";
-import { startFromChoice } from "./actions";
-import { emptyNewTaxpayer, newTaxpayerErrors, newTaxpayerProblems, startHint, startYear, TAXPAYER_TYPES, type NewTaxpayerDraft } from "./logic";
+import { startFromChoice, startYearBefore } from "./actions";
+import { emptyNewTaxpayer, newTaxpayerErrors, newTaxpayerProblems, startHint, startYear, TAXPAYER_TYPES, yearBeforeAdded, yearBeforeDue, yearBeforeText, type NewTaxpayerDraft } from "./logic";
 import { knownRdo } from "./page";
 import { pickOptions } from "./ProfileTab";
 import { refreshTins } from "./tins";
@@ -78,8 +78,13 @@ export function NewTaxpayerPage() {
     return options;
   };
   const start = () => (startOptions().some((o) => o.value === n().start) ? n().start : "none");
-  const year = () => startYear(start(), n().from ? store.taxYears(n().from) : null);
+  const year = () => startYear(start(), n().from ? store.taxYears(n().from) : null, today());
   const chosen = () => (start().startsWith("setup:") ? setups().find((x) => `setup:${x.id}` === start()) ?? null : null);
+  /** The year before, while a return of it is still due for the forms chosen: it comes along. */
+  const before = () => {
+    const forms = chosen()?.forms ?? (start() === "copy" && n().from ? store.yearlyForms(n().from, year()) : []);
+    return yearBeforeDue(year(), store.lastDueDate(forms, year() - 1), today());
+  };
   const verifyingKind = () => n().type !== "Individual" || verifyBusiness();
   const verifyState = () => {
     if (!verifyDraft.hasAny()) return "none";
@@ -196,7 +201,7 @@ export function NewTaxpayerPage() {
     }
     let startError: string | null = null;
     if (cur.start !== "none") {
-      const y = startYear(cur.start, cur.from ? store.taxYears(cur.from) : null);
+      const y = startYear(cur.start, cur.from ? store.taxYears(cur.from) : null, today());
       try {
         if (cur.start === "copy") {
           const source = app.taxpayers().find((t) => t.tin_root === String(cur.from).slice(0, 9));
@@ -205,6 +210,15 @@ export function NewTaxpayerPage() {
           const id = cur.start.replace(/^setup:/, "");
           const setup = store.setups(cur.type).find((x) => x.id === id);
           startFromChoice("setup", headTin, y, { id, label: setup ? setup.name : "The setup" });
+        }
+        const due = yearBeforeDue(y, store.lastDueDate(store.yearlyForms(headTin, y), y - 1), today());
+        if (due && cur.yearBefore) {
+          try {
+            startYearBefore(cur.start === "copy" ? "copy" : "setup", headTin, y - 1, { id: cur.start.replace(/^setup:/, ""), from: cur.from ?? undefined });
+            toast(yearBeforeAdded(y - 1, due));
+          } catch (e) {
+            toast(`${y - 1} was not added: ${errorText(e)}`, "triangle-alert");
+          }
         }
         app.selectYear(y);
         replace("forms");
@@ -329,6 +343,13 @@ export function NewTaxpayerPage() {
               </View>
             </Field>
             <Text variant="meta" tone="fg3" class="mt-1" testID="new-tp-start-hint">{startHint(chosen(), start(), year())}</Text>
+            <If when={before()}>
+              {(due) => (
+                <View class="mt-2">
+                  <CheckboxLabel testID="new-tp-start-before" label={yearBeforeText(year() - 1, due())} checked={n().yearBefore} onChange={(yearBefore) => set({ yearBefore })} />
+                </View>
+              )}
+            </If>
           </FieldCell>
           <If when={start() === "copy"}>
             <FieldCell full>

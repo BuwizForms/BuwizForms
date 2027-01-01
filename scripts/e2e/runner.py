@@ -89,8 +89,8 @@ SKIPPED_ALLOW_SEND = "skipped (needs --allow-send)"
 SUCCESS_STATUSES = ("pass", "skipped", SKIPPED_ALLOW_SEND)
 DEFAULT_ADDR = "127.0.0.1:17421"
 LINUX_NARROW_WINDOW = (420, 844)
-# The NSH development host's id on Android and on the iOS Simulator.
-ANDROID_HOST = "com.longbridge.nsh.host"
+# The development app's id on Android and on the iOS Simulator: `nsh run` installs it under nsh.json's `id`.
+ANDROID_HOST = "dev.goldcoders.bir"
 # The Android development build's guarded test database (EBIR_TEST_ENV): a fresh run removes it.
 ANDROID_TEST_DB = "files/nsh/dev.goldcoders.bir/test-data/bir_data.db"
 ANDROID_TEST_ACCOUNT = "files/nsh/dev.goldcoders.bir/test-data/buwiz-cloud-account.json"
@@ -247,6 +247,8 @@ PINNED_LAUNCH_VARS = ("EBIR_TEST_ENV", "BIR_SFTP_DRY_RUN", "BUWIZ_NO_KEYCHAIN", 
 SUITE_LAUNCH_ENV = {
     "BIR_PRINT_PREVIEW_SIZE": re.compile(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}"),
     "BIR_PRINT_SAVE_PATH": re.compile(r"\$out/[A-Za-z0-9][A-Za-z0-9 ._-]{0,80}\.pdf"),
+    # The 30 s looks of the shipped app, which a test launch leaves out.
+    "BIR_SHELL_POLL": re.compile(r"1"),
 }
 TARGET_OPS = {"click", "press", "type", "set_value", "key", "paste", "long_press", "assert", "wait_until", "scroll",
               "hover", "swipe"}
@@ -1553,6 +1555,8 @@ def check_suite(suite, feature_check="static", indexed_entries=None, extra_param
         problems.append('suite "mock_seed_shares" is a list of [owner email, root, branch, file|view, grantee email]')
     if "mock_approve_added_tins" in suite and suite.get("mock_approve_added_tins") is not True:
         problems.append('suite "mock_approve_added_tins" is true when present')
+    if "mock_returns_online" in suite and suite.get("mock_returns_online") is not True:
+        problems.append('suite "mock_returns_online" is true when present')
     seeds = suite.get("mock_seed_tins")
     if seeds is not None:
         def bad_seed(row):
@@ -1563,6 +1567,13 @@ def check_suite(suite, feature_check="static", indexed_entries=None, extra_param
             return len(digits) not in (9, 12, 14) or any(ch.isspace() for ch in row[2])
         if not isinstance(seeds, list) or any(bad_seed(row) for row in seeds):
             problems.append('suite "mock_seed_tins" is a list of [email, 9/12/14-digit TIN, registered name without whitespace]')
+    filings = suite.get("mock_filings")
+    if filings is not None:
+        seeded = [row[:2] for row in seeds or [] if isinstance(row, list)]
+        if not isinstance(filings, list) or not filings or any(
+                not isinstance(row, list) or len(row) != 3 or not isinstance(row[2], dict) or row[:2] not in seeded
+                for row in filings):
+            problems.append('suite "mock_filings" is a list of [email, TIN, entry], each of a row in "mock_seed_tins"')
     seed_details = suite.get("mock_seed_details")
     if seed_details is not None:
         def bad_detail_seed(row):
@@ -3503,7 +3514,7 @@ def mock_count_problems(path, expected):
 
 
 
-def start_mock_account(just, env, out, log, timeout_s, popen=None, answers=None, sleep=None, state_dir=None, practice=None, seed_tins=None, tin_mail=None, copy_state=None, seed_shares=None, approve_added_tins=False):
+def start_mock_account(just, env, out, log, timeout_s, popen=None, answers=None, sleep=None, state_dir=None, practice=None, seed_tins=None, tin_mail=None, copy_state=None, seed_shares=None, approve_added_tins=False, filings=None, returns_online=False):
     """Start the repository's own in-memory account mock on its fixed loopback port and wait for it.
 
     The command is the same one the Android development scripts use (`just mock-account --auto-approve`), with the
@@ -3531,6 +3542,13 @@ def start_mock_account(just, env, out, log, timeout_s, popen=None, answers=None,
         command += ["--copy", copy_state]
     for owner, root, branch, role, grantee in seed_shares or []:
         command += ["--share", owner, root, branch, role, grantee]
+    if filings:
+        # In a file: `just mock-account` splits its arguments again, which would break JSON.
+        record = Path(out) / "mock-filings.json"
+        record.write_text(json.dumps(filings), encoding="utf-8")
+        command += ["--filings", str(record)]
+    if returns_online:
+        command += ["--returns-online"]
     kwargs = {"cwd": ROOT, "env": env, "stderr": subprocess.STDOUT}
     if os.name == "nt":
         kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
@@ -4406,7 +4424,9 @@ def run(args):
                                            tin_mail=suite.get("mock_tin_mail"),
                                            copy_state=suite.get("mock_copy"),
                                            seed_shares=suite.get("mock_seed_shares"),
-                                           approve_added_tins=suite.get("mock_approve_added_tins") is True)
+                                           approve_added_tins=suite.get("mock_approve_added_tins") is True,
+                                           filings=suite.get("mock_filings"),
+                                           returns_online=suite.get("mock_returns_online") is True)
             for seed in suite.get("mock_seed_details") or []:
                 error = seed_mock_details_now(seed, log)
                 if error:
@@ -4457,7 +4477,8 @@ def run(args):
                     assert_android_dev_env_not_mock(env, log)
                 if not args.keep_data:
                     if args.accounts == "mock":
-                        dev_env = android_mock_dev_env(addr, mock_device_dir, captures=not args.android_no_captures)
+                        dev_env = android_mock_dev_env(addr, mock_device_dir, captures=not args.android_no_captures,
+                                                       shell_poll=env.get("BIR_SHELL_POLL") == "1")
                     elif args.accounts == "bypass":
                         dev_env = android_bypass_dev_env(addr)
                     else:
@@ -5353,9 +5374,10 @@ def android_bypass_dev_env(addr):
     )) + "\n"
 
 
-def android_mock_dev_env(addr, device_dir=None, captures=True):
+def android_mock_dev_env(addr, device_dir=None, captures=True, shell_poll=False):
     """The private Android dev.env of a mock run: the same pinned settings baked into the development build, with the
-    bypass set to 0 (set, but not exactly 1) so an old file cannot re-open the account gate."""
+    bypass set to 0 (set, but not exactly 1) so an old file cannot re-open the account gate. `shell_poll`: the suite's
+    launch_env asks for the frame's polls, which an Android app can only read from here."""
     return "\n".join((
         "EBIR_TEST_ENV=1",
         "BIR_AUTH_BYPASS=0",
@@ -5366,6 +5388,7 @@ def android_mock_dev_env(addr, device_dir=None, captures=True):
         "GPUI_AGENT=1",
         f"GPUI_AGENT_ADDR={addr}",
     ) + (("BIR_ANDROID_CAPTURES=1",) if captures else ())
+    + (("BIR_SHELL_POLL=1",) if shell_poll else ())
     + (("BIR_DEVICE_DIR=" + str(device_dir),) if device_dir is not None else ())) + "\n"
 
 

@@ -13,6 +13,8 @@ export interface RecentOpenOptions {
 /** A Recent entry: the return's identity and its key. The key is always text and keeps one entry per return. */
 export interface RecentEntry extends RecentOpenOptions {
   key: string;
+  /** The return was among the stored ones: gone from them, it was deleted (here or on another device). */
+  stored?: true;
 }
 
 /** What recentEntry is given: an identity, plus the two fields it drops (newKey, newKeyFrom). */
@@ -107,4 +109,15 @@ export function bumpRecent(list: RecentEntry[], opts: RecentInput): RecentEntry[
   // The more exact of the two stays.
   const entry = listed && (listed.returnKey != null || saved.returnKey == null) ? listed : saved;
   return [entry, ...list.filter((r) => r !== listed && r.key !== entry.key)].slice(0, RECENT_MAX);
+}
+
+/** The entries whose return is among the stored ones are marked so; the same list when none is new. */
+export function markStored(list: RecentEntry[], stored: RecentOpenOptions[]): RecentEntry[] {
+  const isNew = (r: RecentEntry) => !r.stored && stored.some((s) => sameReturn(s, r));
+  return list.some(isNew) ? list.map((r) => (isNew(r) ? { ...r, stored: true } : r)) : list;
+}
+
+/** A return that was stored and no longer is. One that was opened and never saved is not gone. */
+export function isGone(r: RecentEntry, stored: RecentOpenOptions[]): boolean {
+  return r.stored === true && !stored.some((s) => sameReturn(s, r));
 }

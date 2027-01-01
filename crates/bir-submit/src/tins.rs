@@ -397,6 +397,8 @@ pub struct AccountTin {
     /// rows TIN_MAIL hides), and where the state itself is not one this build
     /// knows.
     pub copy: Option<TinCopy>,
+    /// The account keeps the forms and tax facts of this row's years.
+    pub year_facts: bool,
 }
 
 /// The row's `confirmation_email` when it is exactly the Buwiz address of the
@@ -465,6 +467,7 @@ impl AccountTin {
             details_updated_at: row["details_updated_at"].as_i64(),
             confirmation_email,
             copy,
+            year_facts: row["year_facts"].as_bool().unwrap_or(false),
         })
     }
 
@@ -1258,10 +1261,17 @@ impl DetailsError {
             .to_owned();
         match code {
             "not_found" => DetailsError::NotFound,
-            "version_conflict" => DetailsError::VersionConflict(
-                body["current"]["version"].as_u64().unwrap_or(0),
-                body["current"]["details"].clone(),
-            ),
+            // Without the current version and details there is nothing to
+            // merge against: that answer falls to `Server` below.
+            "version_conflict"
+                if body["current"]["version"].is_u64()
+                    && body["current"]["details"].is_object() =>
+            {
+                DetailsError::VersionConflict(
+                    body["current"]["version"].as_u64().unwrap_or(0),
+                    body["current"]["details"].clone(),
+                )
+            }
             "bad_field" => DetailsError::BadField(
                 body["field"].as_str().unwrap_or_default().to_owned(),
                 message,
@@ -1277,12 +1287,16 @@ impl DetailsError {
 }
 
 impl DetailsAnswer {
-    fn parse(body: &Value) -> Self {
-        DetailsAnswer {
-            version: body["version"].as_u64().unwrap_or(0),
+    /// `None` when the version or the details object is missing: the server
+    /// leaves them out when it cannot read them, which is not an empty answer.
+    fn parse(body: &Value) -> Option<Self> {
+        Some(DetailsAnswer {
+            version: body["version"].as_u64()?,
             updated_at: body["updated_at"].as_i64(),
-            details: body["details"].clone(),
-        }
+            details: body["details"]
+                .is_object()
+                .then(|| body["details"].clone())?,
+        })
     }
 }
 
@@ -1298,7 +1312,9 @@ impl Submitter {
             .bearer_send_raw(reqwest::Method::GET, &path, None)
             .await
         {
-            Ok(body) => Ok(DetailsAnswer::parse(&body)),
+            Ok(body) => DetailsAnswer::parse(&body).ok_or_else(|| {
+                DetailsError::Network("the answer carried no profile details".to_owned())
+            }),
             Err(crate::client::RawAnswer::Transport(error)) => Err(DetailsError::transport(error)),
             Err(crate::client::RawAnswer::Server {
                 status,
@@ -1329,21 +1345,16 @@ impl Submitter {
             .bearer_send_raw(reqwest::Method::PUT, &path, Some(&body))
             .await
         {
-            Ok(body) => {
-                let answer = DetailsAnswer::parse(&body);
-                if answer.version == 0 {
-                    // A success answer without the object (a bare 200/204,
-                    // which the contract does not rule out) parses as
-                    // version 0. That zero must never reach the memory: the
-                    // next write would then offer a version the account has
-                    // already passed, conflicting for certain. Read the row
-                    // back for its true version; a failed read fails the
-                    // write, which the drain retries whole.
-                    self.details_get(row_id).await
-                } else {
-                    Ok(answer)
-                }
-            }
+            Ok(body) => match DetailsAnswer::parse(&body) {
+                Some(answer) if answer.version > 0 => Ok(answer),
+                // A success answer without the object (a bare 200/204, which
+                // the contract does not rule out) or at version 0 must never
+                // reach the memory: the next write would then offer a version
+                // the account has already passed, conflicting for certain.
+                // Read the row back for its true version; a failed read fails
+                // the write, which the drain retries whole.
+                _ => self.details_get(row_id).await,
+            },
             Err(crate::client::RawAnswer::Transport(error)) => Err(DetailsError::transport(error)),
             Err(crate::client::RawAnswer::Server {
                 status,
@@ -1509,6 +1520,38 @@ mod tests {
         let mut row = copy_row(Value::Null);
         row.as_object_mut().unwrap().remove("copy");
         assert_eq!(AccountTin::parse(&row).unwrap().copy, None);
+    }
+
+    /// An answer without its version or its details object is no answer: it
+    /// is never read as details that were cleared.
+    #[test]
+    fn an_answer_without_details_is_not_an_empty_one() {
+        assert!(DetailsAnswer::parse(&json!({"version": 7})).is_none());
+        assert!(DetailsAnswer::parse(&json!({"version": 7, "details": null})).is_none());
+        assert!(DetailsAnswer::parse(&json!({"details": {}})).is_none());
+        assert!(DetailsAnswer::parse(&Value::Null).is_none());
+        let empty = DetailsAnswer::parse(&json!({"version": 8, "details": {}})).unwrap();
+        assert_eq!(empty.version, 8);
+
+        let conflict = |current: Value| {
+            DetailsError::answered(
+                409,
+                None,
+                &json!({"error": {"code": "version_conflict"}, "current": current}),
+            )
+        };
+        assert!(matches!(
+            conflict(json!({"version": 8, "details": {"zip_code": "1100"}})),
+            DetailsError::VersionConflict(8, _)
+        ));
+        assert!(matches!(
+            conflict(json!({"version": 8})),
+            DetailsError::Server(409, _)
+        ));
+        assert!(matches!(
+            conflict(json!({"details": {}})),
+            DetailsError::Server(409, _)
+        ));
     }
 
     #[test]

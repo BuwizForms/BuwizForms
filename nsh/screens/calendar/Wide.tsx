@@ -4,13 +4,14 @@ import { computed, View } from "nsh";
 import type { DeadlineRow } from "../../bir";
 import { MONTHS, MONTHS_LONG } from "../../lib/dates";
 import { app, store, today } from "../../shell";
+import { MissingYearRows } from "../../shell/MissingYear";
 import { AppButton, EmptyRow, IconButton, Line, ListGroup, MultiCombo, PageHeader, PressCell, Segmented, Text, TOUCH } from "../../ui";
 import { AddToCalendar } from "./AddToCalendar";
 import { DayRow, DueRow } from "./DueRow";
 import { calendarState } from "./filters";
 import { contentWidth, MiniChip, taxpayerOptions, TaxYearNote } from "./parts";
 import {
-  byWhoAndHowOften, calendarRows, type Cell, countText, FREQ_OPTIONS, type Freq, gridCells, gridRange, groupRows, inMonth, inMonthCount, longDay,
+  byWhoAndHowOften, calendarRows, type Cell, countText, FREQ_OPTIONS, type Freq, gridCells, gridRange, groupRows, inMonth, inMonthCount, listRange, longDay,
   plural, QUARTER_MONTHS, rowKey, WEEKDAYS,
 } from "./rows";
 
@@ -133,19 +134,29 @@ function ChipRow() {
 }
 
 function ListView() {
-  // Every deadline the List can show for a year, in one read: due from January 1 of the year (a month chip) through the end
-  // of the next year (the year's December, fourth-quarter and annual returns fall due then).
-  const all = computed(() => store.deadlines(`${calendarState.year()}-01-01`, `${calendarState.year() + 1}-12-31`));
-  const rows = computed(() => calendarRows(calendarState.filters(), all()));
+  // Every deadline the List can show for the year, in one read.
+  const all = computed(() => store.deadlines(...listRange(calendarState.year(), today())));
+  const rows = computed(() => calendarRows(calendarState.filters(), all(), today()));
   const groups = computed(() => groupRows(calendarState.filters(), rows()));
   const compact = () => contentWidth() < 560;
-  const clearable = () => all().length > 0 || calendarState.active();
+  const clearable = () => calendarState.active();
+  /** With no filter set and nothing in this year's List: a taxpayer without this year has only the year before, which is done. */
+  const noneLeft = () => {
+    const y = calendarState.year();
+    const has = (wanted: number) => store.taxpayers().some((t) => t.branches.some((b) => store.taxYears(b.tin).includes(wanted)));
+    if (has(y)) return `No deadlines left in ${y}.`;
+    return has(y - 1) ? `Nothing of ${y - 1} is left to file.` : "Nothing of earlier years is left to file.";
+  };
   return (
     <View testID="calendar-list" class="w-full">
       <ChipRow />
       <View testID="calendar-count" class="mt-4">
         <Text variant="meta" tone="fg2">{countText(calendarState.filters(), rows())}</Text>
       </View>
+      {/* This year's own deadlines need this year on the taxpayer's list. */}
+      <If when={calendarState.year() === today().getFullYear() && !rows().some((d) => d.taxable_year === calendarState.year())}>
+        <MissingYearRows class="mt-4" roots={calendarState.taxpayers()} />
+      </If>
       <If when={rows().length > 0}>
         <AddToCalendar class="mt-3" rows={rows()} year={calendarState.year()} />
       </If>
@@ -156,7 +167,7 @@ function ListView() {
             <ListGroup testID="calendar-empty">
               <EmptyRow
                 testID="calendar-empty-row"
-                text={clearable() ? "No deadlines match these filters." : FRESH_TEXT}
+                text={clearable() ? "No deadlines match these filters." : all().length > 0 ? noneLeft() : FRESH_TEXT}
                 action={
                   clearable() ? <AppButton testID="calendar-clear" label="Clear filters" size="sm" onPress={() => calendarState.clear()} /> : undefined
                 }

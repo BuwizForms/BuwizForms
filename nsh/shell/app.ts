@@ -26,7 +26,7 @@ import { loadMigrationNoteShown } from "../screens/auth/migrationNote";
 import { errorText } from "../lib/errors";
 import { DRY_RUN_WORD, isDryRun } from "../lib/statusWord";
 import { POLL, startPolls } from "../lib/poll";
-import { addRecent, bumpRecent, loadRecent, moveRecent, recentEntry, recentOpenOptions, type RecentEntry, type RecentInput } from "../lib/recent";
+import { addRecent, bumpRecent, isGone, loadRecent, markStored, moveRecent, recentEntry, recentOpenOptions, sameReturn, type RecentEntry, type RecentInput } from "../lib/recent";
 import type { FormTarget } from "../screens/form/FormPage";
 import { bumpRoomGeneration, saveNowDetailed } from "../screens/form/session";
 import { formUi } from "../screens/form/formUi";
@@ -37,6 +37,7 @@ import { eventToast, takeFresh } from "./events";
 import { agentLockActive, desktopActionLocks, lifecycleLocks, lockWithSessionReset, ownerGateForLockState, wakeLocks } from "./lockEvents";
 import { lockPagesDebugCompiled } from "./lockDebug";
 import { systemNotificationWithdrawals, withdrawSystemNotifications } from "./systemNotifications";
+import { today, todayIso } from "./clock";
 import { isViewName, ROUTES, type Route, type ViewName, type ViewParams } from "./routes";
 import { allowedStart, parseStart, parseStartForm } from "./start";
 import { POLL_KEYS, store, WORKER_KEYS } from "./store";
@@ -101,6 +102,7 @@ const KEYS = {
   recent: "redesign.recent",
   selection: "redesign.selection",
   read: "redesign.read_notifications",
+  yearsPutAway: "redesign.years_put_away",
   prefs: "redesign.prefs",
 } as const;
 
@@ -141,7 +143,8 @@ const overlay = signal<OverlayName | null>(null);
 /** What New return holds. saved: the return already saved for the date, on a form that takes another for the same day. */
 interface NewReturnDraft {
   code: string | null;
-  period: number | null;
+  /** The picked period's key (NewReturn.tsx). */
+  period: string | null;
   date: string;
   refused: string;
   saved: OpenReturnOptions | null;
@@ -733,7 +736,7 @@ const year = computed<number | null>(() => {
   const ys = years();
   const picked = selYear();
   if (picked !== null && ys.includes(picked)) return picked;
-  const now = new Date().getFullYear();
+  const now = today().getFullYear();
   return ys.includes(now) ? now : ys.length ? ys[ys.length - 1] : null;
 });
 const yearForms = computed(() => {
@@ -741,6 +744,18 @@ const yearForms = computed(() => {
   const y = year();
   return b && y ? store.yearlyForms(b.tin, y) : [];
 });
+/**
+ * The forms New return offers: the year's, and while this year is selected last year's other ones with a return still due (a branch
+ * that changed to VAT still files last year's fourth-quarter 2551Q in January).
+ */
+const lastYearsForms = computed(() => {
+  const b = branch();
+  const y = year();
+  if (!b || y !== today().getFullYear() || !store.taxYears(b.tin).includes(y - 1)) return [];
+  const own = yearForms();
+  return store.yearlyForms(b.tin, y - 1).filter((c) => !own.includes(c) && (store.lastDueDate([c], y - 1) ?? "") >= todayIso());
+});
+const newReturnForms = computed(() => [...yearForms(), ...lastYearsForms()]);
 const templates = computed(() => {
   const b = branch();
   return b ? store.templates(b.tin) : [];
@@ -1198,8 +1213,36 @@ export function openBranch(root: string, code: string): void {
 
 // ---------------------------------------------------------------- recent returns
 
+/** The stored returns this session sees, as Recent names a return (the two lists Home and Filings read). */
+const storedReturns = (): RecentInput[] =>
+  [...store.returns("filed"), ...store.returns("saved")].map((r) => ({ tin: r.tin, code: r.form_code, year: r.taxable_year, period: r.period, returnKey: r.return_key }));
+
+/** Recent without the returns that were deleted, here or on another device. */
+const listedRecent = computed(() => {
+  const list = recent();
+  if (!list.some((r) => r.stored)) return list;
+  const stored = storedReturns();
+  return list.filter((r) => !isGone(r, stored));
+});
+
+/** Recent learns which of its returns are stored. Started in boot(); nothing is read behind a lock. */
+function watchStoredRecent(): void {
+  effect(() => {
+    const list = recent();
+    if (!chromeVisible() || cloudLocked() || appLocked() || !list.some((r) => !r.stored)) return;
+    const next = markStored(list, storedReturns());
+    if (next === list) return;
+    recent.set(next);
+    writeLocal(KEYS.recent, next);
+  });
+}
+
 function pushRecent(opts: RecentInput): void {
-  const next = addRecent(recent(), opts);
+  // Deleted and opened again, the return is listed as a new one.
+  const entry = recentEntry(opts);
+  const shown = untracked(listedRecent);
+  const deleted = recent().find((r) => sameReturn(r, entry) && !shown.includes(r));
+  const next = addRecent(deleted ? recent().filter((r) => r !== deleted) : recent(), opts);
   if (next === recent()) return;
   recent.set(next);
   writeLocal(KEYS.recent, next);
@@ -1211,6 +1254,16 @@ function bumpRecentReturn(opts: RecentInput): void {
   const next = bumpRecent(recent(), opts);
   recent.set(next);
   writeLocal(KEYS.recent, next);
+}
+
+/** The return on the form page was deleted: it leaves Recent, and Filings takes the page's place. */
+function returnDeleted(t: FormTarget): void {
+  const gone = { tin: String(t.tin), code: t.formCode, year: t.year, period: t.period, returnKey: t.key ?? null };
+  const next = recent().filter((r) => !sameReturn(r, gone));
+  recent.set(next);
+  writeLocal(KEYS.recent, next);
+  replace("filings");
+  toast("Return deleted.", "trash");
 }
 
 /** A route that names a return (the form page) with its TIN moved by `map`; the same route when it names none or the TIN stays. */
@@ -1418,7 +1471,7 @@ function startNewReturn(code?: string): void {
     return void toast("Choose the taxpayer type before opening forms.");
   }
   if (!years().length) return void toast(`${b.name} has no tax year yet. Add one to choose the forms it files.`);
-  const forms = yearForms();
+  const forms = newReturnForms();
   if (!forms.length) return void toast(`No forms for ${year()} yet. Choose them under Forms first.`);
   if (code && !forms.includes(code)) return void toast(`${t.name} does not file ${code} in ${year()}. Add it under Forms first.`);
   batch(() => {
@@ -1431,7 +1484,7 @@ function pickNewReturnForm(code: string): void {
   newReturn.set({ ...NEW_RETURN, code });
 }
 
-function pickNewReturnPeriod(period: number): void {
+function pickNewReturnPeriod(period: string): void {
   newReturn.update((n) => ({ ...n, period }));
 }
 
@@ -1496,6 +1549,14 @@ function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]): void {
   const next = { ...prefs(), [key]: value };
   prefs.set(next);
   writeLocal(KEYS.prefs, next);
+}
+
+/** The taxpayers whose "Tax year … is not added yet" row was put away on this device, with the year it was of. */
+const yearsPutAway = signal<Record<string, number>>({});
+function putYearAway(root: string, of: number): void {
+  const next = { ...yearsPutAway(), [root]: of };
+  yearsPutAway.set(next);
+  writeLocal(KEYS.yearsPutAway, next);
 }
 
 // ---------------------------------------------------------------- notifications
@@ -2095,6 +2156,7 @@ async function loadKept(start?: string): Promise<void> {
   readIds.set(new Set(ids));
   if (!storedRead) writeLocal(KEYS.read, ids);
   knownEvents = new Set(notifications().map((n) => n.id));
+  yearsPutAway.set(await readLocal<Record<string, number>>(KEYS.yearsPutAway, {}));
   prefs.set({ showRecent: true, compactFormNav: false, ...(await readLocal<Partial<Prefs>>(KEYS.prefs, {})) });
   applyScope();
   // The admin has a PIN or an authenticator: the sign-in screen comes first (old initAuth). With none, nobody can lock anyone out.
@@ -2231,6 +2293,7 @@ async function watchAccountOpen(): Promise<AccountOpenOutcome> {
 export function boot(requested?: string, opts: { firstRun?: boolean; testEnvironment?: boolean } = {}): Promise<void> {
   bootPromise ??= (async () => {
     watchMigrationBehindOwnerLock();
+    watchStoredRecent();
     const start = allowedStart(requested, opts.testEnvironment ?? doorStatus().testEnvironment);
     FIRST_RUN_GATE.set(opts.firstRun === true);
     bootStart = start;
@@ -2380,6 +2443,8 @@ export const app = {
   years,
   year,
   yearForms,
+  lastYearsForms,
+  newReturnForms,
   templates,
   branchFor,
   // Layers.
@@ -2394,6 +2459,7 @@ export const app = {
   layout: { narrow, overlayMode, sidebarDocked, panelDocked, mainWidth },
   // Preferences, Recent, notifications, theme.
   recent: readOnly(recent),
+  listedRecent,
   prefs: readOnly(prefs),
   themePref: readOnly(themePref),
   notifications,
@@ -2484,8 +2550,11 @@ export const app = {
   setThemePreference,
   cycleTheme,
   setPref,
+  yearsPutAway,
+  putYearAway,
   pushRecent,
   bumpRecent: bumpRecentReturn,
+  returnDeleted,
   remapRecent,
   markAllRead,
   openNotification,

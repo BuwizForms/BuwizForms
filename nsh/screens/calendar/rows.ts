@@ -48,17 +48,28 @@ export function byWhoAndHowOften(f: Pick<Filters, "tps" | "freq">, rows: readonl
 
 /**
  * The List view's rows: a month chip keeps the returns due in that month of the year; otherwise the year is the tax year
- * the returns cover, and a quarter chip keeps one covered quarter.
+ * the returns cover, and a quarter chip keeps one covered quarter. This year also holds the returns of earlier years still to file:
+ * those that fall due in it (December's, the fourth quarter's, the annual ones) and the late ones, as far back as Home's Overdue looks.
  */
-export function calendarRows(f: Filters, rows: readonly DeadlineRow[]): DeadlineRow[] {
+export function calendarRows(f: Filters, rows: readonly DeadlineRow[], now: Date = new Date()): DeadlineRow[] {
   const r = byWhoAndHowOften(f, rows);
   if (f.freq === "monthly" && f.month) {
     const prefix = `${f.year}-${String(f.month).padStart(2, "0")}-`;
     return r.filter((d) => d.due_date.startsWith(prefix));
   }
-  let out = r.filter((d) => d.taxable_year === f.year);
-  if (f.freq === "quarterly" && f.quarter) out = out.filter((d) => d.period === f.quarter);
-  return out;
+  if (f.freq === "quarterly" && f.quarter) return r.filter((d) => d.taxable_year === f.year && d.period === f.quarter);
+  if (f.year !== now.getFullYear()) return r.filter((d) => d.taxable_year === f.year);
+  const [from] = listRange(f.year, now);
+  return r.filter((d) => d.taxable_year === f.year || (d.taxable_year < f.year && d.due_date >= from && d.due_date <= `${f.year}-12-31` && isOpenStatus(d)));
+}
+
+/**
+ * Every due date the List can show for a year: January 1 of the year (a month chip) through the end of the next (the year's December,
+ * fourth-quarter and annual returns fall due then); for this year, back to the oldest late return Home counts.
+ */
+export function listRange(year: number, now: Date = new Date()): [string, string] {
+  const from = year === now.getFullYear() ? isoDate(addDays(new Date(year, now.getMonth(), now.getDate()), -LATE_DAYS)) : `${year}-01-01`;
+  return [from, `${year + 1}-12-31`];
 }
 
 /** True when any filter differs from its start (every taxpayer, all frequencies, no chip, this year). */
@@ -69,10 +80,15 @@ export function filtersActive(f: Filters, now: Date = new Date()): boolean {
 /** Date order (ISO dates compare as text). */
 export const byDue = (a: DeadlineRow, b: DeadlineRow): number => (a.due_date < b.due_date ? -1 : a.due_date > b.due_date ? 1 : 0);
 
-/** The line under the filter bar: "12 deadlines · 1 taxpayer · 2026 returns". */
+/** The line under the filter bar: "12 deadlines · 1 taxpayer · 2026 returns"; with earlier years' returns, "… · 2026 returns and 3 of 2025 still to file". */
 export function countText(f: Filters, rows: readonly DeadlineRow[]): string {
   const who = new Set(rows.map((d) => d.tin_root)).size;
+  const earlier = rows.filter((d) => d.taxable_year < f.year);
+  const years = new Set(earlier.map((d) => d.taxable_year));
+  const of = years.size === 1 ? String([...years][0]) : "earlier years";
   let scope = `${f.year} returns`;
+  if (earlier.length === rows.length && earlier.length) scope = `returns of ${of} still to file`;
+  else if (earlier.length) scope += ` and ${earlier.length} of ${of} still to file`;
   if (f.freq === "monthly" && f.month) scope = `due in ${MONTHS_LONG[f.month - 1]} ${f.year}`;
   else if (f.freq === "quarterly" && f.quarter) scope = `returns for Q${f.quarter} ${f.year}`;
   return `${plural(rows.length, "deadline")} · ${plural(who, "taxpayer")} · ${scope}`;

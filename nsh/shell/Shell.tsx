@@ -11,13 +11,14 @@ import { refreshTins, refreshTinsAfterAccountOpen, takeAccountSiteOpened } from 
 import { refreshAccessRequests } from "../screens/home/requests";
 import { errorText } from "../lib/errors";
 import { LockedScreen } from "../screens/auth/Locked";
+import { ReturnsQuestion } from "../screens/returns/ReturnsQuestion";
 import { systemProofPending } from "../lib/systemProof";
 import { keepSystemPrintUiThroughThisLock, nativePrintPreviewReturn, releaseKeptSystemPrintUi, systemPrintUi } from "../lib/nativePrintPreview";
 import { BrandLogo } from "../screens/auth/brand";
 import { SIZE } from "../theme/tokens";
 import { AppButton, Text, Toaster, TOUCH } from "../ui";
 import { app, boot, startAccountValidationWatch, startPolling, startServerEndedNoticeWatch, startQueuedWatch, validateCloudAccountOnFocus, warmLibrary } from "./app";
-import { lifecycleEdgeLocks, lifecycleKeepsSystemPrintUi, wakeLocks } from "./lockEvents";
+import { createInactiveSpell, lifecycleEdgeLocks, lifecycleKeepsSystemPrintUi, wakeLocks } from "./lockEvents";
 import { ownScreenRule } from "./ownScreens";
 import { DevPages } from "./DevPages";
 import { startDevCommandMailbox } from "./devCommand";
@@ -296,6 +297,9 @@ function LockedFrame() {
 /** The dev pages (the theme page and the UI kit's gallery) take the whole window. */
 const isDevPage = () => app.view() === "kit" || app.view() === "theme";
 
+/** Only at Home, so the question never takes a page the person works on. */
+const asksAboutReturns = () => app.view() === "home" && app.overlay() === null && (store.returnsOnline().ask || store.returnsOnline().ask_facts);
+
 /** The app root. */
 const toastSpot = () => toastPlace(app.view(), app.layout.narrow(), TOUCH);
 
@@ -336,6 +340,7 @@ export function Shell(props: ShellProps) {
   // not lock, so desktop close/hide/quit lock in their action path and a wake locks before data can be shown again.
   let wakeWas = untracked(wakeCount);
   let lifecycleWas = untracked(lifecycle);
+  const inactiveSpell = createInactiveSpell();
   effect(() => {
     const wakeNow = wakeCount();
     const lockOnWake = wakeLocks(wakeWas, wakeNow);
@@ -347,7 +352,9 @@ export function Shell(props: ShellProps) {
     const keepsPrintUi = untracked(() => lifecycleKeepsSystemPrintUi(lifecycleWas, lifecycleNow, platform.os, systemPrintUi));
     // A camera or picker the app opened itself is not the person leaving: its request answers each change first (Android).
     const ownScreen = lifecycleNow !== lifecycleWas && untracked(() => ownScreenRule.atLifecycle(lifecycleNow));
-    const lifecycleLock = untracked(() => lifecycleEdgeLocks(lifecycleWas, lifecycleNow, platform.os, proofPending, nativePrintPreviewReturn)) && !ownScreen;
+    // The focus passing between two of the app's own windows (a sheet closing) is not the person leaving either.
+    const brief = inactiveSpell.brief(lifecycleWas, lifecycleNow);
+    const lifecycleLock = untracked(() => lifecycleEdgeLocks(lifecycleWas, lifecycleNow, platform.os, proofPending, nativePrintPreviewReturn, brief)) && !ownScreen;
     lifecycleWas = lifecycleNow;
     if (lockOnWake || lifecycleLock)
       untracked(() => {
@@ -411,7 +418,11 @@ export function Shell(props: ShellProps) {
       <If when={app.booted()}>
         <If when={app.view() === "lockdebug"} else={
           <If when={app.chromeVisible()} else={<LockedFrame />}>
-            <If when={isDevPage()} else={<Frame />}>
+            <If when={isDevPage()} else={
+              <If when={asksAboutReturns()} else={<Frame />}>
+                <ReturnsQuestion />
+              </If>
+            }>
               <DevPages />
             </If>
           </If>

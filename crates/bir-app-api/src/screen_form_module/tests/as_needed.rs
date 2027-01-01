@@ -3925,8 +3925,8 @@ fn two_returns_for_one_day_and_title_are_refused_or_asked() {
         let sale = |entry: i64, number: &str, person: &str| {
             let mut draft = open(code, entry)["draft"].clone();
             for (key, value) in [
-                (key_bound_to(code, "/transaction_month"), "09"),
                 (key_bound_to(code, "/transaction_day"), "18"),
+                (key_bound_to(code, "/transaction_month"), "09"),
                 (key_bound_to(code, "/transaction_year"), "2026"),
                 (title.clone(), number),
                 (format!("frm{code}:txtTIN{party}1"), "111"),
@@ -3988,8 +3988,8 @@ fn a_bir_mail_two_returns_share_is_answered_on_the_page() {
         let sent = |entry: i64, person: &str| {
             let mut draft = open(code, entry)["draft"].clone();
             for (key, value) in [
-                (key_bound_to(code, "/transaction_month"), "09"),
                 (key_bound_to(code, "/transaction_day"), "18"),
+                (key_bound_to(code, "/transaction_month"), "09"),
                 (key_bound_to(code, "/transaction_year"), "2025"),
                 (key_bound_to(code, "/tct_number"), "T-12345"),
                 (key_bound_to(code, party), person),

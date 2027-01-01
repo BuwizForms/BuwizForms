@@ -5,7 +5,7 @@ use tracing::info;
 
 use crate::db::DbError;
 
-pub(crate) const CURRENT_MIGRATION_VERSION: i32 = 33;
+pub(crate) const CURRENT_MIGRATION_VERSION: i32 = 37;
 
 const NO_CONFIRMED_PROFILE_EVIDENCE_REASON: &str =
     "No confirmed effective profile evidence for this taxable year; review required";
@@ -451,6 +451,15 @@ pub(crate) fn migrate_database(conn: &Connection) -> Result<(), DbError> {
         // v33: the Google sign-in for mail and the Google Calendar connection
         // are gone: their stored access goes too (Rust-side, at every open).
         "SELECT 1; -- v33 marker: stored Google access removed",
+        // v34: the account's filing record (Rust-side).
+        "SELECT 1; -- v34 marker: account filings",
+        // v35: each return's name on every device and the person's word on its
+        // payment (Rust-side).
+        "SELECT 1; -- v35 marker: saved returns",
+        // v36: where the returns kept online stand on this device (Rust-side).
+        "SELECT 1; -- v36 marker: return sync",
+        // v37: where the years' forms and tax facts kept online stand on this device (Rust-side).
+        "SELECT 1; -- v37 marker: year lists",
     ];
 
     while version < CURRENT_MIGRATION_VERSION {
@@ -545,6 +554,22 @@ pub(crate) fn migrate_database(conn: &Connection) -> Result<(), DbError> {
             if version == 32 {
                 migrate_v32_account_mail(conn)?;
             }
+
+            if version == 34 {
+                migrate_v34_account_filings(conn)?;
+            }
+
+            if version == 35 {
+                migrate_v35_saved_returns(conn)?;
+            }
+
+            if version == 36 {
+                migrate_v36_return_sync(conn)?;
+            }
+
+            if version == 37 {
+                migrate_v37_year_lists(conn)?;
+            }
         } else {
             break;
         }
@@ -577,6 +602,12 @@ pub(crate) fn migrate_database(conn: &Connection) -> Result<(), DbError> {
 
     // Heal a database whose v32 step was interrupted after the version bump. Idempotent.
     migrate_v32_account_mail(conn)?;
+
+    // The same for v34 to v37.
+    migrate_v34_account_filings(conn)?;
+    migrate_v35_saved_returns(conn)?;
+    migrate_v36_return_sync(conn)?;
+    migrate_v37_year_lists(conn)?;
 
     // Heal partially upgraded v19 databases. Idempotent.
     ensure_amendment_snapshots_table(conn)?;
@@ -735,6 +766,169 @@ fn migrate_v32_account_mail(conn: &Connection) -> Result<(), DbError> {
             PRIMARY KEY (server_url, account_key)
         );",
     )?;
+    Ok(())
+}
+
+/// v34: the account's filing record. `account_filings` is made last: its
+/// presence says that the others are there too ([`SHAPE_MARKS`]).
+fn migrate_v34_account_filings(conn: &Connection) -> Result<(), DbError> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS filing_stops (
+            tin TEXT NOT NULL,
+            form TEXT NOT NULL,
+            period TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            known INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (tin, form, period)
+        );
+        CREATE TABLE IF NOT EXISTS account_filing_feed (
+            server_url TEXT NOT NULL,
+            account_key TEXT NOT NULL,
+            next TEXT,
+            rows_json TEXT NOT NULL DEFAULT '[]',
+            retry_after_unix INTEGER,
+            PRIMARY KEY (server_url, account_key)
+        );
+        CREATE TABLE IF NOT EXISTS account_filings (
+            server_url TEXT NOT NULL,
+            account_key TEXT NOT NULL,
+            tin TEXT NOT NULL,
+            id TEXT NOT NULL,
+            profile_id TEXT NOT NULL,
+            form TEXT NOT NULL,
+            period TEXT NOT NULL,
+            amended INTEGER,
+            state TEXT NOT NULL,
+            filed_by TEXT NOT NULL,
+            until_unix INTEGER,
+            filed_at INTEGER,
+            changed_at INTEGER NOT NULL,
+            PRIMARY KEY (server_url, account_key, id)
+        );",
+    )?;
+    Ok(())
+}
+
+/// v36: how the returns here and those kept online stand to each other
+/// (`db/return_sync.rs`). `filed_elsewhere` is the filing of a row that another
+/// device sent, `handed_over` the one that another account did. `return_links` is made last (`SHAPE_MARKS`).
+fn migrate_v36_return_sync(conn: &Connection) -> Result<(), DbError> {
+    if !table_exists(conn, "saved_returns")? {
+        return Ok(());
+    }
+    if !column_exists(conn, "saved_returns", "filed_elsewhere")? {
+        conn.execute_batch("ALTER TABLE saved_returns ADD COLUMN filed_elsewhere INTEGER;")?;
+    }
+    if !column_exists(conn, "saved_returns", "handed_over")? {
+        conn.execute_batch("ALTER TABLE saved_returns ADD COLUMN handed_over INTEGER;")?;
+    }
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS return_feed (
+            server_url TEXT NOT NULL,
+            account_key TEXT NOT NULL,
+            kept_online INTEGER,
+            next TEXT,
+            wait_until_unix INTEGER,
+            PRIMARY KEY (server_url, account_key)
+        );
+        CREATE TABLE IF NOT EXISTS return_copies (
+            server_url TEXT NOT NULL,
+            account_key TEXT NOT NULL,
+            return_id TEXT NOT NULL,
+            version INTEGER NOT NULL,
+            mark TEXT,
+            tin TEXT NOT NULL DEFAULT '',
+            form TEXT NOT NULL DEFAULT '',
+            state TEXT NOT NULL DEFAULT '',
+            handed_over INTEGER NOT NULL DEFAULT 0,
+            content_json TEXT,
+            waiting TEXT,
+            changed_at INTEGER NOT NULL,
+            PRIMARY KEY (server_url, account_key, return_id)
+        );
+        CREATE TABLE IF NOT EXISTS return_links (
+            server_url TEXT NOT NULL,
+            account_key TEXT NOT NULL,
+            return_id TEXT NOT NULL,
+            version INTEGER NOT NULL DEFAULT 0,
+            fingerprint TEXT,
+            changes_seen INTEGER,
+            waiting TEXT,
+            PRIMARY KEY (server_url, account_key, return_id)
+        );",
+    )?;
+    if !column_exists(conn, "return_feed", "cannot_start")? {
+        conn.execute_batch(
+            "ALTER TABLE return_feed ADD COLUMN cannot_start INTEGER NOT NULL DEFAULT 0;",
+        )?;
+    }
+    Ok(())
+}
+
+/// v37: how the forms and tax facts of the years here and those the account
+/// keeps stand to each other (`db/years_online.rs`). `year_lists` is made last
+/// (`SHAPE_MARKS`).
+fn migrate_v37_year_lists(conn: &Connection) -> Result<(), DbError> {
+    if !table_exists(conn, "return_feed")? {
+        return Ok(());
+    }
+    if !column_exists(conn, "return_feed", "facts")? {
+        conn.execute_batch("ALTER TABLE return_feed ADD COLUMN facts INTEGER;")?;
+    }
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS year_lists (
+            server_url TEXT NOT NULL,
+            account_key TEXT NOT NULL,
+            tin TEXT NOT NULL,
+            list TEXT NOT NULL,
+            profile_id TEXT NOT NULL,
+            version INTEGER NOT NULL,
+            years_json TEXT NOT NULL,
+            open_json TEXT NOT NULL DEFAULT '[]',
+            told_json TEXT NOT NULL DEFAULT '[]',
+            refused_json TEXT,
+            read_at_unix INTEGER NOT NULL,
+            PRIMARY KEY (server_url, account_key, tin, list)
+        );",
+    )?;
+    Ok(())
+}
+
+/// v35: `saved_returns` holds what a return is on every device: its name, and
+/// the person's word on its payment (`db/returns.rs`). Triggers keep it beside
+/// `form_drafts`, which many places write. `changes` counts every write of the
+/// row; a row that goes leaves its line, without a `draft_id`.
+fn migrate_v35_saved_returns(conn: &Connection) -> Result<(), DbError> {
+    if !table_exists(conn, "form_drafts")? {
+        return Ok(());
+    }
+    // A random UUID (version 4), as text.
+    const NAME: &str = "lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4'
+        || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', 1 + (random() & 3), 1)
+        || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))";
+    conn.execute_batch(&format!(
+        "CREATE TABLE IF NOT EXISTS saved_returns (
+            return_id TEXT PRIMARY KEY,
+            draft_id INTEGER UNIQUE,
+            changes INTEGER NOT NULL DEFAULT 1,
+            paid INTEGER,
+            paid_changed_at TEXT,
+            paid_generation INTEGER
+        );
+        CREATE TRIGGER IF NOT EXISTS saved_returns_new AFTER INSERT ON form_drafts BEGIN
+            INSERT OR IGNORE INTO saved_returns (return_id, draft_id) VALUES ({NAME}, NEW.id);
+        END;
+        CREATE TRIGGER IF NOT EXISTS saved_returns_change AFTER UPDATE ON form_drafts BEGIN
+            UPDATE saved_returns SET changes = changes + 1 WHERE draft_id = NEW.id;
+        END;
+        CREATE TRIGGER IF NOT EXISTS saved_returns_gone AFTER DELETE ON form_drafts BEGIN
+            UPDATE saved_returns SET draft_id = NULL, changes = changes + 1
+            WHERE draft_id = OLD.id;
+        END;
+        INSERT INTO saved_returns (return_id, draft_id)
+            SELECT {NAME}, id FROM form_drafts
+            WHERE id NOT IN (SELECT draft_id FROM saved_returns WHERE draft_id IS NOT NULL);"
+    ))?;
     Ok(())
 }
 
@@ -1043,6 +1237,10 @@ fn migrate_v25_receipt_mail_and_inbox_verification(conn: &Connection) -> Result<
 /// none, so a copy that lost its version there reads as the mark below and
 /// those steps run again, as they all did before.
 const SHAPE_MARKS: &[(i32, &str, Option<&str>)] = &[
+    (37, "year_lists", None),
+    (36, "return_links", None),
+    (35, "saved_returns", None),
+    (34, "account_filings", None),
     (32, "account_mail", None),
     (31, "details_sync", None),
     (30, "account_confirmations", None),
@@ -5313,7 +5511,7 @@ mod tests {
     /// older build would ignore, so the database itself must be newer than every pre-hold build.
     #[test]
     fn test_v27_marks_the_restore_hold_schema_boundary() {
-        assert_eq!(CURRENT_MIGRATION_VERSION, 33);
+        assert_eq!(CURRENT_MIGRATION_VERSION, 37);
         let conn = test_conn();
         migrate_database(&conn).unwrap();
         conn.execute_batch("PRAGMA user_version = 25;").unwrap();

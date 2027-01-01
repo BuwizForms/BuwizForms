@@ -1374,6 +1374,18 @@ pub(crate) fn use_ephemeral_database() {
     RELEASED.set(false);
 }
 
+/// The app's database is `next` from now on: a test's other device. Answers
+/// the one it was.
+#[cfg(test)]
+pub(crate) fn swap_database(
+    next: std::sync::Arc<std::sync::Mutex<Database>>,
+) -> std::sync::Arc<std::sync::Mutex<Database>> {
+    drop_reader();
+    DATABASE
+        .with(|slot| slot.borrow_mut().replace(next))
+        .expect("a test's database is open")
+}
+
 /// `serde_json::Value` → `HostValue`. bir-core serializes cleanly; the
 /// boundary keeps JSON's six shapes exactly.
 pub fn json(value: serde_json::Value) -> HostValue {
@@ -6056,13 +6068,15 @@ pub fn module() -> HostModule {
     let module = crate::screen_form_module::register(module);
     let module = crate::dashboard_module::register(module);
     let module = crate::legacy_import_module::register(module);
+    let module = crate::filing_record_module::register(module);
+    let module = crate::returns_online_module::register(module);
     let module = crate::owner_lock_module::register(module);
     let module = crate::room_session::register(module);
     // bir-shell appends its scroll exports (GPUI elements) after these.
     module
         .hook_functions(crate::client_scope::before, crate::client_scope::after)
         .declarations(format!(
-            "{BASE_DECLARATIONS}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "{BASE_DECLARATIONS}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             crate::account_confirmations_module::DECLARATIONS,
             crate::mail_module::DECLARATIONS,
             crate::cloud_account::DECLARATIONS,
@@ -6074,6 +6088,8 @@ pub fn module() -> HostModule {
             crate::screen_form_module::DECLARATIONS,
             crate::dashboard_module::DECLARATIONS,
             crate::legacy_import_module::DECLARATIONS,
+            crate::filing_record_module::DECLARATIONS,
+            crate::returns_online_module::DECLARATIONS,
             crate::owner_lock_module::DECLARATIONS,
             crate::room_session::DECLARATIONS,
         ))
@@ -6910,6 +6926,7 @@ mod tests {
             details_updated_at: None,
             confirmation_email: confirmation_email.map(str::to_owned),
             copy: None,
+            year_facts: false,
         }
     }
 

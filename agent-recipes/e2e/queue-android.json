@@ -71,10 +71,19 @@
    "screenshot": true
   },
   {
-   "id": "s17",
-   "op": "scroll",
-   "target": "form-scroll",
-   "dy": 500
+   "id": "rdo0a",
+   "op": "wait_until",
+   "target": "fp-section-1",
+   "timeout_ms": 8000,
+   "exists": false
+  },
+  {
+   "id": "rdo0b",
+   "op": "wait_until",
+   "target": "toast",
+   "timeout_ms": 8000,
+   "exists": false,
+   "screenshot": true
   },
   {
    "id": "rdo1",
@@ -138,6 +147,12 @@
    "id": "ziph",
    "op": "system",
    "action": "keyboard_hide"
+  },
+  {
+   "id": "s17",
+   "op": "scroll",
+   "target": "form-scroll",
+   "dy": 500
   },
   {
    "id": "s19",
@@ -205,13 +220,14 @@
    "id": "i15t",
    "op": "scroll",
    "target": "form-scroll",
-   "dy": 600
+   "dy": 300
   },
   {
    "id": "i15b",
    "op": "wait_until",
    "target": "fp-frm2551Qv2018:txt15",
-   "timeout_ms": 5000
+   "timeout_ms": 5000,
+   "screenshot": true
   },
   {
    "id": "i15c",

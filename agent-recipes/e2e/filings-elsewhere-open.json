@@ -1,0 +1,16 @@
+{
+ "v": 1,
+ "name": "e2e-filings-elsewhere-open",
+ "app": "bir-shell",
+ "params": [],
+ "steps": [
+  {
+   "id": "go",
+   "op": "invoke",
+   "name": "nav.go",
+   "args": {
+    "page": "filings"
+   }
+  }
+ ]
+}

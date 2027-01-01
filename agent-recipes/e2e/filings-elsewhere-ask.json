@@ -1,0 +1,60 @@
+{
+ "v": 1,
+ "name": "e2e-filings-elsewhere-ask",
+ "app": "bir-shell",
+ "params": [],
+ "steps": [
+  {
+   "id": "queue",
+   "op": "click",
+   "target": "fp-queue"
+  },
+  {
+   "id": "asked",
+   "op": "wait_until",
+   "target": "queue-confirm",
+   "timeout_ms": 15000,
+   "needs": [
+    "queue"
+   ]
+  },
+  {
+   "id": "sentence",
+   "op": "wait_until",
+   "target": "queue-warn-0",
+   "timeout_ms": 10000,
+   "screenshot": true,
+   "needs": [
+    "asked"
+   ]
+  },
+  {
+   "id": "cancel",
+   "op": "click",
+   "target": "queue-cancel",
+   "needs": [
+    "sentence"
+   ]
+  },
+  {
+   "id": "closed",
+   "op": "wait_until",
+   "target": "queue-confirm",
+   "timeout_ms": 10000,
+   "exists": false,
+   "needs": [
+    "cancel"
+   ]
+  },
+  {
+   "id": "still-draft",
+   "op": "wait_until",
+   "target": "fp-queue",
+   "timeout_ms": 10000,
+   "screenshot": true,
+   "needs": [
+    "closed"
+   ]
+  }
+ ]
+}

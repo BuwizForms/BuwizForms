@@ -1025,6 +1025,8 @@ export interface ScreenFormOpened {
     period_parts: ScreenFormPeriodPart[];
     /** A sample rebuilt for a period its filer completed. */
     period_set: boolean;
+    /** Another account filed it for this one's owner, and its boxes were proved by the file the BIR has. `not_in_file`: what that file does not hold, in words. */
+    filed_for_you?: { not_in_file: string[] } | null;
     /** An amended return's filed version, kept in its history (null when never amended): open it with `screen_form_filed_original`. */
     filed_original?: { id: number; status: string; filed_on: string | null } | null;
     /** Set on the read-only view of a filed original. */
@@ -1242,7 +1244,7 @@ export function screen_form_print_sample(form_code: string, draft: object, edits
 /** Live sync: re-fill the open print preview for this form from the draft plus staged edits (in memory). No-op when no preview is open. */
 export function screen_form_preview_sync(form_code: string, draft: object, edits: Record<string, string | number | boolean | null>, unlocked?: string[]): boolean;
 /** What Queue does with the tax facts this return reads that are not set: `blocks` stop it (validation messages on the row of the fact's card), `warns` are said once in the Queue confirmation. Queue itself refuses while anything blocks. */
-export function screen_form_queue_check(form_code: string, draft: object): { blocks: ScreenFormError[]; warns: string[] };
+export function screen_form_queue_check(form_code: string, draft: object): { blocks: ScreenFormError[]; warns: string[]; on_record: boolean };
 /** "Save to profile too": the boxes `keys` (`ScreenFormOpened.profile_save`) of a saved Draft go to the tax profile through the function owning each field; the profile boxes equal the profile again and the return is saved. A fact box's answer goes as the profile takes it; one with no profile meaning is refused ("That answer cannot be saved to the tax profile."), an empty box too ("Email is empty on this return, so the tax profile keeps what it has."), and nothing is written. `saved`: the fields' labels; `notes`: a branch that followed the head office now has its own value. */
 export function screen_form_save_to_profile(form_code: string, year: number, period: number, draft: object, keys: string[]): { draft: object; values: Record<string, string>; pools: Record<string, string>; saved: string[]; notes: string[] };
 /** Remember the "Save to profile?" answer for a taxpayer, tax year and profile field (`ProfileField::id()`, e.g. "line_of_business", "birth_date", "rdo_code"): `profile_ask:<tin>:<year>:<field>` in the host settings, so the page asks a field that was kept on the return only once (Q1·a). `answer` is "save" or "only"; the return itself is not changed and a later tax year asks again. */
@@ -1311,6 +1313,8 @@ export interface AsNeededForm {
     undated: AsNeededReturn[];
 }
 export function as_needed_forms(year: number): AsNeededForm[];
+/** The day the last period return of a tax year falls due for these forms (YYYY-MM-DD); null when none has a due date. */
+export function last_due_date(form_codes: string[], year: number): string | null;
 export interface ReturnRow {
     id: number;
     tin: string;
@@ -1331,6 +1335,8 @@ export interface ReturnRow {
     submitted_via_relay: boolean;
     /** The worker sent it feed-path through a file grant: its BIR confirmation goes to the TIN owner's Buwiz account, never this account's feed. */
     confirmation_owner_only: boolean;
+    /** Another device of the account sent it, or another account did for the TIN's owner; absent for one sent here. */
+    filed_elsewhere?: "device" | "account";
     /** What the screens say about its send (refused, held, waiting, needs attention ...); null where they keep the status alone. */
     send: SendState | null;
     /** The account-server confirmation matched to this return, including one whose BIR time is missing; null when none matches. */
@@ -1420,6 +1426,102 @@ export interface LegacyFiledReturn {
 }
 /** The returns imported from the old program for one branch's TIN (12 to 14 digits, dashes allowed), oldest import first; none for a TIN the import never named. */
 export function list_legacy_filed_returns(tin: string): LegacyFiledReturn[];
+
+/** One return of a TIN that Buwiz has on record and that this device did not send. */
+export interface AccountFiling {
+    id: string;
+    /** The form without its version: "1701Q". */
+    form: string;
+    form_name: string;
+    /** As a file name writes it: "2026Q1", "062026", "2025", "03152026". */
+    period: string;
+    /** null when Buwiz does not know. */
+    amended: boolean | null;
+    /** "unknown": a state this app does not know. */
+    state: "being_filed" | "maybe_filed" | "filed" | "confirmed" | "unknown";
+    by: "you" | "owner" | "another_account";
+    /** Unix seconds. */
+    filed_at: number | null;
+    /** The return came from the account that filed it, and its boxes are not what the BIR has: only the file is shown (boxes_of_filing). */
+    file: boolean;
+}
+/** What was filed for one branch's TIN from another device or account, the newest change first; empty while Buwiz keeps no such record. */
+export function list_account_filings(tin: string): AccountFiling[];
+/** The person was told that the saved return is on record and queues it all the same. Said once, right before Queue. */
+export function queue_although_on_record(form_code: string, draft: object): void;
+/** The person says that a send that broke off ("maybe_filed") never reached the BIR. */
+export function filing_not_arrived(id: string): Promise<void>;
+
+/** How the signed-in account keeps its returns. */
+export interface ReturnsOnline {
+    /** The account's server offers it. While false nothing of it is shown. */
+    offered: boolean;
+    on: boolean;
+    /** The account may turn it on. While false the person is not asked. */
+    can_start: boolean;
+    /** The person was not asked on this device yet. */
+    ask: boolean;
+    /** Returns that are on the account and on this device. */
+    kept: number;
+    /** Changed here, and saved with the next check. */
+    to_save: number;
+    /** What waits, by reason. "choose", "same_period" and "not_stored" wait for the person. */
+    waiting: { why: ReturnWaits; count: number }[];
+    /** The account can also keep the forms and tax facts of each year. While false nothing says so. */
+    facts_offered: boolean;
+    facts: boolean;
+    /** The returns are kept, and the person was not asked on this device yet whether the tax facts are too. */
+    ask_facts: boolean;
+}
+export type ReturnWaits =
+    | "choose" | "same_period" | "on_screen" | "queued" | "no_taxpayer" | "handed_over" | "unreadable" | "not_stored"
+    | "tin_not_verified" | "too_many" | "full" | "too_large" | "refused";
+export function returns_online(): ReturnsOnline;
+/** "Not now", to the returns or, while those are kept, to the tax facts: the question is not shown on this device again. */
+export function returns_online_not_now(): void;
+/** Turn it on, or stop it; `delete_kept` also deletes what the account keeps. The returns on the devices stay.
+ * `facts`, only beside `on`: whether the account keeps the forms and tax facts of each year too; left out, that stays as it is. */
+export function keep_returns_online(on: boolean, delete_kept: boolean, facts?: boolean): Promise<void>;
+/** Delete a saved or filed return here, and where the account keeps it also there and on every other device. */
+export function delete_return(draft_id: number): void;
+/** A return that is not the same here and on the account. */
+export interface ReturnDiffers {
+    return_id: string;
+    /** "choose", "same_period" and "not_stored" wait for the person; "on_screen" and "queued" settle by themselves later. */
+    why: ReturnWaits;
+    /** The return here that it stands against. */
+    draft_id: number;
+    total: number | null;
+    /** The account's version it is held against; 0 for none. The answer names it. */
+    version: number;
+    /** null: deleted there, or no longer stored. changed_at is a Unix time. */
+    online: { changed_at: number; filed: boolean; total: number | null } | null;
+}
+export function returns_that_differ(): ReturnDiffers[];
+/** The person's answer: keep the return here, or the one of the account at `version`. The other one goes from every device. */
+export function settle_return(return_id: string, version: number, keep_here: boolean): void;
+/** A year's tax facts that two devices changed each in its own way. */
+export interface YearDiffers {
+    /** The TIN with its branch, 14 digits. */
+    tin: string;
+    year: number;
+    /** The account's version they are held against. The answer names it. */
+    version: number;
+    facts: (keyof YearFactsView["facts"])[];
+    /** Those of them that stay as they are here with either answer: a sent or queued return carries them. */
+    fixed: (keyof YearFactsView["facts"])[];
+    here: Partial<YearFactsView["facts"]>;
+    other: Partial<YearFactsView["facts"]>;
+}
+export function years_that_differ(): YearDiffers[];
+/** The person's answer: keep the tax facts here, or those of the account at `version`. */
+export function settle_year(tin: string, year: number, version: number, keep_here: boolean): void;
+/** What the BIR has of a filing with `file` (list_account_filings): the filled boxes of the file that was sent, in its order. */
+export function boxes_of_filing(filing_id: string): { label: string; value: string }[];
+/** The person's word that a return the BIR confirmed is paid, or is not. */
+export function set_return_paid(draft_id: number, paid: boolean): void;
+/** A return's page opened or closed: a newer version from another device is never put under it. */
+export function return_on_screen(draft_id: number, open: boolean): void;
 
 export interface OwnerLockState {
     /** An account's room is open on this device. */

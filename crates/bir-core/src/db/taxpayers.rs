@@ -759,8 +759,8 @@ pub(crate) fn write_type_birth_on(
 }
 
 /// Write the line of business the account and the device agreed on, by the
-/// account's rule: a value goes to the newest year that has one, and the
-/// current calendar year when none does. Clearing is different: every year
+/// account's rule: a value goes to the newest year that has one, and when none
+/// does to the branch's latest tax year (the current one before it has any). Clearing is different: every year
 /// that still carries one must clear, or an older year becomes effective
 /// again and the device sends the cleared value back.
 pub(crate) fn write_account_line_of_business_on(
@@ -799,7 +799,13 @@ pub(crate) fn write_account_line_of_business_on(
         .find(|(_, raw)| has_line(raw))
         .map(|(year, _)| *year);
     use chrono::Datelike as _;
-    let year = target.unwrap_or_else(|| chrono::Utc::now().date_naive().year() as u16);
+    let year = match target {
+        Some(year) => year,
+        None => query_tax_years(conn, tin)?
+            .last()
+            .copied()
+            .unwrap_or_else(|| chrono::Local::now().year() as u16),
+    };
     let mut facts = ensure_year_facts(conn, tin, year)?;
     facts.line_of_business = value.map(str::to_owned);
     write_year_facts(conn, tin, year, &facts)?;
@@ -988,7 +994,7 @@ fn write_template(
 /// Make `codes` the active yearly forms of `(tin, year)` inside `conn`'s
 /// transaction. Chosen forms become manual includes; every other entry becomes
 /// a manual exclusion, so COR reconciliation cannot silently re-add it.
-fn replace_yearly_forms(
+pub(super) fn replace_yearly_forms(
     conn: &Connection,
     tin: &str,
     year: u16,
@@ -1126,7 +1132,7 @@ pub(crate) fn clear_branch_settings_name_edit_on(conn: &Connection, tin: &str) -
 }
 
 /// Remember `year` as one of the branch's tax years (idempotent).
-fn record_tax_year(conn: &Connection, tin: &str, year: u16) -> Result<()> {
+pub(super) fn record_tax_year(conn: &Connection, tin: &str, year: u16) -> Result<()> {
     let mut settings = load_branch_settings(conn, tin)?;
     if settings.tax_years.insert(year) {
         conn.execute(
@@ -1151,7 +1157,7 @@ pub(crate) fn query_tax_years(conn: &Connection, tin: &str) -> Result<BTreeSet<u
     Ok(years)
 }
 
-fn active_codes(conn: &Connection, tin: &str, year: u16) -> Result<Vec<String>> {
+pub(super) fn active_codes(conn: &Connection, tin: &str, year: u16) -> Result<Vec<String>> {
     Ok(super::forms_set::query_per_year_forms(conn, tin, year)?.active_form_codes())
 }
 
@@ -1449,7 +1455,7 @@ pub(crate) fn election_change_refusal_on(
 }
 
 /// An income type that chooses between 8% and graduated rates.
-fn chooses_a_rate(classification: Option<&crate::profile::TaxClassification>) -> bool {
+pub(super) fn chooses_a_rate(classification: Option<&crate::profile::TaxClassification>) -> bool {
     matches!(
         classification,
         Some(
@@ -1926,7 +1932,7 @@ fn seed_year_facts(
 
 /// `tin`'s stored record for `year`, written from its seed first when the
 /// year has none.
-fn ensure_year_facts(
+pub(super) fn ensure_year_facts(
     conn: &Connection,
     tin: &str,
     year: u16,
@@ -2038,7 +2044,10 @@ pub(crate) fn election_locked_on(
 }
 
 /// Whether two elections are the same 8% or graduated choice.
-fn same_choice(left: Option<&IncomeTaxElection>, right: Option<&IncomeTaxElection>) -> bool {
+pub(super) fn same_choice(
+    left: Option<&IncomeTaxElection>,
+    right: Option<&IncomeTaxElection>,
+) -> bool {
     let eight = |election: &IncomeTaxElection| *election == IncomeTaxElection::EightPercent;
     match (left, right) {
         (None, None) => true,
@@ -2862,9 +2871,7 @@ impl Database {
         }
         let forms = active_codes(&tx, tin, year)?;
         tx.commit()?;
-        if !forms.is_empty() {
-            crate::background_cron::wake();
-        }
+        crate::background_cron::wake();
         Ok(AddedTaxYear {
             year,
             copied_from,
@@ -2996,6 +3003,7 @@ impl Database {
         }
         let effective = effective_year_facts_on(&tx, tin, year)?;
         tx.commit()?;
+        crate::background_cron::wake();
         Ok(effective)
     }
 
@@ -3445,6 +3453,22 @@ mod tests {
                 "year {year} must not become effective again"
             );
         }
+    }
+
+    #[test]
+    fn the_account_line_of_business_goes_to_the_latest_tax_year_when_no_year_has_one() {
+        let db = db_with_taxpayer(TaxpayerType::Individual);
+        for year in [2019, 2021] {
+            db.add_tax_year(HEAD, year, false).unwrap();
+        }
+        write_account_line_of_business_on(&db.conn, HEAD, Some("Bakery")).unwrap();
+        let line = |year| {
+            ensure_year_facts(&db.conn, HEAD, year)
+                .unwrap()
+                .line_of_business
+        };
+        assert_eq!(line(2021).as_deref(), Some("Bakery"));
+        assert_eq!(line(2019), None);
     }
 
     #[test]

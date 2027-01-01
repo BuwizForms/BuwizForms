@@ -17,6 +17,8 @@ import { AppButton, Chip, EmptyRow, Icon, Line, ListGroup, ListRow, PageHeader, 
 import { Board } from "./Board";
 import { FilterCombos } from "./FilterCombos";
 import { filters } from "./filters";
+import { DiffersGroup } from "./DiffersGroup";
+import { ElsewhereGroup } from "./ElsewhereGroup";
 import { LegacyGroup } from "./LegacyGroup";
 import { COLUMNS, columnRows, confirmationLine, confirmationMeta, confirmationTitle, effectiveTab, type FormIndex, filterRows, monthLabel, newestFirst, plural, presetOf, shownColumns } from "./model";
 import { NarrowList } from "./NarrowList";
@@ -241,6 +243,7 @@ export function Filings(): JSX.Element {
       <If when={wide()} else={<NarrowBar all={all()} onFilters={() => sheetOpen.set(true)} />}>
         <WideBar all={all()} index={index()} count={rows().length} />
       </If>
+      <DiffersGroup rows={all()} index={index()} />
       <If when={all().length > 0} else={<Empty />}>
         <If when={wide()}>
           <If when={rows().length > 0} else={<NoMatch />}>
@@ -266,6 +269,7 @@ export function Filings(): JSX.Element {
       <AccountConfirmations rows={confirmations()} onOpen={openConfirmation} />
       {/* What was filed in the old program is not one of this app's returns: no status, no card, nothing filters it. It shows while nothing is narrowed. */}
       <If when={!filters.active(all()) && (wide() || tab() === "all")}>
+        <ElsewhereGroup />
         <LegacyGroup wide={wide()} />
       </If>
       <If when={!wide()}>

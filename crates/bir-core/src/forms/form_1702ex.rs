@@ -1920,11 +1920,7 @@ impl QueueableForm for Form1702ExDraft {
 
     /// Written through [`Form1702ExDraft::official_layout`], so popup rows
     /// land where the DOM has them.
-    fn official_payload(&self) -> Result<String, Vec<(String, String)>> {
-        let errors = <Self as QueueableForm>::validate(self);
-        if !errors.is_empty() {
-            return Err(errors);
-        }
+    fn official_file(&self) -> Result<String, Vec<(String, String)>> {
         let layout = self
             .official_layout()
             .map_err(|error| vec![("xml".to_string(), error)])?;
@@ -1936,6 +1932,22 @@ impl QueueableForm for Form1702ExDraft {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A calendar-year return is filed once its year has ended, from January 1 on.
+    #[test]
+    fn a_years_return_is_accepted_from_the_first_day_after_it() {
+        let refused = |year, month, day| {
+            let mut d = sample();
+            d.taxable_year = 2026;
+            (d.validate_on(NaiveDate::from_ymd_opt(year, month, day).unwrap())
+                .iter())
+            .any(|(_, m)| m.starts_with("Year (Page 1 Item 2) cannot"))
+        };
+        assert!(refused(2026, 12, 31));
+        for day in [1, 10, 25] {
+            assert!(!refused(2027, 1, day));
+        }
+    }
 
     fn today() -> NaiveDate {
         NaiveDate::from_ymd_opt(2026, 4, 10).unwrap()

@@ -1,7 +1,7 @@
 {
   "name": "Buwiz Forms",
   "id": "dev.goldcoders.bir",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "build": 35,
   "rust": ".",
   "icon": {
@@ -139,7 +139,7 @@
       ]
     },
     "nsh-extra": {
-      "version": "^0.11.1",
+      "version": "^0.12.0",
       "features": [
         "camera",
         "share"

@@ -263,14 +263,18 @@ impl Form2551QDraft {
 
     pub fn to_bir_xml_payload(&self) -> Result<String, Vec<(String, String)>> {
         let errors = <Self as super::FormValidator>::validate(self);
-        if errors.is_empty() {
-            let layout = crate::official_xml::layout(FORM_2551Q_FORM_ID)
-                .map_err(|error| vec![("xml".to_string(), error.to_string())])?;
-            crate::official_xml::write(layout, &self.to_bir_field_map())
-                .map_err(|error| vec![("xml".to_string(), error.to_string())])
-        } else {
-            Err(errors)
+        if !errors.is_empty() {
+            return Err(errors);
         }
+        self.official_file()
+            .map_err(|error| vec![("xml".to_string(), error)])
+    }
+
+    /// The same without that check, part of which looks at the day.
+    pub(crate) fn official_file(&self) -> Result<String, String> {
+        let text = |error: crate::official_xml::OfficialXmlError| error.to_string();
+        let layout = crate::official_xml::layout(FORM_2551Q_FORM_ID).map_err(text)?;
+        crate::official_xml::write(layout, &self.to_bir_field_map()).map_err(text)
     }
 }
 
