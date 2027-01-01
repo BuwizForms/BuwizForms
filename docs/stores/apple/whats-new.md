@@ -1,23 +1,29 @@
-# Apple What's New text for 1.0.3
+# Apple What's New text for 1.0.5
 
-Paste-ready `What's New in Version 1.0.3` text. Use the iPhone/iPad text for iOS and the Mac text for macOS. Each is under App Store Connect's 4,000-character limit.
+Paste-ready `What's New in Version 1.0.5` text. Use the iPhone/iPad text for iOS and the Mac text for macOS. Each is under App Store Connect's 4,000-character limit. The App Store goes from 1.0.3 to 1.0.5, so the texts hold what 1.0.4 and 1.0.5 bring. They name only what a person sees while the account service keeps the returns on the account turned off.
 
 ## iPhone and iPad
 
-Printing is now produced natively with no embedded web view.
+In January, last year's returns that are still due stay in view, and one press adds the new tax year with the same forms.
 
-Printing opens the native iOS system print sheet directly with the final PDF for all 44 BIR forms, including BIR Form 2307. Save as PDF is done from that sheet.
+Mark as paid: a return that the BIR has confirmed has a button for your own note that you paid it. You can take it back, and a paid return can still be amended.
 
-Rows you add to a table print inside that table, and a long text prints whole in its own box. When a page is full, the form goes on to a lettered page (2-A, 2-B).
+Check takes names, addresses and the line of business at any length wherever the BIR's form takes them whole. When a text is too long, Check says how many characters it has and how many fit.
 
-New return asks for the date, month or quarter on the forms that are named by one. The registered name and address are one box each, and peso boxes show amounts the way the form files them.
+A return that Buwiz refuses goes back to Draft and shows the reason.
+
+Opening a saved return keeps what the return holds where the tax profile on this device has nothing for it, such as an address or an RDO code.
 
 ## Mac
 
-Printing, print preview, and Save as PDF are now produced natively with no embedded web view.
+In January, last year's returns that are still due stay in view, and one press adds the new tax year with the same forms.
 
-Print preview follows your edits live with a form guide and toolbar for all 44 BIR forms, including BIR Form 2307. Print opens the native macOS print dialog directly, and Save as PDF writes the native PDF directly.
+Mark as paid: a return that the BIR has confirmed has a button for your own note that you paid it. You can take it back, and a paid return can still be amended.
 
-Rows you add to a table print inside that table, and a long text prints whole in its own box. When a page is full, the form goes on to a lettered page (2-A, 2-B).
+Add to my calendar: the Calendar page saves your open deadlines as one file that Apple Calendar, Google Calendar and Outlook open, with a reminder three days before each. The file holds no TIN and no amounts.
 
-New return asks for the date, month or quarter on the forms that are named by one. The registered name and address are one box each, and peso boxes show amounts the way the form files them.
+Check takes names, addresses and the line of business at any length wherever the BIR's form takes them whole. When a text is too long, Check says how many characters it has and how many fit.
+
+A return that Buwiz refuses goes back to Draft and shows the reason.
+
+Opening a saved return keeps what the return holds where the tax profile on this device has nothing for it, such as an address or an RDO code.

@@ -81,23 +81,22 @@ class StoreTextTests(unittest.TestCase):
         microsoft = text("docs/stores/microsoft/whats-new.md").split("```text", 1)[1].split("```", 1)[0].strip()
         self.assertLessEqual(len(google), 500)
         self.assertLessEqual(len(microsoft), 1500)
-        for body in (ios, mac, google):
-            lower = body.lower()
-            for phrase in ("save as pdf", "bir form 2307"):
-                self.assertIn(phrase, lower)
         for body in (ios, mac, google, microsoft):
             self.assertNotIn("confirmation", body.lower())
             self.assertNotIn("copy", body.lower())
-        for body in (ios, mac):
-            for phrase in ("natively", "no embedded web view"):
-                self.assertIn(phrase, body.lower())
-        self.assertIn("follows your edits live", mac)
+        for body in (ios, mac, google):
+            self.assertIn("In January, last year's returns that are still due stay in view", body)
+            self.assertIn("as paid", body)
+        # An iPhone or iPad has no calendar button (nsh/screens/calendar/AddToCalendar.tsx).
+        self.assertIn("Add to my calendar", mac)
+        self.assertNotIn("calendar", ios.lower())
         for phrase in ("Add to my calendar", "Mark as paid", "last year's December, fourth-quarter or annual return"):
             self.assertIn(phrase, microsoft)
         # The returns on the account are turned off on the server: the text leaves them out, the reviewer notes name them as off.
-        self.assertNotRegex(microsoft, r"(?i)\baccount\b|tax facts|all your devices")
-        self.assertIn("turned off for every account: keeping returns and yearly tax facts on the Buwiz account", text("docs/stores/microsoft/review-notes.md"))
-        self.assertNotIn("follows your edits live", ios)
+        for body in (ios, mac, google, microsoft):
+            self.assertNotRegex(body, r"(?i)\baccount\b|tax facts|all your devices")
+        for path in ("apple/review-notes.md", "apple/review-notes-plain.txt", "google/review-notes.md", "microsoft/review-notes.md"):
+            self.assertIn("turned off for every account: keeping returns and yearly tax facts on the Buwiz account", text(f"docs/stores/{path}"), path)
 
     def test_google_full_description_has_the_disclaimer_and_official_sources(self):
         google_full = text("docs/stores/google/listing.md").split("## Full description", 1)[1].strip()
@@ -114,8 +113,20 @@ class StoreTextTests(unittest.TestCase):
         self.assertIn("This is not a receipt from the BIR", google_full)
         self.assertIn("This is Buwiz's own check; the BIR has no part in it.", google_full)
 
-    def test_google_whats_new_compares_with_no_earlier_version(self):
-        self.assertNotRegex(google_whats_new().lower(), r"\bnow\b|\bno longer\b|\bnew\b|\bfirst version\b")
+    def test_google_whats_new_names_the_version_it_follows(self):
+        self.assertTrue(google_whats_new().startswith("New since 1.0.3:\n"))
+
+    def test_apple_name_subtitle_and_keywords(self):
+        """Apple searches the name, the subtitle and the keywords together, so no keyword repeats a word of the other two."""
+        listing = text("docs/stores/apple/listing.md")
+        name = listing.split("## App name", 1)[1].split("##", 1)[0].strip()
+        subtitle = listing.split("## Subtitle (30 characters max)", 1)[1].split("##", 1)[0].strip()
+        keywords = listing.split("## Keywords (100 characters max, comma-separated, no spaces needed)", 1)[1].strip().split(",")
+        self.assertEqual((name, subtitle), ("Buwiz Forms: BIR Tax Filing", "File 1701Q, 2551Q, 2550Q, ITR"))
+        self.assertLessEqual(max(len(name), len(subtitle)), 30)
+        self.assertIn("eBIRForms", keywords)
+        self.assertEqual(len(keywords), len(set(keywords)))
+        self.assertFalse({word.lower() for word in keywords} & set(re.findall(r"\w+", f"{name} {subtitle}".lower())))
 
     def test_store_texts_say_which_forms_the_app_files(self):
         """docs/FORMS.md is the list; 2307 is not in it, and is only printed."""
@@ -124,7 +135,7 @@ class StoreTextTests(unittest.TestCase):
         kept = sorted(code for code, queue in rows if queue == "no")
         self.assertEqual((len(rows), kept), (43, ["2200A", "2200AN", "2200M", "2200P"]))
         bodies = {f"{store} listing": text(f"docs/stores/{store}/listing.md") for store in ("apple", "google", "microsoft")}
-        for name, body in {**bodies, "google what's new": google_whats_new()}.items():
+        for name, body in bodies.items():
             self.assertIn(f"{len(rows) + 1} BIR forms", body, name)
             self.assertRegex(body, rf"\b{len(filed)} of (them|the forms)\b", name)
             self.assertIn("BIR Forms 2200A, 2200AN, 2200M and 2200P can be prepared and printed, but not filed from the app", body, name)
@@ -202,7 +213,7 @@ class StoreTextTests(unittest.TestCase):
     def test_store_texts_describe_the_102_account_features(self):
         google = text("docs/stores/google/listing.md")
         google_full = google.split("## Full description", 1)[1]
-        self.assertIn("Prepare, check, print and file Philippine BIR tax returns.", google)
+        self.assertIn("Prepare, check, print and file Philippine BIR tax returns like 1701Q and 2551Q.", google)
         self.assertIn("Buwiz Forms prepares, validates, prints and files Philippine BIR returns on Android phones and tablets.", google_full)
         for phrase in ("sync", "verification", "Sharing", "Buwiz confirmation address", "copy"):
             self.assertNotIn(phrase, google_full, f"google listing keeps the original description: {phrase}")
@@ -272,14 +283,13 @@ class StoreTextTests(unittest.TestCase):
         self.assertIn("or for a TIN another account has shared with yours for filing", policy)
 
     def test_mail_is_in_the_notes_the_answers_and_the_policy_and_not_yet_in_the_listings(self):
-        """Apple's and Microsoft's notes name Mail only as a page that is turned off. No listing names it."""
+        """The reviewer notes name Mail only as a page that is turned off. No listing names it."""
         turned_off = ("The build also contains a page named Mail, which shows the emails in which the BIR confirms a return. "
                       "Our server has it turned off for every account, this one included, so you will not see it in this review.")
-        for path in ("apple/review-notes.md", "apple/review-notes-plain.txt", "microsoft/review-notes.md"):
+        for path in ("apple/review-notes.md", "apple/review-notes-plain.txt", "google/review-notes.md", "microsoft/review-notes.md"):
             notes = text(f"docs/stores/{path}")
             self.assertEqual(notes.count(turned_off), 1, path)
             self.assertNotRegex(notes.replace(turned_off, ""), r"(?i)\bMail\b|test letter", path)
-        self.assertNotRegex(text("docs/stores/google/review-notes.md"), r"(?i)\bMail\b|test letter")
         for store in ("apple", "google", "microsoft"):
             for name in ("listing", "whats-new"):
                 self.assertNotRegex(text(f"docs/stores/{store}/{name}.md"), r"\bMail\b", f"{store}: {name}")
@@ -296,7 +306,7 @@ class StoreTextTests(unittest.TestCase):
 
     def test_claim_audits_and_readmes_name_their_version_and_base(self):
         for store in ("apple", "google", "microsoft"):
-            self.assertIn("1.0.5" if store == "microsoft" else "1.0.3", text(f"docs/stores/{store}/README.md"))
+            self.assertIn("1.0.5", text(f"docs/stores/{store}/README.md"))
             for path in sorted((STORES / store).iterdir()):
                 self.assertNotIn("1.0.2", path.read_text(encoding="utf-8"), path.name)
             audit = text(f"docs/stores/{store}/claim-audit.md")

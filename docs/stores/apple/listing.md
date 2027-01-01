@@ -1,8 +1,12 @@
-# 1.0.3
+# 1.0.5
 
 ## App name
 
-Buwiz Forms
+Buwiz Forms: BIR Tax Filing
+
+## Subtitle (30 characters max)
+
+File 1701Q, 2551Q, 2550Q, ITR
 
 ## Promotional text (170 characters max)
 
@@ -26,4 +30,4 @@ Privacy policy: https://forms.buwiz.com/privacy
 
 ## Keywords (100 characters max, comma-separated, no spaces needed)
 
-BIR,eBIRForms,Philippines,tax,returns,2551Q,1701Q,1601C,filing,accounting
+eBIRForms,Philippines,return,1701A,1702Q,1601C,1601EQ,0619E,2307,income,VAT,percentage,withholding

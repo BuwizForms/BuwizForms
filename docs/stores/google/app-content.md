@@ -1,4 +1,4 @@
-# Google Play app content and store settings for 1.0.3
+# Google Play app content and store settings for 1.0.5
 
 Play Console asks for these declarations under App content, and for a category and contact details in the store settings. The live form is the authority: where it words a question differently, answer the question it asks. The owner answers and attests; a row marked OWNER is a statement only the owner can make.
 

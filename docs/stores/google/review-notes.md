@@ -1,4 +1,4 @@
-# Google Play reviewer notes for 1.0.3
+# Google Play reviewer notes for 1.0.5
 
 Paste one of the two texts into Play Console's instructions field for the review account: the full text, or the short one where the field takes no more than 500 characters. `README.md`, step 5, says what the review account must hold first.
 
@@ -30,6 +30,9 @@ The review account also carries a reserved test TIN, 111-111-114, marked "Test T
 
 PRIVACY AND DELETION
 On a phone, Settings is in the menu of the round account button at the top right. The privacy policy opens from Settings, General, Privacy policy. A person deletes the account from Settings, Account, "Open deletion page". That page opens in the browser, asks for a sign-in and sends a new code to the account's email address. The review account's mailbox is not shared, so this account cannot be deleted during review. The steps, and what is deleted and kept, are on https://forms.buwiz.com/delete-account, which needs no sign-in.
+
+TURNED OFF IN THIS BUILD
+The build also contains a page named Mail, which shows the emails in which the BIR confirms a return. Our server has it turned off for every account, this one included, so you will not see it in this review. Also in the build and turned off for every account: keeping returns and yearly tax facts on the Buwiz account, and getting returns that another account filed for your TIN.
 
 The app is called Buwiz Forms in the listing, under its icon and on its screens. The practice account carries no real taxpayer and files nothing.
 

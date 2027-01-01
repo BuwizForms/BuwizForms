@@ -1,14 +1,14 @@
-# Google Play store material for 1.0.3
+# Google Play store material for 1.0.5
 
-Paste-ready and answer-sheet text for the Google Play 1.0.3 listing and review. The app's id on Google Play is `com.buwiz.forms`. Nothing here is submitted by a machine.
+Paste-ready and answer-sheet text for the Google Play 1.0.5 listing and review. The app's id on Google Play is `com.buwiz.forms`. Nothing here is submitted by a machine.
 
 ## Owner-only steps before submission
 
-1. Re-check every line of this folder against the exact 1.0.3 tag after the version cut.
+1. Re-check every line of this folder against the exact 1.0.5 tag.
 2. Publish the updated privacy policy page at `https://forms.buwiz.com/privacy` from `PRIVACY_POLICY.md`, and check the website's home page: it carries the disclaimer of `listing.md` and names the same number of forms, does not say "eBIRForms", does not call the app, its rules or its checks "official", and says nothing that differs from the listing or `app-content.md`. Leave the Website field in Play Console empty until then. This repository publishes neither page.
 3. Answer No for encryption in transit (`data-safety.md`) while step 4 of the policy's section 3 names plain HTTP. Answer Yes only from the day the filing service asks the BIR's server over HTTPS only; step 4 changes and is published on that day.
-4. Create the app in Play Console with the values in `app-content.md`, last table. Its package name `com.buwiz.forms` can never be changed afterwards.
-5. Prepare and try the review account on the final build. On the staff page it holds the row 111-111-114, marked "Test TIN", with its name, taxpayer type, address, ZIP code, RDO, line of business, phone and email. An account holds no more than that, so the form still asks each reviewer whether taxes were withheld and whether the agent is private or government. Follow `review-notes.md` from the first screen to the practice message, use the code a second time and on a second device, and paste the notes only after that. The next update's reviewer notes say that the build contains a page named Mail and that it is turned off for every account. Mail is turned on for a Google Play user only after an update there names it in the reviewer notes and in Data safety.
+4. The app stands in Play Console with the values in `app-content.md`, last table. Its package name `com.buwiz.forms` can never be changed.
+5. Prepare and try the review account on the final build. On the staff page it holds the row 111-111-114, marked "Test TIN", with its name, taxpayer type, address, ZIP code, RDO, line of business, phone and email. An account holds no more than that, so the form still asks each reviewer whether taxes were withheld and whether the agent is private or government. Follow `review-notes.md` from the first screen to the practice message, use the code a second time and on a second device, and paste the notes only after that. The reviewer notes say that the build contains a page named Mail, returns and yearly tax facts kept on the account, and returns another account filed, and that all of them are turned off for every account. Mail is turned on for a Google Play user only after an update there names it in the reviewer notes and in Data safety.
 6. Enter the app name `Buwiz Forms`, icon, pictures, the listing text, the What's New text, reviewer notes, the declarations and store settings in `app-content.md`, Data safety answers, content-rating answers and target-audience answers in Play Console. No icon, screenshot or feature graphic shows the BIR's seal or logo, so no picture shows the top of a printed form.
 7. Answer user-generated content from `content-rating.md`: No to posting or sending content, Yes where the form asks whether one person's details are shown to another. A live share shows the other account the TIN and registered name and lets it read the profile details synced for the TIN; a request shows an email address.
 8. Upload/release the signed bundle. This job never opens Play Console and never presses release.
@@ -16,13 +16,13 @@ Paste-ready and answer-sheet text for the Google Play 1.0.3 listing and review. 
 ## Files
 
 - `listing.md` — app name, short description and full description. The full description opens with the disclaimer and ends with the BIR pages the forms, rules and deadlines come from.
-- `whats-new.md` — paste-ready `What's new in this version` text within Google Play's 500-character limit; this is where the 1.0.3 news goes.
-- `review-notes.md` — reviewer notes with the 1.0.3 screen names and the practice account's behavior, in full and in 500 characters.
+- `whats-new.md` — paste-ready `What's new in this version` text within Google Play's 500-character limit; this is where the 1.0.5 news goes.
+- `review-notes.md` — reviewer notes with the 1.0.5 screen names and the practice account's behavior, in full and in 500 characters.
 - `app-content.md` — the other declarations (ads, government apps, financial features, health and more), the category and contact details, and the values for creating the app.
 - `data-safety.md` — Data safety answer sheet for the owner.
 - `content-rating.md` — factual IARC answer sheet, updated for limited account sharing.
 - `target-audience.md` — factual target-audience answer sheet.
-- `claim-audit.md` — claim-by-claim TRUE / PROTOCOL / OWNER audit for the 1.0.3 claims.
+- `claim-audit.md` — claim-by-claim TRUE / PROTOCOL / OWNER audit for the 1.0.5 claims.
 
 Owner-only inputs not in these files: Play Console test-account provisioning with its fixed sign-in code and its reserved test TIN, the developer account's own fields, screenshots and feature graphic, final console attestations and read-backs, exact server-side Data safety confirmations, countries/pricing, the signed `.aab`, and the actual Play Console upload/release.
 
