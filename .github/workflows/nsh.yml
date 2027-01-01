@@ -545,6 +545,10 @@ jobs:
         run: |
           code=0
           dbus-run-session -- xvfb-run -a -s '-screen 0 1920x1080x24' nsh test shots/january.test.tsx --target linux || code=1
+          cp nsh.json "$RUNNER_TEMP/nsh.json"
+          python3 -c "import json; d = json.load(open('nsh.json')); w = d['app']['window'] if 'app' in d and 'window' in d['app'] else d['window']; w['defaultSize'] = {'width': 390, 'height': 844}; w['restoreBounds'] = False; json.dump(d, open('nsh.json', 'w'), indent=2)"
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1920x1080x24' nsh test shots/january-phone.test.tsx --target linux || code=1
+          cp "$RUNNER_TEMP/nsh.json" nsh.json
           cp CalendarDemo.tsx screens/calendar/seed.ts "$RUNNER_TEMP/"
           git fetch --depth 1 origin test/new-year
           git rm -rq --cached screens shell lib CalendarDemo.tsx
