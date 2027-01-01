@@ -64,6 +64,12 @@ for (const { name, size } of SIZES) {
     await app.waitFor("id:settings-returns-stop-facts", { timeout: 5_000 });
   }, 60_000);
 
+  test(`${name}: Settings says that a year's tax facts wait for a choice, and where`, async () => {
+    const app = await openSettings(size, { solo: true, returns: "on", facts: "differ" }, "account");
+    await app.waitFor("id:settings-returns-waiting", { timeout: 15_000 });
+    expect(app.texts()).toContain("The tax facts of 2026 changed on two devices. Nothing was replaced. Choose which ones to keep in Filings.");
+  }, 60_000);
+
   test(`${name}: Settings says how many are kept and what waits, and stopping asks first`, async () => {
     const app = await openSettings(size, { solo: true, returns: "waits" }, "account");
     await app.waitFor("id:settings-returns", { timeout: 15_000 });

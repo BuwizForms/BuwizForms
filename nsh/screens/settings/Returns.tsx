@@ -5,6 +5,7 @@ import { errorText } from "../../lib/errors";
 import { store } from "../../shell/store";
 import { AppButton, Card, deviceCopy, Dialog, SettingRow, Switch, Text } from "../../ui";
 import { factsLine, keptLine, waitingLines } from "../returns/online";
+import { yearsWaitLine } from "../returns/yearDiffers";
 import { Labeled } from "./parts";
 
 export function ReturnsBlock() {
@@ -19,6 +20,10 @@ export function ReturnsBlock() {
 
 function ReturnsCard() {
   const state = () => store.returnsOnline();
+  const waits = () => {
+    const years = yearsWaitLine(store.yearsThatDiffer().map((d) => d.year));
+    return [...waitingLines(state()), ...(years === null ? [] : [years])];
+  };
   const stopping = signal(false);
   const deleting = signal(false);
   const busy = signal(false);
@@ -68,12 +73,12 @@ function ReturnsCard() {
           <AppButton testID="settings-returns-left-delete" size="sm" variant="danger" label="Delete them" disabled={busy()} onPress={() => deleting.set(true)} />
         </SettingRow>
       </If>
-      <If when={failed() || waitingLines(state()).length > 0}>
+      <If when={failed() || waits().length > 0}>
         <View testID="settings-returns-waiting" class="w-full gap-1 border-t border-border py-3.5">
           <If when={failed()}>
             <Text testID="settings-returns-failed" variant="meta" tone="danger">{failed()}</Text>
           </If>
-          <Each of={waitingLines(state())} key={(line) => line}>
+          <Each of={waits()} key={(line) => line}>
             {(line) => <Text variant="meta" tone="fg2">{deviceCopy(line())}</Text>}
           </Each>
         </View>

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "nsh/test";
-import { frequencyOf, periodLabel, periodOptions } from "./periods";
+import { frequencyOf, offeredPeriods, periodLabel, periodOptions } from "./periods";
 import type { FormIndexEntry } from "./periods";
 
 const INDEX: FormIndexEntry[] = [
@@ -93,6 +93,34 @@ describe("periodOptions", () => {
   test("as needed: one open slot; annual: TY (period 0)", () => {
     expect(periodOptions("1800", "As needed", 2026, MARCH_2026)).toEqual([{ value: 1, label: "2026, first return" }]);
     expect(periodOptions("1701", "Annual", 2026, MARCH_2026)).toEqual([{ value: 0, label: "TY 2026" }]);
+  });
+});
+
+describe("offeredPeriods", () => {
+  const labels = (code: string, freq: "Monthly" | "Quarterly" | "Annual" | "As needed", now: Date, before = true, year = 2027) =>
+    offeredPeriods(code, freq, year, before, now).map((o) => o.label);
+  test("January: last year's December, fourth quarter and annual return come first", () => {
+    for (const day of [1, 10, 25]) {
+      const now = new Date(2027, 0, day);
+      expect(labels("1601C", "Monthly", now)).toEqual(["December 2026", "January 2027"]);
+      expect(labels("2551Q", "Quarterly", now)).toEqual(["Q4 2026", "Q1 2027"]);
+      expect(labels("1701", "Annual", now)).toEqual(["TY 2026", "TY 2027"]);
+      expect(offeredPeriods("1601C", "Monthly", 2027, true, now)[0]!.year).toBe(2026);
+    }
+  });
+  test("once a period of this year has ended, the newest of this year comes first and last year's last", () => {
+    const april = new Date(2027, 3, 10);
+    expect(labels("1601C", "Monthly", april)).toEqual(["April 2027", "March 2027", "February 2027", "January 2027", "December 2026"]);
+    expect(labels("2550Q", "Quarterly", april)).toEqual(["Q2 2027", "Q1 2027", "Q4 2026"]);
+    expect(labels("1701A", "Annual", april)).toEqual(["TY 2026", "TY 2027"]);
+  });
+  test("a form with nothing of last year due this year, a year before that is not filed, and another year: that year's periods alone", () => {
+    const january = new Date(2027, 0, 10);
+    expect(labels("0619E", "Monthly", january)).toEqual(["January 2027"]);
+    expect(labels("1701Q", "Quarterly", january)).toEqual(["Q1 2027"]);
+    expect(labels("1800", "As needed", january)).toEqual(["2027, first return"]);
+    expect(labels("1601C", "Monthly", january, false)).toEqual(["January 2027"]);
+    expect(labels("2551Q", "Quarterly", january, true, 2026)).toEqual(["Q4 2026", "Q3 2026", "Q2 2026", "Q1 2026"]);
   });
 });
 

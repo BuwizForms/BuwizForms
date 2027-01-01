@@ -77,6 +77,8 @@ export interface AsNeededForm {
     undated: AsNeededReturn[];
 }
 export function as_needed_forms(year: number): AsNeededForm[];
+/** The day the last period return of a tax year falls due for these forms (YYYY-MM-DD); null when none has a due date. */
+export function last_due_date(form_codes: string[], year: number): string | null;
 export interface ReturnRow {
     id: number;
     tin: string;
@@ -123,6 +125,7 @@ pub fn register(module: HostModule) -> HostModule {
     module
         .function("deadlines_between", deadlines_between)
         .function("as_needed_forms", as_needed_forms)
+        .function("last_due_date", last_due_date)
         .function("list_returns", list_returns)
 }
 
@@ -494,6 +497,35 @@ fn as_needed_forms(arguments: &gpui_shell::HostArguments) -> HostResult {
     with_reader(|db| serialize(&as_needed_form_rows(db, year)?))
 }
 
+/// The latest due date among the periods of `year` the forms are filed for,
+/// with the global deadline overrides and the official holidays applied.
+fn last_due_date(arguments: &gpui_shell::HostArguments) -> HostResult {
+    let codes: Vec<String> = arguments
+        .value(0)?
+        .as_array()
+        .ok_or_else(|| HostError::new("argument 1 must be a list of form codes"))?
+        .iter()
+        .map(|code| {
+            code.as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| HostError::new("every form code must be a string"))
+        })
+        .collect::<Result<_, _>>()?;
+    let year = i32::try_from(arguments.integer(1)?)
+        .map_err(|_| HostError::new("a tax year is a whole number"))?;
+    with_reader(|db| {
+        let due = DeadlineResolver::filter_deadlines_for_listing(
+            DeadlineResolver::deadlines_for_forms(&codes, year, &db.get_deadline_overrides()),
+            None,
+            &[],
+        )
+        .iter()
+        .filter_map(|deadline| deadline.final_deadline_date())
+        .max();
+        serialize(&due.map(|due| due.format("%Y-%m-%d").to_string()))
+    })
+}
+
 fn deadlines_between(arguments: &gpui_shell::HostArguments) -> HostResult {
     let from = parse_date(arguments.string(0)?)?;
     let to = parse_date(arguments.string(1)?)?;
@@ -688,6 +720,23 @@ mod tests {
     /// The iPad fault: a business that began 2026-10-01 owes no quarterly
     /// return for a quarter that ended before it began; the start year's
     /// annual return it does owe.
+    #[test]
+    fn last_due_date_is_the_latest_of_the_forms_periods() {
+        setup();
+        let last = |codes: &[&str], year: f64| {
+            let codes = codes
+                .iter()
+                .map(|code| gpui_shell::HostValue::Str((*code).into()));
+            let codes = gpui_shell::HostValue::Array(codes.collect());
+            let year = gpui_shell::HostValue::Number(year);
+            to_json(&last_due_date(&HostArguments::new([codes, year])).unwrap())
+        };
+        assert_eq!(last(&["1601C", "2551Q", "1701"], 2026.0), "2027-04-15");
+        assert_eq!(last(&["2551Q"], 2026.0), "2027-01-25");
+        assert!(last(&["2000", "no such form"], 2026.0).is_null());
+        assert!(last(&[], 2026.0).is_null());
+    }
+
     #[test]
     fn deadlines_between_omits_periods_ended_before_the_business_started() {
         setup();

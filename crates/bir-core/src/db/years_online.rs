@@ -17,25 +17,45 @@ use super::{AccountScope, Database, DbError};
 use crate::forms::registry::canonical_form_code;
 use crate::profile::IncomeTaxElection;
 use crate::tax_profile::years_online::{
-    KnownYears, Met, YearsHere, fact_name, fact_online, facts_kept, form_is_kept, meet, take_fact,
+    KnownYears, Met, YearsHere, fact_name, fact_online, facts_kept, form_is_kept, meet, put,
+    take_fact, value,
 };
 use crate::tax_profile::{Fact, TaxProfileError, YearFacts, check_tax_year, normalize_branch_code};
 
 /// A tax profile of the account whose years it keeps.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct YearsRow {
     pub profile_id: String,
     /// The TIN with its branch, digits alone.
     pub tin: String,
 }
 
+impl std::fmt::Debug for YearsRow {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("YearsRow")
+            .field("profile_id", &self.profile_id)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A list that goes online, at the version it was made from.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct YearsToSend {
     pub row: YearsRow,
     pub list: YearList,
     pub version: i64,
     pub years: Years,
+}
+
+impl std::fmt::Debug for YearsToSend {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("YearsToSend")
+            .field("row", &self.row)
+            .field("list", &self.list)
+            .field("version", &self.version)
+            .field("years", &self.years.len())
+            .finish_non_exhaustive()
+    }
 }
 
 /// What a list of the account did here.
@@ -44,6 +64,30 @@ pub struct YearsMet {
     /// Something here is another than before.
     pub changed: bool,
     pub send: Option<YearsToSend>,
+}
+
+/// The tax facts of a year that two devices changed each in its own way.
+#[derive(Clone, PartialEq)]
+pub struct YearDiffers {
+    /// The TIN with its branch, digits alone.
+    pub tin: String,
+    pub year: u16,
+    /// The version of the account's list they are held against.
+    pub version: i64,
+    /// Which ones, and whether a sent or queued return keeps the one here.
+    pub facts: Vec<(Fact, bool)>,
+    pub here: YearFacts,
+    pub other: YearFacts,
+}
+
+impl std::fmt::Debug for YearDiffers {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("YearDiffers")
+            .field("year", &self.year)
+            .field("version", &self.version)
+            .field("facts", &self.facts)
+            .finish_non_exhaustive()
+    }
 }
 
 struct Stored {
@@ -439,6 +483,122 @@ impl Database {
         }
         tx.commit()?;
         Ok(YearsMet { changed, send })
+    }
+
+    /// The tax facts that wait for the person, by TIN and year.
+    pub fn years_that_differ(&self, scope: AccountScope) -> Result<Vec<YearDiffers>, DbError> {
+        let mut statement = self.conn.prepare(
+            "SELECT profile_id, tin FROM year_lists
+             WHERE server_url = ?1 AND account_key = ?2 AND list = ?3 AND open_json <> '[]'
+             ORDER BY tin",
+        )?;
+        let list = YearList::Facts;
+        let of = params![scope.server_url, scope.account_key, list.as_str()];
+        let rows = statement
+            .query_map(of, |row| {
+                Ok(YearsRow {
+                    profile_id: row.get(0)?,
+                    tin: row.get(1)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut differ = Vec::new();
+        for row in rows {
+            let (Some(tin), Some(stored)) = (
+                tin_here(&self.conn, &row.tin)?,
+                self.stored_years(scope, &row.tin, list)?,
+            ) else {
+                continue;
+            };
+            let known = stored.known;
+            let mine = years_here(&self.conn, &row, &tin, list, &known.years)?;
+            let open = meet(list, Some(&known), &mine, &known.years).open;
+            let years: BTreeSet<u16> = open.iter().map(|(year, _)| *year).collect();
+            for year in years {
+                let mut other = YearFacts::default();
+                let mut facts = Vec::new();
+                for fact in facts_kept(is_head_office(&row.tin)) {
+                    let key = (year, fact_name(*fact).to_owned());
+                    if open.contains(&key) {
+                        let value = known.years.get(&year).and_then(|has| has.get(&key.1));
+                        take_fact(&mut other, *fact, value);
+                        facts.push((*fact, mine.fixed.contains(&key)));
+                    }
+                }
+                differ.push(YearDiffers {
+                    here: effective_year_facts_on(&self.conn, &tin, year)?.facts,
+                    tin: row.tin.clone(),
+                    year,
+                    version: known.version,
+                    facts,
+                    other,
+                });
+            }
+        }
+        Ok(differ)
+    }
+
+    /// The person's answer for the facts of a year: those here, or those of
+    /// the account at `version`. A choice that a sent or queued return
+    /// carries stays as it is here. `false`: they changed again since.
+    pub fn settle_year(
+        &self,
+        scope: AccountScope,
+        tin: &str,
+        year: u16,
+        version: i64,
+        keep_here: bool,
+    ) -> Result<bool, DbError> {
+        let list = YearList::Facts;
+        let tx = Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?;
+        let of = params![scope.server_url, scope.account_key, list.as_str(), tin];
+        let row = tx
+            .query_row(
+                "SELECT profile_id, tin, read_at_unix FROM year_lists
+                 WHERE server_url = ?1 AND account_key = ?2 AND list = ?3 AND tin = ?4",
+                of,
+                |row| {
+                    let of = YearsRow {
+                        profile_id: row.get(0)?,
+                        tin: row.get(1)?,
+                    };
+                    Ok((of, row.get::<_, i64>(2)?))
+                },
+            )
+            .optional()?;
+        let Some((row, read_at)) = row else {
+            return Ok(false);
+        };
+        let (Some(here), Some(stored)) = (
+            tin_here(&tx, &row.tin)?,
+            self.stored_years(scope, &row.tin, list)?,
+        ) else {
+            return Ok(false);
+        };
+        let mut known = stored.known;
+        if known.version != version {
+            return Ok(false);
+        }
+        let before = years_here(&tx, &row, &here, list, &known.years)?;
+        let mut met = Met {
+            here: before.years.clone(),
+            ..Met::default()
+        };
+        for key in known.open.iter().filter(|(of, _)| *of == year) {
+            if !keep_here && !before.fixed.contains(key) {
+                put(
+                    &mut met.here,
+                    key,
+                    value(&known.years, key).cloned().as_ref(),
+                );
+            }
+        }
+        take(&tx, &here, list, &before, &met)?;
+        // What stays here differs from what was read last, and so goes out.
+        known.open.retain(|(of, _)| *of != year);
+        Self::store_years(&tx, scope, &row, list, &known, read_at)?;
+        tx.commit()?;
+        Ok(true)
     }
 
     /// What changed here since a list was read last.

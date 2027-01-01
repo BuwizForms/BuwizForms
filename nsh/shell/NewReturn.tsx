@@ -1,19 +1,20 @@
-// The start-a-return dialog (the "+" and Cmd/Ctrl+N): the forms the branch files this year, a period, whether a template
+// The start-a-return dialog (the "+" and Cmd/Ctrl+N): the forms the branch files this year (and last year's still due), a period, whether a template
 // exists, and the facts the form reads that are not set (named, never blocking). Opens the form page. A form with one return per
 // date (2552) asks for that date instead of a period; one that names its own month or quarter offers those (the index's `asks`).
 // Where a day can have several (1606, 1706), a date that has one offers it and another.
 import { fontScale, View, Scroll } from "nsh";
-import { frequencyOf, periodOptions, type Frequency } from "../lib/periods";
+import { frequencyOf, offeredPeriods, type Frequency } from "../lib/periods";
 import { notSetForForm, notSetSentence } from "../lib/facts";
 import { parseTypedDate } from "../lib/dates";
 import { AppButton, Chip, Code, DateField, Dialog, Dropdown, Icon, NavRow, phoneLayout, Text } from "../ui";
 import { app } from "./app";
+import { today } from "./clock";
 import { store } from "./store";
 
 export function NewReturn() {
   const tp = () => app.taxpayer();
   const br = () => app.branch();
-  const forms = () => app.yearForms();
+  const forms = () => app.newReturnForms();
   const entry = (code: string) => store.screenIndex().find((f) => f.c === code);
   /** The picked form, kept in the list. */
   const code = () => {
@@ -27,33 +28,51 @@ export function NewReturn() {
     if (what === "quarter") return "Quarterly";
     return (entry(code())?.freq ?? frequencyOf(store.screenIndex() as { c: string; freq: Frequency }[], code())) as Frequency;
   };
-  const options = () => periodOptions(code(), freq(), app.year() ?? new Date().getFullYear());
+  const options = () => {
+    const b = br();
+    const y = app.year() ?? today().getFullYear();
+    const before = b !== null && app.years().includes(y - 1) && store.yearlyForms(b.tin, y - 1).includes(code());
+    const offered = offeredPeriods(code(), freq(), y, before, today());
+    return onlyLastYear() ? offered.filter((o) => o.year < y) : offered;
+  };
+  /** The form is on last year's list alone: only that year's return is offered. */
+  const onlyLastYear = () => app.lastYearsForms().includes(code());
+  /** An option's key: the period alone for the selected year, as it always was; a period of the year before names its year. */
+  const keyOf = (o: { value: number; year: number }) => (o.year === app.year() ? String(o.value) : `${o.year}-${o.value}`);
   const dateReady = () => asks()?.what !== "date" || Boolean(parseTypedDate(app.newReturn().date));
   /** The picked period, kept among the options. */
-  const period = () => {
-    const picked = app.newReturn().period;
-    return options().some((o) => o.value === picked) ? (picked as number) : (options()[0]?.value ?? 0);
+  const picked = () => {
+    const list = options();
+    const key = app.newReturn().period;
+    return list.find((o) => keyOf(o) === key) ?? list[0];
+  };
+  /** The tax year the return is of: the picked period's. */
+  const yearOf = () => {
+    const own = app.year();
+    const fixed = own === null || (!onlyLastYear() && (asks()?.what === "date" || asks()?.what === "form"));
+    return fixed ? own : (picked()?.year ?? own);
   };
   const hasTemplate = () => app.templates().some((t) => t.form_code === code());
   // A fact this form reads that is not set is named, never blocks.
   const notSet = () => {
     const b = br();
-    const y = app.year();
+    const y = yearOf();
     if (!b || !y) return null;
     return notSetSentence(notSetForForm(store.yearFacts(b.tin, y), code(), store.electionReadiness(b.tin, y)));
   };
   const open = () => {
     const b = br();
-    const y = app.year();
+    const y = yearOf();
+    const period = picked()?.value ?? 0;
     if (!b || !y || !code() || !dateReady()) return;
     const to = { tin: b.tin, code: code() };
     switch (asks()?.what) {
       case "date": return void app.startReturn(to.tin, to.code, { date: app.newReturn().date });
-      case "month": return void app.startReturn(to.tin, to.code, { year: y, month: period() });
-      case "quarter": return void app.startReturn(to.tin, to.code, { year: y, quarter: period() });
+      case "month": return void app.startReturn(to.tin, to.code, { year: y, month: period });
+      case "quarter": return void app.startReturn(to.tin, to.code, { year: y, quarter: period });
       // Many of these share a period: each opens as a new form, which asks for its own.
       case "form": return app.openReturn({ ...to, year: y, period: 0, mode: "sample", start: {} });
-      default: return app.openReturn({ ...to, year: y, period: period() });
+      default: return app.openReturn({ ...to, year: y, period });
     }
   };
   /** One more return for a day that has one: the title number tells them apart. */
@@ -162,9 +181,9 @@ export function NewReturn() {
                 <Dropdown
                   testID="new-return-period"
                   label="Period"
-                  options={options().map((o) => ({ value: String(o.value), label: o.label }))}
-                  value={String(period())}
-                  onChange={(v) => app.pickNewReturnPeriod(Number(v))}
+                  options={options().map((o) => ({ value: keyOf(o), label: o.label }))}
+                  value={picked() ? keyOf(picked()!) : ""}
+                  onChange={(v) => app.pickNewReturnPeriod(v)}
                 />
               </View>
             </If>

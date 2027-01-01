@@ -18,6 +18,12 @@ export interface SeedOptions {
   branch?: boolean;
   /** true: a second taxpayer (Sample Trading Corp) with 1601C and 2550Q. */
   second?: boolean;
+  /** The tax years of the demo taxpayer (default: this year). */
+  taxYears?: number[];
+  /** The forms she files in each (default 1601C, 2551Q, 0619E, 2550Q). */
+  forms?: string[];
+  /** The forms of a year that has others. */
+  formsOf?: Record<number, string[]>;
 }
 
 /** The TIN root of the second taxpayer, as the host lists it. */
@@ -30,8 +36,10 @@ export function seed(options: SeedOptions = {}): void {
   const head = taxpayer.branches[0];
   const years = options.years !== false;
   if (years && bir.list_tax_years(head.tin).length === 0) {
-    bir.add_tax_year(head.tin, YEAR, false);
-    bir.set_yearly_forms(head.tin, YEAR, ["1601C", "2551Q", "0619E", "2550Q"]);
+    for (const year of options.taxYears ?? [YEAR]) {
+      bir.add_tax_year(head.tin, year, false);
+      bir.set_yearly_forms(head.tin, year, options.formsOf?.[year] ?? options.forms ?? ["1601C", "2551Q", "0619E", "2550Q"]);
+    }
   }
   if (options.branch && !taxpayer.branches.some((b) => b.code === "00001")) {
     const branch = bir.create_branch(taxpayer.tin_root, { branch_code: "00001", name: "Cebu branch" });
@@ -66,13 +74,14 @@ export function dueThisMonth(d: Pick<DeadlineRow, "due_date">, now: Date = new D
 }
 
 /**
- * Makes the deadlines read answer every deadline due this month as Submitted: sent for real, or (`dry`) only simulated (the dry-run
- * worker's `submitted_dry_run`). A sent return cannot be made without the worker, so only the read changes: nothing is stored.
+ * Makes the deadlines read answer every deadline due this month ("all": every one of the tax years before) as Submitted: sent for
+ * real, or ("dry") only simulated (the dry-run worker's `submitted_dry_run`). A sent return cannot be made without the worker, so only the read changes: nothing is stored.
  */
-export function readThisMonthAsSent(dry: boolean, now: Date = new Date()): void {
+export function readAsSent(sent: "dry" | "real" | "all", now: Date = new Date()): void {
+  const hit = (d: DeadlineRow) => (sent === "all" ? d.taxable_year < now.getFullYear() : dueThisMonth(d, now));
   const real = bir.deadlines_between;
   (bir as { deadlines_between: typeof real }).deadlines_between = (from, to) =>
-    real(from, to).map((d: DeadlineRow) => (dueThisMonth(d, now) ? { ...d, status: "Submitted", submitted_dry_run: dry } : d));
+    real(from, to).map((d: DeadlineRow) => (hit(d) ? { ...d, status: "Submitted", submitted_dry_run: sent === "dry" } : d));
 }
 
 /**

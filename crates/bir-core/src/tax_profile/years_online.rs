@@ -23,7 +23,7 @@ pub type YearKey = (u16, String);
 const MOST_YEARS: usize = 30;
 
 /// What this device knows of one list of the account.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Default, PartialEq)]
 pub struct KnownYears {
     pub version: i64,
     pub years: Years,
@@ -34,8 +34,19 @@ pub struct KnownYears {
     pub told: BTreeSet<YearKey>,
 }
 
+impl std::fmt::Debug for KnownYears {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("KnownYears")
+            .field("version", &self.version)
+            .field("years", &self.years.len())
+            .field("open", &self.open)
+            .field("told", &self.told)
+            .finish_non_exhaustive()
+    }
+}
+
 /// The list as it is on this device.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Default, PartialEq)]
 pub struct YearsHere {
     pub years: Years,
     /// What the account does not take, or what this app cannot read of it: it
@@ -45,8 +56,18 @@ pub struct YearsHere {
     pub fixed: BTreeSet<YearKey>,
 }
 
+impl std::fmt::Debug for YearsHere {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("YearsHere")
+            .field("years", &self.years.len())
+            .field("apart", &self.apart)
+            .field("fixed", &self.fixed)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Both lists after they met.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Default, PartialEq)]
 pub struct Met {
     pub here: Years,
     pub online: Years,
@@ -54,11 +75,22 @@ pub struct Met {
     pub told: BTreeSet<YearKey>,
 }
 
-fn value<'a>(years: &'a Years, (year, name): &YearKey) -> Option<&'a Value> {
+impl std::fmt::Debug for Met {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Met")
+            .field("here", &self.here.len())
+            .field("online", &self.online.len())
+            .field("open", &self.open)
+            .field("told", &self.told)
+            .finish_non_exhaustive()
+    }
+}
+
+pub(crate) fn value<'a>(years: &'a Years, (year, name): &YearKey) -> Option<&'a Value> {
     years.get(year)?.get(name)
 }
 
-fn put(years: &mut Years, (year, name): &YearKey, value: Option<&Value>) {
+pub(crate) fn put(years: &mut Years, (year, name): &YearKey, value: Option<&Value>) {
     match value {
         Some(value) => {
             let has = years.entry(*year).or_default();
