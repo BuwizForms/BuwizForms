@@ -1356,23 +1356,7 @@ fn user(state: &mut State, email: &str) -> User {
         email: email.to_owned(),
     };
     state.users.insert(email.to_owned(), made.clone());
-    // Test TINs are added by Buwiz, never from the app: a new account carries both test roots already active,
-    // as production accounts do. Real roots are untouched.
-    for root in TEST_ROOTS {
-        state.claims.push(Claim {
-            id: token(),
-            account: made.id.clone(),
-            kind: "personal".into(),
-            root: root.into(),
-            branch: "00000".into(),
-            registered_name: "TEST TIN".into(),
-            trade_name: String::new(),
-            state: TinState::Approved,
-            activated_at: Some(unix_now()),
-            documents: Vec::new(),
-            fix_changed: false,
-        });
-    }
+    // Throw-away change for the Store pictures: a customer has no test TINs, so a new account starts without them.
     made
 }
 fn issue(

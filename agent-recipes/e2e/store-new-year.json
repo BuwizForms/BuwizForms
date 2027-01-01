@@ -1,0 +1,47 @@
+{
+ "v": 1,
+ "name": "store-new-year",
+ "app": "bir-shell",
+ "params": [
+  "tin_root"
+ ],
+ "steps": [
+  {
+   "id": "n1",
+   "op": "click",
+   "target": "nav-home"
+  },
+  {
+   "id": "n2",
+   "op": "wait_until",
+   "target": "missing-year-$tin_root-add",
+   "timeout_ms": 10000,
+   "screenshot": true
+  },
+  {
+   "id": "n3",
+   "op": "click",
+   "target": "missing-year-$tin_root-add"
+  },
+  {
+   "id": "n4",
+   "op": "wait_until",
+   "target": "missing-year-$tin_root-add",
+   "exists": false,
+   "timeout_ms": 10000
+  },
+  {
+   "id": "n5",
+   "op": "wait_until",
+   "target": "toast",
+   "timeout_ms": 10000
+  },
+  {
+   "id": "n6",
+   "op": "wait_until",
+   "target": "toast",
+   "exists": false,
+   "timeout_ms": 12000
+  }
+ ]
+}

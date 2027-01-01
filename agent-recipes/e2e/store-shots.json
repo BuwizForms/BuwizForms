@@ -77,6 +77,11 @@
    "plane": "data"
   },
   {
+   "name": "store-new-year",
+   "required": true,
+   "desktop": "store-new-year.json"
+  },
+  {
    "name": "store-02-main",
    "required": true,
    "desktop": "store-02-main.json"

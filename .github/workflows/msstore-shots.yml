@@ -1,0 +1,154 @@
+name: Microsoft Store pictures
+
+# THROW-AWAY BRANCH: the Microsoft Store pictures of 1.0.5, from the source of the tag v1.0.5. A test build with a made-up
+# account server on this machine; it files nothing, publishes nothing and is never merged.
+on:
+  push:
+    branches: [evidence/msstore-shots-1.0.5]
+
+permissions:
+  contents: write
+
+jobs:
+  pictures:
+    name: "Microsoft Store pictures"
+    runs-on: windows-2025
+    timeout-minutes: 240
+    env:
+      RUSTUP_TOOLCHAIN: "1.99.0"
+      CARGO_INCREMENTAL: "0"
+      LIBCLANG_PATH: C:\Program Files\LLVM\bin
+      RUST_MIN_STACK: "268435456"
+      BUWIZ_NO_KEYCHAIN: "1"
+      EBIR_TEST_ENV: "1"
+      BIR_SFTP_DRY_RUN: "1"
+      OPENSSL_SRC_PERL: C:\Strawberry\perl\bin\perl.exe
+      PYTHONUTF8: "1"
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: buwiz-forms
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: buwiz-forms
+          persist-credentials: false
+      - name: Read the kit pins
+        id: pin
+        uses: ./buwiz-forms/.github/actions/kit-pins
+        with:
+          file: buwiz-forms/nsh/kit-pins.toml
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.pin.outputs.kit_repository }}
+          ref: ${{ steps.pin.outputs.kit_ref }}
+          token: ${{ secrets.NSH_REPO_TOKEN || github.token }}
+          path: nsh
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.0
+      - uses: ./buwiz-forms/.github/actions/cargo
+        with:
+          cache: buwiz-nsh-app-windows-build
+          lockfiles: buwiz-forms/nsh/Cargo.lock
+          save: "false"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Screen of 1920 x 1080
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force; Start-Sleep 3 } catch { Write-Host "::warning::$_" }
+          Add-Type -AssemblyName System.Windows.Forms
+          Write-Host "RESULT screen $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
+
+      - name: Tools (just and the test driver, by their pinned sums)
+        run: |
+          'C:\Strawberry\perl\bin' >> $env:GITHUB_PATH
+          "$HOME\BuwizNsh\tools\bin" >> $env:GITHUB_PATH
+          . ./scripts/lib/Prebuilt.ps1
+          Get-PrebuiltCargoBin >> $env:GITHUB_PATH
+          foreach ($one in @(@('just', 'JUST_VERSION'), @('gpui-agent-cli', 'GPUI_AGENT_CLI_VERSION'))) {
+            if (-not (Install-PinnedPrebuiltTool $one[0] (Read-PrebuiltPin $one[1]))) { throw "$($one[0]) is not installed" }
+          }
+
+      - name: The walk itself is in order (no app)
+        run: |
+          just --version; gpui-agent --version
+          just e2e check store-shots
+          exit $LASTEXITCODE
+
+      - name: Restore OpenSSL
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            C:\Program Files\OpenSSL
+            C:\Program Files\OpenSSL-Win64
+          key: openssl-Windows-choco-v1
+      - name: OpenSSL
+        run: |
+          $dirs = 'C:\Program Files\OpenSSL', 'C:\Program Files\OpenSSL-Win64'
+          if (-not ($dirs | Where-Object { Test-Path "$_\include" })) { choco install openssl -y --no-progress }
+          $dir = $dirs | Where-Object { Test-Path "$_\include" } | Select-Object -First 1
+          if (-not $dir) { throw 'OpenSSL is missing' }
+          $lib = Get-ChildItem $dir -Filter '*crypto*.lib' -Recurse | Select-Object -First 1
+          "OPENSSL_DIR=$dir" >> $env:GITHUB_ENV
+          "OPENSSL_LIB_DIR=$($lib.DirectoryName)" >> $env:GITHUB_ENV
+
+      - name: Cache the pinned NSH CLI
+        id: cli
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/BuwizNsh/tools
+          key: nsh-cli-${{ runner.os }}-${{ runner.arch }}-${{ steps.pin.outputs.kit_ref }}
+      - name: Build the NSH CLI
+        if: steps.cli.outputs.cache-hit != 'true'
+        working-directory: nsh
+        run: cargo install --locked --path crates/nsh-cli --root "$HOME/BuwizNsh/tools"
+
+      - name: Build the made-up account server
+        run: cargo build --locked -p bir-core --features mock-account --bin mock_account
+
+      - name: Take the pictures (up to three walks, each on a new database)
+        run: |
+          foreach ($try in 1, 2, 3) {
+            $out = "$env:RUNNER_TEMP\walk-$try"
+            just store-shots windows --launch-timeout 7200 --out $out
+            $walk = $LASTEXITCODE
+            python scripts/store_shots_collect.py $out "$env:RUNNER_TEMP\pictures"
+            $kept = $LASTEXITCODE
+            Write-Host "RESULT try $try walk=$walk collect=$kept"
+            if ($walk -eq 0 -and $kept -eq 0) { exit 0 }
+          }
+          exit 1
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: msstore-pictures
+          path: |
+            ${{ runner.temp }}/pictures
+            ${{ runner.temp }}/walk-*
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Show the pictures on this throw-away branch
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force pictures | Out-Null
+          Copy-Item "$env:RUNNER_TEMP\pictures\*" pictures -Recurse -Force -ErrorAction SilentlyContinue
+          $last = Get-ChildItem "$env:RUNNER_TEMP" -Directory -Filter 'walk-*' | Sort-Object Name | Select-Object -Last 1
+          if ($last) {
+            New-Item -ItemType Directory -Force pictures\walk | Out-Null
+            Copy-Item "$last\report.md" pictures\walk -ErrorAction SilentlyContinue
+            foreach ($png in Get-ChildItem $last -Recurse -Filter *.png) { Copy-Item $png.FullName "pictures\walk\$($png.Directory.Name)-$($png.Name)" }
+          }
+          git config user.name hexuria
+          git config user.email 295542929+hexuria@users.noreply.github.com
+          git config core.autocrlf false
+          git add -f pictures
+          git commit -qm "Pictures of this run"
+          git push "https://x-access-token:$env:GH_TOKEN@github.com/$env:GITHUB_REPOSITORY" HEAD:evidence/msstore-shots-1.0.5
