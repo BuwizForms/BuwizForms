@@ -1,4 +1,4 @@
-// The start-a-return dialog (the "+" and Cmd/Ctrl+N): the forms the branch files this year, a period, whether a template
+// The start-a-return dialog (the "+" and Cmd/Ctrl+N): the forms the branch files this year (and last year's still due), a period, whether a template
 // exists, and the facts the form reads that are not set (named, never blocking). Opens the form page. A form with one return per
 // date (2552) asks for that date instead of a period; one that names its own month or quarter offers those (the index's `asks`).
 // Where a day can have several (1606, 1706), a date that has one offers it and another.
@@ -8,12 +8,13 @@ import { notSetForForm, notSetSentence } from "../lib/facts";
 import { parseTypedDate } from "../lib/dates";
 import { AppButton, Chip, Code, DateField, Dialog, Dropdown, Icon, NavRow, phoneLayout, Text } from "../ui";
 import { app } from "./app";
+import { today } from "./clock";
 import { store } from "./store";
 
 export function NewReturn() {
   const tp = () => app.taxpayer();
   const br = () => app.branch();
-  const forms = () => app.yearForms();
+  const forms = () => app.newReturnForms();
   const entry = (code: string) => store.screenIndex().find((f) => f.c === code);
   /** The picked form, kept in the list. */
   const code = () => {
@@ -29,10 +30,13 @@ export function NewReturn() {
   };
   const options = () => {
     const b = br();
-    const y = app.year() ?? new Date().getFullYear();
+    const y = app.year() ?? today().getFullYear();
     const before = b !== null && app.years().includes(y - 1) && store.yearlyForms(b.tin, y - 1).includes(code());
-    return offeredPeriods(code(), freq(), y, before);
+    const offered = offeredPeriods(code(), freq(), y, before, today());
+    return onlyLastYear() ? offered.filter((o) => o.year < y) : offered;
   };
+  /** The form is on last year's list alone: only that year's return is offered. */
+  const onlyLastYear = () => app.lastYearsForms().includes(code());
   /** An option's key: the period alone for the selected year, as it always was; a period of the year before names its year. */
   const keyOf = (o: { value: number; year: number }) => (o.year === app.year() ? String(o.value) : `${o.year}-${o.value}`);
   const dateReady = () => asks()?.what !== "date" || Boolean(parseTypedDate(app.newReturn().date));
@@ -43,7 +47,11 @@ export function NewReturn() {
     return list.find((o) => keyOf(o) === key) ?? list[0];
   };
   /** The tax year the return is of: the picked period's. */
-  const yearOf = () => (app.year() === null || asks()?.what === "date" || asks()?.what === "form" ? app.year() : (picked()?.year ?? app.year()));
+  const yearOf = () => {
+    const own = app.year();
+    const fixed = own === null || (!onlyLastYear() && (asks()?.what === "date" || asks()?.what === "form"));
+    return fixed ? own : (picked()?.year ?? own);
+  };
   const hasTemplate = () => app.templates().some((t) => t.form_code === code());
   // A fact this form reads that is not set is named, never blocks.
   const notSet = () => {

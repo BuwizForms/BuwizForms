@@ -105,6 +105,8 @@ const ROOM = new Set([
   "returns_that_differ",
   "boxes_of_filing",
   "settle_return",
+  "settle_year",
+  "years_that_differ",
   "set_return_paid",
   "delete_setup",
   "delete_taxpayer",

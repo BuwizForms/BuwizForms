@@ -4685,6 +4685,7 @@ pub(crate) mod tests {
             details_updated_at: None,
             confirmation_email: None,
             copy: None,
+            year_facts: false,
         }
     }
 

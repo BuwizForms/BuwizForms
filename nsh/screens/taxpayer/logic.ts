@@ -137,6 +137,8 @@ export interface NewTaxpayerDraft {
   /** "none", "setup:<id>" or "copy" (with `from`, a branch TIN). */
   start: string;
   from: string | null;
+  /** Ticked: last year comes too, while a return of it is still due. */
+  yearBefore: boolean;
   touched: string[];
   submitted: boolean;
   /** Errors the host answered on Create, by field. */
@@ -148,7 +150,7 @@ export interface NewTaxpayerDraft {
 export function emptyNewTaxpayer(): NewTaxpayerDraft {
   return {
     tin: "", name: "", type: "Individual", registered_address: "", zip_code: "", rdo_code: "", phone: "", email: "",
-    start: "none", from: null, touched: [], submitted: false, hostErrors: {}, error: null,
+    start: "none", from: null, yearBefore: true, touched: [], submitted: false, hostErrors: {}, error: null,
   };
 }
 
@@ -195,8 +197,8 @@ export function yearBeforeDue(year: number, lastDue: string | null, now: Date = 
   return year === now.getFullYear() && lastDue !== null && lastDue >= isoDate(now) ? lastDue : null;
 }
 
-/** The line that says the year before comes along, and the toast once it did. */
-export const yearBeforeText = (year: number, due: string): string => `Also adds ${year}: its last return is due ${shortDate(due)}.`;
+/** The tick box that brings the year before along, and the toast once it did. */
+export const yearBeforeText = (year: number, due: string): string => `Also add ${year}: its last return is due ${shortDate(due)}`;
 export const yearBeforeAdded = (year: number, due: string): string => `${year} added too: its last return is due ${shortDate(due)}.`;
 
 /** The line under "Start from". */

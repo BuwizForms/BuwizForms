@@ -43,6 +43,7 @@ pub mod tins;
 pub mod trust;
 pub mod verification;
 pub mod wire;
+pub mod years;
 
 pub use client::{
     CLIENT_HEADER, ClientError, DEFAULT_SERVER_URL, DEVICE_ID, DEVICE_KEY, Note, PendingSend,
@@ -68,3 +69,4 @@ pub use verification::{
     TaxProfileVerification,
 };
 pub use wire::{Blame, TinKey, TinRefusal};
+pub use years::{OnlineYears, YearList, Years, YearsWritten};

@@ -397,6 +397,8 @@ pub struct AccountTin {
     /// rows TIN_MAIL hides), and where the state itself is not one this build
     /// knows.
     pub copy: Option<TinCopy>,
+    /// The account keeps the forms and tax facts of this row's years.
+    pub year_facts: bool,
 }
 
 /// The row's `confirmation_email` when it is exactly the Buwiz address of the
@@ -465,6 +467,7 @@ impl AccountTin {
             details_updated_at: row["details_updated_at"].as_i64(),
             confirmation_email,
             copy,
+            year_facts: row["year_facts"].as_bool().unwrap_or(false),
         })
     }
 

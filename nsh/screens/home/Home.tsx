@@ -18,6 +18,7 @@ import { HomeMigrationNote } from "../auth/migrationNote";
 import { AsNeededHead, AsNeededUndated, DeadlineStrip, DueRow, FiledRow, StatTile, TaxpayerRow } from "./parts";
 import { homePick } from "./pick";
 import { AccessRequests } from "./AccessRequests";
+import { Choices } from "./Choices";
 import { openFilings } from "./preset";
 import { asNeededEntries, deadlineKey } from "./rows";
 
@@ -132,6 +133,7 @@ function Dashboard(props: { width: () => number }) {
       {/* The permanent failure's note, once per account (§A.3.4); afterwards it lives under Settings › Account. */}
       <HomeMigrationNote />
       <AccessRequests />
+      <Choices />
       <MissingYearRows class="mt-6" />
       <View testID="home-tiles" class="mt-6 w-full flex-row flex-wrap" style={{ gap: TILE_GAP }}>
         <Each of={specs()} key={(s) => s.key}>

@@ -50,12 +50,14 @@ pub use return_sync::{
 };
 mod returns;
 mod setups;
+mod years_online;
 pub use queueable::{
     AmendmentBase, ClaimQueueableResult, ReceiptQuestion, ReceiptQuestionReturn,
     RevertedForAmendment, SameSale,
 };
 pub use receipts::{ReceiptConfirmationOutcome, ReceiptMailBodyReadState};
 pub use setups::SetupApplied;
+pub use years_online::{YearDiffers, YearsMet, YearsRow, YearsToSend};
 mod submissions;
 pub(crate) mod taxpayers;
 #[cfg(test)]

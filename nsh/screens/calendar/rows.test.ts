@@ -3,7 +3,7 @@ import { expect, test } from "nsh/test";
 import type { DeadlineRow } from "../../bir";
 import { statusWord } from "../../lib/statusWord";
 import {
-  byWhoAndHowOften, calendarRows, countText, dayTone, filtersActive, type Filters, gridCells, groupRows, inMonthCount, kindOf, longDay,
+  byWhoAndHowOften, calendarRows, countText, dayTone, filtersActive, type Filters, gridCells, groupRows, inMonthCount, kindOf, listRange, longDay,
   monthGridStart, rowKey, toneOf, upcomingRange, upcomingRows, whoLine,
 } from "./rows";
 
@@ -60,13 +60,21 @@ test("the year is the tax year the returns cover; a quarter chip keeps one cover
 test("this year holds the earlier years' returns due in it that are still to file; another year only its own", () => {
   const first = new Date(2027, 0, 1);
   const in2027 = { ...base, year: 2027 };
-  const due = rows.filter((d) => d.due_date.startsWith("2027-"));
-  expect(due.length).toBeGreaterThan(1);
+  const due = rows;
+  expect(due.some((d) => d.due_date.startsWith("2027-")) && due.some((d) => d.due_date.startsWith("2026-"))).toBe(true);
   expect(calendarRows(in2027, rows, first)).toEqual(due);
   expect(calendarRows(in2027, rows.map((d) => ({ ...d, status: "Confirmed" })), first)).toHaveLength(0);
   expect(calendarRows(in2027, rows.map((d) => ({ ...d, status: "Submitted", submitted_dry_run: true })), first)).toHaveLength(due.length);
+  // A quarter chip is a quarter of the tax year on screen.
   expect(calendarRows({ ...in2027, freq: "quarterly", quarter: 4 }, rows, first)).toHaveLength(0);
   expect(calendarRows(base, rows, first).every((d) => d.taxable_year === 2026)).toBe(true);
+  // What was late at the year's end stays for a year and a day; what is older, or due next year, is not this year's.
+  const late = row({ form_code: "1601C", due_date: "2026-12-10", period: 11, period_label: "November 2026" });
+  const old = row({ form_code: "1601C", due_date: "2025-12-10", taxable_year: 2025, period: 11 });
+  const later = row({ form_code: "1800", due_date: "2028-02-10" });
+  expect(calendarRows(in2027, [old, late, later], first)).toEqual([late]);
+  expect(listRange(2027, first)).toEqual(["2025-12-31", "2028-12-31"]);
+  expect(listRange(2026, first)).toEqual(["2026-01-01", "2027-12-31"]);
   const own = row({ form_code: "1601C", due_date: "2027-02-10", taxable_year: 2027 });
   expect(countText(in2027, due)).toContain("· returns of 2026 still to file");
   expect(countText(in2027, [...due, own])).toContain(`· 2027 returns and ${due.length} of 2026 still to file`);

@@ -63,6 +63,10 @@ impl Returns {
         };
     }
 
+    pub(super) fn keeps(&self, account: &str) -> bool {
+        self.on.contains(account)
+    }
+
     fn has_any(&self, account: &str) -> bool {
         (self.kept.iter()).any(|((owner, _), kept)| owner == account && kept.content.is_ok())
     }
@@ -193,6 +197,7 @@ fn answered(
             "Other changes of this account are still being saved.",
         ));
     }
+    let facts_offered = super::years::offered(state, &email);
     let id = match id {
         None => None,
         Some(id) => Some(Uuid::parse_str(id).map_err(|_| not_found())?.to_string()),
@@ -202,11 +207,17 @@ fn answered(
     let all = &mut state.returns;
     match (r.method.as_str(), id) {
         ("PUT", None) => {
+            let facts = asked["facts"].as_bool();
+            let known = 1 + usize::from(facts.is_some());
             let on = asked["on"]
                 .as_bool()
-                .filter(|_| asked.as_object().is_some_and(|asked| asked.len() == 1));
+                .filter(|_| asked.as_object().is_some_and(|asked| asked.len() == known));
             let on =
                 on.ok_or_else(|| bad("bad_request", "Send a JSON object with on, true or false."))?;
+            // Who stops takes that yes back too.
+            if !on || facts.is_some() {
+                state.years.say(&account, on && facts == Some(true));
+            }
             match on {
                 true => all.on.insert(account),
                 false => all.on.remove(&account),
@@ -245,10 +256,14 @@ fn answered(
             if !covered {
                 answer["can_start"] = json!(false);
             }
+            if facts_offered {
+                answer["facts"] = json!(on && state.years.said_yes(&account));
+            }
             Ok(json_response(200, answer))
         }
         ("DELETE", None) => {
             all.on.remove(&account);
+            state.years.say(&account, false);
             let mut deleted = 0;
             for ((owner, _), kept) in &mut all.kept {
                 if *owner == account && kept.content.is_ok() {

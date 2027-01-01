@@ -2042,6 +2042,7 @@ mod tests {
                     details_updated_at: None,
                     confirmation_email: Some("123456788@buwiz.com".into()),
                     copy: None,
+                    year_facts: false,
                 };
                 {
                     let db = handle.lock().unwrap();
@@ -2184,6 +2185,7 @@ mod tests {
                             copy: Some(bir_core::bir_submit::TinCopy::On {
                                 hint: "r***@example.com".into(),
                             }),
+                            year_facts: false,
                         }],
                     )
                     .unwrap();

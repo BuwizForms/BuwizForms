@@ -25,6 +25,8 @@ interface Params {
   years?: boolean;
   branch?: boolean;
   peer?: boolean;
+  /** The peer's tax years (default: this year). */
+  peerYears?: number[];
   setup?: boolean;
   conflict?: boolean;
   pin?: boolean;
@@ -103,8 +105,10 @@ function seed(p: Params) {
   if (p.branch && !taxpayer.branches.some((b) => b.code === "00001")) bir.create_branch(taxpayer.tin_root, { branch_code: "00001", name: "Cebu branch" });
   if (p.peer && !bir.list_taxpayers().some((t) => t.tin_root === "000111233")) {
     const peer = bir.create_taxpayer({ tin_root: "000-111-233", name: "Sample Person", taxpayer_type: "Individual", head_office: { rdo_code: "050", registered_address: "Makati City", zip_code: "1226" } });
-    bir.add_tax_year(peer.branches[0].tin, year, false);
-    bir.set_yearly_forms(peer.branches[0].tin, year, ["1701Q", "2551Q"]);
+    for (const y of p.peerYears ?? [year]) {
+      bir.add_tax_year(peer.branches[0].tin, y, false);
+      bir.set_yearly_forms(peer.branches[0].tin, y, ["1701Q", "2551Q"]);
+    }
   }
   if (p.setup && p.years !== false && !bir.list_setups("Individual").some((s) => !s.built_in)) bir.save_setup(head.tin, year, "Bookkeeping clients");
   if (p.pin) bir.set_taxpayer_pin(taxpayer.tin_root, "1234");
