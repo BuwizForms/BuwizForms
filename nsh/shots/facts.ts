@@ -38,6 +38,13 @@ export function facts(look: { name: string; width: number; height: number }): vo
       await shoot(app, name("8-settings-says-a-year-waits"));
     }, 180_000);
 
+    test(name("9-home-says-what-waits"), async () => {
+      const app = await at("../FilingsDemo.tsx", { start: "view=home", differs: true, years: true });
+      await app.waitFor("id:home-choices", { timeout: 60_000 });
+      await app.wait(1000);
+      await shoot(app, name("9-home-says-what-waits"));
+    }, 180_000);
+
     for (const [page, years] of [["two-devices", true], ["two-devices-sent-return", "kept"]] as const) {
       test(name(page), async () => {
         const app = await at("../FilingsDemo.tsx", { years });
