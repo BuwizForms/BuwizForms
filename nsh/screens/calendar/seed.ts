@@ -22,6 +22,8 @@ export interface SeedOptions {
   taxYears?: number[];
   /** The forms she files in each (default 1601C, 2551Q, 0619E, 2550Q). */
   forms?: string[];
+  /** The forms of a year that has others. */
+  formsOf?: Record<number, string[]>;
 }
 
 /** The TIN root of the second taxpayer, as the host lists it. */
@@ -36,7 +38,7 @@ export function seed(options: SeedOptions = {}): void {
   if (years && bir.list_tax_years(head.tin).length === 0) {
     for (const year of options.taxYears ?? [YEAR]) {
       bir.add_tax_year(head.tin, year, false);
-      bir.set_yearly_forms(head.tin, year, options.forms ?? ["1601C", "2551Q", "0619E", "2550Q"]);
+      bir.set_yearly_forms(head.tin, year, options.formsOf?.[year] ?? options.forms ?? ["1601C", "2551Q", "0619E", "2550Q"]);
     }
   }
   if (options.branch && !taxpayer.branches.some((b) => b.code === "00001")) {

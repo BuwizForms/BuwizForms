@@ -55,13 +55,27 @@ test("desktop: a new tax profile also gets last year until the last return of it
     await app.press("id:new-tp-start-trigger");
     await app.press("text:Non-VAT professional");
     await app.waitFor("text:/^Starts 2027 with /");
-    expect(app.texts().includes("Also adds 2026: its last return is due Apr 15, 2027.")).toBe(comes);
+    expect(app.texts().includes("Also add 2026: its last return is due Apr 15, 2027")).toBe(comes);
     await app.press("id:new-tp-save");
     await app.waitFor("id:tp-page-forms");
     if (comes) await app.waitFor("text:2026 added too: its last return is due Apr 15, 2027.");
     expect(app.shows("text:2026")).toBe(comes);
     expect(app.shows("text:2027")).toBe(true);
   }
+}, 90_000);
+
+test("desktop: last year is a tick box: without it only this year is added", async () => {
+  const app = await open(ENTRY, { ...WIDE, host: { params: { start: "view=new_taxpayer", demo: false } }, clock: { time: new Date(2027, 0, 1, 12).getTime() } });
+  await app.waitFor("id:new-tp-card");
+  await app.type("id:new-tp-tin", "000111240");
+  await app.type("id:new-tp-name", "Sample Owner");
+  await app.press("id:new-tp-start-trigger");
+  await app.press("text:Non-VAT professional");
+  await app.press("id:new-tp-start-before");
+  await app.press("id:new-tp-save");
+  await app.waitFor("id:tp-page-forms");
+  expect(app.shows("text:2027")).toBe(true);
+  expect(app.shows("text:2026")).toBe(false);
 }, 90_000);
 
 test("desktop: a copied tax profile also gets last year, whether or not the one it copies has it", async () => {
@@ -78,7 +92,7 @@ test("desktop: a copied tax profile also gets last year, whether or not the one 
       await app.press("id:new-tp-from-trigger");
       await app.press("text:Sample Person");
       await app.waitFor("text:Copies the forms, facts and templates of 2027. Never the name, TIN or address.");
-      expect(app.texts().includes("Also adds 2026: its last return is due Jan 25, 2027.")).toBe(comes);
+      expect(app.texts().includes("Also add 2026: its last return is due Jan 25, 2027")).toBe(comes);
       await app.press("id:new-tp-save");
       await app.waitFor("id:tp-form-1701Q");
       if (comes) await app.waitFor("text:2026 added too: its last return is due Jan 25, 2027.");

@@ -143,8 +143,9 @@ function ListView() {
   /** With no filter set and nothing in this year's List: a taxpayer without this year has only the year before, which is done. */
   const noneLeft = () => {
     const y = calendarState.year();
-    const added = store.taxpayers().some((t) => t.branches.some((b) => store.taxYears(b.tin).includes(y)));
-    return added ? `No deadlines left in ${y}.` : `Nothing of ${y - 1} is left to file.`;
+    const has = (wanted: number) => store.taxpayers().some((t) => t.branches.some((b) => store.taxYears(b.tin).includes(wanted)));
+    if (has(y)) return `No deadlines left in ${y}.`;
+    return has(y - 1) ? `Nothing of ${y - 1} is left to file.` : "Nothing of earlier years is left to file.";
   };
   return (
     <View testID="calendar-list" class="w-full">

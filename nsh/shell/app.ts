@@ -37,7 +37,7 @@ import { eventToast, takeFresh } from "./events";
 import { agentLockActive, desktopActionLocks, lifecycleLocks, lockWithSessionReset, ownerGateForLockState, wakeLocks } from "./lockEvents";
 import { lockPagesDebugCompiled } from "./lockDebug";
 import { systemNotificationWithdrawals, withdrawSystemNotifications } from "./systemNotifications";
-import { today } from "./clock";
+import { today, todayIso } from "./clock";
 import { isViewName, ROUTES, type Route, type ViewName, type ViewParams } from "./routes";
 import { allowedStart, parseStart, parseStartForm } from "./start";
 import { POLL_KEYS, store, WORKER_KEYS } from "./store";
@@ -102,6 +102,7 @@ const KEYS = {
   recent: "redesign.recent",
   selection: "redesign.selection",
   read: "redesign.read_notifications",
+  yearsPutAway: "redesign.years_put_away",
   prefs: "redesign.prefs",
 } as const;
 
@@ -743,6 +744,18 @@ const yearForms = computed(() => {
   const y = year();
   return b && y ? store.yearlyForms(b.tin, y) : [];
 });
+/**
+ * The forms New return offers: the year's, and while this year is selected last year's other ones with a return still due (a branch
+ * that changed to VAT still files last year's fourth-quarter 2551Q in January).
+ */
+const lastYearsForms = computed(() => {
+  const b = branch();
+  const y = year();
+  if (!b || y !== today().getFullYear() || !store.taxYears(b.tin).includes(y - 1)) return [];
+  const own = yearForms();
+  return store.yearlyForms(b.tin, y - 1).filter((c) => !own.includes(c) && (store.lastDueDate([c], y - 1) ?? "") >= todayIso());
+});
+const newReturnForms = computed(() => [...yearForms(), ...lastYearsForms()]);
 const templates = computed(() => {
   const b = branch();
   return b ? store.templates(b.tin) : [];
@@ -1458,7 +1471,7 @@ function startNewReturn(code?: string): void {
     return void toast("Choose the taxpayer type before opening forms.");
   }
   if (!years().length) return void toast(`${b.name} has no tax year yet. Add one to choose the forms it files.`);
-  const forms = yearForms();
+  const forms = newReturnForms();
   if (!forms.length) return void toast(`No forms for ${year()} yet. Choose them under Forms first.`);
   if (code && !forms.includes(code)) return void toast(`${t.name} does not file ${code} in ${year()}. Add it under Forms first.`);
   batch(() => {
@@ -1536,6 +1549,14 @@ function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]): void {
   const next = { ...prefs(), [key]: value };
   prefs.set(next);
   writeLocal(KEYS.prefs, next);
+}
+
+/** The taxpayers whose "Tax year … is not added yet" row was put away on this device, with the year it was of. */
+const yearsPutAway = signal<Record<string, number>>({});
+function putYearAway(root: string, of: number): void {
+  const next = { ...yearsPutAway(), [root]: of };
+  yearsPutAway.set(next);
+  writeLocal(KEYS.yearsPutAway, next);
 }
 
 // ---------------------------------------------------------------- notifications
@@ -2135,6 +2156,7 @@ async function loadKept(start?: string): Promise<void> {
   readIds.set(new Set(ids));
   if (!storedRead) writeLocal(KEYS.read, ids);
   knownEvents = new Set(notifications().map((n) => n.id));
+  yearsPutAway.set(await readLocal<Record<string, number>>(KEYS.yearsPutAway, {}));
   prefs.set({ showRecent: true, compactFormNav: false, ...(await readLocal<Partial<Prefs>>(KEYS.prefs, {})) });
   applyScope();
   // The admin has a PIN or an authenticator: the sign-in screen comes first (old initAuth). With none, nobody can lock anyone out.
@@ -2421,6 +2443,8 @@ export const app = {
   years,
   year,
   yearForms,
+  lastYearsForms,
+  newReturnForms,
   templates,
   branchFor,
   // Layers.
@@ -2526,6 +2550,8 @@ export const app = {
   setThemePreference,
   cycleTheme,
   setPref,
+  yearsPutAway,
+  putYearAway,
   pushRecent,
   bumpRecent: bumpRecentReturn,
   returnDeleted,

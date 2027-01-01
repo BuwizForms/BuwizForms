@@ -95,6 +95,36 @@ test("New return in January starts on last year's return, and opens it", async (
     }
 }, 120_000);
 
+test("New return offers a form of last year's list alone while its return is due, on last year's period", async () => {
+  // 2551Q last year, VAT this year: the fourth quarter's 2551Q is due January 25.
+  for (const day of [1, 10, 25, 26]) {
+    const app = await january("computer", day, { taxYears: [2026, 2027], formsOf: { 2026: ["1601C", "2551Q"], 2027: ["1601C", "2550Q"] }, start: "view=home" });
+    await app.waitFor("id:sb-new");
+    await app.press("id:sb-new");
+    await app.waitFor("id:new-return-2550Q");
+    expect(app.shows("id:new-return-2551Q")).toBe(day < 26);
+    if (day === 26) continue;
+    await app.press("id:new-return-2551Q");
+    await app.waitFor("id:new-return-period >> text:Q4 2026");
+    await app.press("id:new-return-period-trigger");
+    expect(app.texts()).not.toContain("Q1 2027");
+    await app.press("id:new-return-period-opt-2026-4");
+    await app.press("id:new-return-open");
+    await app.waitFor("id:form-page", { timeout: 20000 });
+    await app.waitUntil(() => app.texts().some((t) => t.startsWith("2551Q") && t.includes("Q4 2026") && t.endsWith("Juana Santos")), { timeout: 20000 });
+  }
+}, 120_000);
+
+test("the year that is not added: a taxpayer whose latest year is older is offered it too, and Not now puts the row away", async () => {
+  const app = await january("computer", 1, { taxYears: [2025], start: "view=home" });
+  await app.waitFor("text:Juana Santos · with the forms of 2025");
+  await app.press("id:missing-year-000123453-later");
+  await app.waitFor("id:missing-year", { state: "gone" });
+  const added = await january("computer", 1, { taxYears: [2025], start: "view=home" });
+  await added.press("id:missing-year-000123453-add");
+  await added.waitFor("text:2027 added with 4 forms from 2025.");
+}, 90_000);
+
 test("Home says this year is not added yet; one press adds it with last year's forms", async () => {
   for (const day of [1, 10, 25]) {
     const app = await january("computer", day, { taxYears: [2026], start: "view=home" });

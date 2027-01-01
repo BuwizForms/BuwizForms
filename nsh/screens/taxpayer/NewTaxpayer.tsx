@@ -7,7 +7,7 @@ import type { Taxpayer } from "../../bir";
 import { errorText } from "../../lib/errors";
 import { app, back, go, replace, store, toast, today } from "../../shell";
 import { bir } from "../../bir";
-import { AppButton, Dialog, DigitCells, Dropdown, Field, FieldCell, FieldGrid, FormActions, PageHeader, Text, TextField } from "../../ui";
+import { AppButton, CheckboxLabel, Dialog, DigitCells, Dropdown, Field, FieldCell, FieldGrid, FormActions, PageHeader, Text, TextField } from "../../ui";
 import { SearchPick } from "../form/controls";
 import { startFromChoice, startYearBefore } from "./actions";
 import { emptyNewTaxpayer, newTaxpayerErrors, newTaxpayerProblems, startHint, startYear, TAXPAYER_TYPES, yearBeforeAdded, yearBeforeDue, yearBeforeText, type NewTaxpayerDraft } from "./logic";
@@ -212,7 +212,7 @@ export function NewTaxpayerPage() {
           startFromChoice("setup", headTin, y, { id, label: setup ? setup.name : "The setup" });
         }
         const due = yearBeforeDue(y, store.lastDueDate(store.yearlyForms(headTin, y), y - 1), today());
-        if (due) {
+        if (due && cur.yearBefore) {
           try {
             startYearBefore(cur.start === "copy" ? "copy" : "setup", headTin, y - 1, { id: cur.start.replace(/^setup:/, ""), from: cur.from ?? undefined });
             toast(yearBeforeAdded(y - 1, due));
@@ -344,7 +344,11 @@ export function NewTaxpayerPage() {
             </Field>
             <Text variant="meta" tone="fg3" class="mt-1" testID="new-tp-start-hint">{startHint(chosen(), start(), year())}</Text>
             <If when={before()}>
-              {(due) => <Text variant="meta" tone="fg3" testID="new-tp-start-before">{yearBeforeText(year() - 1, due())}</Text>}
+              {(due) => (
+                <View class="mt-2">
+                  <CheckboxLabel testID="new-tp-start-before" label={yearBeforeText(year() - 1, due())} checked={n().yearBefore} onChange={(yearBefore) => set({ yearBefore })} />
+                </View>
+              )}
             </If>
           </FieldCell>
           <If when={start() === "copy"}>
