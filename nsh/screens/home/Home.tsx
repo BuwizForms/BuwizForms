@@ -3,11 +3,12 @@
 // The numbers come from lib/dashboard.ts over the store's cached reads. Tiles: Overdue and Due in 7 days narrow the list under
 // the strip, Drafts and Waiting to send open Filings with a preset (preset.ts).
 import { cleanup, computed, signal, View, windowSize } from "nsh";
-import type { AsNeededForm, AsNeededReturn, DeadlineRow, ReturnRow } from "../../bir";
+import type { AsNeededReturn, DeadlineRow, ReturnRow } from "../../bir";
 import { loadDashboard, pickedDeadlines, tileSpecs, type HomeView, type TileSpec } from "../../lib/dashboard";
 import { isDryRun } from "../../lib/statusWord";
 import { MONTHS_LONG } from "../../lib/dates";
 import { app, contentColumn, go, store, today } from "../../shell";
+import { MissingYearRows } from "../../shell/MissingYear";
 import { SAVED_RETURNS_KEY } from "../../shell/store";
 import { recentLabel, visibleRecent } from "../../shell/Sidebar";
 import { recentOpenOptions } from "../../lib/recent";
@@ -19,7 +20,7 @@ import { homePick } from "./pick";
 import { AccessRequests } from "./AccessRequests";
 import { Choices } from "./Choices";
 import { openFilings } from "./preset";
-import { deadlineKey } from "./rows";
+import { asNeededEntries, deadlineKey } from "./rows";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -98,23 +99,6 @@ function Unread() {
 
 // ---------------------------------------------------------------- dashboard
 
-/** A row of the as-needed list: a form's own row, or one of its returns that holds no trigger date yet. */
-interface AsNeededEntry {
-  key: string;
-  form: AsNeededForm;
-  undated: AsNeededReturn | null;
-}
-
-function asNeededEntries(forms: AsNeededForm[]): AsNeededEntry[] {
-  const out: AsNeededEntry[] = [];
-  for (const form of forms) {
-    const id = `as-needed-${form.tin}-${form.form_code}`;
-    out.push({ key: id, form, undated: null });
-    for (const r of form.undated) out.push({ key: `${id}-${r.draft_id}`, form, undated: r });
-  }
-  return out;
-}
-
 /** The tile's press: Overdue and Due in 7 days narrow the list below; the others open Filings with their preset. */
 function pressTile(spec: TileSpec): void {
   if (spec.key === "overdue" || spec.key === "week") homePick.toggleTile(spec.key);
@@ -135,7 +119,10 @@ function Dashboard(props: { width: () => number }) {
   const filed = computed<ReturnRow[]>(() => store.returns("filed").filter((row) => !isDryRun(row)).slice(0, 3));
   /** The Recent list a phone or tablet shows here (no sidebar): the sidebar's returns, five at most. */
   const recentRows = computed(() => visibleRecent().slice(0, 5));
-  const asNeeded = computed(() => asNeededEntries(store.asNeeded(today().getFullYear())));
+  const asNeeded = computed(() => {
+    const y = today().getFullYear();
+    return asNeededEntries(store.asNeeded(y), store.asNeeded(y - 1), (tin) => store.taxYears(tin).includes(y));
+  });
   const tileWidth = () => {
     const cols = tileColumns(props.width());
     return Math.floor((props.width() - TILE_GAP * (cols - 1)) / cols);
@@ -147,6 +134,7 @@ function Dashboard(props: { width: () => number }) {
       <HomeMigrationNote />
       <AccessRequests />
       <Choices />
+      <MissingYearRows class="mt-6" />
       <View testID="home-tiles" class="mt-6 w-full flex-row flex-wrap" style={{ gap: TILE_GAP }}>
         <Each of={specs()} key={(s) => s.key}>
           {(s) => (

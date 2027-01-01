@@ -466,6 +466,11 @@ export const store = {
     const index = read(`deadlines_by_form:${from}:${to}`, () => toIndex(read(source, () => bir.deadlines_between(from, to), [])), new Map<string, ReturnType<Bir["deadlines_between"]>>());
     return (index.get(`${tin}|${code}|${year}`) ?? []).filter((d) => store.canSee(d.tin_root));
   },
+  /** The day the last period return of `year` falls due for these forms (YYYY-MM-DD), null when none has a due date. */
+  lastDueDate(codes: Iterable<string>, year: number): string | null {
+    const list = [...codes].sort();
+    return list.length ? read(`deadline_last:${year}:${list.join(",")}`, () => bir.last_due_date(list, year), null) : null;
+  },
   /** The as-needed forms each branch files in year, with their returns that hold no trigger date yet. */
   asNeeded(year: number) {
     return read(`as_needed:${year}`, () => bir.as_needed_forms(year), []).filter((f) => store.canSee(f.tin_root));

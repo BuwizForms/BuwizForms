@@ -759,8 +759,8 @@ pub(crate) fn write_type_birth_on(
 }
 
 /// Write the line of business the account and the device agreed on, by the
-/// account's rule: a value goes to the newest year that has one, and the
-/// current calendar year when none does. Clearing is different: every year
+/// account's rule: a value goes to the newest year that has one, and when none
+/// does to the branch's latest tax year (the current one before it has any). Clearing is different: every year
 /// that still carries one must clear, or an older year becomes effective
 /// again and the device sends the cleared value back.
 pub(crate) fn write_account_line_of_business_on(
@@ -799,7 +799,13 @@ pub(crate) fn write_account_line_of_business_on(
         .find(|(_, raw)| has_line(raw))
         .map(|(year, _)| *year);
     use chrono::Datelike as _;
-    let year = target.unwrap_or_else(|| chrono::Utc::now().date_naive().year() as u16);
+    let year = match target {
+        Some(year) => year,
+        None => query_tax_years(conn, tin)?
+            .last()
+            .copied()
+            .unwrap_or_else(|| chrono::Local::now().year() as u16),
+    };
     let mut facts = ensure_year_facts(conn, tin, year)?;
     facts.line_of_business = value.map(str::to_owned);
     write_year_facts(conn, tin, year, &facts)?;
@@ -3447,6 +3453,22 @@ mod tests {
                 "year {year} must not become effective again"
             );
         }
+    }
+
+    #[test]
+    fn the_account_line_of_business_goes_to_the_latest_tax_year_when_no_year_has_one() {
+        let db = db_with_taxpayer(TaxpayerType::Individual);
+        for year in [2019, 2021] {
+            db.add_tax_year(HEAD, year, false).unwrap();
+        }
+        write_account_line_of_business_on(&db.conn, HEAD, Some("Bakery")).unwrap();
+        let line = |year| {
+            ensure_year_facts(&db.conn, HEAD, year)
+                .unwrap()
+                .line_of_business
+        };
+        assert_eq!(line(2021).as_deref(), Some("Bakery"));
+        assert_eq!(line(2019), None);
     }
 
     #[test]

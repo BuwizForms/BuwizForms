@@ -1313,6 +1313,8 @@ export interface AsNeededForm {
     undated: AsNeededReturn[];
 }
 export function as_needed_forms(year: number): AsNeededForm[];
+/** The day the last period return of a tax year falls due for these forms (YYYY-MM-DD); null when none has a due date. */
+export function last_due_date(form_codes: string[], year: number): string | null;
 export interface ReturnRow {
     id: number;
     tin: string;

@@ -215,6 +215,9 @@ export const job_log_tail = (...args: Parameters<typeof Host.job_log_tail>): Ret
 export const keep_returns_online = (...args: Parameters<typeof Host.keep_returns_online>): ReturnType<typeof Host.keep_returns_online> =>
   Door.callAsync("keep_returns_online", args) as unknown as ReturnType<typeof Host.keep_returns_online>;
 
+export const last_due_date = (...args: Parameters<typeof Host.last_due_date>): ReturnType<typeof Host.last_due_date> =>
+  Door.call("last_due_date", args) as ReturnType<typeof Host.last_due_date>;
+
 export const legacy_first_app_retry = (...args: Parameters<typeof Host.legacy_first_app_retry>): ReturnType<typeof Host.legacy_first_app_retry> =>
   Door.callAsync("legacy_first_app_retry", args) as unknown as ReturnType<typeof Host.legacy_first_app_retry>;
 
@@ -822,6 +825,7 @@ export const bir = {
   install_update,
   job_log_tail,
   keep_returns_online,
+  last_due_date,
   legacy_first_app_retry,
   legacy_import,
   legacy_scan_cancel,
@@ -1034,6 +1038,7 @@ export const WRAPPED: readonly { name: string; kind: "sync" | "async" }[] = [
   { name: "install_update", kind: "sync" },
   { name: "job_log_tail", kind: "sync" },
   { name: "keep_returns_online", kind: "async" },
+  { name: "last_due_date", kind: "sync" },
   { name: "legacy_first_app_retry", kind: "async" },
   { name: "legacy_import", kind: "sync" },
   { name: "legacy_scan_cancel", kind: "sync" },

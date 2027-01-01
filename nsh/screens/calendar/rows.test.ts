@@ -3,7 +3,7 @@ import { expect, test } from "nsh/test";
 import type { DeadlineRow } from "../../bir";
 import { statusWord } from "../../lib/statusWord";
 import {
-  byWhoAndHowOften, calendarRows, countText, dayTone, filtersActive, type Filters, gridCells, groupRows, inMonthCount, kindOf, longDay,
+  byWhoAndHowOften, calendarRows, countText, dayTone, filtersActive, type Filters, gridCells, groupRows, inMonthCount, kindOf, listRange, longDay,
   monthGridStart, rowKey, toneOf, upcomingRange, upcomingRows, whoLine,
 } from "./rows";
 
@@ -52,9 +52,33 @@ test("taxpayer and how-often filters apply to every view", () => {
 test("the year is the tax year the returns cover; a quarter chip keeps one covered quarter", () => {
   // December 2026's 1601C is due in 2027 but covers 2026: it is in 2026's list and not in 2027's.
   expect(calendarRows(base, rows).map((d) => d.due_date)).toContain("2027-01-10");
-  expect(calendarRows({ ...base, year: 2027 }, rows)).toHaveLength(0);
+  expect(calendarRows({ ...base, year: 2027 }, rows, new Date(2026, 5, 1))).toHaveLength(0);
   expect(calendarRows({ ...base, freq: "quarterly", quarter: 2 }, rows).map((d) => d.period_label)).toEqual(["Q2 2026"]);
   expect(calendarRows({ ...base, freq: "quarterly", quarter: 0 }, rows)).toHaveLength(2);
+});
+
+test("this year holds the earlier years' returns due in it that are still to file; another year only its own", () => {
+  const first = new Date(2027, 0, 1);
+  const in2027 = { ...base, year: 2027 };
+  const due = rows;
+  expect(due.some((d) => d.due_date.startsWith("2027-")) && due.some((d) => d.due_date.startsWith("2026-"))).toBe(true);
+  expect(calendarRows(in2027, rows, first)).toEqual(due);
+  expect(calendarRows(in2027, rows.map((d) => ({ ...d, status: "Confirmed" })), first)).toHaveLength(0);
+  expect(calendarRows(in2027, rows.map((d) => ({ ...d, status: "Submitted", submitted_dry_run: true })), first)).toHaveLength(due.length);
+  // A quarter chip is a quarter of the tax year on screen.
+  expect(calendarRows({ ...in2027, freq: "quarterly", quarter: 4 }, rows, first)).toHaveLength(0);
+  expect(calendarRows(base, rows, first).every((d) => d.taxable_year === 2026)).toBe(true);
+  // What was late at the year's end stays for a year and a day; what is older, or due next year, is not this year's.
+  const late = row({ form_code: "1601C", due_date: "2026-12-10", period: 11, period_label: "November 2026" });
+  const old = row({ form_code: "1601C", due_date: "2025-12-10", taxable_year: 2025, period: 11 });
+  const later = row({ form_code: "1800", due_date: "2028-02-10" });
+  expect(calendarRows(in2027, [old, late, later], first)).toEqual([late]);
+  expect(listRange(2027, first)).toEqual(["2025-12-31", "2028-12-31"]);
+  expect(listRange(2026, first)).toEqual(["2026-01-01", "2027-12-31"]);
+  const own = row({ form_code: "1601C", due_date: "2027-02-10", taxable_year: 2027 });
+  expect(countText(in2027, due)).toContain("· returns of 2026 still to file");
+  expect(countText(in2027, [...due, own])).toContain(`· 2027 returns and ${due.length} of 2026 still to file`);
+  expect(countText(in2027, [...due, own, row({ form_code: "1701", due_date: "2027-04-15", taxable_year: 2025 })])).toContain("of earlier years still to file");
 });
 
 test("a month chip keeps what is due in that month of the year (January shows December's 1601C)", () => {

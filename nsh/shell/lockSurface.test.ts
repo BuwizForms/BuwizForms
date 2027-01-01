@@ -94,6 +94,7 @@ const ROOM = new Set([
   "create_verification_handoff",
   "create_verify_tin",
   "deadlines_between",
+  "last_due_date",
   "delete_background_job",
   "delete_form_template",
   "delete_return",

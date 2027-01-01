@@ -5,7 +5,7 @@ import {
   addressMeta, afterApply, agentMeta, allowedYears, checkText, defaultAddYear, emptyNewTaxpayer, factError, factsMeta, formSub, formsSavedText,
   futureDateNote, hiddenFactsText, inboxMeta, newTaxpayerErrors, newTaxpayerProblems, parseAtcCodes, pastDateError, profileDateProblem,
   profileDateShown, profileDateStored, realDate, replaceSentence, schedule,
-  searchText, shownErrors, startHint, startYear, templateCounts, templateErrorText, trackingLine, yearAddedText,
+  searchText, shownErrors, startHint, startYear, templateCounts, templateErrorText, trackingLine, yearAddedText, yearBeforeDue,
 } from "./logic";
 
 const NOW = new Date(2026, 10, 15);
@@ -77,6 +77,11 @@ test("new taxpayer: problems, a TIN in use said at once, the start year", () => 
   expect(startYear("none", null, NOW)).toBe(2026);
   expect(startHint({ adds_forms: true, forms: ["1601C"] }, "setup:x", 2026)).toBe("Adds 2026 with 1601C and the facts they use.");
   expect(startHint(null, "none", 2026)).toBe("Add a tax year after, and choose its forms.");
+  // The year before comes along through the day its last return is due, and only with this year.
+  expect(yearBeforeDue(2027, "2027-04-15", new Date(2027, 3, 15))).toBe("2027-04-15");
+  expect(yearBeforeDue(2027, "2027-04-15", new Date(2027, 3, 16))).toBeNull();
+  expect(yearBeforeDue(2026, "2026-04-15", new Date(2027, 0, 1))).toBeNull();
+  expect(yearBeforeDue(2027, null, new Date(2027, 0, 1))).toBeNull();
 });
 
 test("setups: the toast, and the question only when something set was kept", () => {

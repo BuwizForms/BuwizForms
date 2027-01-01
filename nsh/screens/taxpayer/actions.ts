@@ -83,6 +83,13 @@ export function startFromChoice(kind: "setup" | "copy", headTin: string, year: n
   toast(done.toast, "layout-template");
 }
 
+/** The year before the one just started, from the same choice: the setup or the copied branch's own forms of that year, else the forms just set. */
+export function startYearBefore(kind: "setup" | "copy", headTin: string, year: number, opts: { id?: string; from?: string }): void {
+  if (kind === "setup") store.write("apply_setup", headTin, year, opts.id as string, false);
+  else if (store.taxYears(opts.from).includes(year)) store.write("copy_setup_from", opts.from as string, headTin, year, false);
+  else store.write("add_tax_year", headTin, year, true);
+}
+
 /** "Replace what is set?" answered Replace: the same setup or copy again, replacing. */
 export function confirmReplace(): void {
   const a = replaceAsk();
