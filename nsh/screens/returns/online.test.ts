@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { deleteLines, filedForYouLine, keptLine, NOT_OFFERED, waitingLines } from "./online";
+import { deleteLines, FACTS_LINES, factsLine, filedForYouLine, keptLine, NOT_OFFERED, questionLines, waitingLines } from "./online";
 
 test("the card says how many are kept, and one line for each reason a return waits", () => {
   const on = { ...NOT_OFFERED, offered: true, on: true };
@@ -15,6 +15,15 @@ test("the card says how many are kept, and one line for each reason a return wai
   ]);
   // Turned off, nothing is about to be saved.
   expect(waitingLines({ ...on, on: false, to_save: 2 })).toEqual([]);
+});
+
+test("the question names each year's tax facts only where the account can keep them", () => {
+  const named = (lines: readonly string[]) => lines.some((line) => line.includes("tax facts") && line.includes("EOPT tier"));
+  expect(named(questionLines(NOT_OFFERED))).toBe(false);
+  expect(named(questionLines({ ...NOT_OFFERED, facts_offered: true }))).toBe(true);
+  expect(named(FACTS_LINES)).toBe(true);
+  expect(factsLine({ ...NOT_OFFERED, facts: true })).toContain("On. ");
+  expect(factsLine(NOT_OFFERED)).toContain("Off. ");
 });
 
 test("the question names the return, all devices, and for a filed one the BIR", () => {

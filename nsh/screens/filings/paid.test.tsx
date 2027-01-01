@@ -64,6 +64,23 @@ for (const { name, size } of SIZES) {
     await app.waitUntil(() => !app.shows("id:differs-changed"), { timeout: 5_000 });
     expect(app.shows("id:differs-two")).toBe(true);
   }, 90_000);
+
+  test(`${name}: tax facts of a year changed on two devices ask which ones to keep`, async () => {
+    const app = await start(size, { years: true });
+    await app.waitFor("id:filings-differs", { timeout: 30_000 });
+    const id = "differs-00012345300000-2026-choose";
+    await app.press(`id:${id}`);
+    await app.waitFor("id:differs-ask-other", { timeout: 5_000 });
+    expect(app.texts()).toContain("Which tax facts of 2026 do you keep?");
+    expect(app.texts()).toContain("Income-tax rate: Graduated rates · EOPT tier: Small");
+    await app.press("id:differs-ask-other");
+    await app.waitUntil(() => !app.shows("id:filings-differs"), { timeout: 5_000 });
+    const kept = await start(size, { years: "kept" });
+    await kept.waitFor("id:filings-differs", { timeout: 30_000 });
+    await kept.press(`id:${id}`);
+    await kept.waitFor("id:differs-ask-here", { timeout: 5_000 });
+    expect(kept.shows("id:differs-ask-other")).toBe(false);
+  }, 90_000);
 }
 
 test("the form page says that there is a choice, and a taxpayer client marks nothing", async () => {

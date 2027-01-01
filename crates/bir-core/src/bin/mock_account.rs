@@ -22,6 +22,7 @@ const USAGE: &str = "mock_account: local development accounts (no passwords, no 
   --practice EMAIL     that address's account is the app-store review practice account (repeatable)
   --seed-tin EMAIL TIN NAME  start with this invented TIN approved on EMAIL's account (repeatable)
   --returns-online     an account that turns it on keeps its returns online
+  --year-facts         and one that says yes to it the forms and tax facts of each year
   --tin-mail off|staff|on    who the TIN's Buwiz address shows for (default off)
   --copy off|on|waiting      the copy state eligible rows carry (default off)
   --staff EMAIL              that address's account holds a staff role (repeatable)
@@ -98,6 +99,7 @@ fn args() -> Result<Option<(SocketAddr, MockOptions)>, String> {
                     .map_err(|error| format!("--filings {path}: {error}"))?;
             }
             "--returns-online" => options.returns_online = true,
+            "--year-facts" => options.year_facts = true,
             "--html" => options.html = true,
             "--html-429" => options.html_429 = true,
             "--busy-verify" => options.busy_verify = true,

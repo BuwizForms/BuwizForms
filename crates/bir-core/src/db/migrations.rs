@@ -5,7 +5,7 @@ use tracing::info;
 
 use crate::db::DbError;
 
-pub(crate) const CURRENT_MIGRATION_VERSION: i32 = 36;
+pub(crate) const CURRENT_MIGRATION_VERSION: i32 = 37;
 
 const NO_CONFIRMED_PROFILE_EVIDENCE_REASON: &str =
     "No confirmed effective profile evidence for this taxable year; review required";
@@ -458,6 +458,8 @@ pub(crate) fn migrate_database(conn: &Connection) -> Result<(), DbError> {
         "SELECT 1; -- v35 marker: saved returns",
         // v36: where the returns kept online stand on this device (Rust-side).
         "SELECT 1; -- v36 marker: return sync",
+        // v37: where the years' forms and tax facts kept online stand on this device (Rust-side).
+        "SELECT 1; -- v37 marker: year lists",
     ];
 
     while version < CURRENT_MIGRATION_VERSION {
@@ -564,6 +566,10 @@ pub(crate) fn migrate_database(conn: &Connection) -> Result<(), DbError> {
             if version == 36 {
                 migrate_v36_return_sync(conn)?;
             }
+
+            if version == 37 {
+                migrate_v37_year_lists(conn)?;
+            }
         } else {
             break;
         }
@@ -597,10 +603,11 @@ pub(crate) fn migrate_database(conn: &Connection) -> Result<(), DbError> {
     // Heal a database whose v32 step was interrupted after the version bump. Idempotent.
     migrate_v32_account_mail(conn)?;
 
-    // The same for v34 to v36.
+    // The same for v34 to v37.
     migrate_v34_account_filings(conn)?;
     migrate_v35_saved_returns(conn)?;
     migrate_v36_return_sync(conn)?;
+    migrate_v37_year_lists(conn)?;
 
     // Heal partially upgraded v19 databases. Idempotent.
     ensure_amendment_snapshots_table(conn)?;
@@ -855,6 +862,35 @@ fn migrate_v36_return_sync(conn: &Connection) -> Result<(), DbError> {
             "ALTER TABLE return_feed ADD COLUMN cannot_start INTEGER NOT NULL DEFAULT 0;",
         )?;
     }
+    Ok(())
+}
+
+/// v37: how the forms and tax facts of the years here and those the account
+/// keeps stand to each other (`db/years_online.rs`). `year_lists` is made last
+/// (`SHAPE_MARKS`).
+fn migrate_v37_year_lists(conn: &Connection) -> Result<(), DbError> {
+    if !table_exists(conn, "return_feed")? {
+        return Ok(());
+    }
+    if !column_exists(conn, "return_feed", "facts")? {
+        conn.execute_batch("ALTER TABLE return_feed ADD COLUMN facts INTEGER;")?;
+    }
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS year_lists (
+            server_url TEXT NOT NULL,
+            account_key TEXT NOT NULL,
+            tin TEXT NOT NULL,
+            list TEXT NOT NULL,
+            profile_id TEXT NOT NULL,
+            version INTEGER NOT NULL,
+            years_json TEXT NOT NULL,
+            open_json TEXT NOT NULL DEFAULT '[]',
+            told_json TEXT NOT NULL DEFAULT '[]',
+            refused_json TEXT,
+            read_at_unix INTEGER NOT NULL,
+            PRIMARY KEY (server_url, account_key, tin, list)
+        );",
+    )?;
     Ok(())
 }
 
@@ -1201,6 +1237,7 @@ fn migrate_v25_receipt_mail_and_inbox_verification(conn: &Connection) -> Result<
 /// none, so a copy that lost its version there reads as the mark below and
 /// those steps run again, as they all did before.
 const SHAPE_MARKS: &[(i32, &str, Option<&str>)] = &[
+    (37, "year_lists", None),
     (36, "return_links", None),
     (35, "saved_returns", None),
     (34, "account_filings", None),
@@ -5474,7 +5511,7 @@ mod tests {
     /// older build would ignore, so the database itself must be newer than every pre-hold build.
     #[test]
     fn test_v27_marks_the_restore_hold_schema_boundary() {
-        assert_eq!(CURRENT_MIGRATION_VERSION, 36);
+        assert_eq!(CURRENT_MIGRATION_VERSION, 37);
         let conn = test_conn();
         migrate_database(&conn).unwrap();
         conn.execute_batch("PRAGMA user_version = 25;").unwrap();

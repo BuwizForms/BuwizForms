@@ -26,15 +26,21 @@ export interface ReturnsOnline {
     to_save: number;
     /** What waits, by reason. "choose", "same_period" and "not_stored" wait for the person. */
     waiting: { why: ReturnWaits; count: number }[];
+    /** The account can also keep the forms and tax facts of each year. While false nothing says so. */
+    facts_offered: boolean;
+    facts: boolean;
+    /** The returns are kept, and the person was not asked on this device yet whether the tax facts are too. */
+    ask_facts: boolean;
 }
 export type ReturnWaits =
     | "choose" | "same_period" | "on_screen" | "queued" | "no_taxpayer" | "handed_over" | "unreadable" | "not_stored"
     | "tin_not_verified" | "too_many" | "full" | "too_large" | "refused";
 export function returns_online(): ReturnsOnline;
-/** "Not now": the question is not shown on this device again. */
+/** "Not now", to the returns or, while those are kept, to the tax facts: the question is not shown on this device again. */
 export function returns_online_not_now(): void;
-/** Turn it on, or stop it; `delete_kept` also deletes what the account keeps. The returns on the devices stay. */
-export function keep_returns_online(on: boolean, delete_kept: boolean): Promise<void>;
+/** Turn it on, or stop it; `delete_kept` also deletes what the account keeps. The returns on the devices stay.
+ * `facts`, only beside `on`: whether the account keeps the forms and tax facts of each year too; left out, that stays as it is. */
+export function keep_returns_online(on: boolean, delete_kept: boolean, facts?: boolean): Promise<void>;
 /** Delete a saved or filed return here, and where the account keeps it also there and on every other device. */
 export function delete_return(draft_id: number): void;
 /** A return that is not the same here and on the account. */
@@ -53,6 +59,22 @@ export interface ReturnDiffers {
 export function returns_that_differ(): ReturnDiffers[];
 /** The person's answer: keep the return here, or the one of the account at `version`. The other one goes from every device. */
 export function settle_return(return_id: string, version: number, keep_here: boolean): void;
+/** A year's tax facts that two devices changed each in its own way. */
+export interface YearDiffers {
+    /** The TIN with its branch, 14 digits. */
+    tin: string;
+    year: number;
+    /** The account's version they are held against. The answer names it. */
+    version: number;
+    facts: (keyof YearFactsView["facts"])[];
+    /** Those of them that stay as they are here with either answer: a sent or queued return carries them. */
+    fixed: (keyof YearFactsView["facts"])[];
+    here: Partial<YearFactsView["facts"]>;
+    other: Partial<YearFactsView["facts"]>;
+}
+export function years_that_differ(): YearDiffers[];
+/** The person's answer: keep the tax facts here, or those of the account at `version`. */
+export function settle_year(tin: string, year: number, version: number, keep_here: boolean): void;
 /** What the BIR has of a filing with `file` (list_account_filings): the filled boxes of the file that was sent, in its order. */
 export function boxes_of_filing(filing_id: string): { label: string; value: string }[];
 /** The person's word that a return the BIR confirmed is paid, or is not. */
@@ -69,6 +91,8 @@ pub fn register(module: HostModule) -> HostModule {
         .function("delete_return", delete_return)
         .function("return_on_screen", return_on_screen)
         .function("returns_that_differ", returns_that_differ)
+        .function("years_that_differ", years_that_differ)
+        .function("settle_year", settle_year)
         .function("settle_return", settle_return)
         .function("set_return_paid", set_return_paid)
         .function("boxes_of_filing", boxes_of_filing)
@@ -109,6 +133,11 @@ fn returns_online(_: &HostArguments) -> HostResult {
             "kept": state.kept,
             "to_save": state.to_save,
             "waiting": waiting,
+            "facts_offered": state.facts.is_some(),
+            "facts": state.facts == Some(true),
+            "ask_facts": state.on == Some(true)
+                && state.facts == Some(false)
+                && !state.facts_answered,
         })))
     })
 }
@@ -123,7 +152,11 @@ fn returns_online_not_now(_: &HostArguments) -> HostResult {
             server_url: &account.server_url,
             account_key: &account.account_key,
         };
-        db.returns_question_answered(scope).map_err(host_error)?;
+        match db.return_feed(scope).map_err(host_error)?.on {
+            Some(true) => db.years_question_answered(scope),
+            _ => db.returns_question_answered(scope),
+        }
+        .map_err(host_error)?;
         Ok(HostValue::Null)
     })
 }
@@ -132,6 +165,7 @@ fn keep_returns_online(
     arguments: &HostArguments,
 ) -> Result<impl std::future::Future<Output = HostResult> + Send + use<>, HostError> {
     let (on, delete_kept) = (arguments.boolean(0)?, arguments.boolean(1)?);
+    let facts = (arguments.get(2).and_then(HostValue::as_bool)).filter(|_| on);
     let (snap, db) = account_room_snapshot()?;
     let submitter = account_submitter()?;
     let account = current_scope()?.ok_or_else(|| host_error("Sign in to Buwiz first."))?;
@@ -139,9 +173,10 @@ fn keep_returns_online(
         "keep-returns-online",
         snap,
         async move {
-            match (on, delete_kept) {
-                (false, true) => submitter.delete_all_returns_online().await,
-                (on, _) => submitter.keep_returns_online(on).await,
+            match (on, delete_kept, facts) {
+                (false, true, _) => submitter.delete_all_returns_online().await,
+                (true, _, Some(facts)) => submitter.keep_years_online(facts).await,
+                (on, _, _) => submitter.keep_returns_online(on).await,
             }
             .map_err(|error| refused_text(&error))?;
             {
@@ -150,8 +185,11 @@ fn keep_returns_online(
                     server_url: &account.server_url,
                     account_key: &account.account_key,
                 };
-                (db.returns_are_kept(scope, on))
-                    .and_then(|()| db.returns_question_answered(scope))
+                let kept = match facts {
+                    Some(facts) => db.years_are_kept(scope, facts),
+                    None => db.returns_are_kept(scope, on),
+                };
+                kept.and_then(|()| db.returns_question_answered(scope))
                     .map_err(|error| error.to_string())?;
             }
             // The returns go out with the background check: they can be many.
@@ -236,6 +274,61 @@ fn returns_that_differ(_: &HostArguments) -> HostResult {
             .collect();
         Ok(crate::bir_module::json(json!(rows)))
     })
+}
+
+fn years_that_differ(_: &HostArguments) -> HostResult {
+    let account = current_scope()?;
+    with_reader(|db| {
+        let Some(account) = &account else {
+            return Ok(crate::bir_module::json(json!([])));
+        };
+        let scope = AccountScope {
+            server_url: &account.server_url,
+            account_key: &account.account_key,
+        };
+        let differ = db.years_that_differ(scope).map_err(host_error)?;
+        let rows: Vec<_> = (differ.iter())
+            .map(|one| {
+                let facts: Vec<_> = one.facts.iter().map(|(fact, _)| fact.key()).collect();
+                let fixed = one.facts.iter().filter(|(_, fixed)| *fixed);
+                let fixed: Vec<_> = fixed.map(|(fact, _)| fact.key()).collect();
+                json!({
+                    "tin": one.tin,
+                    "year": one.year,
+                    "version": one.version,
+                    "facts": facts,
+                    "fixed": fixed,
+                    "here": one.here,
+                    "other": one.other,
+                })
+            })
+            .collect();
+        Ok(crate::bir_module::json(json!(rows)))
+    })
+}
+
+fn settle_year(arguments: &HostArguments) -> HostResult {
+    crate::account_gate::ensure_unlocked()?;
+    let tin = arguments.string(0)?.to_owned();
+    let (year, version) = (arguments.integer(1)?, arguments.integer(2)?);
+    let year = u16::try_from(year).map_err(host_error)?;
+    let keep_here = arguments.boolean(3)?;
+    let account = current_scope()?.ok_or_else(|| host_error("Sign in to Buwiz first."))?;
+    let settled = with_database(|db| {
+        let scope = AccountScope {
+            server_url: &account.server_url,
+            account_key: &account.account_key,
+        };
+        db.settle_year(scope, &tin, year, version, keep_here)
+            .map_err(host_error)
+    })?;
+    bir_core::background_cron::wake();
+    match settled {
+        true => Ok(HostValue::Null),
+        false => Err(host_error(
+            "The tax facts changed again. Look at both, then choose.",
+        )),
+    }
 }
 
 fn boxes_of_filing(arguments: &HostArguments) -> HostResult {
@@ -486,6 +579,45 @@ mod tests {
         assert_eq!(shown(), "Paid");
         mark(false).unwrap();
         assert_eq!(shown(), "Confirmed");
+    }
+
+    #[test]
+    fn the_tax_facts_are_asked_for_once_and_the_answer_reaches_the_account() {
+        if crate::test_isolation::isolate() {
+            return;
+        }
+        let _folder = sign_in();
+        let options = MockOptions {
+            returns_online: true,
+            year_facts: true,
+            ..MockOptions::default()
+        };
+        crate::tax_profile_module::tests::against_the_account_with(options, |_| {
+            let says = || {
+                let state = state();
+                ["facts_offered", "facts", "ask", "ask_facts"].map(|name| state[name] == true)
+            };
+            let keep = |asked: Vec<serde_json::Value>| {
+                let answer = keep_returns_online(&arguments(asked));
+                futures::executor::block_on(answer.unwrap()).unwrap();
+            };
+            offer(false);
+            assert_eq!(says(), [false, false, true, false]);
+            let feed = ReturnFeed {
+                on: Some(true),
+                facts: Some(false),
+                ..ReturnFeed::default()
+            };
+            with_database(|db| Ok(db.store_returns_read(SCOPE, &feed, &[]).unwrap())).unwrap();
+            assert_eq!(says(), [true, false, false, true]);
+            returns_online_not_now(&arguments(vec![])).unwrap();
+            assert_eq!(says(), [true, false, false, false]);
+            keep(vec![json!(true), json!(false), json!(true)]);
+            assert_eq!(says(), [true, true, false, false]);
+            // Stopping takes that yes back too, and asks for nothing again.
+            keep(vec![json!(false), json!(false)]);
+            assert_eq!(says(), [true, false, false, false]);
+        });
     }
 
     #[test]

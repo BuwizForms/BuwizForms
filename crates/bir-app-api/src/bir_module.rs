@@ -6926,6 +6926,7 @@ mod tests {
             details_updated_at: None,
             confirmation_email: confirmation_email.map(str::to_owned),
             copy: None,
+            year_facts: false,
         }
     }
 
