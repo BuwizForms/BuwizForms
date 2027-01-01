@@ -2,6 +2,7 @@
 // a blocked move offers Try again, and the migration pages really sign the account out. The host calls are
 // AuthDemo's deterministic fakes; no network.
 import { type App, expect, open, test } from "nsh/test";
+import { BRIEF_INACTIVE_MS } from "../../shell/lockEvents";
 import { emptyCells } from "../../ui/emptyCells";
 
 const ENTRY = "../../AuthDemo.tsx";
@@ -711,7 +712,7 @@ test("desktop: a commit between the reads with the offer: Not now shows the room
 }, 30_000);
 
 test("phone: a missed Android background still locks a client session on return", async () => {
-  const app = await open(ENTRY, { width: 390, height: 844, platform: "android", host: { params: { ...BASE, second: true, pins: { "000111225": "4321" }, unlocked: true, ownerRoom: true, ownerPinSet: true, ownerLocked: true, ownerPin: "1234", clientHandoff: true } } });
+  const app = await open(ENTRY, { width: 390, height: 844, platform: "android", clock: {}, host: { params: { ...BASE, second: true, pins: { "000111225": "4321" }, unlocked: true, ownerRoom: true, ownerPinSet: true, ownerLocked: true, ownerPin: "1234", clientHandoff: true } } });
   await app.waitFor("id:owner-lock-page", { timeout: 5000 });
   await app.press("id:lock-client-sign-in");
   await app.waitFor("id:sign-in", { timeout: 5000 });
@@ -721,6 +722,7 @@ test("phone: a missed Android background still locks a client session on return"
   // Android can suspend before its stopped/background value reaches the shell. The paused/inactive
   // value is seen first; when the shell next sees active, the client frame must not return.
   await app.setLifecycle("inactive");
+  await app.clock!.fastForward(BRIEF_INACTIVE_MS);
   await app.setLifecycle("active");
   await app.waitFor("id:owner-lock-page", { timeout: 5000 });
   expect(app.shows("id:frame")).toBe(false);
