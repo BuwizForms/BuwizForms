@@ -18,6 +18,10 @@ export interface SeedOptions {
   branch?: boolean;
   /** true: a second taxpayer (Sample Trading Corp) with 1601C and 2550Q. */
   second?: boolean;
+  /** The tax years of the demo taxpayer (default: this year). */
+  taxYears?: number[];
+  /** The forms she files in each (default 1601C, 2551Q, 0619E, 2550Q). */
+  forms?: string[];
 }
 
 /** The TIN root of the second taxpayer, as the host lists it. */
@@ -30,8 +34,10 @@ export function seed(options: SeedOptions = {}): void {
   const head = taxpayer.branches[0];
   const years = options.years !== false;
   if (years && bir.list_tax_years(head.tin).length === 0) {
-    bir.add_tax_year(head.tin, YEAR, false);
-    bir.set_yearly_forms(head.tin, YEAR, ["1601C", "2551Q", "0619E", "2550Q"]);
+    for (const year of options.taxYears ?? [YEAR]) {
+      bir.add_tax_year(head.tin, year, false);
+      bir.set_yearly_forms(head.tin, year, options.forms ?? ["1601C", "2551Q", "0619E", "2550Q"]);
+    }
   }
   if (options.branch && !taxpayer.branches.some((b) => b.code === "00001")) {
     const branch = bir.create_branch(taxpayer.tin_root, { branch_code: "00001", name: "Cebu branch" });

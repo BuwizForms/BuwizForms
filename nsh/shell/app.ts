@@ -141,7 +141,8 @@ const overlay = signal<OverlayName | null>(null);
 /** What New return holds. saved: the return already saved for the date, on a form that takes another for the same day. */
 interface NewReturnDraft {
   code: string | null;
-  period: number | null;
+  /** The picked period's key (NewReturn.tsx). */
+  period: string | null;
   date: string;
   refused: string;
   saved: OpenReturnOptions | null;
@@ -1469,7 +1470,7 @@ function pickNewReturnForm(code: string): void {
   newReturn.set({ ...NEW_RETURN, code });
 }
 
-function pickNewReturnPeriod(period: number): void {
+function pickNewReturnPeriod(period: string): void {
   newReturn.update((n) => ({ ...n, period }));
 }
 

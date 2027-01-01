@@ -1,0 +1,130 @@
+// January: the returns of the year before fall due now, so the List of this year holds them, whether or not the taxpayer has this
+// tax year already. Days of January 2027; the host's dates are of the tax years asked for, so the real date does not matter.
+import { expect, open, test } from "nsh/test";
+import { isoDate } from "../../lib/dates";
+
+const ENTRY = "../../CalendarDemo.tsx";
+const SIZES = { computer: { width: 1440, height: 900, platform: "macos" }, tablet: { width: 1180, height: 820, platform: "ios" }, phone: { width: 390, height: 844, platform: "ios" } } as const;
+const FORMS = ["1601C", "2551Q", "2550Q", "1701"];
+const DUE = ["1601C · December 2026", "2551Q · Q4 2026", "2550Q · Q4 2026", "1701 · TY 2026"];
+
+const january = (size: keyof typeof SIZES, day: number, params: Record<string, unknown>, month = 0) => {
+  const now = new Date(2027, month, day, 12);
+  return open(ENTRY, { ...SIZES[size], host: { params: { forms: FORMS, now: isoDate(now), ...params } }, clock: { time: now.getTime() } });
+};
+
+test("computer: with only tax year 2026, the List of January 2027 holds what is due of it", async () => {
+  for (const day of [1, 10, 25]) {
+    const app = await january("computer", day, { taxYears: [2026] });
+    await app.waitFor(`text:${DUE[0]}`);
+    for (const line of DUE) expect(app.texts()).toContain(line);
+    expect(app.texts()).toContain("4 deadlines · 1 taxpayer · returns of 2026 still to file");
+    expect(app.texts()).not.toContain("1601C · November 2026");
+    expect(app.shows("id:calendar-clear")).toBe(false);
+  }
+}, 90_000);
+
+test("computer: with 2026 and 2027, both are there", async () => {
+  for (const day of [1, 10, 25]) {
+    const app = await january("computer", day, { taxYears: [2026, 2027] });
+    await app.waitFor(`text:${DUE[0]}`);
+    for (const line of [...DUE, "1601C · January 2027"]) expect(app.texts()).toContain(line);
+    expect(app.texts().some((t) => t.endsWith("· 2027 returns and 4 of 2026 still to file"))).toBe(true);
+  }
+}, 90_000);
+
+test("tablet and phone: Upcoming holds them, with and without tax year 2027", async () => {
+  for (const size of ["tablet", "phone"] as const)
+    for (const taxYears of [[2026], [2026, 2027]])
+      for (const day of [1, 10, 25]) {
+        const app = await january(size, day, { taxYears });
+        await app.waitFor(`text:${DUE[0]}`);
+        // The annual return is due in April: later than Upcoming reaches.
+        for (const line of DUE.slice(0, 3)) expect(app.texts()).toContain(line);
+      }
+}, 90_000);
+
+test("a filed return of the year before is not in this year's List; its own year keeps it", async () => {
+  const app = await january("computer", 25, { taxYears: [2026], sent: "real" });
+  await app.waitFor(`text:${DUE[3]}`);
+  expect(app.texts()).not.toContain(DUE[0]);
+  expect(app.texts()).toContain("1 deadline · 1 taxpayer · returns of 2026 still to file");
+  await app.press("id:calendar-year-prev");
+  await app.waitFor(`text:${DUE[0]}`);
+  expect(app.texts().some((t) => t.endsWith("· 2026 returns"))).toBe(true);
+}, 90_000);
+
+test("nothing left of the year before: the List says how this year's deadlines come, and has nothing to clear", async () => {
+  const app = await january("computer", 25, { taxYears: [2026], forms: ["1601C"], sent: "real" });
+  await app.waitFor("text:No deadlines left in 2027.");
+  expect(app.shows("id:calendar-clear")).toBe(false);
+}, 90_000);
+
+test("Home of January 2027 holds them too, with and without tax year 2027", async () => {
+  for (const taxYears of [[2026], [2026, 2027]])
+    for (const day of [1, 10, 25]) {
+      const app = await january("computer", day, { taxYears, start: "view=home" });
+      await app.waitFor(`text:${DUE[1]}`);
+      expect(app.texts()).toContain(DUE[2]);
+      // December's return is due on the 15th: after that it is under Overdue.
+      if (day > 15) await app.press("id:home-tile-overdue");
+      await app.waitFor(`text:${DUE[0]}`);
+    }
+}, 90_000);
+
+test("New return in January starts on last year's return, and opens it", async () => {
+  for (const taxYears of [[2026], [2026, 2027]])
+    for (const [code, label] of [["1601C", "December 2026"], ["2551Q", "Q4 2026"], ["1701", "TY 2026"]]) {
+      const app = await january("computer", 10, { taxYears, start: "view=home" });
+      await app.waitFor("id:sb-new");
+      await app.press("id:sb-new");
+      await app.press(`id:new-return-${code}`);
+      await app.waitFor(`id:new-return-period >> text:${label}`);
+      await app.press("id:new-return-open");
+      await app.waitFor("id:form-page", { timeout: 20000 });
+      // The return that opened is on the Recent list: "1601C Dec 2026 · Juana Santos".
+      await app.waitUntil(() => app.texts().some((t) => t.startsWith(code!) && t.includes(label!.replace("December", "Dec")) && t.endsWith("Juana Santos")), { timeout: 20000 });
+    }
+}, 120_000);
+
+test("Home says this year is not added yet; one press adds it with last year's forms", async () => {
+  for (const day of [1, 10, 25]) {
+    const app = await january("computer", day, { taxYears: [2026], start: "view=home" });
+    await app.waitFor("text:Tax year 2027 is not added yet");
+    await app.press("id:missing-year-000123453-add");
+    await app.waitFor("text:2027 added with 4 forms from 2026.");
+    await app.waitFor("id:missing-year", { state: "gone" });
+  }
+  const both = await january("computer", 1, { taxYears: [2026, 2027], start: "view=home" });
+  await both.waitFor("id:home-tiles");
+  expect(both.shows("id:missing-year")).toBe(false);
+}, 90_000);
+
+test("the Calendar offers it while it has nothing of this year, on a computer and on a phone", async () => {
+  const wide = await january("computer", 1, { taxYears: [2026] });
+  await wide.waitFor("id:missing-year-000123453-add");
+  await wide.press("id:missing-year-000123453-add");
+  await wide.waitFor("text:1601C · January 2027");
+  expect(wide.shows("id:missing-year")).toBe(false);
+  const phone = await january("phone", 25, { taxYears: [2026], forms: ["1701"] });
+  await phone.waitFor("text:Nothing to do in the next 60 days.");
+  await phone.press("id:missing-year-000123453-add");
+  await phone.waitFor("text:2027 added with 1 form from 2026.");
+  expect(phone.shows("id:missing-year")).toBe(false);
+}, 90_000);
+
+test("Home keeps the as-needed forms of last year until this year is added", async () => {
+  for (const [day, month] of [[1, 0], [10, 0], [25, 0], [16, 3]] as const) {
+    const app = await january("computer", day, { taxYears: [2026], forms: ["1601C", "2000"], start: "view=home" }, month);
+    await app.waitFor("id:as-needed-00012345300000-2000");
+    await app.press("id:missing-year-000123453-add");
+    await app.waitFor("id:missing-year", { state: "gone" });
+    expect(app.count("id:as-needed-00012345300000-2000")).toBe(1);
+  }
+}, 90_000);
+
+test("a client's session is not offered a year", async () => {
+  const app = await january("computer", 1, { taxYears: [2026], client: true });
+  await app.waitFor(`text:${DUE[0]}`);
+  await app.waitFor("id:missing-year", { state: "gone" });
+}, 90_000);

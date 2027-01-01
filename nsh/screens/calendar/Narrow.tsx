@@ -5,6 +5,7 @@ import { computed, signal, View } from "nsh";
 import type { DeadlineRow } from "../../bir";
 import { MONTHS_LONG } from "../../lib/dates";
 import { app, store, today } from "../../shell";
+import { MissingYearRows } from "../../shell/MissingYear";
 import {
   AppButton, Chip, CheckboxLabel, EmptyRow, IconButton, Line, ListGroup, PressCell, Segmented, Sheet, Text, TextField,
 } from "../../ui";
@@ -252,6 +253,9 @@ export function NarrowCalendar() {
             </Each>
           </If>
         </ListGroup>
+        <If when={calendarState.picked() === null && coming().length === 0}>
+          <MissingYearRows roots={calendarState.taxpayers()} />
+        </If>
         <FilterSheet open={sheet()} onOpenChange={(o) => sheet.set(o)} />
       </If>
     </View>

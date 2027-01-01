@@ -10,12 +10,15 @@
 //   filed   true: the past 0619E returns and the first half-year of 1601C read as filed (generated statuses; nothing is stored)
 //   sent    "dry": every deadline due this month reads as a Submitted dry run (only simulated); "real": as a real send (generated)
 //   view    "month": the Month view first (the List is the start)
+//   taxYears, forms   her tax years and the forms of each, instead of this year and the four above
+//   client  true: the session is a taxpayer client once the frame is up
 //   start   the dev route (default "view=calendar")
-import { host, mount, signal, View } from "nsh";
+import { effect, host, mount, signal, untracked, View } from "nsh";
 import "./theme/fonts";
 import { createDemoTaxpayer } from "./bir/testing";
 import { calendarState } from "./screens/calendar/filters";
 import { readSomeAsFiled, readThisMonthAsSent, saveDraft, seed, type SeedOptions } from "./screens/calendar/seed";
+import { app } from "./shell/app";
 import { Shell } from "./shell/Shell";
 
 interface Params extends SeedOptions {
@@ -23,6 +26,7 @@ interface Params extends SeedOptions {
   filed?: boolean;
   sent?: "dry" | "real";
   view?: "month";
+  client?: boolean;
   start?: string;
   /** ISO date the test clock shows; the sent/filed read fixes use the same day. */
   now?: string;
@@ -44,6 +48,14 @@ function Demo() {
     })();
   }
   if (p.view === "month") calendarState.setView("month");
+  if (p.client) {
+    effect(() => {
+      if (!app.booted()) return;
+      untracked(() => {
+        if (!app.isClientSession()) app.startSession({ kind: "taxpayer", root: createDemoTaxpayer().tin_root });
+      });
+    });
+  }
   return (
     <View class="flex-1">
       <If when={ready()}>

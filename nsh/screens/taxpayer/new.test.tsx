@@ -45,6 +45,25 @@ test("desktop: New taxpayer says what is missing on Create, a TIN in use at once
   expect(app.texts()).toContain("000-111-240-00000");
 });
 
+test("desktop: a new tax profile also gets last year until the last return of it is due", async () => {
+  for (const [month, day, comes] of [[0, 1, true], [0, 10, true], [0, 25, true], [3, 15, true], [3, 16, false]] as const) {
+    const now = new Date(2027, month, day, 12);
+    const app = await open(ENTRY, { ...WIDE, host: { params: { start: "view=new_taxpayer", demo: false } }, clock: { time: now.getTime() } });
+    await app.waitFor("id:new-tp-card");
+    await app.type("id:new-tp-tin", "000111240");
+    await app.type("id:new-tp-name", "Sample Owner");
+    await app.press("id:new-tp-start-trigger");
+    await app.press("text:Non-VAT professional");
+    await app.waitFor("text:/^Starts 2027 with /");
+    expect(app.texts().includes("Also adds 2026: its last return is due Apr 15, 2027.")).toBe(comes);
+    await app.press("id:new-tp-save");
+    await app.waitFor("id:tp-page-forms");
+    if (comes) await app.waitFor("text:2026 added too: its last return is due Apr 15, 2027.");
+    expect(app.shows("text:2026")).toBe(comes);
+    expect(app.shows("text:2027")).toBe(true);
+  }
+}, 90_000);
+
 test("desktop: New taxpayer copies a taxpayer of the same type, and a type change resets the choice", async () => {
   const app = await desk({ peer: true });
   await app.waitFor("id:new-tp-card");

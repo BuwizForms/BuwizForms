@@ -1,7 +1,7 @@
 // The taxpayer screens' pure rules (the old shell's taxpayer.js): what a typed value is worth, what each sentence says.
 // No UI and no host calls; the clock comes in as a parameter where a rule needs today.
 import type { BranchFieldName, FormTemplateSummary, InboxState, SendGrant, SetupApplied, Taxpayer } from "../../bir";
-import { DATE_ERROR, formatIso, formatMDY, isTwoDigitDate, parseTypedDate } from "../../lib/dates";
+import { DATE_ERROR, formatIso, formatMDY, isoDate, isTwoDigitDate, parseTypedDate, shortDate } from "../../lib/dates";
 import { FACT_LABELS, joinNames, type FactName } from "../../lib/facts";
 import { isOpenDeadline } from "../../lib/statusWord";
 
@@ -186,6 +186,18 @@ export function startYear(start: string, fromYears: readonly number[] | null, no
   if (start !== "copy" || !fromYears) return y;
   return fromYears.includes(y) || !fromYears.length ? y : fromYears[fromYears.length - 1];
 }
+
+/**
+ * Until when the year before `year` still has a return due (YYYY-MM-DD), or null: a new taxpayer that starts in this year then gets that
+ * year too. `lastDue` is the last due date of that year for the forms chosen.
+ */
+export function yearBeforeDue(year: number, lastDue: string | null, now: Date = new Date()): string | null {
+  return year === now.getFullYear() && lastDue !== null && lastDue >= isoDate(now) ? lastDue : null;
+}
+
+/** The line that says the year before comes along, and the toast once it did. */
+export const yearBeforeText = (year: number, due: string): string => `Also adds ${year}: its last return is due ${shortDate(due)}.`;
+export const yearBeforeAdded = (year: number, due: string): string => `${year} added too: its last return is due ${shortDate(due)}.`;
 
 /** The line under "Start from". */
 export function startHint(chosen: { adds_forms: boolean; forms: string[] } | null, start: string, year: number): string {
