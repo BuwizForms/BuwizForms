@@ -6,12 +6,14 @@ import { isoDate } from "../lib/dates";
 import { LOOKS, shoot } from "./shoot";
 
 const ENTRY = "../CalendarDemo.tsx";
-const asking = (params: Record<string, unknown> = {}) => ({ host: { params } });
+// Mid-August of this year, whatever the real date is: the saved Q2 draft is late and the monthly returns of July have passed.
+const NOW = new Date(new Date().getFullYear(), 7, 15, 12);
+const asking = (params: Record<string, unknown> = {}) => ({ host: { params: { now: isoDate(NOW), ...params } }, clock: { time: NOW.getTime() } });
 const DATA = { branch: true, second: true, drafts: true, filed: true };
 
-// The 10th of this month, moved off a weekend: where the monthly returns of the month before fall due (a real-window test file
+// The 10th of that month, moved off a weekend: where the monthly returns of the month before fall due (a real-window test file
 // cannot call the host, so the day is not read from the data).
-const tenth = new Date(new Date().getFullYear(), new Date().getMonth(), 10);
+const tenth = new Date(NOW.getFullYear(), NOW.getMonth(), 10);
 if (tenth.getDay() === 6) tenth.setDate(12);
 if (tenth.getDay() === 0) tenth.setDate(11);
 const day = isoDate(tenth);
