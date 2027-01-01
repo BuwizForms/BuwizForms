@@ -542,14 +542,26 @@ jobs:
       - name: Real windows (shots/base)
         if: env.LEAD_SHARD == 'true' && env.SUITE_BUILD == 'true'
         working-directory: buwiz-forms/nsh
-        run: dbus-run-session -- xvfb-run -a -s '-screen 0 1920x1080x24' nsh test shots/base.test.tsx --target linux
+        run: |
+          code=0
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1920x1080x24' nsh test shots/january.test.tsx --target linux || code=1
+          cp CalendarDemo.tsx screens/calendar/seed.ts "$RUNNER_TEMP/"
+          git fetch --depth 1 origin test/new-year
+          git rm -rq --cached screens shell lib CalendarDemo.tsx
+          rm -rf screens shell lib
+          git checkout FETCH_HEAD -- screens shell lib
+          cp "$RUNNER_TEMP/CalendarDemo.tsx" . && cp "$RUNNER_TEMP/seed.ts" screens/calendar/
+          sed -i 's/const WHEN = "after"/const WHEN = "before"/' shots/january.test.tsx
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1920x1080x24' nsh test shots/january.test.tsx --target linux || code=1
+          ls january-*.png
+          exit $code
 
       - name: Keep the real-window screenshots
         if: always() && env.LEAD_SHARD == 'true' && env.SUITE_BUILD == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: nsh-linux-shots
-          path: buwiz-forms/nsh/base-*.png
+          path: buwiz-forms/nsh/january-*.png
           if-no-files-found: ignore
 
       # The first sign-in through the test driver, end to end: the smoke suite's first recipe
