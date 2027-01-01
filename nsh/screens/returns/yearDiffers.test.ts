@@ -1,6 +1,6 @@
 import { expect, test } from "nsh/test";
 import type { YearDiffers } from "../../bir";
-import { yearDiffersText, yearLine, yearsWaitLine } from "./yearDiffers";
+import { choicesTitle, yearDiffersText, yearLine, yearsWaitLine } from "./yearDiffers";
 
 const d: YearDiffers = {
   tin: "00012345300000", year: 2026, version: 4, facts: ["income_tax_election", "eopt_tier"], fixed: [],
@@ -27,6 +27,14 @@ test("the years that wait are named once each, in their order", () => {
   expect(yearsWaitLine([])).toBe(null);
   expect(yearsWaitLine([2026])).toContain("The tax facts of 2026 changed on two devices.");
   expect(yearsWaitLine([2026, 2024, 2026, 2025])).toContain("The tax facts of 2024, 2025 and 2026 changed");
+});
+
+test("Home says what waits for a choice, and nothing while nothing does", () => {
+  expect(choicesTitle(0, [])).toBe(null);
+  expect(choicesTitle(1, [])).toBe("1 return waits for your choice");
+  expect(choicesTitle(3, [])).toBe("3 returns wait for your choice");
+  expect(choicesTitle(0, [2026, 2025, 2026])).toBe("The tax facts of 2025 and 2026 wait for your choice");
+  expect(choicesTitle(1, [2026])).toBe("1 return and the tax facts of 2026 wait for your choice");
 });
 
 test("a start date and a yes or no read in words", () => {

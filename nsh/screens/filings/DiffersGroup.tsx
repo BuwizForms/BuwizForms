@@ -6,7 +6,8 @@ import type { ReturnRow } from "../../bir";
 import { errorText } from "../../lib/errors";
 import { app, store } from "../../shell";
 import { AppButton, Chip, deviceCopy, Dialog, Line, ListGroup, ListRow, Text } from "../../ui";
-import { asksPerson, type DiffersText, differsText } from "../returns/differs";
+import { type DiffersText, differsText } from "../returns/differs";
+import { returnsToChoose, yearsToChoose } from "../returns/waiting";
 import { yearDiffersText } from "../returns/yearDiffers";
 import { type FormIndex, returnTitle, whoLine } from "./model";
 
@@ -19,27 +20,20 @@ interface Differ {
   settle(here: boolean): void;
 }
 
-/** The years whose tax facts wait for a choice, by the taxpayer and branch they are of. */
 function years(): Differ[] {
-  return store.yearsThatDiffer().flatMap((d) => {
-    const taxpayer = store.taxpayers().find((t) => t.tin_root === d.tin.slice(0, 9));
-    const branch = taxpayer?.branches.find((b) => b.code === d.tin.slice(9));
-    if (!taxpayer || !branch) return [];
-    const who = taxpayer.branches.length > 1 ? `${taxpayer.name} · ${branch.name}` : taxpayer.name;
+  return yearsToChoose().map(({ d, who }) => {
     const settle = (here: boolean) => store.write("settle_year", d.tin, d.year, d.version, here);
-    return [{ id: `${d.tin}-${d.year}`, name: `Tax facts of ${d.year}`, who, text: yearDiffersText(d), settle }];
+    return { id: `${d.tin}-${d.year}`, name: `Tax facts of ${d.year}`, who, text: yearDiffersText(d), settle };
   });
 }
 
 export function DiffersGroup(props: { rows: ReturnRow[]; index: FormIndex }) {
   const asked = signal<string | null>(null);
   const list = computed<Differ[]>(() => [
-    ...store.returnsThatDiffer().filter(asksPerson).flatMap((d) => {
-      const row = props.rows.find((r) => r.id === d.draft_id);
-      if (!row) return [];
+    ...returnsToChoose(props.rows).map(({ d, row }) => {
       const name = returnTitle(props.index, row);
       const settle = (here: boolean) => store.write("settle_return", d.return_id, d.version, here);
-      return [{ id: d.return_id, name, who: whoLine(row), text: differsText(d, row, name), settle }];
+      return { id: d.return_id, name, who: whoLine(row), text: differsText(d, row, name), settle };
     }),
     ...years(),
   ]);
