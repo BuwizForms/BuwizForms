@@ -1,11 +1,17 @@
-# Google Play What's New text for 1.0.3
+# Google Play What's New text for 1.0.5
 
-Paste-ready `What's new in this version` text, within Google Play's 500-character limit. 1.0.3 is the first build of `com.buwiz.forms`, so the text says what the app does and compares it with no earlier version.
+Paste-ready `What's new in this version` text, within Google Play's 500-character limit. Google Play goes from 1.0.3 to 1.0.5, so the text holds what 1.0.4 and 1.0.5 bring. It names only what a person sees while the account service keeps the returns on the account turned off.
 
 ```text
-Prepare, check and print 44 BIR forms on your phone or tablet, and file 39 of them through Buwiz. BIR Form 2307 is a certificate to print. BIR Forms 2200A, 2200AN, 2200M and 2200P can be prepared and printed, but not filed from the app.
+New since 1.0.3:
 
-Print preview opens Android's own print screen with the finished PDF. Save as PDF is one of its choices.
+In January, last year's returns that are still due stay in view, and one press adds the new tax year with the same forms.
 
-Added rows and long texts print in full inside the form. When a page is full, the form continues on page 2-A, 2-B and so on.
+Mark a return as paid once the BIR has confirmed it. It is your own note and you can take it back.
+
+Save your open deadlines as one calendar file and add it to your calendar.
+
+Long names and addresses are checked against the real size of each box on the BIR form.
+
+When a sheet or a pop-up closes, the page under it stays open, on a slow phone too.
 ```

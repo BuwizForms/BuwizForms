@@ -1,12 +1,13 @@
 # Claim audit for Apple store text and privacy answers
 
-Audit base: `origin/main` `e3c3f065b` (`e3c3f065bffbf5f09183e226afbff774450d65a4`), with the account behavior taken from the account protocol (A1-A8) and the #1155 mail protocol. `TRUE` means directly backed by this repository at the audit base. `PROTOCOL` means the claim is a server behavior written in the relay/account protocol or its implementation PRs and is not independently provable from the app repository alone. `OWNER` means the fact is a store-console or operations choice. No App Store Connect page was opened.
+Audit base: `origin/main` `2da3729cc` (`2da3729cc319b7ff5caf101ceb02d228e8682853`), with the account behavior taken from the account protocol (A1-A8) and the #1155 mail protocol. `TRUE` means directly backed by this repository at the audit base. `PROTOCOL` means the claim is a server behavior written in the relay/account protocol or its implementation PRs and is not independently provable from the app repository alone. `OWNER` means the fact is a store-console or operations choice. No App Store Connect page was opened.
 
 ## Listing name, promotional text and description
 
 | Claim | Evidence | Verdict |
 |---|---|---|
-| The app name is “Buwiz Forms” | `nsh/nsh.json` names the app `Buwiz Forms`; the lock screen says `Unlock Buwiz Forms` in `nsh/screens/auth/LockPage.tsx`. | TRUE |
+| The app name is “Buwiz Forms”; the store name adds “: BIR Tax Filing” | `nsh/nsh.json` names the app `Buwiz Forms`; the lock screen says `Unlock Buwiz Forms` in `nsh/screens/auth/LockPage.tsx`. | TRUE |
+| The subtitle names 1701Q, 2551Q and 2550Q as returns the app files | `docs/FORMS.md`: Queue is “yes” for each. | TRUE |
 | The keyword `eBIRForms` remains | Apple keywords in `docs/stores/apple/listing.md` include `eBIRForms`. | TRUE |
 | “Prepare, validate, print and file Philippine BIR returns” on iPhone, iPad and Mac | Form data, validation, print and filing paths are in `crates/bir-core`, `crates/bir-print` and `crates/bir-submit`; iOS families and macOS/iOS packaging are in `nsh/nsh.json` and `justfile`. | TRUE for the repository; re-check the exact release artifact |
 | Covers 44 BIR forms in this release | `docs/FORMS.md` lists the 43 forms in the official eBIRForms package, and the app registry adds BIR Form 2307 as an additional print-only form for 44 total; merged `cf86c8c07` says every one of the 44 frozen BIR forms prints. 39 can be filed from the app (`docs/FORMS.md`, Counts; `queue_submission` in `crates/bir-core/src/forms/support_level.rs`): 2200A, 2200AN, 2200M and 2200P cannot, and 2307 is only printed. | TRUE |
@@ -33,12 +34,13 @@ Audit base: `origin/main` `e3c3f065b` (`e3c3f065bffbf5f09183e226afbff774450d65a4
 
 | Claim | Evidence | Verdict |
 |---|---|---|
-| Printing, print preview and Save as PDF are produced natively, with no embedded web view | `nsh/nsh.json` leaves `webview` out; `crates/bir-sheet` draws the forms; `nsh/src/print.rs` hands the finished PDF to the system. | TRUE |
-| On iPhone and iPad Print opens the system's print sheet with the final PDF for all 44 forms, BIR Form 2307 included, and Save as PDF is done there | `nsh/src/print.rs` and `nsh/src/print/native_sheet.rs` (`UIPrintInteractionController`); `sheets/` holds 44 forms. | TRUE |
-| On Mac the preview follows edits live with a form guide and toolbar; Print opens the macOS print dialog, and Save as PDF writes the PDF | `nsh/screens/print/PreviewWindow.tsx`; `NSPrintOperation` in `nsh/src/print.rs`. The iOS text does not make this claim. | TRUE for Mac |
-| Added rows print inside their table, a long text prints whole in its own box, and a full page goes on to a lettered page (2-A, 2-B) | `crates/bir-sheet/src/grow.rs` with `grow_tests.rs`; for long texts `tall_rows.rs`, `long_text_tests.rs` and `ops/whole_text_tests.rs`. | TRUE |
-| New return asks for the date, month or quarter on the forms that are named by one | `nsh/shell/NewReturn.tsx`; merged #1326. | TRUE |
-| The registered name and address are one box each, and peso boxes show amounts the way the form files them | `crates/bir-app-api/src/screen_form_module.rs`; merged #1328 and #1337. | TRUE |
+| In January last year's returns that are still due stay in view, and one press adds the new tax year with the same forms | `nsh/screens/calendar/rows.ts`; `nsh/shell/MissingYear.tsx`; merged #1475. | TRUE |
+| “Mark as paid” on a return that the BIR confirmed; it can be taken back, and a paid return can still be amended | `nsh/screens/returns/PaidButton.tsx`; `docs/releases/v1.0.5.md`. | TRUE |
+| “Add to my calendar” saves the open deadlines the page shows as one calendar file, with a reminder three days before each; no TIN and no amounts. The Mac text alone names it: an iPhone or iPad has no such button | `nsh/screens/calendar/AddToCalendar.tsx` and `ics.ts`. | TRUE |
+| Check takes the name, address and line of business at any length where the BIR's form takes them whole, and counts the characters of a text that is too long | `docs/releases/v1.0.4.md`; `crates/bir-app-api/src/screen_form_module.rs`. | TRUE |
+| A return that Buwiz refuses goes back to Draft and shows the reason | `docs/releases/v1.0.4.md`; merged #1432. | TRUE |
+| Opening a saved return keeps what it holds where the tax profile on this device has nothing for it | merged #1454. | TRUE |
+| The texts leave out the returns and tax facts kept on the account and the returns another account filed | The account service offers them to no account. | TRUE for omission |
 | The texts name no account feature: no account sync, verification, sharing, Buwiz confirmation address or copy | The texts themselves; `test_store_texts.py` refuses “confirmation” and “copy” in them. | TRUE |
 
 ## Removed or corrected brand/affiliation wording
@@ -80,6 +82,7 @@ Audit base: `origin/main` `e3c3f065b` (`e3c3f065bffbf5f09183e226afbff774450d65a4
 | No sign-in email is sent for the review account, and its code can be used again | The account server. | PROTOCOL; try it on the final build before the notes are pasted |
 | The build contains a page named Mail, which shows the emails in which the BIR confirms a return | `nsh/screens/mail/`; `PRIVACY_POLICY.md` section 4 | TRUE for the app side; PROTOCOL for the account server |
 | Mail is turned off for every account, the review account included, and a reviewer does not see it | The account server says for each account whether Mail is on; without that the app shows no Mail. | PROTOCOL; look at the review account on the final build before the notes are pasted |
+| The build contains returns and yearly tax facts kept on the account, and returns another account filed; all are turned off for every account | The account server says for each account what is on; the app shows nothing of a part that is off. | TRUE for the app side; PROTOCOL for the account server |
 | Mail is described in the privacy policy | `PRIVACY_POLICY.md` section 4 | TRUE |
 | The fixed review email/code are the ones reviewers use | The fixed account/code are store-console and server provisioning facts. | OWNER |
 
@@ -91,4 +94,4 @@ Audit base: `origin/main` `e3c3f065b` (`e3c3f065bffbf5f09183e226afbff774450d65a4
 
 ## Remaining owner-only steps
 
-Enter the app name, listing text, reviewer notes, privacy-policy URL, age-rating answers and App Privacy answers in App Store Connect against the exact 1.0.3 artifact, then publish them. This audit enters nothing and submits nothing.
+Enter the app name, listing text, reviewer notes, privacy-policy URL, age-rating answers and App Privacy answers in App Store Connect against the exact 1.0.5 artifact, then publish them. This audit enters nothing and submits nothing.

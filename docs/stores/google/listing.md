@@ -1,4 +1,4 @@
-# Google Play listing text for 1.0.3
+# Google Play listing text for 1.0.5
 
 Paste-ready text. Do not paste audit notes or line references into Play Console. News goes only in `whats-new.md`. The full description opens with the disclaimer and ends with the BIR sources, as Google Play's Misleading Claims policy asks. It names no government program or package (Impersonation policy). The privacy policy address goes in Play Console's own field.
 
@@ -8,7 +8,7 @@ Buwiz Forms
 
 ## Short description (80 characters max)
 
-Prepare, check, print and file Philippine BIR tax returns.
+Prepare, check, print and file Philippine BIR tax returns like 1701Q and 2551Q.
 
 ## Full description
 

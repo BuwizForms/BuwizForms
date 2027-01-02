@@ -1,6 +1,6 @@
 # Claim audit for Google Play store text
 
-Audit base: `origin/main` `e3c3f065b` (`e3c3f065bffbf5f09183e226afbff774450d65a4`), with server behavior taken from the relay/account protocol. `TRUE` means directly backed by this app repository. `PROTOCOL` means server behavior documented/implemented outside this repository. `OWNER` means a Play Console or operations fact. No Play Console page was opened.
+Audit base: `origin/main` `2da3729cc` (`2da3729cc319b7ff5caf101ceb02d228e8682853`), with server behavior taken from the relay/account protocol. `TRUE` means directly backed by this app repository. `PROTOCOL` means server behavior documented/implemented outside this repository. `OWNER` means a Play Console or operations fact. No Play Console page was opened.
 
 ## Listing
 
@@ -11,7 +11,7 @@ The full description opens with the disclaimer and ends with the BIR pages the f
 | Disclaimer: an independent app, not a government app, representing neither the BIR nor any government entity | The owner's statement; `test_store_texts.py` holds the exact words. | OWNER |
 | The forms, rules and deadlines follow what the BIR publishes; the app works out the deadline dates itself, and they can miss a holiday or an extension; the four BIR pages to check them on | `crates/bir-core/src/calendar_rules.rs` and `official_holidays.rs` work the dates out in the app; the holidays in it end with 2026. Each address answered on 23 December 2026, and the Tax Code page showed the code. | TRUE; re-check the pages before submission |
 | App name “Buwiz Forms” | `nsh/nsh.json` names the app `Buwiz Forms`; the lock screen says `Unlock Buwiz Forms`. | TRUE |
-| Short description exactly “Prepare, check, print and file Philippine BIR tax returns.” | `docs/stores/google/listing.md`; prepare/check/print/send paths are in `crates/bir-core`, `crates/bir-print` and `crates/bir-submit`. | TRUE |
+| Short description exactly “Prepare, check, print and file Philippine BIR tax returns like 1701Q and 2551Q.” | `docs/stores/google/listing.md`; prepare/check/print/send paths are in `crates/bir-core`, `crates/bir-print` and `crates/bir-submit`. | TRUE |
 | Prepares, validates, prints and files Philippine BIR returns on Android phones and tablets | Form, validation, print and send paths are in `crates/bir-core`, `crates/bir-print` and `crates/bir-submit`; Android packaging is in `scripts/android_bundle.py` and `justfile`. | TRUE for the repository; re-check the exact release artifact |
 | A Buwiz account is needed: an email address and a 6-digit code | `nsh/screens/auth/Gate.tsx` (the whole window until the device is signed in); `crates/bir-core/src/email_sign_in.rs`; `PRIVACY_POLICY.md`, “In short”. | TRUE |
 | Profiles, drafts, filings, settings and app lock in the app's own storage | Local profile/draft/settings rows are in `crates/bir-core`; the Android sandboxed app storage claim is platform behavior. | TRUE |
@@ -32,9 +32,12 @@ The full description opens with the disclaimer and ends with the BIR pages the f
 
 | Claim | Evidence | Verdict |
 |---|---|---|
-| Prepares, checks and prints 44 BIR forms on a phone or tablet and files 39 of them; the four forms that are not filed; BIR Form 2307 is a certificate to print | As in the listing, and `certificate` in `nsh/screens/form/session.ts` (no queue or submit control for 2307). | TRUE |
-| Print preview opens Android's own print screen with the finished PDF; Save as PDF is one of its choices | `sheets/` holds 44 forms; `nsh/src/print_android.rs` hands the finished PDF to Android's print manager, whose own list has Save as PDF. The emulator recipe is `agent-recipes/e2e/android-native-print-suite.json`. | TRUE for the repository; re-check on the release artifact |
-| Added rows and long texts print in full inside the form, and a full page goes on to page 2-A, 2-B and so on | `crates/bir-sheet/src/grow.rs` with `grow_tests.rs`; for long texts `tall_rows.rs`, `long_text_tests.rs` and `ops/whole_text_tests.rs`. | TRUE |
+| In January last year's returns that are still due stay in view, and one press adds the new tax year with the same forms | `nsh/screens/calendar/rows.ts`; `nsh/shell/MissingYear.tsx`; merged #1475. | TRUE |
+| “Mark as paid” on a return that the BIR confirmed; it can be taken back, and a paid return can still be amended | `nsh/screens/returns/PaidButton.tsx`; `docs/releases/v1.0.5.md`. | TRUE |
+| “Add to my calendar” saves the open deadlines the page shows as one calendar file, with a reminder three days before each; no TIN and no amounts | `nsh/screens/calendar/AddToCalendar.tsx` and `ics.ts`. | TRUE |
+| Check takes the name, address and line of business at any length where the BIR's form takes them whole, and counts the characters of a text that is too long | `docs/releases/v1.0.4.md`; `crates/bir-app-api/src/screen_form_module.rs`. | TRUE |
+| When a sheet or a pop-up closes, the page under it stays open | `nsh/shell/lockEvents.ts` and `lockEvents.test.ts`; merged #1470. Tried in the emulator; no slow phone was at hand. | TRUE in the tests |
+| The text leaves out the returns and tax facts kept on the account and the returns another account filed | The account service offers them to no account. | TRUE for omission |
 
 The What's New text names no account feature: no sync, verification, sharing, Mail, Buwiz confirmation address or copy.
 
@@ -74,6 +77,7 @@ The What's New text names no account feature: no sync, verification, sharing, Ma
 | After the practice refusal the return is a draft again, and the page shows the server's sentence without its code “(account_practice)” | `crates/bir-core/src/background_cron.rs` practice-worker tests assert status `Draft` and the exact `account_practice` sentence. `split_reason` in `crates/bir-app-api/src/send_state.rs` takes the code off. | TRUE for the app side |
 | Queue starts the real filing path but practice is refused before sealing/sending | `crates/bir-core/src/background_cron.rs` and `crates/bir-core/src/relay.rs` | TRUE for the app side; PROTOCOL for production enforcement |
 | Nothing from the practice account reaches the BIR | The refusal happens before seal/upload. | TRUE for the app side; PROTOCOL for production enforcement |
+| The build contains Mail, returns and yearly tax facts kept on the account, and returns another account filed; all are turned off for every account, the review account included | `nsh/screens/mail/`; the account server says for each account what is on, and the app shows nothing of a part that is off. | TRUE for the app side; PROTOCOL for the account server; look at the review account on the final build before the notes are pasted |
 | Fixed review email/code | Play Console/server provisioning. | OWNER |
 
 ## Data safety and content-rating consistency
@@ -86,4 +90,4 @@ The What's New text names no account feature: no sync, verification, sharing, Ma
 
 ## Remaining owner-only steps
 
-Create the app, then enter the app name, listing, reviewer notes, declarations, Data safety answers and content-rating answers in Play Console against the exact 1.0.3 bundle, then publish them. This audit enters nothing and submits nothing.
+Enter the app name, listing, reviewer notes, declarations, Data safety answers and content-rating answers in Play Console against the exact 1.0.5 bundle, then publish them. This audit enters nothing and submits nothing.
