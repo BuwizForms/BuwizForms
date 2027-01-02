@@ -57,6 +57,22 @@ for (const { name, size } of SIZES) {
   }, 60_000);
 }
 
+test("the tiles fill their row at whatever size the window ends up", async () => {
+  /** What the row leaves free at its right end: under a tile's rounding, at any size. */
+  const free = (app: App) => {
+    const row = app.layout("id:home-tiles")!;
+    const tiles = ["overdue", "week", "drafts", "waiting"].map((key) => app.layout(`id:home-tile-${key}`)!);
+    return row.x + row.width - Math.max(...tiles.map((t) => t.x + t.width));
+  };
+  const app = await open(ENTRY, { width: 40, height: 844, ...NOV_5(), ...asking() });
+  for (const [width, height] of [[390, 844], [844, 390], [320, 568], [1024, 768], [430, 932]] as const) {
+    await app.setViewport(width, height);
+    await app.waitFor("id:home-tiles", { timeout: 30000 });
+    expect(free(app)).toBeGreaterThanOrEqual(0);
+    expect(free(app)).toBeLessThan(4);
+  }
+}, 60_000);
+
 test("the dashboard greets with the real date", async () => {
   const started = new Date();
   const app = await open(ENTRY, asking());

@@ -244,10 +244,11 @@ export function Home() {
   const held = store.has(SAVED_RETURNS_KEY);
   const refresh = setTimeout(() => held && store.forget(SAVED_RETURNS_KEY), 0);
   cleanup(() => clearTimeout(refresh));
-  const width = signal(firstWidth());
-  const column = () => firstWidth();
+  // The measured width is kept as it came and held to the column at each reading: the window's own size can arrive after the layout's.
+  const measured = signal<number | null>(null);
+  const width = computed(() => Math.min(measured() ?? Infinity, firstWidth()));
   return (
-    <View testID="home" class="w-full" onLayout={(e) => e.bounds.size.width > 0 && width.set(Math.min(Math.round(e.bounds.size.width), column()))}>
+    <View testID="home" class="w-full" onLayout={(e) => e.bounds.size.width > 0 && measured.set(Math.round(e.bounds.size.width))}>
       <WelcomeNote />
       <If when={app.isFresh()} else={<Dashboard width={width} />}>
         <If when={app.taxpayersUnread()} else={<Welcome />}>
