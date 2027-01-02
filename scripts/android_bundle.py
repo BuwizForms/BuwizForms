@@ -33,11 +33,13 @@ STORE_PERMISSIONS = {"android.permission.INTERNET", "android.permission.POST_NOT
                      # The kit's runtime reads the default network's state in every view (nsh #2875); a normal
                      # install-time permission, no prompt, nothing collected. The owner's decision, 2026-12-08.
                      "android.permission.ACCESS_NETWORK_STATE"}
-# The only package-visibility intent queries a store bundle may carry: the kit's text actions (PROCESS_TEXT, text/plain)
-# and the camera app's photo capture (IMAGE_CAPTURE, no data filter). Android 11 hides other apps' activities without
-# them; they ask for no permission and collect nothing themselves.
-STORE_INTENT_QUERIES = {"android.intent.action.PROCESS_TEXT": {"text/plain"},
-                        "android.media.action.IMAGE_CAPTURE": set()}
+# The only package-visibility intent queries a store bundle may carry, each with its whole data filter: the kit's text
+# actions (PROCESS_TEXT, text/plain), the apps the kit opens one of the app's own files of no known type in (VIEW,
+# content, application/octet-stream) and the camera app's photo capture (IMAGE_CAPTURE, no data filter). Android 11
+# hides other apps' activities without them; they ask for no permission and collect nothing themselves.
+STORE_INTENT_QUERIES = {"android.intent.action.PROCESS_TEXT": [{"mimeType": "text/plain"}],
+                        "android.intent.action.VIEW": [{"scheme": "content", "mimeType": "application/octet-stream"}],
+                        "android.media.action.IMAGE_CAPTURE": []}
 # The kit keeps the receivers it registers at run time to the app before Android 13 with a permission the app
 # defines itself (nsh #3522): allowed only by its exact name for the bundle's own application id, and only when the
 # manifest defines it at protection level signature — never another package's, never a weaker level.
@@ -200,7 +202,7 @@ def check(bundle: Path, package: str, version_code: int, target_sdk: int) -> lis
     if not asked <= STORE_PERMISSIONS | {receiver}:
         problems.append(f"permissions {sorted(p or '?' for p in asked - STORE_PERMISSIONS - {receiver})} are not among "
                         "the ones the store listing declares (STORE_PERMISSIONS)")
-    # Every package-visibility query is validated in the same way. Only the two exact intent shapes above may be
+    # Every package-visibility query is validated in the same way. Only the three exact intent shapes above may be
     # asked about: a new action, a package query, a missing action, or a changed data filter all fail here.
     for queries in manifest.find("queries"):
         for query in queries.children:
@@ -209,13 +211,11 @@ def check(bundle: Path, package: str, version_code: int, target_sdk: int) -> lis
                 continue
             actions = query.find("action")
             action = actions[0].get("name") if len(actions) == 1 else None
-            data = query.find("data")
-            mime_type_attribute = {(ANDROID_NS, "mimeType")}
-            wrong_data_attributes = any(set(element.attributes) != mime_type_attribute for element in data)
-            mime_types = {element.get("mimeType") for element in data}
+            data = [element.attributes for element in query.find("data")]
+            allowed = [{(ANDROID_NS, name): value for name, value in filter_.items()}
+                       for filter_ in STORE_INTENT_QUERIES.get(action, [])]
             extra = [element.name for element in query.children if element.name not in {"action", "data"}]
-            if (action not in STORE_INTENT_QUERIES or len(actions) != 1 or extra or wrong_data_attributes or
-                    mime_types != STORE_INTENT_QUERIES.get(action, set())):
+            if action not in STORE_INTENT_QUERIES or extra or data != allowed:
                 if len(actions) == 1:
                     shown = action
                 else:
@@ -223,7 +223,7 @@ def check(bundle: Path, package: str, version_code: int, target_sdk: int) -> lis
                     shown = f"{len(actions)} actions ({', '.join(action_names) or 'no names'})"
                     if not actions:
                         shown = "no action: " + shown
-                problems.append(f"intent query {shown} is not one of the store's PROCESS_TEXT and IMAGE_CAPTURE queries")
+                problems.append(f"intent query {shown} is not one of the store's PROCESS_TEXT, VIEW and IMAGE_CAPTURE queries")
 
     # Every permission the manifest DEFINES is validated, requested or not: the only definition allowed at all is
     # the app's own receiver permission, at exactly signature — a weaker or foreign definition protects nothing and
