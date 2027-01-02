@@ -6,6 +6,7 @@ import type { Taxpayer } from "../bir";
 import { shortDate } from "../lib/dates";
 import { Avatar, AppButton, Chip, Code, EmptyRow, GroupLabel, Icon, NavRow, SidePanel, StepCircle, Text } from "../ui";
 import { TinChip } from "../screens/taxpayer/TinChip";
+import { isShared, SHARED, SharedChip } from "../screens/taxpayer/SharedMark";
 import { app, type Notification } from "./app";
 import { FactRow } from "./parts";
 import { store } from "./store";
@@ -102,7 +103,8 @@ function ProfileSummary(props: { tp: Taxpayer }) {
         <Text variant="title" class="mt-1 text-center">{props.tp.name}</Text>
         <Code tone="fg2">{b()?.tin_display ?? props.tp.tin_display}</Code>
         <If when={b()}>
-          <View class="items-center">
+          <View class="items-center gap-1">
+            <SharedChip tinRoot={props.tp.tin_root} testID="panel-shared" />
             <TinChip testID="panel-tin-status" tinRoot={props.tp.tin_root} branch={b()!.code} tinFull={`${props.tp.tin_root}${b()!.code}`} typeConfirmed={props.tp.taxpayer_type_confirmed} />
           </View>
         </If>
@@ -144,8 +146,36 @@ function ProfileSummary(props: { tp: Taxpayer }) {
   );
 }
 
+/** Another taxpayer of the list: a press opens it. */
+function SwitchRow(props: { tp: Taxpayer }) {
+  const head = () => props.tp.branches.find((br) => br.is_head_office);
+  return (
+    <NavRow
+      testID={`panel-tp-${props.tp.tin_root}`}
+      leading={<Avatar name={props.tp.name} size={20} hueKey={props.tp.tin_root} />}
+      label={props.tp.name}
+      count={props.tp.tin_root.slice(0, 3)}
+      trailing={
+        <If when={head()}>
+          <TinChip
+            compact
+            testID={`panel-tp-tin-${props.tp.tin_root}`}
+            tinRoot={props.tp.tin_root}
+            branch={head()!.code}
+            tinFull={`${props.tp.tin_root}${head()!.code}`}
+            typeConfirmed={props.tp.taxpayer_type_confirmed}
+          />
+        </If>
+      }
+      onPress={() => app.selectTaxpayer(props.tp.tin_root)}
+    />
+  );
+}
+
 function ProfileLists(props: { tp: Taxpayer }) {
   const others = () => app.taxpayers().filter((x) => x.tin_root !== props.tp.tin_root);
+  const own = () => others().filter((x) => !isShared(x.tin_root));
+  const shared = () => others().filter((x) => isShared(x.tin_root));
   return (
     <View class="gap-0.5">
       <GroupLabel>Open</GroupLabel>
@@ -176,32 +206,14 @@ function ProfileLists(props: { tp: Taxpayer }) {
         <NavRow testID="panel-add-branch" leading="plus" label="Add branch" onPress={() => app.go("new_branch")} />
       </If>
       <If when={app.isAdmin()}>
-        <If when={others().length > 0}>
+        <If when={own().length > 0}>
           <GroupLabel>Switch taxpayer</GroupLabel>
         </If>
-        <Each of={others()} key={(x) => x.tin_root}>
-          {(x) => (
-            <NavRow
-              testID={`panel-tp-${x().tin_root}`}
-              leading={<Avatar name={x().name} size={20} hueKey={x().tin_root} />}
-              label={x().name}
-              count={x().tin_root.slice(0, 3)}
-              trailing={
-                <If when={x().branches.find((br) => br.is_head_office)}>
-                  <TinChip
-                    compact
-                    testID={`panel-tp-tin-${x().tin_root}`}
-                    tinRoot={x().tin_root}
-                    branch={x().branches.find((br) => br.is_head_office)!.code}
-                    tinFull={`${x().tin_root}${x().branches.find((br) => br.is_head_office)!.code}`}
-                    typeConfirmed={x().taxpayer_type_confirmed}
-                  />
-                </If>
-              }
-              onPress={() => app.selectTaxpayer(x().tin_root)}
-            />
-          )}
-        </Each>
+        <Each of={own()} key={(x) => x.tin_root}>{(x) => <SwitchRow tp={x()} />}</Each>
+        <If when={shared().length > 0}>
+          <GroupLabel>{SHARED}</GroupLabel>
+        </If>
+        <Each of={shared()} key={(x) => x.tin_root}>{(x) => <SwitchRow tp={x()} />}</Each>
         <If when={app.canAddTaxpayer()}>
           <NavRow testID="panel-new-tp" leading="plus" label="New tax profile" onPress={() => app.go("new_taxpayer")} />
         </If>

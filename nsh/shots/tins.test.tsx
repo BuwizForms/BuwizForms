@@ -26,9 +26,9 @@ const SHARE_TITLES: Record<(typeof SHARE_SEQUENCE)[number], string> = {
   share_can_ask: "Verified by another account",
   share_asked: "Asked to file",
   share_declined: "The owner declined",
-  share_view: "View only",
-  share_full: "Can file",
-  share_held: "Can't file right now",
+  share_view: "Shared with you by its owner. You can prepare and print its returns, but not send them.",
+  share_full: "Shared with you by its owner. You can prepare, print and send its returns.",
+  share_held: "Shared with you by its owner. You can file for it, but sending is not available right now. Try again later.",
   share_ended: "Sharing ended",
 };
 const CHIP_SEQUENCE = ["share_view", "share_full", "share_held", "share_asked"] as const;
@@ -62,7 +62,7 @@ for (const look of TIN_LOOKS) {
       await app.wait(150);
       await shoot(app, `tins-${look.name}-share-${state}`);
     }
-    expect(app.shows("id:tp-share")).toBe(true);
+    expect(app.shows("id:tp-page-profile")).toBe(true);
   }, 120_000);
 
   test(`sharing chips on home, ${look.name}`, async () => {

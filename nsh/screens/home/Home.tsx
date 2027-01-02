@@ -12,7 +12,8 @@ import { MissingYearRows } from "../../shell/MissingYear";
 import { SAVED_RETURNS_KEY } from "../../shell/store";
 import { recentLabel, visibleRecent } from "../../shell/Sidebar";
 import { recentOpenOptions } from "../../lib/recent";
-import { AppButton, EmptyRow, Icon, type IconName, ListGroup, ListRow, NameCell, PageHeader, SectionTitle, StepCircle, Text, TOUCH } from "../../ui";
+import { isShared, SHARED } from "../taxpayer/SharedMark";
+import { AppButton, EmptyRow, GroupLabel, Icon, type IconName, ListGroup, ListRow, NameCell, PageHeader, SectionTitle, StepCircle, Text, TOUCH } from "../../ui";
 import { WelcomeNote } from "../auth/welcome";
 import { HomeMigrationNote } from "../auth/migrationNote";
 import { AsNeededHead, AsNeededUndated, DeadlineStrip, DueRow, FiledRow, StatTile, TaxpayerRow } from "./parts";
@@ -111,6 +112,8 @@ function Dashboard(props: { width: () => number }) {
   const compact = () => props.width() < 560;
   const filedCompact = () => props.width() < 640;
   const taxpayerCompact = () => props.width() < 720;
+  const sharedOnes = () => data().taxpayers.filter((t) => isShared(t.taxpayer.tin_root));
+  const ownOnes = () => data().taxpayers.filter((t) => !isShared(t.taxpayer.tin_root));
   const data = computed(() => loadDashboard(store, today()));
   const view = (): HomeView => ({ homePick: homePick.pick(), homeDay: homePick.day() });
   const picked = computed(() => pickedDeadlines(view(), data()));
@@ -171,13 +174,26 @@ function Dashboard(props: { width: () => number }) {
         </If>
       </ListGroup>
       <SectionTitle>Each taxpayer at a glance</SectionTitle>
-      <ListGroup testID="home-taxpayers">
-        <If when={data().taxpayers.length > 0} else={<EmptyRow testID="home-taxpayers-empty" text="Archived taxpayers are left out of Home." />}>
-          <Each of={data().taxpayers} key={(t) => t.taxpayer.tin_root}>
+      <If when={sharedOnes().length > 0 && ownOnes().length > 0}>
+        <GroupLabel>Yours</GroupLabel>
+      </If>
+      <If when={ownOnes().length > 0 || sharedOnes().length === 0}>
+        <ListGroup testID="home-taxpayers">
+          <If when={ownOnes().length > 0} else={<EmptyRow testID="home-taxpayers-empty" text="Archived taxpayers are left out of Home." />}>
+            <Each of={ownOnes()} key={(t) => t.taxpayer.tin_root}>
+              {(t) => <TaxpayerRow row={t()} compact={taxpayerCompact()} />}
+            </Each>
+          </If>
+        </ListGroup>
+      </If>
+      <If when={sharedOnes().length > 0}>
+        <GroupLabel>{SHARED}</GroupLabel>
+        <ListGroup testID="home-shared">
+          <Each of={sharedOnes()} key={(t) => t.taxpayer.tin_root}>
             {(t) => <TaxpayerRow row={t()} compact={taxpayerCompact()} />}
           </Each>
-        </If>
-      </ListGroup>
+        </ListGroup>
+      </If>
       <If when={asNeeded().length > 0}>
         <SectionTitle>As needed</SectionTitle>
         <ListGroup testID="home-as-needed">
