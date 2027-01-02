@@ -47,21 +47,6 @@ function shareCopy(row: TinStatusRow): { title: string; text: string } {
       return { title: "Asked to file", text: `Waiting for the owner's answer. Asked on ${asked}.` };
     case "declined":
       return { title: "The owner declined", text: `You can ask again on ${again}.` };
-    case "view":
-      return {
-        title: "View only",
-        text: "The owner lets you prepare and print returns for this TIN, but not send them.",
-      };
-    case "full":
-      return {
-        title: "Can file",
-        text: "The owner lets you prepare, print and send returns for this TIN.",
-      };
-    case "held":
-      return {
-        title: "Can't file right now",
-        text: "The owner lets you file for this TIN, but sending is not available right now. Try again later.",
-      };
     case "ended":
       return {
         title: "Sharing ended",
@@ -72,7 +57,7 @@ function shareCopy(row: TinStatusRow): { title: string; text: string } {
   }
 }
 
-/** The sharing state of a row owned elsewhere or shared with this account. It replaces the plain Not verified card. */
+/** The state of asking for a row owned elsewhere. It replaces the plain Not verified card. */
 export function ShareCard(): JSX.Element {
   void refreshTins(60);
   const tp = () => app.taxpayer();
@@ -81,7 +66,8 @@ export function ShareCard(): JSX.Element {
   const tinFull = () => (tp() && br() ? `${tp()!.tin_root}${br()!.code}` : "");
   const state = () => {
     const current = row();
-    if (!shareCardState(current)) return null;
+    // A shared row has its line at the top of the page.
+    if (!shareCardState(current) || current?.shared) return null;
     try {
       if (bir.cloud_account_status().practice) return null;
     } catch {

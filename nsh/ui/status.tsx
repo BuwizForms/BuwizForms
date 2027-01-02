@@ -60,6 +60,8 @@ export interface ContextPillProps {
   compact?: boolean;
   /** Tablet widths (600 to 860): the name without the TIN. Default false. */
   hideTin?: boolean;
+  /** A word on the taxpayer ("Shared with you"), beside the name; left out when `compact`. */
+  mark?: string;
   /** No taxpayer yet. */
   empty?: boolean;
   /** The panel it opens is open: the selected fill, the chevron points back. */
@@ -74,14 +76,14 @@ export function ContextPill(props: ContextPillProps) {
     <Button
       testID={props.testID}
       selected={props.open}
-      accessibilityLabel={props.empty ? "Add a taxpayer" : `Tax profile: ${props.name ?? ""}`}
+      accessibilityLabel={props.empty ? "Add a taxpayer" : `Tax profile: ${props.name ?? ""}${props.mark ? `, ${props.mark}` : ""}`}
       class={cx(
         "min-w-0 shrink flex-row items-center gap-2 rounded-full border border-border bg-card pr-2.5 enabled:hover:border-border-strong selected:border-border-strong selected:bg-selected",
         FOCUS_RING,
         TOUCH ? T_MIN_H : "h-7.5",
         props.empty ? "pl-2.5" : "pl-1",
       )}
-      style={{ maxWidth: 460 }}
+      style={{ maxWidth: props.mark && !props.compact ? 560 : 460 }}
       onPress={props.onPress}
     >
       <If
@@ -99,6 +101,9 @@ export function ContextPill(props: ContextPillProps) {
           else={<Text variant="meta" tone="fg2" class="tabular-nums">{props.branchCode ?? ""}</Text>}
         >
           <Line variant="control" class="font-semibold">{props.name ?? ""}</Line>
+          <If when={props.mark}>
+            <Chip testID={props.testID ? props.testID + "-mark" : undefined} label={props.mark ?? ""} tone="accent" />
+          </If>
           <If when={!props.hideTin}>
             <Text testID={props.testID ? props.testID + "-tin" : undefined} variant="meta" tone="fg2" lines={1} class="shrink-0 tabular-nums">{props.tin ?? ""}</Text>
           </If>

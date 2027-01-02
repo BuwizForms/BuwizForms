@@ -942,12 +942,13 @@ mod tests {
         // Maundy Thursday and Good Friday 2026 both move to Monday, April 6.
         assert_eq!(due(date(2026, 3, 3)), Some(date(2026, 4, 6)));
         assert_eq!(due(date(2026, 3, 4)), Some(date(2026, 4, 6)));
+        // In 2027 Araw ng Kagitingan is a Friday: due Monday, April 12.
+        assert_eq!(due(date(2027, 3, 10)), Some(date(2027, 4, 12)));
         // Official holidays are known only for the years whose proclamation
-        // ships (2026 today); other years roll off weekends only until
-        // theirs is added (maintainer decision: ship 2026, add later years):
-        // Friday 2027-04-09 does not roll
-        // yet.
-        assert_eq!(due(date(2027, 3, 10)), Some(date(2027, 4, 9)));
+        // ships; other years roll off weekends only until theirs is added
+        // (maintainer decision: ship 2026, add later years): Labor Day 2028,
+        // a Monday, does not roll yet.
+        assert_eq!(due(date(2028, 4, 1)), Some(date(2028, 5, 1)));
         let mut blank = sample();
         (
             blank.donation_month,

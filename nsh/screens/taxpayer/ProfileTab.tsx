@@ -22,6 +22,7 @@ import { canRemove, deleteTaxpayer, setGrant, setSectionOpen, shared, toggleArch
 import { ReplaceBanner } from "./Banners";
 import { ShareCard, VerificationActionCard, VerificationFailureCard, VerificationStatusCard } from "./VerificationStatus";
 import { copySentence } from "./copy";
+import { isShared } from "./SharedMark";
 import { openAction } from "./TinChip";
 import { FactsBody, factsSummary } from "./Facts";
 import { InboxBody } from "./Inbox";
@@ -143,7 +144,7 @@ function AccountSyncLine() {
   return (
     <If when={state()}>
       <View testID="tp-account-sync" class="mt-1 w-full gap-1">
-        <If when={state() && !state()!.on_account}>
+        <If when={state() && !state()!.on_account && !isShared(tin()!.slice(0, 9))}>
           <Text testID="tp-account-sync-device-only" variant="meta" tone="fg2">
             This profile is only on this device. Add it to your Buwiz account to keep its details everywhere.
           </Text>

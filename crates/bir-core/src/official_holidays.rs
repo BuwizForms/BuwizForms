@@ -113,13 +113,122 @@ const HOLIDAYS_2026: HolidayYear = HolidayYear {
     ],
 };
 
+/// 2027: the ten regular holidays and the eight special (non-working) days
+/// of Proclamation No. 1427, signed September 8, 2026 (officialgazette.gov.ph,
+/// 2026/09/08; full text on lawphil.net, proc2026/proc_1427_2026). February
+/// 25 is a special working day there and moves nothing. Eid'l Fitr and Eid'l
+/// Adha get proclamations of their own, shortly before the day.
+///
+/// Both kinds of day move a deadline: an act due on "a regular holiday or
+/// special day" may be done on the next business day (Administrative Code of
+/// 1987, Book I, Section 28).
+///
+/// The next year's list comes out around September: look for "Declaring the
+/// Regular Holidays and Special (Non-Working) Days" in the Official Gazette.
+const HOLIDAYS_2027: HolidayYear = HolidayYear {
+    year: 2027,
+    proclamation: Some("Proclamation No. 1427, s. 2026"),
+    days: &[
+        Holiday {
+            month: 1,
+            day: 1,
+            name: "New Year's Day",
+        },
+        Holiday {
+            month: 2,
+            day: 6,
+            name: "Chinese New Year",
+        },
+        Holiday {
+            month: 3,
+            day: 25,
+            name: "Maundy Thursday",
+        },
+        Holiday {
+            month: 3,
+            day: 26,
+            name: "Good Friday",
+        },
+        Holiday {
+            month: 3,
+            day: 27,
+            name: "Black Saturday",
+        },
+        Holiday {
+            month: 4,
+            day: 9,
+            name: "Araw ng Kagitingan",
+        },
+        Holiday {
+            month: 5,
+            day: 1,
+            name: "Labor Day",
+        },
+        Holiday {
+            month: 6,
+            day: 12,
+            name: "Independence Day",
+        },
+        Holiday {
+            month: 8,
+            day: 21,
+            name: "Ninoy Aquino Day",
+        },
+        Holiday {
+            month: 8,
+            day: 30,
+            name: "National Heroes Day",
+        },
+        Holiday {
+            month: 11,
+            day: 1,
+            name: "All Saints' Day",
+        },
+        Holiday {
+            month: 11,
+            day: 2,
+            name: "All Souls' Day",
+        },
+        Holiday {
+            month: 11,
+            day: 30,
+            name: "Bonifacio Day",
+        },
+        Holiday {
+            month: 12,
+            day: 8,
+            name: "Feast of the Immaculate Conception of Mary",
+        },
+        Holiday {
+            month: 12,
+            day: 24,
+            name: "Christmas Eve",
+        },
+        Holiday {
+            month: 12,
+            day: 25,
+            name: "Christmas Day",
+        },
+        Holiday {
+            month: 12,
+            day: 30,
+            name: "Rizal Day",
+        },
+        Holiday {
+            month: 12,
+            day: 31,
+            name: "Last Day of the Year",
+        },
+    ],
+};
+
 /// Every year the app ships a list for, oldest first.
 ///
 /// A year with no table here has no holidays: its deadlines move off
-/// weekends only (the Calendar's window reaches into the next year, and
-/// 2027 has no table yet), so a deadline on a 2027 holiday shows on the
-/// holiday until an update adds that year.
-pub const OFFICIAL_HOLIDAY_YEARS: &[HolidayYear] = &[HOLIDAYS_2026];
+/// weekends only (the Calendar's window reaches into the next year), so a
+/// deadline on a holiday of that year shows on the holiday until an update
+/// adds the year.
+pub const OFFICIAL_HOLIDAY_YEARS: &[HolidayYear] = &[HOLIDAYS_2026, HOLIDAYS_2027];
 
 /// Whether `date` is a weekend or one of `years`' holidays.
 fn is_non_working(date: NaiveDate, years: &[HolidayYear]) -> bool {
@@ -255,25 +364,25 @@ mod tests {
         assert_eq!(q3.status, crate::calendar_rules::DeadlineStatus::Extended);
     }
 
-    /// Review F3: 2027 has no table yet, so its deadlines move off weekends
-    /// only, and New Year's Day 2027 (a Friday) reads as a working day.
+    /// Review F3: 2028 has no table yet, so its deadlines move off weekends
+    /// only, and Labor Day 2028 (a Monday) reads as a working day.
     #[test]
     fn a_year_with_no_table_moves_its_deadlines_off_weekends_only() {
-        assert!(OFFICIAL_HOLIDAY_YEARS.iter().all(|year| year.year != 2027));
+        assert!(OFFICIAL_HOLIDAY_YEARS.iter().all(|year| year.year != 2028));
         assert!(
-            business_day_calendar().is_business_day(NaiveDate::from_ymd_opt(2027, 1, 1).unwrap())
+            business_day_calendar().is_business_day(NaiveDate::from_ymd_opt(2028, 5, 1).unwrap())
         );
         let overrides = holiday_overrides(OFFICIAL_HOLIDAY_YEARS);
-        assert!(overrides.iter().all(|o| o.original_deadline.year() != 2027));
+        assert!(overrides.iter().all(|o| o.original_deadline.year() != 2028));
         let codes = affected_form_codes();
         let weekends = BusinessDayCalendar::default();
         let mut checked = 0;
-        for year in [2026, 2027] {
+        for year in [2027, 2028] {
             for d in DeadlineResolver::deadlines_for_forms(&codes, year, &overrides) {
                 let Some(original) = d.original_deadline_date() else {
                     continue;
                 };
-                if original.year() != 2027 {
+                if original.year() != 2028 {
                     continue;
                 }
                 assert_eq!(
@@ -287,6 +396,89 @@ mod tests {
             }
         }
         assert!(checked > 100);
+    }
+
+    fn day(year: i32, month: u32, day: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(year, month, day).unwrap()
+    }
+
+    /// Every periodic deadline of 2027 that a holiday moves, and no other:
+    /// August 29 is a Sunday before National Heroes Day, October 31 a Sunday
+    /// before All Saints' Day and All Souls' Day.
+    #[test]
+    fn the_holidays_of_2027_move_these_deadlines_and_no_other() {
+        let codes = affected_form_codes();
+        let overrides = holiday_overrides(OFFICIAL_HOLIDAY_YEARS);
+        let weekends = BusinessDayCalendar::default();
+        let mut moved = Vec::new();
+        for year in [2026, 2027] {
+            for d in DeadlineResolver::deadlines_for_forms(&codes, year, &overrides) {
+                let (Some(original), Some(due)) =
+                    (d.original_deadline_date(), d.final_deadline_date())
+                else {
+                    continue;
+                };
+                if original.year() == 2027
+                    && due != weekends.adjust_to_next_business_day(original).0
+                {
+                    assert_eq!(
+                        d.source_reference.as_deref(),
+                        Some("Proclamation No. 1427, s. 2026")
+                    );
+                    moved.push((d.form_code.clone(), d.period.quarter(), original, due));
+                }
+            }
+        }
+        moved.sort();
+        let third_quarter = |code: &str| {
+            (
+                code.to_string(),
+                Some(3),
+                day(2027, 10, 31),
+                day(2027, 11, 3),
+            )
+        };
+        assert_eq!(
+            moved,
+            [
+                third_quarter("1601EQ"),
+                third_quarter("1601FQ"),
+                third_quarter("1602Q"),
+                third_quarter("1603Q"),
+                third_quarter("1621"),
+                (
+                    "1702Q".to_string(),
+                    Some(2),
+                    day(2027, 8, 29),
+                    day(2027, 8, 31)
+                ),
+            ]
+        );
+    }
+
+    /// Returns due some days after an event: 30 days after December 2, 2026
+    /// is New Year's Day, and five banking days from March 22, 2027 pass over
+    /// Maundy Thursday, Good Friday and the weekend.
+    #[test]
+    fn the_holidays_of_2027_move_returns_due_after_an_event() {
+        let overrides = holiday_overrides(OFFICIAL_HOLIDAY_YEARS);
+        let due = |code: &str, trigger: NaiveDate| {
+            DeadlineResolver::event_deadline(
+                &crate::calendar_rules::event_due_rule(code).unwrap(),
+                trigger,
+                &overrides,
+                &business_day_calendar(),
+            )
+            .unwrap()
+            .final_deadline_date()
+        };
+        for code in ["1706", "1707", "1800"] {
+            assert_eq!(due(code, day(2026, 12, 2)), Some(day(2027, 1, 4)), "{code}");
+        }
+        assert_eq!(due("1600WP", day(2026, 12, 12)), Some(day(2027, 1, 4)));
+        assert_eq!(due("1706", day(2027, 2, 23)), Some(day(2027, 3, 29)));
+        assert_eq!(due("1706", day(2027, 3, 10)), Some(day(2027, 4, 12)));
+        assert_eq!(due("2552", day(2027, 3, 22)), Some(day(2027, 3, 31)));
     }
 
     #[test]
