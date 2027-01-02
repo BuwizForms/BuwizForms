@@ -339,18 +339,48 @@ class PermissionTests(unittest.TestCase):
         problems = self.check(manifest)
         self.assertTrue(any("signature" in p for p in problems), problems)
 
-    def test_the_two_store_intent_queries_pass(self):
+    def view_intent(self, *data):
+        return proto_element("intent", {}, [proto_element("action", {"name": "android.intent.action.VIEW"}),
+                                            *(proto_element("data", attributes) for attributes in data)])
+
+    def test_the_three_store_intent_queries_pass(self):
         manifest = proto_manifest(
             uses_permissions=["android.permission.INTERNET"],
             queries=[proto_intent("android.intent.action.PROCESS_TEXT", ["text/plain"]),
+                     self.view_intent({"scheme": "content", "mimeType": "application/octet-stream"}),
                      proto_intent("android.media.action.IMAGE_CAPTURE")])
         self.assertEqual(self.check(manifest), [])
 
+    def test_a_view_query_with_any_other_data_is_refused(self):
+        unknown_file = {"scheme": "content", "mimeType": "application/octet-stream"}
+        for data in ([],
+                     [{"scheme": "https"}],
+                     [{"scheme": "https", "mimeType": "application/octet-stream"}],
+                     [{"scheme": "content", "mimeType": "*/*"}],
+                     [{"scheme": "content"}],
+                     [{"mimeType": "application/octet-stream"}],
+                     [{**unknown_file, "host": "example.com"}],
+                     [unknown_file, {"scheme": "https"}]):
+            with self.subTest(data=data):
+                manifest = proto_manifest(uses_permissions=["android.permission.INTERNET"],
+                                          queries=[self.view_intent(*data)])
+                problems = self.check(manifest)
+                self.assertTrue(any("intent query android.intent.action.VIEW" in p for p in problems), problems)
+
+    def test_a_view_query_with_a_category_is_refused(self):
+        intent = proto_element("intent", {}, [
+            proto_element("action", {"name": "android.intent.action.VIEW"}),
+            proto_element("category", {"name": "android.intent.category.BROWSABLE"}),
+            proto_element("data", {"scheme": "content", "mimeType": "application/octet-stream"})])
+        manifest = proto_manifest(uses_permissions=["android.permission.INTERNET"], queries=[intent])
+        problems = self.check(manifest)
+        self.assertTrue(any("intent query android.intent.action.VIEW" in p for p in problems), problems)
+
     def test_an_unknown_intent_query_action_is_refused(self):
         manifest = proto_manifest(uses_permissions=["android.permission.INTERNET"],
-                                  queries=[proto_intent("android.intent.action.VIEW")])
+                                  queries=[proto_intent("android.intent.action.SEND", ["text/plain"])])
         problems = self.check(manifest)
-        self.assertTrue(any("PROCESS_TEXT and IMAGE_CAPTURE" in p for p in problems), problems)
+        self.assertTrue(any("PROCESS_TEXT, VIEW and IMAGE_CAPTURE" in p for p in problems), problems)
 
     def test_a_package_query_is_refused(self):
         package = proto_element("package", {"name": "com.example.other"})
@@ -362,13 +392,13 @@ class PermissionTests(unittest.TestCase):
         manifest = proto_manifest(uses_permissions=["android.permission.INTERNET"],
                                   queries=[proto_intent("android.intent.action.PROCESS_TEXT", ["image/*"])])
         problems = self.check(manifest)
-        self.assertTrue(any("PROCESS_TEXT and IMAGE_CAPTURE" in p for p in problems), problems)
+        self.assertTrue(any("PROCESS_TEXT, VIEW and IMAGE_CAPTURE" in p for p in problems), problems)
 
     def test_an_image_capture_query_with_data_is_refused(self):
         manifest = proto_manifest(uses_permissions=["android.permission.INTERNET"],
                                   queries=[proto_intent("android.media.action.IMAGE_CAPTURE", ["image/*"])])
         problems = self.check(manifest)
-        self.assertTrue(any("PROCESS_TEXT and IMAGE_CAPTURE" in p for p in problems), problems)
+        self.assertTrue(any("PROCESS_TEXT, VIEW and IMAGE_CAPTURE" in p for p in problems), problems)
 
     def test_an_intent_query_without_an_action_is_refused(self):
         manifest = proto_manifest(uses_permissions=["android.permission.INTERNET"], queries=[proto_intent(None)])
@@ -381,7 +411,7 @@ class PermissionTests(unittest.TestCase):
             proto_element("data", {"mimeType": "text/plain", "scheme": "content"})])
         manifest = proto_manifest(uses_permissions=["android.permission.INTERNET"], queries=[intent])
         problems = self.check(manifest)
-        self.assertTrue(any("PROCESS_TEXT and IMAGE_CAPTURE" in p for p in problems), problems)
+        self.assertTrue(any("PROCESS_TEXT, VIEW and IMAGE_CAPTURE" in p for p in problems), problems)
 
     def test_an_intent_query_with_two_actions_names_their_count_and_names(self):
         intent = proto_element("intent", {}, [
