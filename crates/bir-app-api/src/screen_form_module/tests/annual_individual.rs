@@ -168,6 +168,17 @@ fn opened(code: &str) -> Value {
     open(code, 0)
 }
 
+/// A new 1701 that is not late, whatever the day the test runs on: it is due tomorrow for both
+/// spouses (a run may pass midnight), so the amounts are those of a return filed on time.
+fn opened_1701_on_time() -> Value {
+    let mut opened = opened("1701");
+    let tomorrow = bir_core::forms::penalty_items::today() + chrono::Days::new(1);
+    for spouse in ["penalty", "spouse_penalty"] {
+        opened["draft"][spouse]["penalty_due_date"] = json!(tomorrow.to_string());
+    }
+    opened
+}
+
 /// The page edits that make each form a joint return, in the order the
 /// sheet asks them.
 fn joint(code: &str) -> Value {
@@ -3260,7 +3271,7 @@ fn form_1701_schedule_3a_boxes_follow_official_gates_and_compute_downstream() {
     }
 
     // Fresh 1701 (no ATC selected): all 6 boxes refuse direct writes.
-    let fresh = opened("1701");
+    let fresh = opened_1701_on_time();
     for key in sched3_keys {
         let refused = fill("1701", &fresh["draft"], json!({ key: "1000" }));
         assert!(
@@ -3398,7 +3409,7 @@ fn form_1701_schedule_4_locked_lines_open_under_itemized_and_match_official_form
     }
 
     // Closed under OSD (not itemized).
-    let fresh = opened("1701");
+    let fresh = opened_1701_on_time();
     let osd = take(
         "1701",
         &fresh["draft"],
@@ -3601,7 +3612,7 @@ fn form_1701_screen_path_reproduces_all_official_samples_without_differences() {
     let s1 = parse_official(include_str!(
         "../../../../bir-core/tests/sample-payloads/1701-122025.official.xml"
     ));
-    let fresh = opened("1701");
+    let fresh = opened_1701_on_time();
     let step1 = fill_unlocked(
         "1701",
         &fresh["draft"],

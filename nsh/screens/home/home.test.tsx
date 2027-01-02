@@ -57,6 +57,22 @@ for (const { name, size } of SIZES) {
   }, 60_000);
 }
 
+test("the tiles fill their row at whatever size the window ends up", async () => {
+  /** What the row leaves free at its right end: under a tile's rounding, at any size. */
+  const free = (app: App) => {
+    const row = app.layout("id:home-tiles")!;
+    const tiles = ["overdue", "week", "drafts", "waiting"].map((key) => app.layout(`id:home-tile-${key}`)!);
+    return row.x + row.width - Math.max(...tiles.map((t) => t.x + t.width));
+  };
+  const app = await open(ENTRY, { width: 40, height: 844, ...NOV_5(), ...asking() });
+  for (const [width, height] of [[390, 844], [844, 390], [320, 568], [1024, 768], [430, 932]] as const) {
+    await app.setViewport(width, height);
+    await app.waitFor("id:home-tiles", { timeout: 30000 });
+    expect(free(app)).toBeGreaterThanOrEqual(0);
+    expect(free(app)).toBeLessThan(4);
+  }
+}, 60_000);
+
 test("the dashboard greets with the real date", async () => {
   const started = new Date();
   const app = await open(ENTRY, asking());
@@ -276,6 +292,35 @@ for (const { name, size } of SIZES) {
     await real.waitUntil(() => shown(real.texts(), "Filed") === 2, { timeout: 20000 });
     expect(shown(real.texts(), "Test send: not filed")).toBe(0);
   }, 120_000);
+
+  test(`${name}: a taxpayer shared with the account stands apart, and its pages say what the owner allows`, async () => {
+    const app = await open(ENTRY, { ...size, ...NOV_5(), ...asking({ second: true, shared: "view" }) });
+    await app.waitFor("id:home-shared", { timeout: 30000 });
+    expect(app.shows("id:home-taxpayers >> id:home-tp-000123453")).toBe(true);
+    expect(app.shows("id:home-shared >> id:home-tp-000111225")).toBe(true);
+    const row = app.layout("id:home-tp-000111225")!;
+    const button = app.layout("id:home-tp-000111225-next")!;
+    expect(button.x + button.width <= row.x + row.width).toBe(true);
+    const texts = app.texts();
+    expect(texts).toContain("Yours");
+    expect(texts).toContain("View only");
+    expect(app.shows("id:context-pill-mark")).toBe(false);
+    await app.press("id:home-tp-000111225");
+    await app.waitFor("id:shared-line", { timeout: 30000 });
+    expect(app.texts()).toContain("Shared with you by its owner. You can prepare and print its returns, but not send them.");
+    if (name === "desktop") expect(app.shows("id:context-pill-mark")).toBe(true);
+    await backHome(app, name);
+    await app.press("id:home-tp-000111225-next");
+    await app.waitFor("id:form-page", { timeout: 30000 });
+    await app.waitFor("id:shared-line", { timeout: 30000 });
+  }, 90_000);
+
+  test(`${name}: without a shared taxpayer Home has one list`, async () => {
+    const app = await open(ENTRY, { ...size, ...NOV_5(), ...asking({ second: true }) });
+    await app.waitFor("id:home-tp-000111225", { timeout: 30000 });
+    expect(app.shows("id:home-shared")).toBe(false);
+    expect(app.texts()).not.toContain("Yours");
+  }, 60_000);
 
   test(`${name}: each taxpayer's button opens the next deadline's return`, async () => {
     const app = await open(ENTRY, { ...size, ...NOV_5(), ...asking({ second: true, branch: true, filed: 1 }) });

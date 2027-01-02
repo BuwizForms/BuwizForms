@@ -207,14 +207,29 @@ test("desktop: shared rows replace the status chip, and an open ask adds Asked",
   expect(asked.texts()).toContain("Asked");
 }, 60_000);
 
-test("desktop: the share card words all seven states exactly", async () => {
+test("desktop: a shared taxpayer's pages and the title bar say so, with what the owner allows", async () => {
+  const cases = [
+    ["share_view", "Shared with you by its owner. You can prepare and print its returns, but not send them."],
+    ["share_full", "Shared with you by its owner. You can prepare, print and send its returns."],
+    ["share_held", "Shared with you by its owner. You can file for it, but sending is not available right now. Try again later."],
+  ] as const;
+  for (const [kind, words] of cases) {
+    const app = await desk({ tins: kind });
+    await app.waitFor("id:shared-line");
+    expect(app.texts()).toContain(words);
+    expect(app.shows("id:context-pill-mark")).toBe(true);
+    expect(app.shows("id:tp-share")).toBe(false);
+    await app.press("id:tp-tabs >> text:Forms");
+    await app.waitFor("id:tp-page-forms");
+    expect(app.shows("id:shared-line")).toBe(true);
+  }
+}, 90_000);
+
+test("desktop: the share card words the states of asking exactly", async () => {
   const cases = [
     ["share_can_ask", "Verified by another account", "Another Buwiz account verified this TIN. You can still prepare and print. To send returns, ask its owner."],
     ["share_asked", "Asked to file", /^Waiting for the owner's answer\. Asked on \d{4}-\d{2}-\d{2}\.$/],
     ["share_declined", "The owner declined", /^You can ask again on \d{4}-\d{2}-\d{2}\.$/],
-    ["share_view", "View only", "The owner lets you prepare and print returns for this TIN, but not send them."],
-    ["share_full", "Can file", "The owner lets you prepare, print and send returns for this TIN."],
-    ["share_held", "Can't file right now", "The owner lets you file for this TIN, but sending is not available right now. Try again later."],
     ["share_ended", "Sharing ended", "Sharing of this TIN with your account has ended."],
   ] as const;
   for (const [kind, title, text] of cases) {
@@ -224,8 +239,8 @@ test("desktop: the share card words all seven states exactly", async () => {
     if (text instanceof RegExp) expect(app.texts().some((line) => text.test(line))).toBe(true);
     else expect(app.texts()).toContain(text);
     expect(app.shows("id:tp-verification-action")).toBe(false);
-    if (kind === "share_full") expect(app.shows("id:tp-share-verify")).toBe(false);
-    else expect(app.shows("id:tp-share-verify")).toBe(true);
+    expect(app.shows("id:tp-share-verify")).toBe(true);
+    expect(app.shows("id:shared-line")).toBe(false);
     if (kind === "share_can_ask" || kind === "share_ended") expect(app.shows("id:tp-share-ask")).toBe(true);
     else expect(app.shows("id:tp-share-ask")).toBe(false);
   }

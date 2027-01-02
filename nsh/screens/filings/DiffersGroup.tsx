@@ -75,7 +75,7 @@ export function DiffersGroup(props: { rows: ReturnRow[]; index: FormIndex }) {
             {(d) => (
               <View class="gap-3 p-5">
                 <View class="gap-1">
-                  <Text testID="differs-ask-title" variant="title">{d().text.title}</Text>
+                  <Text testID="differs-ask-title" variant="title">{deviceCopy(d().text.title)}</Text>
                   <Text variant="meta" tone="fg2">{deviceCopy(d().text.body)}</Text>
                 </View>
                 <AppButton testID="differs-ask-here" block label={deviceCopy(d().text.here.label)} hint={d().text.here.hint} onPress={() => keep(true)} />

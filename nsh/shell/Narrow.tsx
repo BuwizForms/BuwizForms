@@ -20,6 +20,7 @@ import { themeIcon } from "./theme";
 import type { FormTarget } from "../screens/form/FormPage";
 import { badge } from "../screens/mail/model";
 import { mail } from "../screens/mail/state";
+import { isShared, SHARED } from "../screens/taxpayer/SharedMark";
 import { backToSettingsList, sectionTitle } from "../screens/settings";
 
 const TAB_VIEWS: string[] = TABS.map((t) => t.view);
@@ -100,7 +101,7 @@ function TaxpayerLabel() {
   const tp = () => app.taxpayer();
   const br = () => app.branch();
   // The TIN with its branch code (000-123-453-00000), then the branch's name.
-  const line = () => [br()?.tin_display, br()?.name].filter(Boolean).join(" · ");
+  const line = () => [isShared(tp()?.tin_root) ? SHARED : null, br()?.tin_display, br()?.name].filter(Boolean).join(" · ");
   return (
     <Button
       testID="nb-taxpayer"

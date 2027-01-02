@@ -10,6 +10,7 @@ import { FormsTab } from "./FormsTab";
 import type { EditableSection } from "./logic";
 import { createPageState, type PageState } from "./page";
 import { ProfileTab } from "./ProfileTab";
+import { SharedLine } from "./SharedMark";
 import { TemplatesTab } from "./TemplatesTab";
 import { TinChip } from "./TinChip";
 import type { FactName } from "../../lib/facts";
@@ -121,6 +122,7 @@ export function TaxpayerPage(props: { view: TaxpayerTab; params?: ViewParams }):
   return (
     <View testID={`tp-page-${props.view}`} class="w-full">
       <If when={app.taxpayer() && app.branch()}>
+        <SharedLine tinRoot={app.taxpayer()!.tin_root} branch={app.branch()!.code} />
         <Header view={props.view} />
         <If when={(props.view === "forms" || props.view === "templates") && typeUnconfirmed()} else={props.view === "forms" ? <FormsTab s={s} /> : props.view === "templates" ? <TemplatesTab s={s} /> : <ProfileTab s={s} />}>
           <TypeNeeded />
