@@ -16,10 +16,11 @@ export function yearDiffersText(d: YearDiffers): Omit<DiffersText, "other"> & { 
   const fixed = d.fixed as FactName[];
   const free = facts.filter((fact) => !fixed.includes(fact));
   const list = (of: FactName[], where: YearDiffers["here"]) => of.map((fact) => said(fact, where, d.year)).join(" · ");
-  const kept = fixed.length ? ` ${fixed.map((fact) => FACT_LABELS[fact]).join(" and ")} stays as it is on this computer: a return you sent or queued carries it.` : "";
+  const names = fixed.map((fact) => FACT_LABELS[fact]).join(" and ");
+  const kept = fixed.length ? ` ${names} ${fixed.length === 1 ? "stays as it is" : "stay as they are"} on this computer: a return you sent or queued carries ${fixed.length === 1 ? "it" : "them"}.` : "";
   return {
     line: `Changed on this computer and on another device: ${facts.map((fact) => FACT_LABELS[fact]).join(", ")}.`,
-    title: `Which tax facts of ${d.year} do you keep?`,
+    title: free.length ? `Which tax facts of ${d.year} do you keep?` : `Keep the tax facts of ${d.year} on this computer?`,
     body: `They are then the same on all your devices. Your filed returns stay as they are.${kept}`,
     here: { label: "Keep the ones on this computer", hint: list(facts, d.here) },
     other: free.length ? { label: "Keep the ones from the other device", hint: list(free, d.other) } : null,
