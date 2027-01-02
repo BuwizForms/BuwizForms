@@ -1,4 +1,4 @@
-# 1.0.3
+# 1.0.5
 
 ## App name
 
@@ -34,4 +34,4 @@ Privacy policy: https://forms.buwiz.com/privacy
 
 ## Search keywords (exact)
 
-BIR, eBIRForms, Philippines, tax, returns, filing, 2551Q
+BIR forms, eBIRForms, Philippines tax, tax returns filing, 2551Q, 1701Q, ITR

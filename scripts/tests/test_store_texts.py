@@ -44,9 +44,10 @@ class StoreTextTests(unittest.TestCase):
             self.assertNotIn("## App name\n\neBIRForms", listing)
         microsoft = text("docs/stores/microsoft/listing.md")
         keywords = microsoft.split("## Search keywords (exact)", 1)[1].strip()
-        self.assertEqual(keywords.split(", "), ["BIR", "eBIRForms", "Philippines", "tax", "returns", "filing", "2551Q"])
+        self.assertEqual(keywords.split(", "), ["BIR forms", "eBIRForms", "Philippines tax", "tax returns filing", "2551Q", "1701Q", "ITR"])
+        self.assertLessEqual(len(keywords.split(", ")), 7)
+        self.assertLessEqual(len(keywords.replace(",", "").split()), 21)
         self.assertIn("44 BIR forms", microsoft)
-        self.assertNotIn("1701Q", keywords)
         self.assertNotIn("1601C", keywords)
         self.assertNotIn("accounting", keywords)
 
@@ -80,17 +81,22 @@ class StoreTextTests(unittest.TestCase):
         microsoft = text("docs/stores/microsoft/whats-new.md").split("```text", 1)[1].split("```", 1)[0].strip()
         self.assertLessEqual(len(google), 500)
         self.assertLessEqual(len(microsoft), 1500)
-        for body in (ios, mac, google, microsoft):
+        for body in (ios, mac, google):
             lower = body.lower()
             for phrase in ("save as pdf", "bir form 2307"):
                 self.assertIn(phrase, lower)
-            self.assertNotIn("confirmation", lower)
-            self.assertNotIn("copy", lower)
-        for body in (ios, mac, microsoft):
+        for body in (ios, mac, google, microsoft):
+            self.assertNotIn("confirmation", body.lower())
+            self.assertNotIn("copy", body.lower())
+        for body in (ios, mac):
             for phrase in ("natively", "no embedded web view"):
                 self.assertIn(phrase, body.lower())
         self.assertIn("follows your edits live", mac)
-        self.assertIn("follows your edits live", microsoft)
+        for phrase in ("Add to my calendar", "Mark as paid", "last year's December, fourth-quarter or annual return"):
+            self.assertIn(phrase, microsoft)
+        # The returns on the account are turned off on the server: the text leaves them out, the reviewer notes name them as off.
+        self.assertNotRegex(microsoft, r"(?i)\baccount\b|tax facts|all your devices")
+        self.assertIn("turned off for every account: keeping returns and yearly tax facts on the Buwiz account", text("docs/stores/microsoft/review-notes.md"))
         self.assertNotIn("follows your edits live", ios)
 
     def test_google_full_description_has_the_disclaimer_and_official_sources(self):
@@ -290,7 +296,7 @@ class StoreTextTests(unittest.TestCase):
 
     def test_claim_audits_and_readmes_name_their_version_and_base(self):
         for store in ("apple", "google", "microsoft"):
-            self.assertIn("1.0.3", text(f"docs/stores/{store}/README.md"))
+            self.assertIn("1.0.5" if store == "microsoft" else "1.0.3", text(f"docs/stores/{store}/README.md"))
             for path in sorted((STORES / store).iterdir()):
                 self.assertNotIn("1.0.2", path.read_text(encoding="utf-8"), path.name)
             audit = text(f"docs/stores/{store}/claim-audit.md")
