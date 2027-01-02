@@ -21,6 +21,7 @@
 // The pill names the part at the top of the viewport: the scroll offset against the part cards' laid-out tops.
 import type { Accessor, ListRef, ScrollRef, ViewRef } from "nsh";
 import { cleanup, computed, effect, keyboardFrame, keymap, List, openUrl, Scroll, signal, untracked, View, windowSize } from "nsh";
+import { SharedLine } from "../taxpayer/SharedMark";
 import { markAccountSiteOpened } from "../taxpayer/tins";
 import {
   advanceRevealListAsk,
@@ -533,6 +534,7 @@ export function FormPage(props: FormPageProps) {
           scrollEventThrottle={50}
         >
           <View ref={(r: ViewRef) => (columnRef = r)} class="w-full" classList={{ "self-center": !wide() }} style={{ maxWidth: wide() ? formW() : column() }} onLayout={(e) => noteColumnTop(e.bounds.origin.y)}>
+            <SharedLine tinRoot={props.tin.slice(0, 9)} branch={props.tin.slice(9)} />
             <Header s={s} narrow={narrow} />
             <Notes s={s} />
             <If when={schema && !s.header().loading && !s.header().error}>

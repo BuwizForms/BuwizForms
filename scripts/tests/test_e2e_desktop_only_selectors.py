@@ -18,10 +18,10 @@ SPEC.loader.exec_module(E2E)
 # (selector, where the wide layout defines it, where the narrow layout's replacement is defined). The line check below
 # keeps this evidence honest when the shell moves. Add rows here only with the same proof from the code.
 DESKTOP_ONLY_SELECTORS = (
-    ("account-row", ("nsh/shell/Sidebar.tsx", 103), ("nsh/shell/Narrow.tsx", 129, "nb-avatar")),
-    ("menu-lock", ("nsh/shell/Sidebar.tsx", 117), ("nsh/shell/Narrow.tsx", 151, "nb-menu-lock")),
-    ("context-pill", ("nsh/shell/TitleBar.tsx", 52), ("nsh/shell/Narrow.tsx", 54, "nb-search")),
-    ("panel-profile", ("nsh/shell/Panels.tsx", 234), ("nsh/shell/Narrow.tsx", 54, "nb-search")),
+    ("account-row", ("nsh/shell/Sidebar.tsx", 103), ("nsh/shell/Narrow.tsx", 130, "nb-avatar")),
+    ("menu-lock", ("nsh/shell/Sidebar.tsx", 117), ("nsh/shell/Narrow.tsx", 152, "nb-menu-lock")),
+    ("context-pill", ("nsh/shell/TitleBar.tsx", 54), ("nsh/shell/Narrow.tsx", 55, "nb-search")),
+    ("panel-profile", ("nsh/shell/Panels.tsx", 246), ("nsh/shell/Narrow.tsx", 55, "nb-search")),
 )
 NARROW_TARGETS = {"ios": "phone", "android": "phone", "linux": "desktop"}
 
