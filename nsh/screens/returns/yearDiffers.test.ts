@@ -20,7 +20,16 @@ test("what a sent or queued return carries is not offered from the other device"
   const text = yearDiffersText({ ...d, fixed: ["income_tax_election"] });
   expect(text.body).toContain("Income-tax rate stays as it is on this computer");
   expect(text.other?.hint).toBe("EOPT tier: not set");
-  expect(yearDiffersText({ ...d, facts: ["income_tax_election"], fixed: ["income_tax_election"] }).other).toBe(null);
+  expect(text.title).toBe("Which tax facts of 2026 do you keep?");
+});
+
+test("with one answer left, the question asks for that one", () => {
+  const one = yearDiffersText({ ...d, facts: ["income_tax_election"], fixed: ["income_tax_election"] });
+  expect(one.other).toBe(null);
+  expect(one.title).toBe("Keep the tax facts of 2026 on this computer?");
+  const two = yearDiffersText({ ...d, fixed: ["income_tax_election", "eopt_tier"] });
+  expect(two.other).toBe(null);
+  expect(two.body).toContain("Income-tax rate and EOPT tier stay as they are on this computer: a return you sent or queued carries them.");
 });
 
 test("the years that wait are named once each, in their order", () => {
